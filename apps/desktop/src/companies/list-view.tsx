@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { IconBuildingSkyscraper, IconSearch } from "@tabler/icons-react";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
@@ -16,11 +16,26 @@ import {
   TableRow,
 } from "@cv/ui/components/ui/table";
 import type { CompanyOwner, CompanyPage } from "@cv/api-client/company";
+import {
+  firstPage,
+  nextPage,
+  previousPage,
+  type CursorPage,
+} from "../cursor-pages";
+import { ListPager } from "../list-pager";
+import type { DeleteTarget } from "../deletion/run";
+import { pageState } from "../selection/selection";
+import {
+  SelectionBar,
+  SelectPageCheckbox,
+  SelectRowCheckbox,
+} from "../selection/selection-bar";
+import type { ListSelection } from "../selection/use-selection";
+import { companyTarget } from "./delete-model";
 
-export type CompanyListQuery = {
+export type CompanyListQuery = CursorPage & {
   q: string;
   archived: boolean;
-  after: string | null;
   serial: number;
 };
 
@@ -30,25 +45,37 @@ export function CompanyListView({
   query,
   onSearchSubmit,
   onToggleArchived,
-  onPageChange,
+  onQueryChange,
+  loading = false,
   page,
   owners,
   canWrite,
   onSelect,
+  selecting,
 }: {
   search: string;
   onSearchChange: (value: string) => void;
   query: CompanyListQuery;
   onSearchSubmit: () => void;
   onToggleArchived: (archived: boolean) => void;
-  onPageChange: (after: string | null) => void;
+  onQueryChange: (next: CompanyListQuery) => void;
+  loading?: boolean | undefined;
   page: CompanyPage | null;
   owners: CompanyOwner[];
   canWrite: boolean;
   onSelect: (id: string | null) => void;
+  selecting?:
+    | {
+        list: ListSelection;
+        disabled: boolean;
+        onDelete: (targets: readonly DeleteTarget[]) => void;
+      }
+    | undefined;
 }) {
   const searchInputId = useId();
   const archivedCheckboxId = useId();
+  const selectPageRef = useRef<HTMLButtonElement>(null);
+  const pageTargets: DeleteTarget[] = page?.items.map(companyTarget) ?? [];
 
   return (
     <Card>
@@ -102,6 +129,22 @@ export function CompanyListView({
             </span>
           </label>
         </form>
+        {selecting && (
+          <SelectionBar
+            list={selecting.list}
+            noun="công ty"
+            pageSelected={
+              pageTargets.length > 0 &&
+              pageState(selecting.list.selection, pageTargets) === true
+            }
+            hasMorePages={
+              (page?.next_after ?? null) !== null || query.after !== null
+            }
+            disabled={selecting.disabled}
+            onDelete={selecting.onDelete}
+            selectPageRef={selectPageRef}
+          />
+        )}
         {page &&
           (page.items.length ? (
             <Table
@@ -110,6 +153,15 @@ export function CompanyListView({
             >
               <TableHeader>
                 <TableRow>
+                  {selecting && (
+                    <TableHead className="w-12">
+                      <SelectPageCheckbox
+                        items={pageTargets}
+                        list={selecting.list}
+                        checkboxRef={selectPageRef}
+                      />
+                    </TableHead>
+                  )}
                   <TableHead>Công ty</TableHead>
                   <TableHead>Liên hệ</TableHead>
                   <TableHead>Phụ trách</TableHead>
@@ -119,6 +171,14 @@ export function CompanyListView({
               <TableBody>
                 {page.items.map((item) => (
                   <TableRow key={item.id}>
+                    {selecting && (
+                      <TableCell className="w-12">
+                        <SelectRowCheckbox
+                          item={companyTarget(item)}
+                          list={selecting.list}
+                        />
+                      </TableCell>
+                    )}
                     <TableCell className="min-w-[220px]">
                       <div className="flex items-center gap-2.5">
                         <span className="grid size-8 shrink-0 place-items-center rounded-[var(--radius)] bg-accent text-accent-foreground">
@@ -130,6 +190,7 @@ export function CompanyListView({
                         <div className="min-w-0">
                           <a
                             href={`#companies/${encodeURIComponent(item.id)}`}
+                            data-company-id={item.id}
                             className="font-semibold text-[var(--brand-text)] underline-offset-4 hover:underline"
                             onClick={(event) => {
                               event.preventDefault();
@@ -200,31 +261,28 @@ export function CompanyListView({
                   : "Liên hệ quản trị viên nếu cần thêm công ty."}
             </UiStateNotice>
           ))}
-        {page && (
-          <div className="company-pagination flex flex-wrap items-center justify-end gap-2.5 pt-1">
-            <span className="mr-auto text-sm text-muted-foreground tabular-nums">
-              {page.items.length} công ty trong trang
-            </span>
-            <Button
-              variant="outline"
-              disabled={!query.after}
-              onClick={() => {
-                onPageChange(null);
-              }}
-            >
-              Về trang đầu
-            </Button>
-            <Button
-              variant="outline"
-              disabled={!page.next_after}
-              onClick={() => {
-                onPageChange(page.next_after);
-              }}
-            >
-              Trang tiếp
-            </Button>
-          </div>
-        )}
+        <ListPager
+          status={
+            loading
+              ? "Đang tải công ty…"
+              : page
+                ? `${String(page.items.length)} công ty trong trang này`
+                : ""
+          }
+          hasPrevious={page !== null && query.before.length > 0}
+          hasNext={Boolean(page?.next_after)}
+          loading={loading}
+          onFirst={() => {
+            onQueryChange(firstPage(query));
+          }}
+          onPrevious={() => {
+            onQueryChange(previousPage(query));
+          }}
+          onNext={() => {
+            if (page?.next_after)
+              onQueryChange(nextPage(query, page.next_after));
+          }}
+        />
       </CardContent>
     </Card>
   );

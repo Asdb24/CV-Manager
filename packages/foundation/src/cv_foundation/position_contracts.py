@@ -133,6 +133,11 @@ class PositionRecord(ClosedModel):
     readiness: PositionReadiness
 
 
+class PositionListRecord(PositionRecord):
+    company_name: str
+    company_archived_at: datetime | None
+
+
 class JDRecord(ClosedModel):
     id: UUID
     position_id: UUID
@@ -154,6 +159,7 @@ class PositionConstraints(ClosedModel):
     title_characters: int
     jd_content_characters: int
     jd_source_characters: int
+    rubric_text_characters: int
     page_size: int
     max_page_size: int
     search_characters: int
@@ -161,6 +167,13 @@ class PositionConstraints(ClosedModel):
 
 class PositionPage(ClosedModel):
     items: list[PositionRecord]
+    next_after: UUID | None
+    limit: int
+    constraints: PositionConstraints
+
+
+class PositionListPage(ClosedModel):
+    items: list[PositionListRecord]
     next_after: UUID | None
     limit: int
     constraints: PositionConstraints

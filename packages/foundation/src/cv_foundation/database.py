@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from threading import Lock
 from typing import Any, Literal
@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0066_company_delete"
+SCHEMA_REVISION = "0074_settled_work"
 
 
 SAFE_DETAIL = re.compile(r"[A-Z][A-Z0-9_]{2,63}")
@@ -58,7 +58,8 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P0708": "COMPANY_NOT_FOUND",
         "P0709": "COMPANY_ARCHIVED",
         "P0710": "COMPANY_ACTIVE_POSITIONS",
-        "P0711": "COMPANY_HAS_POSITIONS",
+        "P0712": "COMPANY_PURGE_UNSUPPORTED",
+        "P0713": "COMPANY_CONTENTS_CHANGED",
         "P0901": "POSITION_INPUT_INVALID",
         "P0903": "POSITION_REVISION_CONFLICT",
         "P0905": "POSITION_IDEMPOTENCY_CONFLICT",
@@ -82,6 +83,9 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1108": "CANDIDATE_NOT_FOUND",
         "P1109": "CANDIDATE_LIFECYCLE_CONFLICT",
         "P1110": "CANDIDATE_POLICY_INVALID",
+        "P1111": "CANDIDATE_CONSENT_WITHDRAWN",
+        "P1112": "CANDIDATE_RENEWAL_END_INVALID",
+        "P1113": "CANDIDATE_RENEWAL_CONTACT_MISMATCH",
         "P1201": "APPLICATION_INPUT_INVALID",
         "P1202": "APPLICATION_ACCESS_DENIED",
         "P1203": "APPLICATION_REVISION_CONFLICT",
@@ -122,13 +126,13 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1902": "SCREENING_NOT_FOUND",
         "P1903": "SCREENING_RUBRIC_REQUIRED",
         "P1904": "SCREENING_POSITION_MISMATCH",
-        "P1905": "SCREENING_RUN_FULL",
         "P1906": "SCREENING_RUBRIC_UNCHANGED",
         "P1907": "SCREENING_ITEM_NOT_FOUND",
         "P1951": "FAIRNESS_INPUT_INVALID",
         "P1952": "FAIRNESS_SOURCE_CHANGED",
         "P1961": "ERASURE_INPUT_INVALID",
         "P1962": "ERASURE_POLICY_REQUIRED",
+        "P1963": "CANDIDATE_APPLIED_ELSEWHERE",
         "P1971": "SUPPORT_INPUT_INVALID",
         "P1972": "SUPPORT_THREAD_NOT_FOUND",
         "P1973": "SUPPORT_MESSAGE_NOT_FOUND",
@@ -192,7 +196,9 @@ class Transaction:
         if not self._active:
             raise PersistenceError("TRANSACTION_CLOSED")
 
-    def execute(self, statement: str, parameters: Sequence[Any] | None = None) -> QueryResult:
+    def execute(
+        self, statement: str, parameters: Sequence[Any] | Mapping[str, Any] | None = None
+    ) -> QueryResult:
         self._require_active()
         if not statement.strip() or statement.lstrip().split(maxsplit=1)[0].upper() != "SELECT":
             raise PersistenceError("TRANSACTION_STATEMENT_DENIED")

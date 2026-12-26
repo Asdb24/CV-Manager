@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { IconArrowRight } from "@tabler/icons-react";
-import type { ReportRow, ReportSummary } from "@cv/api-client/report";
+import type { ReportRow } from "@cv/api-client/report";
 import type { StaffRoute } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
@@ -16,18 +16,20 @@ import {
 } from "@cv/ui/components/ui/table";
 import { cn } from "@cv/ui/lib/utils";
 import { candidateName } from "../applications/blind";
+import { reviewHash } from "../applications/review-route";
 import { useBlindScoring } from "../applications/review/blind-pane";
 import { candidateInitials } from "../candidates/detail";
 import { AI_JOB_STATE_LABELS } from "../format";
+import {
+  EmptyApplicationsNotice,
+  UNREAD_APPLICATIONS_MESSAGE,
+} from "./empty-applications";
+import type { SummaryState } from "./metrics-strip";
 
 const scoreFormat = new Intl.NumberFormat("vi-VN", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-
-export function isPendingRow(row: ReportRow): boolean {
-  return !row.assessment || row.assessment.total === null;
-}
 
 export type RowsState =
   | { kind: "loading" }
@@ -39,28 +41,26 @@ export function PendingQueueCard({
   rowsState,
   rows,
   pendingRows,
-  counts,
-  aiCompleted,
+  summaryState,
   navigate,
   openReview,
+  onOpenCandidates,
   onRetry,
 }: {
   rowsState: RowsState;
   rows: ReportRow[];
   pendingRows: ReportRow[];
-  /** Totals of the whole scope; the rows here are only the first ones of each kind. */
-  counts: Pick<
-    ReportSummary["assessments"],
-    "not_assessed" | "total_unknown" | "scored"
-  > | null;
-  /** Finished AI proposals in the whole scope; null while the summary is unread. */
-  aiCompleted: number | null;
+  summaryState: SummaryState;
   navigate: (route: StaffRoute) => void;
   openReview: (applicationId: string) => void;
+  onOpenCandidates: () => void;
   onRetry: () => void;
 }) {
   const blindOn = useBlindScoring();
   const [queueTab, setQueueTab] = useState<"pending" | "ai" | "top">("pending");
+  const summary = summaryState.kind === "ready" ? summaryState.summary : null;
+  const counts = summary?.assessments ?? null;
+  const aiCompleted = summary?.ai_jobs.completed ?? null;
 
   const aiCompletedRows = useMemo(
     () => rows.filter((row) => row.ai_job_state === "completed"),
@@ -95,6 +95,22 @@ export function PendingQueueCard({
       </Card>
     );
   }
+
+  const showLoading =
+    rowsState.kind === "loading" ||
+    (rowsState.kind === "ready" &&
+      rows.length === 0 &&
+      summaryState.kind === "loading");
+  const errorMessage =
+    rowsState.kind === "failed"
+      ? rowsState.message
+      : rowsState.kind === "ready" && rows.length === 0
+        ? summaryState.kind === "failed"
+          ? summaryState.message
+          : summaryState.kind === "forbidden"
+            ? UNREAD_APPLICATIONS_MESSAGE
+            : null
+        : null;
 
   return (
     <Card className="cv-shell-stagger-3">
@@ -159,15 +175,15 @@ export function PendingQueueCard({
           <Button
             variant="outline"
             onClick={() => {
-              navigate("reports");
+              navigate("review");
             }}
           >
-            Xem báo cáo
+            Xem tất cả
           </Button>
         </div>
       </CardHeader>
       <CardContent>
-        {rowsState.kind === "loading" && (
+        {showLoading && (
           <p
             role="status"
             className="m-0 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-5 text-sm text-muted-foreground"
@@ -176,13 +192,13 @@ export function PendingQueueCard({
           </p>
         )}
 
-        {rowsState.kind === "failed" && (
+        {errorMessage !== null && (
           <div
             role="alert"
             className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft p-4"
           >
             <p className="m-0 text-sm font-medium text-destructive-soft-fg">
-              {rowsState.message}
+              {errorMessage}
             </p>
             <Button variant="outline" size="sm" onClick={onRetry}>
               Thử lại
@@ -190,26 +206,38 @@ export function PendingQueueCard({
           </div>
         )}
 
-        {rowsState.kind === "ready" && queueRows.length === 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-5">
-            <p className="m-0 text-sm text-muted-foreground">
-              {rows.length === 0
-                ? "Chưa có hồ sơ ứng tuyển nào. Mở mục Ứng viên để tạo hồ sơ ứng tuyển mới."
-                : queueTab === "ai" && aiCompleted !== 0
+        {rowsState.kind === "ready" &&
+          rows.length === 0 &&
+          summaryState.kind === "ready" && (
+            <EmptyApplicationsNotice
+              lockedByConsent={summaryState.summary.locked_by_consent}
+              onOpenCandidates={onOpenCandidates}
+              onOpenPositions={() => {
+                navigate("positions");
+              }}
+            />
+          )}
+
+        {rowsState.kind === "ready" &&
+          rows.length > 0 &&
+          queueRows.length === 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-5">
+              <p className="m-0 text-sm text-muted-foreground">
+                {queueTab === "ai" && aiCompleted !== 0
                   ? "Chưa có hồ sơ có đề xuất AI trong số hồ sơ đã tải ở đây. Mở mục Báo cáo để xem toàn bộ."
                   : "Không có hồ sơ nào trong bộ lọc này."}
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                navigate("candidates");
-              }}
-            >
-              Mở danh sách ứng viên
-            </Button>
-          </div>
-        )}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  navigate("positions");
+                }}
+              >
+                Mở vị trí tuyển dụng
+              </Button>
+            </div>
+          )}
 
         {rowsState.kind === "ready" && queueRows.length > 0 && (
           <Table containerLabel="Danh sách hồ sơ đang chờ chấm">
@@ -234,7 +262,7 @@ export function PendingQueueCard({
                   row.assessment?.total != null
                     ? Number(row.assessment.total)
                     : null;
-                const reviewHref = `#review/${encodeURIComponent(row.application_id)}`;
+                const reviewHref = `#${reviewHash(row.application_id)}`;
 
                 return (
                   <TableRow key={row.application_id}>
@@ -267,7 +295,9 @@ export function PendingQueueCard({
                       </p>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      <Badge variant="secondary">{row.stage_label}</Badge>
+                      <Badge variant="secondary" className="whitespace-nowrap">
+                        {row.stage_label}
+                      </Badge>
                     </TableCell>
                     <TableCell className="whitespace-nowrap font-mono font-semibold tabular-nums">
                       {row.assessment ? (
@@ -304,6 +334,7 @@ export function PendingQueueCard({
                     <TableCell className="whitespace-nowrap">
                       {row.ai_job_state ? (
                         <Badge
+                          className="whitespace-nowrap"
                           variant={
                             row.ai_job_state === "completed"
                               ? "accent"
@@ -322,7 +353,7 @@ export function PendingQueueCard({
                       <Button asChild size="sm" variant="outline">
                         <a
                           href={reviewHref}
-                          aria-label={`Chấm điểm — Mở màn hình đánh giá hồ sơ của ${displayName}`}
+                          aria-label={`Chấm điểm — Mở màn hình chấm điểm của ${displayName}`}
                           onClick={(event) => {
                             if (
                               event.metaKey ||

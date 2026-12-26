@@ -32,6 +32,7 @@ def summary(**changes: Any) -> dict[str, Any]:
             "position_title": None,
         },
         "applications": 3,
+        "locked_by_consent": 0,
         "stages": {
             "received": 2,
             "evaluating": 1,
@@ -99,7 +100,8 @@ def test_csv_cell_neutralises_formula_prefixes(value: object, expected: str) -> 
 
 
 def test_summary_denominators_must_add_up() -> None:
-    assert ReportSummary.model_validate(summary()).applications == 3
+    parsed = ReportSummary.model_validate(summary(locked_by_consent=4))
+    assert parsed.applications == 3 and parsed.locked_by_consent == 4
     broken_stages = summary(
         stages={"received": 1, "evaluating": 1, "interview": 0, "hired": 0, "not_continuing": 0}
     )
@@ -112,6 +114,11 @@ def test_summary_denominators_must_add_up() -> None:
         ReportSummary.model_validate(broken_recommendations)
     with pytest.raises(ValidationError):
         ReportSummary.model_validate(summary(applications=-1))
+    with pytest.raises(ValidationError):
+        ReportSummary.model_validate(summary(locked_by_consent=-1))
+    missing_locked = {k: v for k, v in summary().items() if k != "locked_by_consent"}
+    with pytest.raises(ValidationError):
+        ReportSummary.model_validate(missing_locked)
 
 
 def test_a_missing_total_is_never_a_score() -> None:

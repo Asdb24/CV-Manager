@@ -2,29 +2,30 @@ import { useEffect, useSyncExternalStore } from "react";
 import { Button } from "@cv/ui/components/ui/button";
 import { DesktopAccess } from "./access";
 import { CompanyLogin } from "./login";
-import { CompanyWorkspace } from "./workspace";
+import { CompanyWorkspace, type CompanyPresentationProps } from "./workspace";
 import { staffRoleLabel } from "../format";
 import { staffLabel } from "../accounts/view";
 import type { PositionOpenRequest } from "../positions/workspace";
 import "./style.css";
 
-export function CompanyArea({
-  access,
-  selectedId,
-  onSelect,
-  showIdentity = true,
-  presentation = "companies",
-  positionRequest,
-  onPositionRequestTaken,
-}: {
+type CompanyAreaProps = CompanyPresentationProps & {
   access: DesktopAccess;
-  selectedId: string | null;
   onSelect: (id: string | null) => void;
   showIdentity?: boolean;
-  presentation?: "companies" | "positions";
   positionRequest?: PositionOpenRequest | null | undefined;
   onPositionRequestTaken?: (() => void) | undefined;
-}) {
+  onOpenPosition: (companyId: string, positionId: string) => void;
+};
+
+export function CompanyArea(props: CompanyAreaProps) {
+  const {
+    access,
+    onSelect,
+    showIdentity = true,
+    positionRequest,
+    onPositionRequestTaken,
+    onOpenPosition,
+  } = props;
   const snapshot = useSyncExternalStore(
     access.subscribe,
     access.snapshot,
@@ -35,6 +36,14 @@ export function CompanyArea({
   }, [access]);
   if (!snapshot.identity || !access.session)
     return <CompanyLogin access={access} snapshot={snapshot} />;
+  const viewProps =
+    props.presentation === "positions"
+      ? {
+          presentation: "positions" as const,
+          selectedId: props.selectedId,
+          onOpenCompanyRoute: props.onOpenCompanyRoute,
+        }
+      : { presentation: "companies" as const, selectedId: props.selectedId };
   return (
     <>
       {showIdentity && (
@@ -60,12 +69,12 @@ export function CompanyArea({
       <CompanyWorkspace
         session={access.session}
         access={access}
-        selectedId={selectedId}
+        {...viewProps}
         onSelect={onSelect}
         blocked={!!snapshot.message}
-        presentation={presentation}
         positionRequest={positionRequest}
         onPositionRequestTaken={onPositionRequestTaken}
+        onOpenPosition={onOpenPosition}
       />
     </>
   );

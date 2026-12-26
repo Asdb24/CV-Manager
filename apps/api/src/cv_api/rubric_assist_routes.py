@@ -26,9 +26,9 @@ def router(service: RubricAssist) -> APIRouter:
         response_model=RubricDraftAccepted,
         operation_id="requestRubricDraft",
         status_code=202,
-        # RUBRIC_ASSIST_UNAVAILABLE (with the readiness reason), RUBRIC_DRAFT_BUSY or
-        # RUBRIC_DRAFT_PREVIOUS_UNAVAILABLE; a draft that runs and fails is reported in its
-        # state, never as an HTTP error.
+        # RUBRIC_ASSIST_UNAVAILABLE (with the readiness reason), RUBRIC_DRAFT_BUSY,
+        # RUBRIC_DRAFT_PREVIOUS_UNAVAILABLE, POSITION_ARCHIVED or POSITION_PARENT_ARCHIVED; a
+        # draft that runs and fails is reported in its state, never as an HTTP error.
         responses={409: {"model": RubricAssistError}},
     )
     def request(

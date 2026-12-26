@@ -73,11 +73,11 @@ export function passwordProblem(
 
 const END_REASONS: Record<SessionEndReason, string> = {
   logout: "Đăng xuất",
-  revoked: "Đã thu hồi",
+  revoked: "Quản trị viên đăng xuất",
   password_reset: "Đặt lại mật khẩu",
   password_change: "Đổi mật khẩu",
   account_changed: "Đổi vai trò hoặc trạng thái",
-  replaced: "Thay bằng phiên mới",
+  replaced: "Thay bằng lần đăng nhập mới",
   restore: "Khôi phục bản sao lưu",
 };
 
@@ -86,25 +86,25 @@ export function endReasonLabel(reason: SessionEndReason | null): string {
 }
 
 export function sessionStateLabel(session: SessionView): string {
-  if (session.current) return "Phiên bạn đang dùng";
+  if (session.current) return "Lần đăng nhập bạn đang dùng";
   if (session.state === "active") return "Đang mở";
   if (session.state === "expired") return "Đã hết hạn";
   return `Đã kết thúc · ${endReasonLabel(session.end_reason)}`;
 }
 
-/** Whether a row offers "Thu hồi phiên": a live session that is not the caller's own. */
+/** Whether a row offers "Đăng xuất lần này": a live session that is not the caller's own. */
 export function revocable(session: SessionView): boolean {
   return session.state === "active" && !session.current;
 }
 
 export function resetDoneText(label: string): string {
-  return `Đã đặt lại mật khẩu cho ${label}. Mọi phiên của người này đã đóng.`;
+  return `Đã đặt lại mật khẩu cho ${label}. Mọi lần đăng nhập của người này đã đăng xuất.`;
 }
 
 export function revokedText(count: number, label: string): string {
   return count === 0
-    ? "Người này không có phiên nào đang mở."
-    : `Đã thu hồi ${String(count)} phiên của ${label}.`;
+    ? "Người này không có lần đăng nhập nào đang mở."
+    : `Đã đăng xuất ${String(count)} lần đăng nhập của ${label}.`;
 }
 
 /** The sentence for a refused reset, session revoke or account save. */
@@ -139,40 +139,56 @@ export function sessionsReadProblem(
   if (status === 404 || code === "STAFF_NOT_FOUND")
     return "Không tìm thấy tài khoản này. Tải lại danh sách.";
   if (status === 403)
-    return "Bạn chưa có quyền xem phiên đăng nhập của tài khoản này. Kiểm tra lại quyền hoặc liên hệ quản trị viên.";
+    return "Bạn chưa có quyền xem các lần đăng nhập của tài khoản này. Kiểm tra lại quyền hoặc liên hệ quản trị viên.";
   if (status === 401)
-    return "Phiên đăng nhập không còn hiệu lực. Đăng nhập lại để tiếp tục.";
-  return "Chưa tải được danh sách phiên. Kiểm tra kết nối rồi chọn “Tải lại”.";
+    return "Lần đăng nhập của bạn không còn hiệu lực. Đăng nhập lại để tiếp tục.";
+  return "Chưa tải được danh sách các lần đăng nhập. Kiểm tra kết nối rồi chọn “Tải lại”.";
 }
 
-/** What a single "Thu hồi phiên" left on the screen, by the answer it got (null: none). */
+/** What a single "Đăng xuất lần này" left on the screen, by the answer it got (null: none). */
 export function revokeOneText(status: number | null): {
   text: string;
   alert: boolean;
 } {
   if (status !== null && status >= 200 && status < 300)
-    return { text: "Đã thu hồi phiên.", alert: false };
+    return { text: "Đã đăng xuất.", alert: false };
   if (status === 403)
-    return { text: "Bạn chưa có quyền thu hồi phiên này.", alert: true };
+    return {
+      text: "Bạn chưa có quyền đăng xuất lần đăng nhập này.",
+      alert: true,
+    };
   if (status === null || status >= 500)
     return {
-      text: "Chưa xác nhận được kết quả. Chọn “Tải lại” để xem phiên còn mở không.",
+      text: "Chưa xác nhận được kết quả. Chọn “Tải lại” để xem lần đăng nhập này còn mở không.",
       alert: true,
     };
   return {
-    text: "Chưa thu hồi được phiên. Chọn “Tải lại” rồi thử lại.",
+    text: "Chưa đăng xuất được. Chọn “Tải lại” rồi thử lại.",
     alert: true,
   };
 }
 
-/** The sentence under an unconfirmed "Thu hồi mọi phiên". */
+/** The sentence under an unconfirmed "Đăng xuất khỏi mọi nơi". */
 export const REVOKE_ALL_UNCERTAIN =
-  "Chưa xác nhận được kết quả thu hồi. Chọn “Thử lại thao tác” (cùng yêu cầu) hoặc “Tải lại” để xem phiên còn mở không.";
+  "Chưa xác nhận được kết quả đăng xuất. Chọn “Thử lại thao tác” (cùng yêu cầu) hoặc “Tải lại” để xem các lần đăng nhập còn mở không.";
+
+/** Labels and status copy for the sessions dialog, defined once. */
+export const SESSIONS_DIALOG_TEXT = {
+  loading: "Đang tải các lần đăng nhập…",
+  pendingAll: "Đang chờ kết quả đăng xuất",
+  signingOut: "Đang đăng xuất…",
+  signOutOne: "Đăng xuất lần này",
+  signOutAll: "Đăng xuất khỏi mọi nơi",
+  empty: "Không có lần đăng nhập nào đang mở hoặc vừa kết thúc trong 7 ngày.",
+  tableLabel: "Danh sách các lần đăng nhập, có thể cuộn ngang",
+  tableCaption:
+    "Lần đăng nhập đang mở trước, sau đó các lần kết thúc trong 7 ngày qua",
+} as const;
 
 /** What the reset dialog says before the administrator sets a password. */
 export function resetWarnings(role: "admin" | "recruiter"): string[] {
   const warnings = [
-    "Mọi phiên đang mở của người này sẽ đóng ngay. Hãy báo mật khẩu mới cho họ qua kênh an toàn; ứng dụng không hiện lại mật khẩu.",
+    "Mọi lần đăng nhập đang mở của người này sẽ đăng xuất ngay. Hãy báo mật khẩu mới cho họ qua kênh an toàn; ứng dụng không hiện lại mật khẩu.",
     "Ở lần đăng nhập tiếp theo, người này sẽ bắt buộc phải đặt mật khẩu mới trước khi tiếp tục sử dụng ứng dụng.",
   ];
   if (role === "admin")

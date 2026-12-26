@@ -27,6 +27,10 @@ function fakeApi() {
     defaults: 0,
     defaultsStatus: 200,
     onDefaultsRequest: null,
+    sessionChecks: 0,
+    sessionStatus: 200,
+    onSessionRequest: null,
+    token: "synthetic-token",
     sessionId: randomUUID(),
     bodies: [],
   };
@@ -75,11 +79,26 @@ function fakeApi() {
       }
       if (request.url === "/auth/v1/login")
         return reply(200, {
-          token: "synthetic-token",
+          token: state.token,
           identity: currentIdentity(),
         });
-      if (request.url === "/auth/v1/session")
-        return reply(200, currentIdentity());
+      if (request.url === "/auth/v1/session") {
+        state.sessionChecks += 1;
+        const finish = (status = state.sessionStatus) => {
+          if (response.writableEnded || response.destroyed) return;
+          if (status !== 200) {
+            reply(status, { code: "AUTH_REQUIRED" });
+            return;
+          }
+          reply(200, currentIdentity());
+        };
+        if (state.onSessionRequest) {
+          state.onSessionRequest(finish, request.headers.authorization);
+          return;
+        }
+        finish();
+        return;
+      }
       if (request.url === "/staff/v1/policies/defaults") {
         state.defaults += 1;
         const finish = () => {
@@ -407,6 +426,110 @@ test("stale default policies never leak across sessions", async () => {
     } finally {
       releaseFirst();
       releaseSecond();
+      access.dispose();
+    }
+  });
+});
+
+test("DesktopAccess.recheck deduplicates concurrent calls, handles 401/follow-up, and isolates sessions", async () => {
+  await withApi(async (state, configuration) => {
+    state.installation = "initialized";
+    const access = new DesktopAccess(configuration, async () => "proof");
+    let releaseGate = () => {};
+    try {
+      await access.initialize();
+      await access.login("quantri", "mật-khẩu-đủ-dài-123");
+      assert.equal(access.snapshot().state, "active");
+
+      // 1. Two concurrent recheck() calls share one /auth/v1/session request and both resolve true.
+      let reached;
+      const reachedPromise = new Promise((resolve) => {
+        reached = resolve;
+      });
+      state.onSessionRequest = (finish) => {
+        state.onSessionRequest = null;
+        releaseGate = finish;
+        reached();
+      };
+      const p1 = access.recheck();
+      const p2 = access.recheck();
+      await reachedPromise;
+      assert.equal(state.sessionChecks, 1);
+      releaseGate(200);
+      assert.deepEqual(await Promise.all([p1, p2]), [true, true]);
+
+      // 2. Immediate follow-up after p1 resolves sends a fresh second request.
+      assert.equal(await access.recheck(), true);
+      assert.equal(state.sessionChecks, 2);
+
+      // 3. Concurrent recheck() calls awaiting a 401 both resolve false with identity already cleared.
+      let reached401;
+      const reached401Promise = new Promise((resolve) => {
+        reached401 = resolve;
+      });
+      state.onSessionRequest = (finish) => {
+        state.onSessionRequest = null;
+        releaseGate = finish;
+        reached401();
+      };
+      const p3 = access.recheck();
+      const p4 = access.recheck();
+      await reached401Promise;
+      assert.equal(state.sessionChecks, 3);
+      releaseGate(401);
+      assert.equal(await p4, false);
+      assert.equal(access.session.identity(), undefined);
+      assert.equal(await p3, false);
+
+      // 4. Switching from session A to session B while A's recheck is in flight isolates session B.
+      const sessionAId = randomUUID();
+      const sessionBId = randomUUID();
+      state.sessionId = sessionAId;
+      state.token = "synthetic-token-session-a";
+      await access.login("quantri", "mật-khẩu-đủ-dài-123");
+      assert.equal(access.session.identity()?.session_id, sessionAId);
+
+      let reachedA;
+      let releaseA = () => {};
+      const reachedAPromise = new Promise((resolve) => {
+        reachedA = resolve;
+      });
+      const seenAuth = [];
+      state.onSessionRequest = (finish, auth) => {
+        seenAuth.push(auth);
+        state.onSessionRequest = null;
+        releaseA = finish;
+        reachedA();
+      };
+      const recheckA = access.recheck();
+      await reachedAPromise;
+      assert.equal(state.sessionChecks, 4);
+
+      access.session.clear();
+      state.sessionId = sessionBId;
+      state.token = "synthetic-token-session-b";
+      await access.login("quantri", "mật-khẩu-đủ-dài-123");
+      assert.equal(access.session.identity()?.session_id, sessionBId);
+
+      state.onSessionRequest = (finish, auth) => {
+        seenAuth.push(auth);
+        state.onSessionRequest = null;
+        finish(200);
+      };
+      assert.equal(await access.recheck(), true);
+      assert.equal(state.sessionChecks, 5);
+      assert.deepEqual(seenAuth, [
+        "Bearer synthetic-token-session-a",
+        "Bearer synthetic-token-session-b",
+      ]);
+
+      releaseA(401);
+      assert.equal(await recheckA, false);
+      assert.equal(access.snapshot().state, "active");
+      assert.equal(access.snapshot().message, "");
+      assert.equal(access.session.identity()?.session_id, sessionBId);
+    } finally {
+      releaseGate();
       access.dispose();
     }
   });

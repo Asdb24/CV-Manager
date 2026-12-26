@@ -6,6 +6,8 @@ export type Candidate = components["schemas"]["CandidateRecord"];
 export type CandidateCreate = components["schemas"]["CandidateCreate"];
 export type CandidateEdit = components["schemas"]["CandidateEdit"];
 export type CandidateGuard = components["schemas"]["CandidateGuard"];
+export type CandidateConsentRenew =
+  components["schemas"]["CandidateConsentRenew"];
 export type CandidateMetadata = components["schemas"]["CandidateMetadata"];
 export type CandidatePage = components["schemas"]["CandidatePage"];
 export type CandidateResult = components["schemas"]["CandidateResult"];
@@ -58,6 +60,7 @@ export interface CandidateClient {
     archived: boolean,
     after: string | null,
     signal: AbortSignal,
+    limit?: number,
   ): Promise<CandidatePage>;
   get(id: string, signal: AbortSignal): Promise<Candidate>;
   history(
@@ -95,4 +98,33 @@ export interface CandidateClient {
     key: string,
     signal: AbortSignal,
   ): Promise<CandidateResult>;
+  renew(
+    id: string,
+    body: CandidateConsentRenew,
+    key: string,
+    signal: AbortSignal,
+  ): Promise<CandidateResult>;
+}
+
+export async function readCandidateView(
+  client: CandidateClient,
+  selectedId: string | null,
+  query: { text: string; archived: boolean; after: string | null },
+  signal: AbortSignal,
+) {
+  const [meta, list, person] = await Promise.all([
+    client.metadata(null, signal),
+    selectedId === null
+      ? client.list(query.text, query.archived, query.after, signal)
+      : null,
+    selectedId !== null ? client.get(selectedId, signal) : null,
+  ]);
+  const [events, matches] =
+    person?.consent_status === "active"
+      ? await Promise.all([
+          client.history(person.id, null, signal),
+          client.duplicates(person.id, signal),
+        ])
+      : [null, null];
+  return { meta, list, person, events, matches };
 }

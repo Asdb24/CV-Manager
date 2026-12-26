@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from cv_foundation.windows_privacy import private, protect_directory
+from cv_foundation.windows_privacy import private, protect_directory, protect_file
 
 from cv_api.standalone.errors import StandaloneError
 
@@ -85,6 +85,10 @@ class Layout:
         return self.data / "tmp"
 
     @property
+    def ai_inputs(self) -> Path:
+        return self.temporary / "ai-inputs"
+
+    @property
     def logs(self) -> Path:
         return self.data / "logs"
 
@@ -128,6 +132,10 @@ class Layout:
         return self.data / "config" / "api.json"
 
     def gpu_runtime(self, backend: str) -> Path:
+        """Vulkan ships inside the program payload; CUDA is placed by hand in the data
+        folder because NVIDIA's libraries are not distributed."""
+        if backend == "vulkan":
+            return self.payload / "llama-vulkan"
         return self.data / f"runtime-{backend}"
 
     def tool(self, name: str) -> Path:
@@ -160,9 +168,18 @@ class Layout:
             ]
             for folder in made:
                 folder.mkdir(parents=True, exist_ok=True)
-            # Also the GPU runtimes copied in by hand (gpu_runtime) before this version.
-            for folder in [*made, self.cluster, *self.data.glob("runtime-*")]:
-                if folder.is_dir() and not private(folder):
-                    protect_directory(folder, contents=True)
+            for entry in self.data.iterdir():
+                if entry.name.casefold() == "ebwebview":
+                    continue
+                try:
+                    if entry.is_symlink() or entry.is_junction():
+                        continue
+                    if entry.is_dir():
+                        if not private(entry):
+                            protect_directory(entry, contents=True)
+                    elif entry.is_file() and not private(entry):
+                        protect_file(entry)
+                except FileNotFoundError:
+                    continue
         except OSError:
             raise StandaloneError("DATA_DIRECTORY_UNAVAILABLE") from None

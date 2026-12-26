@@ -12,7 +12,7 @@ import os
 import shutil
 import subprocess
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -223,7 +223,23 @@ def _ready(layout: Layout) -> bool:
     return len(lines) > 7 and lines[7].strip() == "ready"
 
 
-def start_patiently(layout: Layout, port: int, seconds: float = RECOVERY_SECONDS) -> None:
+def wait_ready(layout: Layout, seconds: float) -> int:
+    """Wait until the running server accepts connections (`ready` in postmaster.pid) and
+    return its port. CLUSTER_START_FAILED if it exits or does not become ready in time."""
+    deadline = time.monotonic() + seconds
+    while True:
+        port = running_port(layout)
+        if port is None:
+            raise StandaloneError("CLUSTER_START_FAILED")
+        if _ready(layout):
+            return port
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise StandaloneError("CLUSTER_START_FAILED")
+        time.sleep(min(2.0, remaining))
+
+
+def start_patiently(layout: Layout, port: int) -> None:
     """Start the server, and when `pg_ctl` gives up waiting while the server is still alive
     (a long replay after an unclean stop), keep waiting for it. CLUSTER_START_FAILED only once
     the server has exited: that cluster is damaged, not slow."""
@@ -233,14 +249,28 @@ def start_patiently(layout: Layout, port: int, seconds: float = RECOVERY_SECONDS
     except StandaloneError as error:
         if error.code != "CLUSTER_START_FAILED":
             raise
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        if running_port(layout) is None:
-            raise StandaloneError("CLUSTER_START_FAILED")
-        if _ready(layout):
-            return
-        time.sleep(2)
-    raise StandaloneError("CLUSTER_START_FAILED")
+    wait_ready(layout, RECOVERY_SECONDS)
+
+
+def ensure_ready(
+    layout: Layout,
+    choose_port: Callable[[], int],
+    *,
+    patient: bool = False,
+) -> tuple[int, bool]:
+    """Ensure this cluster's server is running and ready to accept connections.
+
+    Returns `(port, started)`. If the server is already running (including one still replaying
+    WAL after an earlier timeout), waits until it is ready and returns `(port, False)`.
+    Otherwise starts it on a chosen port and returns `(port, True)`."""
+    if running_port(layout) is not None:
+        return wait_ready(layout, RECOVERY_SECONDS if patient else START_SECONDS), False
+    port = choose_port()
+    if patient:
+        start_patiently(layout, port)
+    else:
+        start(layout, port)
+    return port, True
 
 
 def stop(layout: Layout) -> bool:

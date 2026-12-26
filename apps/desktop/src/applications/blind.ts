@@ -9,9 +9,17 @@ export type BlindPagesReport = components["schemas"]["BlindPagesReport"];
 
 const KEY = "cv-manager.blind-scoring";
 
-/** What blind scoring hides and what it cannot, shown while it is on. */
+/** The two labels of the button that turns blind scoring on and off. */
+export const HIDE_NAMES_LABEL = "Ẩn tên khi chấm";
+export const SHOW_NAMES_LABEL = "Hiện lại tên ứng viên";
+
+/** Short notice shown while blind scoring is on. */
 export const BLIND_NOTE =
-  "Đang chấm ẩn danh: tên ứng viên được thay bằng bí danh, CV hiện đúng bản chữ AI đọc (tên, liên hệ và các dòng thông tin cá nhân có nhãn như tuổi, giới tính đã được ẩn). Những chi tiết không có nhãn như trường học, nơi làm việc vẫn có thể cho biết ứng viên là ai.";
+  "Đang ẩn tên để chấm công bằng. Không có dữ liệu nào bị xóa. Trường học, nơi làm việc vẫn có thể cho biết ứng viên là ai.";
+
+/** Full explanation of what blind scoring hides and what it cannot. */
+export const BLIND_NOTE_DETAIL =
+  "Đang ẩn tên khi chấm: tên ứng viên được thay bằng bí danh, CV hiện đúng bản chữ AI đọc (tên, liên hệ và các dòng thông tin cá nhân có nhãn như tuổi, giới tính đã được ẩn). Những chi tiết không có nhãn như trường học, nơi làm việc vẫn có thể cho biết ứng viên là ai.";
 
 export const BLIND_FAILED =
   "Chưa đọc được bản chữ của CV. Kiểm tra kết nối rồi bấm Thử lại.";
@@ -75,7 +83,7 @@ export function candidateName(
 export const HIDDEN = "[đã ẩn]";
 
 /** Composed text in lower case without its marks ("Đỗ" -> "do"), each letter in its place. */
-function unmarked(text: string): string {
+export function unmarked(text: string): string {
   return text.replace(/\p{L}/gu, (letter) => {
     const base = letter
       .toLowerCase()
@@ -241,16 +249,20 @@ export class BlindRequestError extends Error {
   }
 }
 
-/** The application's current CV as the AI reads it. */
+/** One of the application's CVs as the AI reads it (the current one when `documentId` is null). */
 export async function getBlindPages(
   session: MemorySessionState,
   applicationId: string,
+  documentId: string | null,
   signal?: AbortSignal,
 ): Promise<BlindPagesReport> {
   const result = await session
     .client()
     .GET("/staff/v1/applications/{application_id}/blind-pages", {
-      params: { path: { application_id: applicationId } },
+      params: {
+        path: { application_id: applicationId },
+        ...(documentId === null ? {} : { query: { document_id: documentId } }),
+      },
       signal: signal ?? null,
     });
   if (result.data !== undefined && result.response.ok) return result.data;

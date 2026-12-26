@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type {
   AiCriterionProposal,
   AiCriterionReason,
@@ -14,7 +14,6 @@ import {
 } from "@cv/ui/components/ui/accordion";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
-import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
 import {
@@ -23,6 +22,8 @@ import {
   EMPTY_ENTRY,
   isBased,
   levelCap,
+  parseDecimal,
+  suggestedFacts,
   type Criterion,
 } from "./draft";
 import { FactChips } from "./fact-chips";
@@ -118,17 +119,13 @@ function AiExplanation({
                   type="button"
                   variant="link"
                   size="sm"
-                  disabled={ai.quotes.opening || sourceUnavailable}
-                  aria-label={
-                    ai.quotes.inline
-                      ? `Xem trang ${String(quote.page)} trong CV`
-                      : `Mở PDF tại trang ${String(quote.page)}`
-                  }
+                  disabled={sourceUnavailable}
+                  aria-label={`Xem trang ${String(quote.page)} trong CV`}
                   onClick={() => {
                     ai.quotes.open(quote.page, quote.text);
                   }}
                 >
-                  {ai.quotes.inline ? "Xem trang" : "Trang"} {quote.page}
+                  Xem trang {quote.page}
                 </Button>
               </div>
             </li>
@@ -150,6 +147,7 @@ export function CriterionRow({
   ai,
   editable,
   reviewFirst,
+  mustAttest,
 }: {
   context: AssessmentContext;
   criterion: Criterion;
@@ -158,6 +156,8 @@ export function CriterionRow({
   editable: boolean;
   /** The CV has facts to review but none is confirmed yet. */
   reviewFirst: boolean;
+  /** The CV has no citable facts and the person has not ticked the attestation box yet. */
+  mustAttest: boolean;
 }) {
   const id = useId();
   const citing = context.facts.length > 0 || context.reviewable_facts > 0;
@@ -167,6 +167,11 @@ export function CriterionRow({
   const anchor = criterion.levels.find((l) => l.level === value.level);
   const busy = !editable || review.saving;
   const mandatory = mandatoryRule(criterion);
+  const parsedWeight = parseDecimal(criterion.weight);
+  const zeroWeight = parsedWeight !== null && parsedWeight.value === 0n;
+  const weightText = zeroWeight
+    ? "Chỉ để tham khảo, không tính điểm"
+    : `Chiếm ${formatWeight(criterion.weight)} điểm`;
   const hint = review.hints[criterion.key];
 
   // The proposal shown now, which may be newer than the one applied to the draft.
@@ -175,9 +180,9 @@ export function CriterionRow({
     (item) => item.criterion_key === criterion.key,
   );
   const usableSuggested =
-    aiItem?.suggested_review_ids.filter((reviewId) =>
-      context.facts.some((fact) => fact.review_id === reviewId),
-    ).length ?? 0;
+    proposal && aiItem
+      ? suggestedFacts(context, aiItem, proposal.source.document_id).length
+      : 0;
   const applied =
     proposal !== null &&
     review.appliedProposal?.id === proposal.id &&
@@ -186,6 +191,26 @@ export function CriterionRow({
   // The override is measured against the applied proposal, the one the save records.
   const appliedAi = appliedItem(review.appliedProposal, criterion.key);
   const overriding = appliedAi !== undefined && value.level !== appliedAi.level;
+  const [overrideOpen, setOverrideOpen] = useState(false);
+  const overrideInput = useRef<HTMLTextAreaElement>(null);
+  const wantFocus = useRef(false);
+  const hasTypedOverride =
+    (review.overrideReasons[criterion.key] ?? "").trim() !== "";
+  const showOverride = overriding && (overrideOpen || hasTypedOverride);
+
+  useEffect(() => {
+    if (!overriding) {
+      wantFocus.current = false;
+      setOverrideOpen(false);
+    }
+  }, [overriding]);
+
+  useEffect(() => {
+    if (showOverride && wantFocus.current) {
+      wantFocus.current = false;
+      overrideInput.current?.focus();
+    }
+  }, [showOverride]);
 
   return (
     <li
@@ -201,7 +226,7 @@ export function CriterionRow({
             {criterion.title}
           </span>
           <span className="text-[0.8125rem] text-muted-foreground">
-            Trọng số {formatWeight(criterion.weight)}
+            {weightText}
             {mandatory ? ` · ${mandatory}` : ""}
           </span>
         </div>
@@ -220,6 +245,7 @@ export function CriterionRow({
               disabled={
                 busy ||
                 reviewFirst ||
+                mustAttest ||
                 (aiItem.level === null && usableSuggested === 0)
               }
               aria-label={`Dùng đề xuất cho ${criterion.title}`}
@@ -252,42 +278,33 @@ export function CriterionRow({
         >
           {!based
             ? citing
-              ? "Chọn dữ kiện làm căn cứ để chọn mức."
-              : "Xác nhận căn cứ trong CV để chọn mức."
+              ? "Bước 1: chọn bằng chứng trong CV. Bước 2: chọn mức 1–5."
+              : "Đánh dấu ô xác nhận ở trên, rồi chọn mức."
             : anchor
               ? anchor.description
-              : "Chưa đủ căn cứ để chọn mức."}
+              : "Chưa đủ bằng chứng để chọn mức."}
         </small>
       </div>
 
-      <div className="min-w-0">
-        {reviewFirst ? (
-          <small className="text-[0.8125rem] text-muted-foreground">
-            Chưa có dữ kiện đã duyệt.
-          </small>
-        ) : citing ? (
-          <FactChips
-            context={context}
-            title={criterion.title}
-            cited={value.facts}
-            disabled={busy}
-            onChange={(facts) => {
-              review.setFacts(criterion.key, facts);
-            }}
-          />
-        ) : (
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2">
-            <Checkbox
-              checked={value.evidence}
+      {(reviewFirst || citing) && (
+        <div className="min-w-0">
+          {reviewFirst ? (
+            <small className="text-[0.8125rem] text-muted-foreground">
+              Chưa có thông tin nào được xác nhận.
+            </small>
+          ) : (
+            <FactChips
+              context={context}
+              title={criterion.title}
+              cited={value.facts}
               disabled={busy}
-              onCheckedChange={(checked) => {
-                review.setEvidence(criterion.key, checked === true);
+              onChange={(facts) => {
+                review.setFacts(criterion.key, facts);
               }}
             />
-            Có trong CV (tự xác nhận)
-          </label>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {based && cap < 5 && (
         <small className="text-[0.8125rem] font-medium text-warning">
@@ -300,30 +317,48 @@ export function CriterionRow({
         </small>
       )}
 
-      {overriding && (
-        <div className="grid min-w-0 gap-1">
-          <Label htmlFor={`${id}-override`}>
-            Lý do khác đề xuất AI (không bắt buộc)
-          </Label>
-          <small className="text-[0.8125rem] text-muted-foreground">
-            {appliedAi.level === null
-              ? "AI đề xuất: Chưa rõ. Lịch sử ghi nhận bạn chọn mức khác."
-              : `AI đề xuất: Mức ${String(appliedAi.level)}/5. Lịch sử ghi nhận bạn chọn mức khác.`}
-          </small>
-          <Textarea
-            id={`${id}-override`}
-            rows={2}
-            className="min-h-11 resize-y"
-            value={review.overrideReasons[criterion.key] ?? ""}
-            maxLength={context.reason_characters}
-            disabled={busy}
-            placeholder="Có thể bỏ trống"
-            onChange={(event) => {
-              review.setOverrideReason(criterion.key, event.target.value);
-            }}
-          />
-        </div>
-      )}
+      {overriding &&
+        (showOverride ? (
+          <div className="grid min-w-0 gap-1">
+            <Label htmlFor={`${id}-override`}>
+              Lý do khác đề xuất AI (không bắt buộc)
+            </Label>
+            <small className="text-[0.8125rem] text-muted-foreground">
+              {appliedAi.level === null
+                ? "AI đề xuất: Chưa rõ. Lịch sử ghi nhận bạn chọn mức khác."
+                : `AI đề xuất: Mức ${String(appliedAi.level)}/5. Lịch sử ghi nhận bạn chọn mức khác.`}
+            </small>
+            <Textarea
+              ref={overrideInput}
+              id={`${id}-override`}
+              rows={2}
+              className="min-h-11 resize-y"
+              value={review.overrideReasons[criterion.key] ?? ""}
+              maxLength={context.reason_characters}
+              disabled={busy}
+              placeholder="Có thể bỏ trống"
+              onChange={(event) => {
+                review.setOverrideReason(criterion.key, event.target.value);
+              }}
+            />
+          </div>
+        ) : (
+          <div>
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="h-auto min-h-0 px-0 py-1 text-[0.8125rem]"
+              disabled={busy}
+              onClick={() => {
+                wantFocus.current = true;
+                setOverrideOpen(true);
+              }}
+            >
+              Ghi lý do khác AI (không bắt buộc)
+            </Button>
+          </div>
+        ))}
 
       {aiItem && (
         <Accordion type="single" collapsible>

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from typing import Any, cast
@@ -223,3 +224,89 @@ def test_current_scope_denials_leave_no_rubric(
     )
     assert response.status_code in {401, 403, 404, 422}
     assert counts(w) == (0, 0, 1, 0)
+
+
+def test_a_rubric_reused_for_another_company_binds_only_to_the_new_position(
+    workspace: AuthWorkspace, authority: RoleAuthority
+) -> None:
+    w, a = workspace, authority
+    company_a, pa, ja, sa = setup_job(w, a)
+    path_a = prefix(company_a) + "/" + pa["id"]
+    data = definition_body(pa, ja, sa)
+    data.update(status="approved", reviewed_warnings=["SEMANTIC_REVIEW:practice"])
+    approved = w.client.post(path_a + "/rubric-definitions", headers=a.headers(), json=data)
+    assert approved.status_code == 201, approved.json().get("code")
+    original: dict[str, Any] = approved.json()["rubric"]
+
+    archived = w.client.post(
+        path_a + "/archive",
+        headers=a.headers(),
+        json={"expected_revision": approved.json()["position_revision"]},
+    )
+    assert archived.status_code == 200, archived.json().get("code")
+
+    page = w.client.get(prefix(company_a), headers=a.headers(), params={"include_archived": True})
+    assert page.status_code == 200
+    listed = next(item for item in page.json()["items"] if item["id"] == pa["id"])
+    assert listed["readiness"]["rubric_id"] == original["id"]
+    assert listed["archived_at"] is not None
+    fetched = w.client.get(
+        path_a + "/rubric-definitions/" + original["id"], headers=a.headers(), params={}
+    )
+    assert fetched.status_code == 200
+    assert fetched.json() == original
+
+    company_b, pb, jb, sb = setup_job(w, a)
+    path_b = prefix(company_b) + "/" + pb["id"]
+    foreign_read = w.client.get(
+        path_b + "/rubric-definitions/" + original["id"], headers=a.headers(), params={}
+    )
+    assert foreign_read.status_code == 404
+    assert foreign_read.json()["code"] == "RUBRIC_NOT_FOUND"
+
+    copied_definition: dict[str, Any] = deepcopy(original["definition"])
+    copy: dict[str, Any] = {
+        "expected_revision": pb["revision"],
+        "previous_id": None,
+        "status": "draft",
+        "definition": copied_definition,
+        "reviewed_warnings": [],
+    }
+    before = counts(w)
+    refused_both = w.client.post(path_b + "/rubric-definitions", headers=a.headers(), json=copy)
+    assert refused_both.status_code == 422
+    assert refused_both.json()["code"] == "RUBRIC_REFERENCE_INVALID"
+
+    copied_definition["jd_id"] = jb["id"]
+    refused_source = w.client.post(path_b + "/rubric-definitions", headers=a.headers(), json=copy)
+    assert refused_source.status_code == 422
+    assert refused_source.json()["code"] == "RUBRIC_REFERENCE_INVALID"
+    assert counts(w) == before
+
+    for criterion in copied_definition["criteria"]:
+        criterion["source_ids"] = [sb["id"]]
+    created = w.client.post(path_b + "/rubric-definitions", headers=a.headers(), json=copy)
+    assert created.status_code == 201, created.json().get("code")
+    saved: dict[str, Any] = created.json()["rubric"]
+    assert saved["status"] == "draft"
+    assert saved["approved_by"] is None
+    assert saved["version"] == 1
+    assert saved["previous_id"] is None
+    assert saved["definition"]["jd_id"] == jb["id"]
+    assert [c["key"] for c in saved["definition"]["criteria"]] == ["practice"]
+    assert saved["definition"]["criteria"][0]["source_ids"] == [sb["id"]]
+    assert (
+        saved["definition"]["criteria"][0]["levels"]
+        == original["definition"]["criteria"][0]["levels"]
+    )
+    assert saved["definition"]["policy"] == original["definition"]["policy"]
+    assert sa["id"] not in json.dumps(saved)
+
+    current_b = w.client.get(path_b, headers=a.headers(), params={})
+    assert current_b.status_code == 200
+    assert current_b.json()["readiness"]["rubric_id"] is None
+    still_original = w.client.get(
+        path_a + "/rubric-definitions/" + original["id"], headers=a.headers(), params={}
+    )
+    assert still_original.status_code == 200
+    assert still_original.json() == original

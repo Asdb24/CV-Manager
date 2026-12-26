@@ -3,6 +3,7 @@ import type { AiQuote, AssessmentContext } from "@cv/api-client/assessment";
 import { IconArrowRight, IconArrowsDiff } from "@tabler/icons-react";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
+import { reviewHash } from "../applications/review-route";
 import {
   BlindNameProvider,
   useRedact,
@@ -121,10 +122,10 @@ function CandidateHead({ column }: { column: Column }) {
       className="border-b border-border bg-muted/80 px-3 py-3 text-left align-bottom whitespace-normal [overflow-wrap:break-word] [&>*]:block"
     >
       <a
-        href={`#review/${encodeURIComponent(column.context.application_id)}`}
+        href={`#${reviewHash(column.context.application_id)}`}
         className="text-[0.9375rem] font-bold text-foreground no-underline hover:text-[var(--brand-text)] hover:underline hover:underline-offset-[3px]"
         title={column.name}
-        aria-label={`${column.name} — mở màn hình đánh giá`}
+        aria-label={`${column.name} — mở màn Chấm điểm`}
       >
         {column.name}
       </a>
@@ -352,7 +353,7 @@ export function CompareTable({
       className="compare-scroll max-w-full overflow-x-auto rounded-[var(--radius-card)] border border-border bg-card shadow-[var(--shadow-xs)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
       tabIndex={0}
       role="region"
-      aria-label="Bảng đối chiếu hồ sơ theo tiêu chí, có thể cuộn ngang"
+      aria-label="Bảng so sánh hồ sơ theo tiêu chí, có thể cuộn ngang"
     >
       <table
         className={`w-full ${tableMinWidth} table-fixed border-collapse [&_.fact-chip]:rounded-[var(--radius)] [&_.fact-chip]:pr-2.5 [&_.fact-chip-text]:max-w-full [&_.fact-chip-label]:whitespace-normal [&_.fact-chip-label]:[overflow-wrap:anywhere] [&_tbody_tr:last-child_th]:border-b-0 [&_tbody_tr:last-child_td]:border-b-0`}
@@ -437,9 +438,7 @@ export function CompareTable({
             size="sm"
             asChild
           >
-            <a
-              href={`#review/${encodeURIComponent(column.context.application_id)}`}
-            >
+            <a href={`#${reviewHash(column.context.application_id)}`}>
               Đánh giá: {column.name}
               <IconArrowRight className="size-4" aria-hidden="true" />
             </a>

@@ -3,11 +3,18 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { loadTsxModule } from "./helpers/react-harness.mjs";
+import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
+
+const { ModelsDevice } = loadTsxModule(
+  "apps/desktop/src/settings/models-device.tsx",
+);
 
 const {
+  doneMessage,
   doneOutcome,
+  errorSuggestsImport,
   gigabytes,
+  modelDisplayName,
   modelMessage,
   modelsAvailable,
   modelsClient,
@@ -64,9 +71,25 @@ test("sizes, states and progress read as a person would say them", () => {
   assert.equal(percent(1, 3), 33);
   assert.equal(percent(5, 0), 0);
   assert.equal(percent(9, 3), 100);
-  assert.equal(roleLabel("ai1"), "AI 1 · trích dẫn và giải thích (Qwen3.5 4B)");
-  assert.equal(roleLabel("ai2"), "AI 2 · đề xuất mức 1–5 (LiquidAI d1 3B)");
+  assert.equal(roleLabel("ai1"), "AI đọc CV");
+  assert.equal(roleLabel("ai2"), "AI đề xuất điểm");
   assert.equal(roleLabel("other"), "other");
+  assert.equal(modelDisplayName("ai1"), "Qwen3.5 4B");
+  assert.equal(modelDisplayName("ai2"), "LiquidAI d1 3B");
+  assert.equal(modelDisplayName("other"), null);
+  assert.equal(errorSuggestsImport("MODEL_NOT_AVAILABLE"), true);
+  assert.equal(errorSuggestsImport("MODEL_SOURCE_INVALID"), true);
+  assert.equal(errorSuggestsImport("MODEL_DOWNLOAD_FAILED"), false);
+  assert.equal(errorSuggestsImport(null), false);
+  assert.match(
+    doneMessage({
+      folder: "C:/data/models",
+      device: null,
+      models: [item({ state: "missing" })],
+    }),
+    /Tải AI về/u,
+  );
+  assert.match(MODEL_MESSAGES.MODEL_DOWNLOAD_FAILED, /Tải AI về/u);
 });
 
 test("scan progress and outcomes read as clear Vietnamese", () => {
@@ -101,6 +124,7 @@ test("scan progress and outcomes read as clear Vietnamese", () => {
 test("what is left to download counts partial files", () => {
   const status = {
     folder: "C:/data/models",
+    device: null,
     models: [
       item({ state: "ready" }),
       item({ role: "ai2", bytes: 1000, partial_bytes: 400 }),
@@ -130,19 +154,23 @@ test("a check of the files in place reads apart from a transfer", () => {
   );
   const status = (states) => ({
     folder: "C:/data/models",
+    device: null,
     models: states.map((state, index) =>
       item({ role: `ai${String(index + 1)}`, state }),
     ),
   });
   assert.match(verifiedMessage(status(["ready", "damaged"])), /1 tệp hỏng/u);
+  assert.match(verifiedMessage(status(["ready", "damaged"])), /Tải AI về/u);
   assert.match(verifiedMessage(status(["ready", "ready"])), /nguyên vẹn/u);
   assert.match(verifiedMessage(status(["ready", "missing"])), /thiếu/u);
 });
 
 test("a file a check found damaged stays damaged only while its identity is unchanged", () => {
-  const reset = () => withKnownDamage({ folder: "", models: [] }, true);
+  const reset = () =>
+    withKnownDamage({ folder: "", device: null, models: [] }, true);
   const makeStatus = (ai1, ai2) => ({
     folder: "C:/data/models",
+    device: null,
     models: [
       item({ role: "ai1", file: "a.gguf", ...ai1 }),
       item({ role: "ai2", file: "b.gguf", ...ai2 }),
@@ -262,6 +290,7 @@ test("every code the runtime can report has a Vietnamese explanation", () => {
   assert.doesNotMatch(modelMessage("MODEL_SOURCE_INVALID"), /!/u);
   assert.match(modelMessage("MODEL_SOURCE_UNREADABLE"), /USB/u);
   assert.match(modelMessage("MODEL_DISK_FULL"), /không đủ chỗ/u);
+  assert.match(modelMessage("MODEL_FILE_IN_USE"), /kiểm tra.*thay/u);
   assert.equal(modelMessage("MODELS_SCAN_BUSY"), "Đang quét máy rồi.");
   assert.equal(modelMessage("MODELS_SCAN_CANCELLED"), "Đã dừng quét.");
   assert.match(modelMessage("SOMETHING_NEW"), /SOMETHING_NEW/u);
@@ -276,6 +305,10 @@ test("without the desktop shell there is no model panel", async () => {
   await assert.rejects(
     modelsClient.importFiles([{ role: "ai1", path: "D:\\a.gguf" }]),
     /MODELS_UNAVAILABLE/u,
+  );
+  await assert.rejects(
+    modelsClient.pickFolder("Chọn thư mục chứa mô hình AI"),
+    /FOLDER_UNAVAILABLE/u,
   );
   const stop = await modelsClient.listenScan(
     () => undefined,
@@ -292,6 +325,7 @@ test("the calls and events go through the shell", async () => {
       invoke: async (command, args) => {
         calls.push([command, args]);
         if (command === "models_import") throw "MODEL_SOURCE_NOT_FOUND";
+        if (command === "pick_folder") return "  E:\\CV-Manager-models  ";
         return null;
       },
     },
@@ -319,6 +353,10 @@ test("the calls and events go through the shell", async () => {
     ]);
     await modelsClient.download();
     await modelsClient.cancel();
+    assert.equal(
+      await modelsClient.pickFolder("Chọn thư mục chứa mô hình AI"),
+      "E:\\CV-Manager-models",
+    );
     assert.deepEqual(calls, [
       ["models_import", { folder: "F:\\nowhere" }],
       ["models_status", { verify: true }],
@@ -335,6 +373,7 @@ test("the calls and events go through the shell", async () => {
       ],
       ["models_download", undefined],
       ["models_cancel", undefined],
+      ["pick_folder", { title: "Chọn thư mục chứa mô hình AI" }],
     ]);
     const seen = [];
     const stop = await modelsClient.listen(
@@ -397,4 +436,51 @@ test("every failure of the shell's calls and of the model commands has a sentenc
     "INTERNAL_ERROR",
   ])
     assert.doesNotMatch(modelMessage(code), /[A-Z_]{4,}/u, code);
+});
+
+test("ModelsDevice renders the exact plain-Vietnamese sentence for each state", () => {
+  const defaultText =
+    "Phần mềm tự dùng card đồ họa để chạy AI nhanh hơn nếu máy có card phù hợp. Nếu không, AI chạy bằng bộ xử lý của máy.";
+  const cpuText =
+    "Lần chấm CV gần nhất, AI chạy bằng bộ xử lý của máy. Kết quả vẫn dùng bình thường, chỉ chậm hơn.";
+
+  const defaultView = mount(ModelsDevice, { device: null });
+  try {
+    assert.equal(defaultView.text(), defaultText);
+    assert.doesNotMatch(
+      defaultView.text(),
+      /\b(?:CPU|GPU|Vulkan|CUDA|driver)\b/iu,
+    );
+  } finally {
+    defaultView.unmount();
+  }
+
+  const cpuView = mount(ModelsDevice, {
+    device: { backend: "cpu", name: null },
+  });
+  try {
+    assert.equal(cpuView.text(), cpuText);
+    assert.doesNotMatch(cpuView.text(), /\b(?:CPU|GPU|Vulkan|CUDA|driver)\b/iu);
+  } finally {
+    cpuView.unmount();
+  }
+
+  for (const device of [
+    { backend: "vulkan", name: "AMD Radeon 780M" },
+    { backend: "cuda", name: "NVIDIA GeForce RTX 4060" },
+  ]) {
+    const cardView = mount(ModelsDevice, { device });
+    try {
+      assert.equal(
+        cardView.text(),
+        `Lần chấm CV gần nhất, AI chạy bằng card đồ họa ${device.name}.`,
+      );
+      assert.doesNotMatch(
+        cardView.text().replace(device.name, ""),
+        /\b(?:CPU|GPU|Vulkan|CUDA|driver)\b/iu,
+      );
+    } finally {
+      cardView.unmount();
+    }
+  }
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   Dialog,
   DialogContent,
@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from "@cv/ui/components/ui/dialog";
 import { cn } from "@cv/ui/lib/utils";
+import { restoreDialogFocus } from "../focus";
 
 export function AccountDialog({
   title,
@@ -21,19 +22,10 @@ export function AccountDialog({
   className?: string | undefined;
   children: ReactNode;
 }) {
-  const openerRef = useRef<Element | null | undefined>(undefined);
-  if (openerRef.current === undefined && typeof document !== "undefined") {
-    openerRef.current = document.activeElement;
-  }
-
-  useEffect(() => {
-    const opener = openerRef.current;
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) {
-        opener.focus();
-      }
-    };
-  }, []);
+  const openerRef = useRef<Element | null>(
+    typeof document === "undefined" ? null : document.activeElement,
+  );
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   return (
     <Dialog
@@ -43,6 +35,7 @@ export function AccountDialog({
       }}
     >
       <DialogContent
+        ref={dialogRef}
         data-cv-screen=""
         showCloseButton={false}
         className={cn(
@@ -57,11 +50,7 @@ export function AccountDialog({
           event.preventDefault();
         }}
         onCloseAutoFocus={(event) => {
-          const opener = openerRef.current;
-          if (opener instanceof HTMLElement && opener.isConnected) {
-            event.preventDefault();
-            opener.focus();
-          }
+          restoreDialogFocus(event, openerRef.current, dialogRef.current);
         }}
       >
         <DialogHeader className="pr-0">

@@ -2,24 +2,29 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
 import {
+  CONSENT_WARNING_DAYS,
   candidateHistoryReason,
+  consentLeft,
   formatDate,
+  formatLocalMinute,
   formatTimestamp,
   localDateOf,
+  localDateTimeOf,
   midSentence,
   normalizeParagraph,
   policyOwnerRoleLabel,
   staffRoleLabel,
+  zonedTimestampOf,
 } from "../apps/desktop/src/format.ts";
 
 const source = new URL("../apps/desktop/src/format.ts", import.meta.url).href;
 const timestamp = "2026-11-04T18:30:45Z";
 
-for (const [zone, date, time, offset] of [
-  ["UTC", "04/11/2026", "18:30:45", "GMT"],
-  ["Asia/Ho_Chi_Minh", "05/11/2026", "01:30:45", "GMT+7"],
-  ["America/Los_Angeles", "04/11/2026", "10:30:45", "GMT-8"],
-  ["Pacific/Kiritimati", "05/11/2026", "08:30:45", "GMT+14"],
+for (const [zone, date, time] of [
+  ["UTC", "04/11/2026", "18:30"],
+  ["Asia/Ho_Chi_Minh", "05/11/2026", "01:30"],
+  ["America/Los_Angeles", "04/11/2026", "10:30"],
+  ["Pacific/Kiritimati", "05/11/2026", "08:30"],
 ]) {
   test(`calendar date stays fixed and timestamp follows OS zone ${zone}`, () => {
     const output = JSON.parse(
@@ -34,9 +39,8 @@ for (const [zone, date, time, offset] of [
       ),
     );
     assert.equal(output.date, "05/11/2026");
-    assert(output.stamp.includes(date), output.stamp);
-    assert(output.stamp.includes(time), output.stamp);
-    assert(output.stamp.includes(offset), output.stamp);
+    assert.equal(output.stamp, `${date} ${time}`);
+    assert.equal(output.stamp.includes("GMT"), false);
   });
 }
 
@@ -74,7 +78,7 @@ test("missing and invalid dates keep explicit unavailable labels", () => {
     assert.equal(formatTimestamp(value), "Chưa xác định");
 });
 
-test("invalid process timezone keeps a readable timestamp with explicit offset", () => {
+test("invalid process timezone keeps a readable minute timestamp", () => {
   const output = execFileSync(
     process.execPath,
     [
@@ -84,8 +88,7 @@ test("invalid process timezone keeps a readable timestamp with explicit offset",
     ],
     { encoding: "utf8", env: { ...process.env, TZ: "Invalid/Zone" } },
   ).trim();
-  assert.match(output, /\d{2}\/\d{2}\/2026/u);
-  assert.match(output, /GMT(?:[+-]\d{1,2}(?::\d{2})?)?/u);
+  assert.match(output, /^\d{2}\/\d{2}\/2026 \d{2}:\d{2}$/u);
 });
 
 test("formatting is display only and roles do not invent identity or authority", () => {
@@ -131,6 +134,7 @@ test("human correction and lifecycle reasons retain every character, including c
     "archive",
     "restore",
     "withdraw",
+    "renew",
     "future_action",
   ])
     for (const reason of [
@@ -177,4 +181,58 @@ test("normalizeParagraph collapses runs of whitespace and line breaks into one t
 test("a label inside a sentence keeps its abbreviations", () => {
   assert.equal(midSentence("Tải CV lên"), "tải CV lên");
   assert.equal(midSentence("Đọc nội dung CV"), "đọc nội dung CV");
+});
+
+test("a local minute is written with its date", () => {
+  assert.equal(
+    formatLocalMinute(new Date(2026, 11, 24, 14, 5)),
+    "24/12/2026 14:05",
+  );
+  assert.equal(
+    formatLocalMinute(new Date(2026, 0, 1, 0, 5)),
+    "01/01/2026 00:05",
+  );
+  assert.equal(formatLocalMinute(new Date(Number.NaN)), "Chưa xác định");
+});
+
+test("the time left on a consent is stated in whole days", () => {
+  const hour = 60 * 60 * 1000;
+  const day = 24 * hour;
+  const now = Date.parse("2026-12-24T00:00:00Z");
+  const at = (offsetMs) => new Date(now + offsetMs).toISOString();
+
+  assert.deepEqual(consentLeft(at(6 * day), now), {
+    text: "còn 6 ngày",
+    ending: false,
+  });
+  assert.deepEqual(consentLeft(at(6 * day + 23 * hour), now), {
+    text: "còn 6 ngày",
+    ending: false,
+  });
+  assert.deepEqual(consentLeft(at(CONSENT_WARNING_DAYS * day + 1), now), {
+    text: "còn 2 ngày",
+    ending: false,
+  });
+  assert.deepEqual(consentLeft(at(CONSENT_WARNING_DAYS * day), now), {
+    text: "còn 2 ngày",
+    ending: true,
+  });
+  assert.deepEqual(consentLeft(at(23 * hour), now), {
+    text: "còn chưa đến 1 ngày",
+    ending: true,
+  });
+  assert.equal(consentLeft(at(0), now), null);
+  assert.equal(consentLeft(at(-1), now), null);
+  assert.equal(consentLeft("not-a-date", now), null);
+  assert.equal(consentLeft("2026-02-31T00:00:00Z", now), null);
+});
+
+test("localDateTimeOf drops seconds and zonedTimestampOf emits RFC3339 with seconds and offset", () => {
+  const minute = localDateTimeOf("2026-12-24T14:05:45Z");
+  assert.match(minute, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u);
+  assert.equal(minute.length, 16);
+  const wire = zonedTimestampOf("2026-12-24T14:05");
+  assert.match(wire, /^2026-12-24T14:05:00[+-]\d{2}:\d{2}$/u);
+  assert.equal(localDateTimeOf("not-a-date"), "");
+  assert.equal(zonedTimestampOf("2026-02-31T14:05"), "");
 });

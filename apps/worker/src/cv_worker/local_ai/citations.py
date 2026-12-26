@@ -23,7 +23,7 @@ from cv_foundation.settings import ClosedModel
 from pydantic import Field, StrictInt, StrictStr, model_validator
 
 from cv_worker.pdf_normalization import MAX_ASSERTION_LINE, Assertion
-from cv_worker.person_names import name_spans, opening_names, replace_names
+from cv_worker.person_names import opening_names, replace_names
 
 REDACTED = "[đã ẩn]"
 # Extraction assertion kinds whose text AI 1 must never see.
@@ -174,14 +174,21 @@ def redacted_span(span: Locator, hidden: Sequence[Locator]) -> Span | None:
     return Span(page=span.page, start=start, end=end)
 
 
+def first_text_page(pages: Iterable[str]) -> str:
+    """The first page with visible text, or "" when every page is blank or textless."""
+    return next((page for page in pages if page.strip()), "")
+
+
 def headline_names(pages: Sequence[str]) -> list[str]:
-    """The candidate's name as a CV opens with it (person_names.opening_names).
+    """The candidate's name as a CV opens with it (person_names.opening_names), read from the
+    first page with visible text.
 
     The parser hides a labelled name ("Họ tên: …") as private text; a bare name heading is
     no assertion of its own and reaches AI 1 (r3: the name in seven summaries, and a name
     that hints at gender is an attribute AI 1 must not use: AI_CV_Intelligence_PRD_Chi_Tiet.md,
     bản 1.0, 21/11/2026, 19.3 PII minimization, 20.2)."""
-    return opening_names(pages[0]) if pages else []
+    first = first_text_page(pages)
+    return opening_names(first) if first else []
 
 
 def without_name(pages: Sequence[str], known: Sequence[str] = ()) -> list[str]:
@@ -262,26 +269,25 @@ def without_attributes(pages: Sequence[str]) -> list[str]:
 
 
 def unread_spans(pages: Sequence[str]) -> list[list[tuple[int, int]]]:
-    """Per page, the parts of the page text that AI 1 reads as the marker (as_ai1_reads): each
-    occurrence of the headline name and the value of each personal attribute line. A quote of
-    the page is never accepted over one of them (locate): AI 1 never saw that text, so a quote
-    that holds it is a guess ("Giới tính: Nam" where AI 1 read "Giới tính: [đã ẩn]"), and a
-    protected attribute must never become evidence (AI_CV_Intelligence_PRD_Chi_Tiet.md, bản 1.0,
-    21/11/2026, 9.3, 20.2)."""
-    names = headline_names(pages)
-    out: list[list[tuple[int, int]]] = []
-    for page in pages:
-        spans = [span for name in names for span in name_spans(page, name)]
-        spans += [(match.end(1), match.end()) for match in _ATTRIBUTE_LINE.finditer(page)]
-        out.append(sorted(spans))
-    return out
+    """Per page, the parts of the page text that AI 1 reads as the marker (as_ai1_reads): the
+    value of each personal attribute line. The candidate's opening name is redacted once on
+    unredacted text before `redact_pages` replaces it with `REDACTED`, so `_find` and
+    `ai1.passages` already refuse quotes over it. A quote of the page is never accepted over an
+    unread span (locate): AI 1 never saw that text, so a quote that holds it is a guess
+    ("Giới tính: Nam" where AI 1 read "Giới tính: [đã ẩn]"), and a protected attribute must
+    never become evidence (AI_CV_Intelligence_PRD_Chi_Tiet.md, bản 1.0, 21/11/2026, 9.3, 20.2)."""
+    return [
+        sorted((match.end(1), match.end()) for match in _ATTRIBUTE_LINE.finditer(page))
+        for page in pages
+    ]
 
 
 def as_ai1_reads(pages: Sequence[str], known_names: Sequence[str] = ()) -> list[str]:
-    """The redacted pages as AI 1 reads them: without the name heading (without_name) and
-    without the values of personal attribute lines (without_attributes). The blind view also
-    hides a one-word name that staff recorded (known_names)."""
-    return without_attributes(without_name(pages, known_names))
+    """The redacted pages as AI 1 reads them: without the values of personal attribute lines
+    (without_attributes), and for the blind view also hiding `known_names` (such as a one-word
+    name that staff recorded). Headline names are already redacted on unredacted text."""
+    clean = without_attributes(pages)
+    return [hide_names(page, known_names) for page in clean] if known_names else clean
 
 
 def normalize(text: str) -> str:

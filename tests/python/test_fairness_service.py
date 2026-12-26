@@ -308,8 +308,8 @@ def test_an_ai_run_queues_both_versions_and_records_their_levels_once() -> None:
     original, twin = task.inputs
     assert original.criteria == twin.criteria
     assert original.reviewed_facts == twin.reviewed_facts == []
-    # A labelled CV: the inputs differ, but the AI reads the same text of both.
-    assert original.pages != twin.pages
+    # The name is hidden before the input is made, so the AI is handed the same text of both.
+    assert original.pages == twin.pages
     assert as_ai1_reads(original.pages) == as_ai1_reads(twin.pages)
 
     waiting = checks.state("proof", application, started.task_id)
@@ -341,6 +341,25 @@ def test_a_failed_run_is_recorded_with_its_code() -> None:
     failed = checks.state("proof", application, started.task_id)
     assert (failed.state, failed.ai_code) == ("failed", "AI_TIMEOUT")
     assert failed.record is not None and failed.record.ai_code == "AI_TIMEOUT"
+
+
+@pytest.mark.parametrize("now", [None, str(uuid4())])
+def test_a_cv_removed_or_replaced_while_it_was_compared_queues_no_ai(now: str | None) -> None:
+    class Changing(FakeTx):
+        reads = 0
+
+        def execute(self, statement: str, parameters: tuple[Any, ...]) -> Any:
+            if "fairness_source_v1" in statement:
+                self.reads += 1
+                if self.reads == 2:
+                    self.row = {**self.row, "document_id": now}
+            return super().execute(statement, parameters)
+
+    tx, runner = Changing(source(LABELLED)), FakeRunner()
+    with pytest.raises(IntegrityError) as caught:
+        Checks(tx, FakeAi(runner)).create("proof", uuid4(), FairnessCheckRequest(run_ai=True))
+    assert (caught.value.status, caught.value.record["code"]) == (409, "FAIRNESS_SOURCE_CHANGED")
+    assert runner.tasks == {} and tx.bodies == []
 
 
 def test_another_application_or_an_unknown_task_reads_as_interrupted() -> None:
@@ -400,7 +419,7 @@ def test_no_score_or_report_module_reads_a_fairness_check(path: str) -> None:
 def run_task(live: list[bool]) -> tuple[Any, list[Any], list[int]]:
     """An evaluation task of two inputs on a real runner with batch_max_jobs=1, the database
     answering `live` to each check in turn. Returns the task state, what the evaluator was
-    given, and the batch sizes."""
+    given, and how many inputs each call had."""
     from cv_api.ai_assessments import AiJobRunner
     from test_local_ai_rubric_draft import TaskEvaluator, wait_state
 
@@ -408,7 +427,7 @@ def run_task(live: list[bool]) -> tuple[Any, list[Any], list[int]]:
     sizes: list[int] = []
 
     class Batches(TaskEvaluator):
-        def __call__(self, leases: Any, on_done: Any) -> list[Any]:
+        def __call__(self, leases: Any, on_done: Any, *, whole: bool = False) -> list[Any]:
             sizes.append(len(leases))
             outcomes: list[Any] = []
             for lease in leases:
@@ -424,7 +443,7 @@ def run_task(live: list[bool]) -> tuple[Any, list[Any], list[int]]:
     checks: list[tuple[Any, ...]] = []
 
     def value(statement: str, parameters: tuple[Any, ...] = ()) -> Any:
-        if "fairness_source_live_v1" in statement:
+        if "fairness_source_live_v2" in statement:
             checks.append(parameters)
             return next(answers)
         return 0
@@ -439,12 +458,12 @@ def run_task(live: list[bool]) -> tuple[Any, list[Any], list[int]]:
         task_ttl_s=60.0,
     )
     runner._value = value  # type: ignore[method-assign]
-    scope, application = uuid4(), uuid4()
+    scope, application, document = uuid4(), uuid4(), uuid4()
     inputs = ("cv", "twin")
     task = runner.submit_task(
         EvaluationTask(
             owner=OWNER,
-            source=(scope, application),
+            source=(scope, application, document),
             inputs=cast(Any, inputs),
             context="check",
         )
@@ -454,14 +473,14 @@ def run_task(live: list[bool]) -> tuple[Any, list[Any], list[int]]:
         done = wait_state(runner, task, OWNER, "completed")
     finally:
         runner.stop()
-    assert checks and all(check == (scope, application) for check in checks)
+    assert checks and all(check == (scope, application, document) for check in checks)
     return done, given, sizes
 
 
-def test_an_evaluation_task_runs_in_batches_the_runner_allows() -> None:
-    # batch_max_jobs=1 is valid: the CV and its twin then run one after the other.
+def test_an_evaluation_task_reaches_the_evaluator_in_one_call() -> None:
+    # Also with batch_max_jobs=1: only the evaluator can keep the CV and its twin on one device.
     done, given, sizes = run_task([True, True])
-    assert sizes == [1, 1]
+    assert sizes == [2]
     assert given == ["cv", "twin"]
     assert [c.level for o in done.result for c in o.criteria] == [1, 2]
 

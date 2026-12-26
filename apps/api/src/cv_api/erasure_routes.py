@@ -3,11 +3,20 @@
 from uuid import UUID
 
 from cv_foundation.contracts import SafeError
-from cv_foundation.erasure_contracts import ErasureDue, ErasureReceipt
+from cv_foundation.erasure_contracts import CandidateErase, ErasureDue, ErasureReceipt
 from fastapi import APIRouter
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
 
 from cv_api.auth_routes import StaffProof
-from cv_api.erasure import Erasure
+from cv_api.erasure import ERRORS, Erasure
+
+
+def validation_record(route: object, _exc: RequestValidationError) -> dict[str, str] | None:
+    operation = route.operation_id if isinstance(route, APIRoute) else None
+    if operation != "eraseCandidate":
+        return None
+    return {"code": "ERASURE_INPUT_INVALID", "message": ERRORS["ERASURE_INPUT_INVALID"][1]}
 
 
 def router(service: Erasure) -> APIRouter:
@@ -26,7 +35,7 @@ def router(service: Erasure) -> APIRouter:
         response_model=ErasureReceipt,
         operation_id="eraseCandidate",
     )
-    def erase(candidate_id: UUID, token: StaffProof) -> ErasureReceipt:
-        return service.erase(token, candidate_id)
+    def erase(candidate_id: UUID, body: CandidateErase, token: StaffProof) -> ErasureReceipt:
+        return service.erase(token, candidate_id, body.expected_revision, body.only_in_companies)
 
     return api

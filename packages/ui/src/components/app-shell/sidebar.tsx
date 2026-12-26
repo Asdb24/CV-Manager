@@ -123,7 +123,6 @@ export function SidebarNavContent({
     indicatorRef,
     accentBarRef,
     indicator,
-    glideTo,
     setItemRef,
   } = useSidebarIndicator(route, isCompact, navLayoutKey);
 
@@ -145,7 +144,6 @@ export function SidebarNavContent({
       type="button"
       aria-current={route === "settings" ? "page" : undefined}
       onClick={() => {
-        glideTo(null);
         onNavigate("settings");
         closeDrawer?.();
       }}
@@ -201,7 +199,6 @@ export function SidebarNavContent({
         <button
           type="button"
           onClick={() => {
-            glideTo("overview");
             onNavigate("overview");
             closeDrawer?.();
           }}
@@ -260,25 +257,28 @@ export function SidebarNavContent({
           </div>
 
           <div className={cn(isCompact ? "space-y-3.5" : "space-y-3")}>
-            {visibleGroups.map((group) => (
+            {visibleGroups.map((group, groupIndex) => (
               <div
-                key={group.title}
+                key={group.title || "primary"}
                 className={cn(
                   "relative z-10",
+                  groupIndex > 0 && "border-t border-sidebar-border pt-3",
                   isCompact ? "space-y-0" : "space-y-0.5",
                 )}
               >
-                <p
-                  aria-hidden={isCompact}
-                  className={cn(
-                    "m-0 overflow-hidden whitespace-nowrap px-2.5 text-xs font-semibold text-muted-foreground transition-[opacity,max-height,padding] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
-                    isCompact
-                      ? "max-h-0 pb-0 opacity-0"
-                      : "max-h-6 pb-0.5 opacity-100",
-                  )}
-                >
-                  {group.title}
-                </p>
+                {group.title !== "" && (
+                  <p
+                    aria-hidden={isCompact}
+                    className={cn(
+                      "m-0 overflow-hidden whitespace-nowrap px-2.5 text-xs font-semibold text-muted-foreground transition-[opacity,max-height,padding] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                      isCompact
+                        ? "max-h-0 pb-0 opacity-0"
+                        : "max-h-6 pb-0.5 opacity-100",
+                    )}
+                  >
+                    {group.title}
+                  </p>
+                )}
                 <ul
                   className={cn(
                     "m-0 list-none p-0",
@@ -303,7 +303,6 @@ export function SidebarNavContent({
                         type="button"
                         aria-current={active ? "page" : undefined}
                         onClick={() => {
-                          glideTo(item.id);
                           onNavigate(item.id);
                           closeDrawer?.();
                         }}
@@ -473,7 +472,6 @@ export function SidebarNavContent({
               type="button"
               data-slot="sidebar-account-button"
               onClick={() => {
-                glideTo(null);
                 onNavigate("settings");
                 closeDrawer?.();
               }}

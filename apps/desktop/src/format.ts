@@ -8,17 +8,6 @@ const calendarDate = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "UTC",
 });
 
-const localTimestamp = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23",
-  timeZoneName: "shortOffset",
-});
-
 /** Display only: calendar dates keep their day; source values are never changed. */
 export function formatDate(value: string | null | undefined): string {
   if (!value) return "Chưa ghi nhận";
@@ -43,23 +32,60 @@ export function formatTimestamp(value: string | null | undefined): string {
     return "Chưa xác định";
   const parsed = new Date(value);
   return Number.isFinite(parsed.getTime())
-    ? localTimestamp.format(parsed)
+    ? formatLocalMinute(parsed)
     : "Chưa xác định";
 }
 
 const pad = (value: number, size = 2) =>
   String(Math.abs(value)).padStart(size, "0");
 
-/** `datetime-local` input value ("YYYY-MM-DDTHH:mm:ss") of an ISO timestamp. */
+/** `datetime-local` input value ("YYYY-MM-DDTHH:mm") of an ISO timestamp. */
 export function localDateTimeOf(value: string | null | undefined): string {
   if (!value || formatTimestamp(value) === "Chưa xác định") return "";
   const parsed = new Date(value);
-  return `${pad(parsed.getFullYear(), 4)}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}:${pad(parsed.getSeconds())}`;
+  return `${pad(parsed.getFullYear(), 4)}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`;
 }
 
 /** Today on this machine's calendar as YYYY-MM-DD, the form formatDate reads. */
 export function localDateOf(at: Date): string {
   return `${pad(at.getFullYear(), 4)}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+}
+
+/** Local calendar date and HH:mm, e.g. "24/12/2026 14:05". */
+export function formatLocalMinute(at: Date): string {
+  if (!Number.isFinite(at.getTime())) return "Chưa xác định";
+  const date = formatDate(localDateOf(at));
+  return date === "Chưa xác định"
+    ? "Chưa xác định"
+    : `${date} ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+}
+
+export const CONSENT_WARNING_DAYS = 2;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Remaining consent time at `now` (epoch ms), rounded down to whole days.
+ * Returns null once expired or when either timestamp is invalid.
+ */
+export function consentLeft(
+  expiresAt: string,
+  now: number,
+): { text: string; ending: boolean } | null {
+  if (
+    /^\d{4}-\d{2}-\d{2}/u.test(expiresAt) &&
+    formatDate(expiresAt.slice(0, 10)) === "Chưa xác định"
+  ) {
+    return null;
+  }
+  const end = Date.parse(expiresAt);
+  if (!Number.isFinite(end) || !Number.isFinite(now)) return null;
+  const remaining = end - now;
+  if (remaining <= 0) return null;
+  const days = Math.floor(remaining / DAY_MS);
+  return {
+    text: days >= 1 ? `còn ${String(days)} ngày` : "còn chưa đến 1 ngày",
+    ending: remaining <= CONSENT_WARNING_DAYS * DAY_MS,
+  };
 }
 
 /**

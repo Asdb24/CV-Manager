@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@cv/ui/components/ui/table";
 import { candidateName } from "../applications/blind";
+import { reviewHash } from "../applications/review-route";
 import { useBlindScoring } from "../applications/review/blind-pane";
 import { MANDATORY_STATE_LABELS } from "../applications/review/report-model";
 import {
@@ -22,17 +23,22 @@ import {
 } from "../format";
 
 export const SORT_CAPTION = "Sắp xếp theo tổng điểm đã chấm";
-export const INSUFFICIENT_GROUP = "Chưa đủ dữ liệu";
+export const UNKNOWN_TOTAL_GROUP = "Đã chấm, còn mục Chưa rõ";
+export const UNASSESSED_GROUP = "Chưa chấm";
 
 const points = new Intl.NumberFormat("vi-VN", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
 
-/** The confirmed total, or "Chưa xác định": a missing total is never shown as 0. */
+/**
+ * The confirmed total, "Chưa có tổng" when assessed with a weighted Unknown, or
+ * "Chưa chấm" before any assessment: a missing total is never shown as 0.
+ */
 export function totalText(row: ReportRow): string {
-  const total = row.assessment?.total;
-  return total == null ? "Chưa xác định" : points.format(Number(total));
+  if (!row.assessment) return "Chưa chấm";
+  if (row.assessment.total == null) return "Chưa có tổng";
+  return points.format(Number(row.assessment.total));
 }
 
 function recommendation(row: ReportRow) {
@@ -131,7 +137,7 @@ function Rows({
         {select && <SelectCell row={row} select={select} />}
         <TableCell className="px-3 py-2.5 align-top whitespace-normal [overflow-wrap:break-word]">
           <span className="report-candidate font-semibold text-foreground">
-            {candidateName(row, blindOn, "Chưa xác định")}
+            {candidateName(row, blindOn, "Ứng viên chưa có tên")}
           </span>
         </TableCell>
         {showPosition && (
@@ -172,10 +178,11 @@ function Rows({
             asChild
           >
             <a
-              href={`#review/${encodeURIComponent(row.application_id)}`}
-              aria-label={`Mở đánh giá — Mở màn hình đánh giá hồ sơ của ${candidateName(row, blindOn, "ứng viên")}`}
+              href={`#${reviewHash(row.application_id)}`}
+              data-report-open={row.application_id}
+              aria-label={`Chấm điểm: mở hồ sơ của ${candidateName(row, blindOn, "ứng viên")}`}
             >
-              Mở đánh giá
+              Chấm điểm
               <IconArrowRight className="size-4" aria-hidden="true" />
             </a>
           </Button>
@@ -185,23 +192,51 @@ function Rows({
   });
 }
 
+function partitionReportRows(rows: readonly ReportRow[]) {
+  const scored = rows.filter((row) => row.score_group === "scored");
+  const unknownTotal = rows.filter(
+    (row) => row.score_group !== "scored" && row.assessment !== null,
+  );
+  const unassessed = rows.filter(
+    (row) => row.score_group !== "scored" && row.assessment === null,
+  );
+  return { scored, unknownTotal, unassessed };
+}
+
+/** Rows in the exact group order `ReportTable` renders: scored, unknown total, unassessed. */
+export function orderedReportRows(rows: readonly ReportRow[]): ReportRow[] {
+  const { scored, unknownTotal, unassessed } = partitionReportRows(rows);
+  return [...scored, ...unknownTotal, ...unassessed];
+}
+
 /**
  * Applications sorted by the staff-confirmed total, as the server ordered them. Rows
- * without a total form their own group after every scored row; nothing is ranked by AI.
+ * without a total form their own groups after every scored row; nothing is ranked by AI.
  */
 export function ReportTable({
   rows,
   showPosition,
   label,
   select,
+  limit,
 }: {
   rows: ReportRow[];
   showPosition: boolean;
   label: string;
   select?: RowSelection | undefined;
+  limit?: number | undefined;
 }) {
-  const scored = rows.filter((row) => row.score_group === "scored");
-  const insufficient = rows.filter((row) => row.score_group !== "scored");
+  const { scored, unknownTotal, unassessed } = partitionReportRows(rows);
+  const cap = limit === undefined ? rows.length : Math.max(0, limit);
+  const shownScored = scored.slice(0, cap);
+  const shownUnknown = unknownTotal.slice(
+    0,
+    Math.max(0, cap - shownScored.length),
+  );
+  const shownUnassessed = unassessed.slice(
+    0,
+    Math.max(0, cap - shownScored.length - shownUnknown.length),
+  );
   const columns = (showPosition ? 7 : 6) + (select ? 1 : 0);
   return (
     <Table
@@ -210,8 +245,9 @@ export function ReportTable({
       containerLabel={`${label}, có thể cuộn ngang`}
     >
       <TableCaption className="text-left text-muted-foreground">
-        {SORT_CAPTION}. Hồ sơ chưa có tổng điểm nằm trong nhóm “
-        {INSUFFICIENT_GROUP}” ở cuối bảng; đề xuất AI không được tính là điểm.
+        {SORT_CAPTION}. Hồ sơ chưa có tổng điểm nằm ở nhóm “
+        {UNKNOWN_TOTAL_GROUP}” và “{UNASSESSED_GROUP}” ở cuối bảng; đề xuất AI
+        không được tính là điểm. “Chưa rõ” không được tính là 0.
       </TableCaption>
       <TableHeader>
         <TableRow>
@@ -249,9 +285,9 @@ export function ReportTable({
         </TableRow>
       </TableHeader>
       <TableBody>
-        <Rows rows={scored} showPosition={showPosition} select={select} />
+        <Rows rows={shownScored} showPosition={showPosition} select={select} />
       </TableBody>
-      {insufficient.length > 0 && (
+      {shownUnknown.length > 0 && (
         <TableBody className="report-insufficient">
           <TableRow className="report-group-row">
             <TableHead
@@ -259,11 +295,29 @@ export function ReportTable({
               colSpan={columns}
               className="border-t border-border bg-muted/85 px-3 py-2.5 text-left text-xs font-bold whitespace-normal text-muted-foreground"
             >
-              {INSUFFICIENT_GROUP} ({insufficient.length})
+              {UNKNOWN_TOTAL_GROUP} ({String(unknownTotal.length)})
             </TableHead>
           </TableRow>
           <Rows
-            rows={insufficient}
+            rows={shownUnknown}
+            showPosition={showPosition}
+            select={select}
+          />
+        </TableBody>
+      )}
+      {shownUnassessed.length > 0 && (
+        <TableBody className="report-unassessed">
+          <TableRow className="report-group-row">
+            <TableHead
+              scope="colgroup"
+              colSpan={columns}
+              className="border-t border-border bg-muted/85 px-3 py-2.5 text-left text-xs font-bold whitespace-normal text-muted-foreground"
+            >
+              {UNASSESSED_GROUP} ({String(unassessed.length)})
+            </TableHead>
+          </TableRow>
+          <Rows
+            rows={shownUnassessed}
             showPosition={showPosition}
             select={select}
           />

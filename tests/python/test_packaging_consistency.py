@@ -12,8 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from cv_api.standalone import cluster, supervisor
+from cv_api.standalone.layout import Layout
 
-from scripts import release_licenses, release_payload, standalone_payload
+from scripts import gpu_backend, release_licenses, release_payload, standalone_payload
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github/workflows"
@@ -104,7 +105,33 @@ def test_every_file_of_the_payload_starts_an_installer_check() -> None:
     paths = set(re.findall(r"^      - (\S+)$", text(WORKFLOWS / "release.yml"), re.MULTILINE))
     copied = [f"contracts/{name}" for name in standalone_payload.CONTRACTS]
     copied += [f"infra/config/{name}" for name in standalone_payload.CONFIGURATION]
+    copied.append("scripts/llama_archive.py")
     assert [name for name in copied if name not in paths] == []
+
+
+def test_vulkan_ledger_and_manifests_agree() -> None:
+    ledger = json.loads(text(release_payload.LEDGER))
+    tag = ledger["llama_tag"]
+    vulkan_download = ledger["downloads"]["llama_vulkan"]
+    archive_name = vulkan_download["url"].rsplit("/", 1)[1]
+    assert tag in archive_name
+    assert gpu_backend.OFFICIAL["vulkan"] == {archive_name: vulkan_download["sha256"]}
+    cpu = json.loads(text(release_payload.MODEL_MANIFEST))
+    vulkan = json.loads(text(release_payload.VULKAN_MANIFEST))
+    assert cpu["runtime_tag"] == tag
+    assert vulkan["runtime_tag"] == f"{tag}-vulkan"
+    cpu_runtime = {a["path"]: a["sha256"] for a in cpu["assets"] if a["role"] == "runtime"}
+    vulkan_runtime = {a["path"]: a["sha256"] for a in vulkan["assets"] if a["role"] == "runtime"}
+    assert len(cpu_runtime) == 23
+    assert {name: vulkan_runtime.get(name) for name in cpu_runtime} == cpu_runtime
+    assert set(vulkan_runtime) - set(cpu_runtime) == {"ggml-vulkan.dll"}
+
+
+def test_write_app_creates_every_payload_runtime_folder_layout_names(tmp_path: Path) -> None:
+    payload = standalone_payload.write_app(tmp_path / "payload")
+    layout = Layout.of(payload, tmp_path / "data")
+    assert layout.cpu_runtime.is_dir()
+    assert layout.gpu_runtime("vulkan").is_dir()
 
 
 def test_every_file_carries_the_same_product_version() -> None:

@@ -12,6 +12,7 @@ import {
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
 import { RestoreDialog } from "../companies/dialog";
+import { restoreDialogFocus } from "../focus";
 
 /** Why the last attempt failed: the page's own notice is behind the dialog. */
 function DialogProblem({ message }: { message: string }) {
@@ -63,6 +64,7 @@ function RenamePositionDialog({
   const openerRef = useRef<Element | null>(
     typeof document === "undefined" ? null : document.activeElement,
   );
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   return (
     <Dialog
@@ -72,6 +74,7 @@ function RenamePositionDialog({
       }}
     >
       <DialogContent
+        ref={dialogRef}
         data-cv-screen=""
         className="max-w-lg"
         showCloseButton={!busy}
@@ -82,13 +85,7 @@ function RenamePositionDialog({
           event.preventDefault();
         }}
         onCloseAutoFocus={(event) => {
-          if (
-            openerRef.current instanceof HTMLElement &&
-            openerRef.current.isConnected
-          ) {
-            event.preventDefault();
-            openerRef.current.focus();
-          }
+          restoreDialogFocus(event, openerRef.current, dialogRef.current);
         }}
       >
         <DialogHeader>
@@ -168,6 +165,7 @@ function ArchivePositionDialog({
   const openerRef = useRef<Element | null>(
     typeof document === "undefined" ? null : document.activeElement,
   );
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   return (
     <Dialog
@@ -177,6 +175,7 @@ function ArchivePositionDialog({
       }}
     >
       <DialogContent
+        ref={dialogRef}
         data-cv-screen=""
         className="max-w-lg"
         showCloseButton={!busy}
@@ -187,13 +186,7 @@ function ArchivePositionDialog({
           event.preventDefault();
         }}
         onCloseAutoFocus={(event) => {
-          if (
-            openerRef.current instanceof HTMLElement &&
-            openerRef.current.isConnected
-          ) {
-            event.preventDefault();
-            openerRef.current.focus();
-          }
+          restoreDialogFocus(event, openerRef.current, dialogRef.current);
         }}
       >
         <DialogHeader>

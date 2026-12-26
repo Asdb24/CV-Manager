@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import copy
 import hashlib
-from collections.abc import Iterator
+import json
+import time
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -121,6 +124,25 @@ def store_upload(
             (intent,),
         )
     return intent
+
+
+def ready_attempt(r: Recruitment, intent: UUID, definition: str) -> None:
+    """A ready parse attempt at the upload's current revision, idempotent per document and
+    definition."""
+    with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.staff_pdf_parse_attempt(tenant_id,scope_id,instance_id,id,"
+            "document_id,document_revision,actor_id,session_id,definition_digest,deadline,"
+            "state,error_code,closed_at) "
+            "SELECT i.tenant_id,i.scope_id,i.storage_instance_id,%s,i.storage_document_id,"
+            "i.revision,%s,%s,%s,now()+interval '1 minute','ready',NULL,now() "
+            "FROM cv.file_intent i WHERE i.id=%s AND NOT EXISTS ("
+            "SELECT 1 FROM cv.staff_pdf_parse_attempt p "
+            "WHERE (p.tenant_id,p.scope_id,p.instance_id,p.document_id,p.document_revision,"
+            "p.definition_digest,p.state)=(i.tenant_id,i.scope_id,i.storage_instance_id,"
+            "i.storage_document_id,i.revision,%s,'ready'))",
+            (uuid4(), r.recruiter.user, uuid4(), definition, intent, definition),
+        )
 
 
 def document_of(r: Recruitment, intent: UUID) -> str:
@@ -313,6 +335,39 @@ def test_create_needs_write_permission_and_an_approved_rubric(recruitment: Recru
     assert job_rows(r) == []
 
 
+@pytest.mark.parametrize("target", ["position", "company"])
+def test_create_refuses_archived_position_or_company_and_still_replays(
+    recruitment: Recruitment, target: str
+) -> None:
+    r = recruitment
+    application = r.create()
+    other = second_application(r, "SYNTHETIC archived create")
+    key = str(uuid4())
+    first = create_job(r, application, key)
+    if target == "position":
+        checked(
+            r.workspace.client.post(
+                f"/staff/v1/companies/{r.position['company_id']}/positions/"
+                f"{r.position['position_id']}/archive",
+                headers=r.admin.headers(),
+                json={"expected_revision": r.position["position_revision"]},
+            )
+        )
+    else:
+        with r.workspace.connect() as db:
+            db.execute(
+                "UPDATE cv.company SET removed_at=clock_timestamp() WHERE id=%s",
+                (r.position["company_id"],),
+            )
+    with pytest.raises(psycopg.Error, match="APPLICATION_LIFECYCLE_CONFLICT") as refused:
+        create_job(r, other)
+    assert refused.value.sqlstate == "P1209"
+    with pytest.raises(psycopg.Error, match="APPLICATION_LIFECYCLE_CONFLICT"):
+        create_job(r, application)
+    assert create_job(r, application, key) == {"job": first["job"], "replayed": True}
+    assert len(job_rows(r)) == 1
+
+
 def test_the_runner_needs_the_job_secret(recruitment: Recruitment) -> None:
     r = recruitment
     job = create_job(r, r.create())["job"]
@@ -329,16 +384,16 @@ def test_the_runner_needs_the_job_secret(recruitment: Recruitment) -> None:
         with pytest.raises(psycopg.Error, match="AI_INPUT_INVALID"):
             runner_call(r, "SELECT cv.ai_job_claim_v1(%s,%s)", (job["id"], secret))
     other = create_job(r, second_application(r, "SYNTHETIC held AI"), secret=OTHER_SECRET)["job"]
-    # Only the queued jobs of the given secrets are held, in the order asked.
+    # Only the live queued or running jobs of the given secrets are held, in the order asked.
     held = runner_call(
         r,
         "SELECT cv.ai_job_held_v1(%s,%s)",
         ([other["id"], job["id"], str(uuid4())], [OTHER_SECRET, OTHER_SECRET, SECRET]),
     )
     assert held == [UUID(other["id"])]
-    assert claim(r, job["id"])["state"] == "running"
-    with pytest.raises(psycopg.Error, match="AI_JOB_CONFLICT"):
-        claim(r, job["id"])
+    claimed = claim(r, job["id"])
+    assert claimed["state"] == "running"
+    assert claim(r, job["id"]) == claimed
     # Only running jobs of the given secrets are still the runner's, in the order asked.
     assert runner_call(
         r,
@@ -354,7 +409,7 @@ def test_the_runner_needs_the_job_secret(recruitment: Recruitment) -> None:
         r,
         "SELECT cv.ai_job_held_v1(%s,%s)",
         ([job["id"], other["id"]], [SECRET, OTHER_SECRET]),
-    ) == [UUID(other["id"])]
+    ) == [UUID(job["id"]), UUID(other["id"])]
     assert proposal_count(r) == 0
     assert [(row[1], row[3]) for row in job_rows(r)] == [("running", True), ("queued", False)]
     # The secret itself is never stored, only its digest.
@@ -366,6 +421,424 @@ def test_the_runner_needs_the_job_secret(recruitment: Recruitment) -> None:
         (RUNNER, hashlib.sha256(SECRET).hexdigest()),
         (RUNNER, hashlib.sha256(OTHER_SECRET).hexdigest()),
     ]
+
+
+def test_a_claim_can_be_repeated_by_its_runner(recruitment: Recruitment) -> None:
+    r = recruitment
+    job = create_job(r, r.create())["job"]
+    first = claim(r, job["id"])
+    assert (first["id"], first["state"]) == (job["id"], "running")
+    with r.workspace.connect() as db:
+        started_before = db.execute(
+            "SELECT started_at FROM cv.ai_assessment_job WHERE id=%s", (job["id"],)
+        ).fetchone()
+    assert started_before is not None and started_before[0] is not None
+    held = runner_call(r, "SELECT cv.ai_job_held_v1(%s,%s)", ([job["id"]], [SECRET]))
+    assert held == [UUID(job["id"])]
+    second = claim(r, job["id"])
+    assert second == first
+    with r.workspace.connect() as db:
+        started_after = db.execute(
+            "SELECT started_at FROM cv.ai_assessment_job WHERE id=%s", (job["id"],)
+        ).fetchone()
+    assert started_after == started_before
+    with pytest.raises(psycopg.Error, match="AI_JOB_NOT_FOUND"):
+        claim(r, job["id"], OTHER_SECRET)
+    complete(r, job["id"], proposal())
+    with pytest.raises(psycopg.Error, match="AI_JOB_CONFLICT"):
+        claim(r, job["id"])
+
+
+def _end_live_access(
+    r: Recruitment,
+    ending: str,
+    apps: list[dict[str, Any]],
+    intents: list[UUID],
+) -> Callable[[], None] | None:
+    """Apply one withdrawal ending to `apps`/`intents`; return an undo callback if reversible."""
+    app_ids = [UUID(application_id(app)) for app in apps]
+    candidate_ids = [str(app["application"]["candidate_id"]) for app in apps]
+    if ending == "candidate_archived":
+        for cid in candidate_ids:
+            checked(
+                r.workspace.client.post(
+                    f"/staff/v1/candidates/{cid}/archive",
+                    headers=r.recruiter.headers(),
+                    json={"expected_revision": 1, "reason": "Lưu trữ ứng viên (hư cấu)"},
+                )
+            )
+
+        def undo_candidates() -> None:
+            for cid in candidate_ids:
+                checked(
+                    r.workspace.client.post(
+                        f"/staff/v1/candidates/{cid}/restore",
+                        headers=r.recruiter.headers(),
+                        json={"expected_revision": 2, "reason": "Khôi phục ứng viên (hư cấu)"},
+                    )
+                )
+
+        return undo_candidates
+    if ending == "position_archived":
+        pos_url = (
+            f"/staff/v1/companies/{r.position['company_id']}/positions/{r.position['position_id']}"
+        )
+        archived = checked(
+            r.workspace.client.post(
+                pos_url + "/archive",
+                headers=r.admin.headers(),
+                json={"expected_revision": r.position["position_revision"]},
+            )
+        )
+        rev = archived["position"]["revision"]
+
+        def undo_position() -> None:
+            checked(
+                r.workspace.client.post(
+                    pos_url + "/restore",
+                    headers=r.admin.headers(),
+                    json={"expected_revision": rev},
+                )
+            )
+
+        return undo_position
+    if ending == "company_archived":
+        company_id = r.position["company_id"]
+        with r.workspace.connect() as db:
+            db.execute(
+                "UPDATE cv.company SET removed_at=clock_timestamp() WHERE id=%s", (company_id,)
+            )
+
+        def undo_company() -> None:
+            with r.workspace.connect() as db:
+                db.execute("UPDATE cv.company SET removed_at=NULL WHERE id=%s", (company_id,))
+
+        return undo_company
+    if ending == "application_removed":
+        with r.workspace.connect() as db:
+            db.execute(
+                "UPDATE cv.application SET removed_at=clock_timestamp() WHERE id=ANY(%s)",
+                (app_ids,),
+            )
+
+        def undo_apps() -> None:
+            with r.workspace.connect() as db:
+                db.execute("UPDATE cv.application SET removed_at=NULL WHERE id=ANY(%s)", (app_ids,))
+
+        return undo_apps
+    if ending == "consent_revoked":
+        for cid in candidate_ids:
+            checked(
+                r.workspace.client.post(
+                    f"/staff/v1/candidates/{cid}/withdraw",
+                    headers=r.recruiter.headers(),
+                    json={"expected_revision": 1, "reason": "Rút đồng ý xử lý dữ liệu (hư cấu)"},
+                )
+            )
+        return None
+    if ending == "consent_expired":
+        with r.workspace.connect() as db:
+            db.execute("SET session_replication_role=replica")
+            db.execute(
+                "UPDATE cv.privacy_scope SET consent_at=clock_timestamp()-interval '2 days',"
+                "consent_expires_at=clock_timestamp()-interval '1 day' "
+                "WHERE id IN (SELECT scope_id FROM cv.application WHERE id=ANY(%s))",
+                (app_ids,),
+            )
+        return None
+    if ending == "policy_ended":
+        with r.workspace.connect() as db:
+            db.execute("SET session_replication_role=replica")
+            db.execute(
+                "UPDATE cv.policy_version SET activated_at=clock_timestamp()-interval '2 days',"
+                "expires_at=clock_timestamp()-interval '1 day' WHERE id=%s",
+                (r.business.body["consent_policy_id"],),
+            )
+        return None
+    if ending == "storage_removed":
+        with r.workspace.connect() as db:
+            db.execute(
+                "UPDATE cv.file_intent SET storage_removed_at=clock_timestamp() WHERE id=ANY(%s)",
+                (intents,),
+            )
+
+        def undo_removed() -> None:
+            with r.workspace.connect() as db:
+                db.execute(
+                    "UPDATE cv.file_intent SET storage_removed_at=NULL WHERE id=ANY(%s)",
+                    (intents,),
+                )
+
+        return undo_removed
+    if ending == "storage_invalidated":
+        with r.workspace.connect() as db:
+            db.execute(
+                "UPDATE cv.file_intent SET storage_invalidated_at=clock_timestamp() "
+                "WHERE id=ANY(%s)",
+                (intents,),
+            )
+
+        def undo_invalidated() -> None:
+            with r.workspace.connect() as db:
+                db.execute(
+                    "UPDATE cv.file_intent SET storage_invalidated_at=NULL WHERE id=ANY(%s)",
+                    (intents,),
+                )
+
+        return undo_invalidated
+    raise AssertionError(ending)
+
+
+@pytest.mark.parametrize(
+    "ending",
+    [
+        "candidate_archived",
+        "position_archived",
+        "company_archived",
+        "application_removed",
+        "consent_revoked",
+        "consent_expired",
+        "policy_ended",
+        "storage_removed",
+        "storage_invalidated",
+    ],
+)
+def test_a_withdrawn_job_is_failed_and_stores_nothing(
+    recruitment: Recruitment, ending: str
+) -> None:
+    r = recruitment
+    queued_app = r.create()
+    running_app = second_application(r, "SYNTHETIC running withdrawn")
+    queued_intent = store_upload(r, queued_app)
+    running_intent = store_upload(r, running_app)
+    queued_job = create_job(r, queued_app)["job"]
+    running_job = create_job(r, running_app)["job"]
+    assert claim(r, running_job["id"])["state"] == "running"
+
+    undo = _end_live_access(r, ending, [queued_app, running_app], [queued_intent, running_intent])
+
+    # Queued job: omitted from held, failed on claim.
+    assert runner_call(r, "SELECT cv.ai_job_held_v1(%s,%s)", ([queued_job["id"]], [SECRET])) == []
+    failed_queued = claim(r, queued_job["id"])
+    assert (failed_queued["state"], failed_queued["error_code"]) == ("failed", "AI_JOB_WITHDRAWN")
+
+    # Running job: omitted from running, failed on complete with no proposal stored.
+    running = runner_call(r, "SELECT cv.ai_job_running_v1(%s,%s)", ([running_job["id"]], [SECRET]))
+    assert running == []
+    failed_running = complete(r, running_job["id"], proposal())
+    assert (failed_running["state"], failed_running["error_code"]) == ("failed", "AI_JOB_WITHDRAWN")
+    assert proposal_count(r) == 0
+    by_app = {row[0]: (row[1], row[2]) for row in job_rows(r)}
+    assert by_app == {
+        application_id(queued_app): ("failed", "AI_JOB_WITHDRAWN"),
+        application_id(running_app): ("failed", "AI_JOB_WITHDRAWN"),
+    }
+
+    if undo is not None:
+        undo()
+        assert create_job(r, queued_app)["job"]["state"] == "queued"
+        assert create_job(r, running_app)["job"]["state"] == "queued"
+
+
+def _hold_uncommitted_ending(
+    r: Recruitment,
+    ending: str,
+    apps: list[dict[str, Any]],
+    intents: list[UUID],
+) -> psycopg.Connection[Any]:
+    """Open a staff transaction that executes one access-ending write and stays uncommitted."""
+    cids = [str(app["application"]["candidate_id"]) for app in apps]
+    if ending in ("consent_revoked", "candidate_archived"):
+        op = "withdraw" if ending == "consent_revoked" else "archive"
+        reason = (
+            "Rút đồng ý xử lý dữ liệu (hư cấu)" if op == "withdraw" else "Lưu trữ ứng viên (hư cấu)"
+        )
+        conn = runtime(r, r.recruiter.token)
+        for cid in sorted(cids):
+            conn.execute(
+                "SELECT cv.candidate_write_v2("
+                "%s,%s,1,%s,%s,cv.candidate_installed_limits()->'definition')",
+                (op, cid, uuid4(), Jsonb({"reason": reason})),
+            )
+        return conn
+    if ending == "position_archived":
+        conn = runtime(r, r.admin.token)
+        res = r.workspace.settings.resources
+        bounds = {
+            "position_title_characters": res.position_title_characters,
+            "jd_content_characters": res.jd_content_characters,
+            "jd_source_characters": res.jd_source_characters,
+        }
+        conn.execute(
+            "SELECT cv.position_write_v2('archive',%s,%s,%s,%s,'{}'::jsonb,%s)",
+            (
+                r.position["company_id"],
+                r.position["position_id"],
+                r.position["position_revision"],
+                uuid4(),
+                Jsonb(bounds),
+            ),
+        )
+        return conn
+    if ending == "policy_revoked":
+        conn = runtime(r, r.admin.token)
+        body = {
+            "policy_id": r.business.body["consent_policy_id"],
+            "reason": "Thu hồi chính sách đồng ý (hư cấu)",
+        }
+        payload = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+        conn.execute(
+            "SELECT cv.auth_policy_write_v2('policy-revoke',%s,%s,%s)",
+            (uuid4(), payload, Jsonb(body)),
+        )
+        return conn
+    if ending in ("storage_removed", "storage_invalidated"):
+        statement = (
+            "SELECT cv.storage_remove_v1(%s,%s,1,%s,1)"
+            if ending == "storage_removed"
+            else "SELECT cv.storage_invalidate_v1(%s,%s,1,%s,1)"
+        )
+        conn = runtime(r, r.recruiter.token)
+        for cid, intent in sorted(zip(cids, intents, strict=True), key=lambda pair: pair[0]):
+            conn.execute(statement, (r.workspace.settings.realm, cid, document_of(r, intent)))
+        return conn
+    raise AssertionError(ending)
+
+
+def _wait_blocked_count(
+    r: Recruitment,
+    holder_pid: int,
+    expected: int,
+    futures: list[Any],
+) -> int:
+    deadline = time.monotonic() + r.workspace.configuration.lock_timeout_ms / 1000
+    blocked = 0
+    while blocked < expected and not any(f.done() for f in futures) and time.monotonic() < deadline:
+        with r.workspace.connect() as observer:
+            row = observer.execute(
+                "SELECT count(*) FROM pg_stat_activity WHERE %s=ANY(pg_blocking_pids(pid))",
+                (holder_pid,),
+            ).fetchone()
+            blocked = int(row[0]) if row is not None else 0
+        if blocked < expected:
+            time.sleep(0.01)
+    return blocked
+
+
+@pytest.mark.parametrize(
+    "ending",
+    [
+        "consent_revoked",
+        "candidate_archived",
+        "position_archived",
+        "policy_revoked",
+        "storage_removed",
+        "storage_invalidated",
+    ],
+)
+def test_concurrent_access_revocation_blocks_claim_and_complete(
+    recruitment: Recruitment, ending: str
+) -> None:
+    r = recruitment
+    queued_app = r.create()
+    running_app = second_application(r, "SYNTHETIC concurrent withdrawn")
+    queued_intent = store_upload(r, queued_app)
+    running_intent = store_upload(r, running_app)
+    queued_job = create_job(r, queued_app)["job"]
+    running_job = create_job(r, running_app)["job"]
+    assert claim(r, running_job["id"])["state"] == "running"
+
+    with _hold_uncommitted_ending(
+        r, ending, [queued_app, running_app], [queued_intent, running_intent]
+    ) as holder:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            claim_future = pool.submit(claim, r, queued_job["id"])
+            complete_future = pool.submit(complete, r, running_job["id"], proposal())
+            blocked = _wait_blocked_count(
+                r, holder.info.backend_pid, 2, [claim_future, complete_future]
+            )
+            holder.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            holder.execute("SELECT cv.auth_validate_transaction()")
+            holder.commit()
+            timeout = r.workspace.settings.network.request_timeout_ms / 1000
+            claimed_result = claim_future.result(timeout=timeout)
+            completed_result = complete_future.result(timeout=timeout)
+
+    assert blocked == 2
+    assert (claimed_result["state"], claimed_result["error_code"]) == (
+        "failed",
+        "AI_JOB_WITHDRAWN",
+    )
+    assert (completed_result["state"], completed_result["error_code"]) == (
+        "failed",
+        "AI_JOB_WITHDRAWN",
+    )
+    assert proposal_count(r) == 0
+    by_app = {row[0]: (row[1], row[2]) for row in job_rows(r)}
+    assert by_app == {
+        application_id(queued_app): ("failed", "AI_JOB_WITHDRAWN"),
+        application_id(running_app): ("failed", "AI_JOB_WITHDRAWN"),
+    }
+
+
+def test_concurrent_company_delete_serializes_with_claim_and_complete(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    queued_app = r.create()
+    running_app = second_application(r, "SYNTHETIC concurrent company delete")
+    store_upload(r, queued_app)
+    store_upload(r, running_app)
+    queued_job = create_job(r, queued_app)["job"]
+    running_job = create_job(r, running_app)["job"]
+    assert claim(r, running_job["id"])["state"] == "running"
+    company_id = str(r.position["company_id"])
+    company_rev = int(
+        checked(
+            r.workspace.client.get(f"/staff/v1/companies/{company_id}", headers=r.admin.headers())
+        )["revision"]
+    )
+
+    with runtime(r, r.admin.token) as holder:
+        holder.execute(
+            "SELECT cv.company_delete_v2(%s,%s,1,2,%s)",
+            (company_id, company_rev, uuid4()),
+        )
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            claim_future = pool.submit(claim, r, queued_job["id"])
+            complete_future = pool.submit(complete, r, running_job["id"], proposal())
+            blocked = _wait_blocked_count(
+                r, holder.info.backend_pid, 2, [claim_future, complete_future]
+            )
+            holder.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            holder.execute("SELECT cv.auth_validate_transaction()")
+            holder.commit()
+            timeout = r.workspace.settings.network.request_timeout_ms / 1000
+            with pytest.raises(psycopg.Error, match="AI_JOB_NOT_FOUND") as claim_err:
+                claim_future.result(timeout=timeout)
+            with pytest.raises(psycopg.Error, match="AI_JOB_NOT_FOUND") as complete_err:
+                complete_future.result(timeout=timeout)
+
+    assert blocked == 2
+    assert claim_err.value.sqlstate == "P1703"
+    assert complete_err.value.sqlstate == "P1703"
+    assert proposal_count(r) == 0
+    assert job_rows(r) == []
+
+
+def test_a_newer_upload_does_not_stop_a_running_job(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    first = document_of(r, store_upload(r, application, "c" * 64))
+    job = create_job(r, application)["job"]
+    assert claim(r, job["id"])["state"] == "running"
+    store_upload(r, application, "d" * 64)
+    running = runner_call(r, "SELECT cv.ai_job_running_v1(%s,%s)", ([job["id"]], [SECRET]))
+    assert running == [UUID(job["id"])]
+    stored = complete(r, job["id"], proposal())
+    assert stored["job_id"] == job["id"]
+    assert stored["source"] == {"document_id": first, "version_number": 1, "state": "replaced"}
+    assert proposal_count(r) == 1
 
 
 def test_replay_returns_the_job_of_a_used_key_and_writes_nothing(recruitment: Recruitment) -> None:
@@ -518,7 +991,9 @@ def test_complete_refuses_an_invalid_proposal(recruitment: Recruitment) -> None:
 
 def reviewed_document(r: Recruitment, application: dict[str, Any]) -> UUID:
     """An uploaded CV staff can open: only its facts count as evidence."""
-    return UUID(document_of(r, store_upload(r, application, "a" * 64)))
+    intent = store_upload(r, application, "a" * 64)
+    ready_attempt(r, intent, "b" * 64)
+    return UUID(document_of(r, intent))
 
 
 def insert_review(
@@ -532,6 +1007,13 @@ def insert_review(
     document: UUID | None = None,
 ) -> UUID:
     review = uuid4()
+    target = document or reviewed_document(r, application)
+    with r.workspace.connect() as db:
+        row = db.execute(
+            "SELECT id FROM cv.file_intent WHERE storage_document_id=%s", (target,)
+        ).fetchone()
+    assert row is not None
+    ready_attempt(r, UUID(str(row[0])), "b" * 64)
     with r.workspace.connect() as db:
         db.execute(
             "INSERT INTO cv.fact_review(tenant_id,scope_id,id,document_id,content_digest,"
@@ -540,7 +1022,7 @@ def insert_review(
             "FROM cv.application WHERE id=%s",
             (
                 review,
-                document or reviewed_document(r, application),
+                target,
                 "a" * 64,
                 "b" * 64,
                 item,

@@ -1,8 +1,9 @@
-import { IconArrowLeft, IconPlus } from "@tabler/icons-react";
+import type { RefObject } from "react";
+import { IconArrowLeft, IconPlus, IconUpload } from "@tabler/icons-react";
 import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { InfoHint } from "@cv/ui/components/ui/info-hint";
-import { staleRefreshNotice } from "../refresh";
+import { accessCheckFailedNotice, staleRefreshNotice } from "../refresh";
 import type { CandidateFailure } from "./client";
 import type { CandidateCommand } from "./commands";
 
@@ -13,20 +14,25 @@ export function CandidateWorkspaceBanners({
   blocked,
   canWrite,
   canRead,
+  canIntake,
   hasMetadata,
   busy,
   accessLoading,
+  accessFailed = false,
   failure,
   success,
   stale,
   formFailure,
   hasEditor,
   conflict,
+  intakeButtonRef,
   onSelectList,
+  onIntake,
   onCreate,
   onReloadAll,
   onResume,
   onReloadAccess,
+  onReloadConflict,
 }: {
   selectedId: string | null;
   pending: boolean;
@@ -34,20 +40,25 @@ export function CandidateWorkspaceBanners({
   blocked: boolean;
   canWrite: boolean;
   canRead: boolean;
+  canIntake: boolean;
   hasMetadata: boolean;
   busy: boolean;
   accessLoading: boolean;
+  accessFailed?: boolean | undefined;
   failure: CandidateFailure | null;
   success: string;
   stale: boolean;
   formFailure: CandidateFailure | null;
   hasEditor: boolean;
   conflict: boolean;
+  intakeButtonRef: RefObject<HTMLButtonElement | null>;
   onSelectList: () => void;
+  onIntake: () => void;
   onCreate: () => void;
   onReloadAll: () => void;
   onResume: () => void;
   onReloadAccess: () => void;
+  onReloadConflict?: (() => void) | undefined;
 }) {
   return (
     <>
@@ -63,7 +74,7 @@ export function CandidateWorkspaceBanners({
           </InfoHint>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          {selectedId && (
+          {selectedId !== null ? (
             <Button
               variant="outline"
               disabled={pending || !!command || blocked}
@@ -72,15 +83,27 @@ export function CandidateWorkspaceBanners({
               <IconArrowLeft className="size-4" aria-hidden="true" />
               Danh sách ứng viên
             </Button>
+          ) : (
+            <>
+              <Button
+                ref={intakeButtonRef}
+                variant="default"
+                disabled={!canIntake || busy}
+                onClick={onIntake}
+              >
+                <IconUpload className="size-4" aria-hidden="true" />
+                Nạp CV
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!canWrite || !hasMetadata || busy}
+                onClick={onCreate}
+              >
+                <IconPlus className="size-4" aria-hidden="true" />
+                Thêm ứng viên không có CV
+              </Button>
+            </>
           )}
-          <Button
-            variant="default"
-            disabled={!canWrite || !hasMetadata || busy}
-            onClick={onCreate}
-          >
-            <IconPlus className="size-4" aria-hidden="true" />
-            Thêm ứng viên
-          </Button>
         </div>
       </div>
       {blocked && (
@@ -88,7 +111,7 @@ export function CandidateWorkspaceBanners({
           Kiểm tra kết nối và phiên đăng nhập để tiếp tục.
         </UiStateNotice>
       )}
-      {failure && (
+      {failure && !accessFailed && (
         <UiStateNotice
           kind="error"
           title={
@@ -112,14 +135,12 @@ export function CandidateWorkspaceBanners({
         <UiStateNotice
           kind="conflict"
           title={
-            pending
-              ? "Đang chờ kết quả lưu"
-              : "Còn thao tác chưa xác nhận kết quả"
+            pending ? "Đang chờ kết quả lưu" : "Chưa biết đã lưu được chưa"
           }
         >
           <p className="m-0">
-            Chọn “Thử lại thao tác” để xác nhận lần lưu trước. Chưa tạo thêm hồ
-            sơ mới khi kết quả chưa rõ.
+            Bấm “Kiểm tra lại” để xác nhận lần lưu trước. Chưa tạo thêm hồ sơ
+            mới khi kết quả chưa rõ.
           </p>
           <div className="mt-3">
             <Button
@@ -127,7 +148,7 @@ export function CandidateWorkspaceBanners({
               disabled={pending || blocked || !canWrite}
               onClick={onResume}
             >
-              {command.active ? "Chờ kết quả thao tác" : "Thử lại thao tác"}
+              {command.active ? "Đang chờ kết quả…" : "Kiểm tra lại"}
             </Button>
           </div>
         </UiStateNotice>
@@ -136,17 +157,33 @@ export function CandidateWorkspaceBanners({
         <UiStateNotice
           kind={conflict ? "conflict" : "error"}
           title={formFailure.message}
-        />
+        >
+          {conflict && onReloadConflict && (
+            <div className="mt-3">
+              <Button variant="outline" onClick={onReloadConflict}>
+                Tải lại
+              </Button>
+            </div>
+          )}
+        </UiStateNotice>
       )}
       {!canRead && !blocked && (
         <UiStateNotice
-          kind={accessLoading ? "loading" : "denied"}
+          kind={accessLoading ? "loading" : accessFailed ? "error" : "denied"}
           title={
             accessLoading
               ? "Đang xác nhận quyền xem hồ sơ…"
-              : "Chưa có quyền xem hồ sơ ứng viên"
+              : accessFailed
+                ? accessCheckFailedNotice
+                : "Chưa có quyền xem hồ sơ ứng viên"
           }
         >
+          {accessFailed && (
+            <p className="m-0">
+              {failure?.message ??
+                "Kiểm tra kết nối rồi bấm Kiểm tra lại quyền."}
+            </p>
+          )}
           <div className="mt-3">
             <Button
               variant="outline"

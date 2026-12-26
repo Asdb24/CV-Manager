@@ -26,11 +26,14 @@ import {
 import { Progress } from "@cv/ui/components/ui/progress";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { Candidate } from "../candidates/client";
+import type { PdfPresence } from "../candidates/use-pdf-presence";
 import {
   changePdf,
   listPdfs,
   pdfLimits,
+  pdfReadingState,
   viewablePdf,
+  type PdfReadingState,
   type PdfRecord,
 } from "./client";
 import { usePdfUploads, type UploadItem } from "./uploads";
@@ -43,10 +46,13 @@ const phaseLabel: Record<UploadItem["phase"], string> = {
   hashing: "Đang đọc tệp",
   sending: "Đang gửi",
   validating: "Đang kiểm tra và lưu",
-  complete: "Đã lưu",
+  reading: "Đang đọc CV",
+  complete: "Đã đọc xong",
+  unreadable: "Đã lưu CV",
+  read_failed: "Đã lưu CV",
   cancelled: "Đã dừng gửi",
   failed: "Chưa lưu được",
-  duplicate: "Cần kiểm tra tệp trùng",
+  duplicate: "CV này đã có",
 };
 const message = (error: unknown) =>
   error instanceof Error && error.name === "PdfRequestError"
@@ -56,21 +62,35 @@ const message = (error: unknown) =>
 function phaseBadgeVariant(phase: UploadItem["phase"]) {
   if (phase === "complete") return "success" as const;
   if (phase === "failed") return "destructive" as const;
-  if (phase === "duplicate" || phase === "cancelled") return "warning" as const;
+  if (["duplicate", "cancelled", "unreadable", "read_failed"].includes(phase))
+    return "warning" as const;
   return "accent" as const;
+}
+
+function pdfProblem(
+  record: PdfRecord,
+  readingState: PdfReadingState | undefined,
+): string | null {
+  if (record.removed_at) return "Đã gỡ";
+  if (record.invalidated_at) return "Tệp này không còn mở được. Tải lại CV.";
+  if (!viewablePdf(record)) return "Đang kiểm tra tệp, chưa mở được.";
+  if (!record.integrity_verified_at) return "Tệp chưa được kiểm tra.";
+  if (readingState === "unreadable") return "Không đọc được chữ trong CV này.";
+  if (readingState === "failed") return "Chưa đọc được chữ trong CV này.";
+  return null;
 }
 
 export function CandidatePdfs({
   session,
   candidate,
   canWrite,
-  onHasPdf,
+  onPdfPresence,
 }: {
   session: MemorySessionState;
   candidate: Candidate;
   canWrite: boolean;
-  /** Reports whether the listed versions hold at least one PDF. */
-  onHasPdf?: (has: boolean) => void;
+  /** Reports the current PDF presence check state for this record. */
+  onPdfPresence?: (presence: PdfPresence) => void;
 }) {
   const queue = usePdfUploads();
   const items = useSyncExternalStore(
@@ -87,8 +107,11 @@ export function CandidatePdfs({
   }>();
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
+  const [listFailed, setListFailed] = useState(false);
   const [viewer, setViewer] = useState<PdfRecord>();
-  const [previews, setPreviews] = useState<Record<string, boolean>>({});
+  const [readingStates, setReadingStates] = useState<
+    Record<string, PdfReadingState>
+  >({});
   const [action, setAction] = useState<{
     record: PdfRecord;
     name: "remove" | "restore";
@@ -97,51 +120,107 @@ export function CandidatePdfs({
   const actionOpener = useRef<HTMLElement | null>(null);
   const alive = useRef<AbortController>(null);
   const lifecycle = useRef<AbortController>(null);
+  const readingCheck = useRef<AbortController>(null);
   const targetId = candidate.id;
   const revision = candidate.revision;
-  const viewerId = viewer?.id;
-  const viewerRevision = viewer?.revision;
-  const onPreview = useCallback(
-    (available: boolean) => {
-      if (viewerId && viewerRevision !== undefined)
-        setPreviews((previous) => {
-          const key = `${viewerId}:${String(viewerRevision)}`;
-          return previous[key] === available
-            ? previous
-            : { ...previous, [key]: available };
-        });
-    },
-    [viewerId, viewerRevision],
-  );
   const active =
     candidate.consent_status === "active" && !candidate.archived_at;
   const own = items.filter((item) => item.target.candidate_id === targetId);
+  const readingInQueue = (documentId: string) =>
+    own.some(
+      (item) =>
+        item.record?.id === documentId &&
+        (item.phase === "waiting" || item.phase === "reading"),
+    );
+  const readingStateOf = (documentId: string): PdfReadingState | undefined =>
+    readingInQueue(documentId) ? "running" : readingStates[documentId];
   const completed = own
     .filter((item) => item.record)
-    .map((item) => item.id)
-    .join(":");
+    .map((item) => `${item.id}:${item.phase}`)
+    .join("|");
+  const refreshReadingStates = useCallback(
+    (batch: readonly PdfRecord[], replace: boolean) => {
+      const base = alive.current?.signal;
+      if (!base || base.aborted) return;
+      if (replace) {
+        readingCheck.current?.abort();
+        readingCheck.current = new AbortController();
+        const ids = new Set(batch.map((item) => item.id));
+        setReadingStates((current) => {
+          const kept: Record<string, PdfReadingState> = {};
+          let changed = false;
+          for (const [key, value] of Object.entries(current)) {
+            if (ids.has(key)) kept[key] = value;
+            else changed = true;
+          }
+          return changed ? kept : current;
+        });
+      }
+      const signal = readingCheck.current
+        ? AbortSignal.any([base, readingCheck.current.signal])
+        : base;
+      void (async () => {
+        for (const record of batch) {
+          if (signal.aborted) return;
+          if (!viewablePdf(record)) continue;
+          try {
+            const state = await pdfReadingState(
+              session,
+              { candidate_id: targetId, revision },
+              record.id,
+              signal,
+            );
+            signal.throwIfAborted();
+            setReadingStates((current) =>
+              current[record.id] === state
+                ? current
+                : { ...current, [record.id]: state },
+            );
+          } catch {
+            // Transient failures do not hide the CV or mark it broken.
+          }
+        }
+      })();
+    },
+    [session, targetId, revision],
+  );
   const load = useCallback(
-    async (signal: AbortSignal, after?: number) => {
-      const page = await listPdfs(
+    (signal: AbortSignal, after?: number) => {
+      setLoading(true);
+      if (after === undefined) setListFailed(false);
+      void listPdfs(
         session,
         { candidate_id: targetId, revision },
         signal,
         after,
-      );
-      signal.throwIfAborted();
-      setRecords((current) =>
-        after === undefined
-          ? page.items
-          : [
-              ...current,
-              ...page.items.filter(
-                (item) => !current.some((existing) => existing.id === item.id),
-              ),
-            ],
-      );
-      setNextAfter(page.next_after);
+      )
+        .then((page) => {
+          signal.throwIfAborted();
+          setRecords((current) =>
+            after === undefined
+              ? page.items
+              : [
+                  ...current,
+                  ...page.items.filter(
+                    (item) =>
+                      !current.some((existing) => existing.id === item.id),
+                  ),
+                ],
+          );
+          setNextAfter(page.next_after);
+          refreshReadingStates(page.items, after === undefined);
+        })
+        .catch((error: unknown) => {
+          if (!signal.aborted) {
+            if (after === undefined) setListFailed(true);
+            setNotice(message(error));
+          }
+        })
+        .finally(() => {
+          if (!signal.aborted) setLoading(false);
+        });
     },
-    [session, targetId, revision],
+    [session, targetId, revision, refreshReadingStates],
   );
   useEffect(() => {
     const controller = new AbortController();
@@ -162,38 +241,34 @@ export function CandidatePdfs({
     return () => {
       controller.abort();
       lifecycle.current?.abort();
+      readingCheck.current?.abort();
     };
   }, [session, targetId, revision, active]);
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
-    void load(controller.signal)
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) setNotice(message(error));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
+    load(controller.signal);
     return () => {
       controller.abort();
     };
   }, [load, completed, active]);
-  const hasPdf = records.length > 0;
+  const hasUploaded = own.some((item) => item.record !== undefined);
+  const presence: PdfPresence =
+    records.length > 0 || hasUploaded
+      ? "present"
+      : loading
+        ? "loading"
+        : listFailed
+          ? "failed"
+          : "empty";
   useEffect(() => {
-    onHasPdf?.(hasPdf);
-  }, [hasPdf, onHasPdf]);
+    if (active) onPdfPresence?.(presence);
+  }, [active, presence, onPdfPresence]);
   function reload(after?: number) {
     const signal = alive.current?.signal;
     if (!signal || loading) return;
-    setLoading(true);
     setNotice("");
-    void load(signal, after)
-      .catch((error: unknown) => {
-        if (!signal.aborted) setNotice(message(error));
-      })
-      .finally(() => {
-        if (!signal.aborted) setLoading(false);
-      });
+    load(signal, after);
   }
   async function confirm() {
     if (!action || lifecycle.current) return;
@@ -213,6 +288,7 @@ export function CandidatePdfs({
       setRecords((current) =>
         current.map((record) => (record.id === updated.id ? updated : record)),
       );
+      if (viewablePdf(updated)) refreshReadingStates([updated], false);
       setAction(undefined);
     } catch (error) {
       if (!request.signal.aborted) {
@@ -264,20 +340,16 @@ export function CandidatePdfs({
                     aria-label="Chọn tệp PDF"
                     onChange={(event) => {
                       if (event.target.files?.length) {
-                        const remaining =
-                          limits.queue_size -
-                          items.filter((item) => item.phase !== "complete")
-                            .length;
-                        setNotice(
-                          event.target.files.length > remaining
-                            ? "Hàng đợi đã đầy. Một số tệp chưa được thêm."
-                            : "",
-                        );
-                        queue.add(
+                        const rejected = queue.add(
                           { candidate_id: targetId, revision },
                           event.target.files,
                           limits.max_bytes,
                           limits.queue_size,
+                        );
+                        setNotice(
+                          rejected > 0
+                            ? "Hàng đợi đã đầy. Một số tệp chưa được thêm."
+                            : "",
                         );
                       }
                       event.target.value = "";
@@ -297,6 +369,11 @@ export function CandidatePdfs({
               )}
             </div>
           </div>
+          {canWrite && limits && presence === "empty" && (
+            <p className="text-xs text-muted-foreground">
+              Kiểm tra tên và liên hệ trước khi tải CV; sau đó không sửa được.
+            </p>
+          )}
         </CardHeader>
         <CardContent className="space-y-3">
           {notice && (
@@ -314,99 +391,127 @@ export function CandidatePdfs({
           )}
           {own.length > 0 && (
             <ul className="pdf-list space-y-2.5" aria-label="Tiến độ tải lên">
-              {own.map((item) => (
-                <li
-                  key={item.id}
-                  className="space-y-2 rounded-[var(--radius)] border border-border bg-muted/45 p-3.5"
-                >
-                  <div className="pdf-row">
-                    <div className="pdf-row-details space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <strong className="pdf-file-name text-sm font-semibold text-foreground">
-                          {item.name}
-                        </strong>
-                        <Badge variant={phaseBadgeVariant(item.phase)}>
-                          {phaseLabel[item.phase]}
-                        </Badge>
-                      </div>
-                      <p
-                        role="status"
-                        className="text-xs text-muted-foreground"
-                      >
-                        {phaseLabel[item.phase]}
-                        {item.message && ` · ${item.message}`}
-                      </p>
-                    </div>
-                    <div className="pdf-actions">
-                      {["waiting", "hashing", "sending", "validating"].includes(
-                        item.phase,
-                      ) ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            queue.cancel(item.id);
-                          }}
+              {own.map((item) => {
+                const label =
+                  item.phase === "waiting" && item.record
+                    ? "Đang chờ đọc CV"
+                    : phaseLabel[item.phase];
+                return (
+                  <li
+                    key={item.id}
+                    className="space-y-2 rounded-[var(--radius)] border border-border bg-muted/45 p-3.5"
+                  >
+                    <div className="pdf-row">
+                      <div className="pdf-row-details space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <strong className="pdf-file-name text-sm font-semibold text-foreground">
+                            {item.name}
+                          </strong>
+                          <Badge variant={phaseBadgeVariant(item.phase)}>
+                            {label}
+                          </Badge>
+                        </div>
+                        <p
+                          role="status"
+                          className="text-xs text-muted-foreground"
                         >
-                          Dừng gửi
-                        </Button>
-                      ) : (
-                        <>
-                          {item.file &&
-                            canWrite &&
-                            item.target.revision === revision &&
-                            ["failed", "cancelled"].includes(item.phase) && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  queue.retry(item.id);
-                                }}
-                              >
-                                Thử lại
-                              </Button>
-                            )}
-                          {item.phase === "duplicate" &&
-                            canWrite &&
-                            item.target.revision === revision && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  queue.retry(item.id, true);
-                                }}
-                              >
-                                Lưu thêm phiên bản
-                              </Button>
-                            )}
+                          {(item.phase === "read_failed" ||
+                            item.phase === "unreadable") &&
+                          item.message
+                            ? item.message
+                            : item.message
+                              ? `${label} · ${item.message}`
+                              : label}
+                        </p>
+                      </div>
+                      <div className="pdf-actions">
+                        {[
+                          "waiting",
+                          "hashing",
+                          "sending",
+                          "validating",
+                        ].includes(item.phase) && !item.record ? (
                           <Button
-                            variant="ghost"
+                            variant="outline"
                             size="sm"
                             onClick={() => {
-                              queue.dismiss(item.id);
+                              queue.cancel(item.id);
                             }}
                           >
-                            Ẩn tiến độ
+                            Dừng gửi
                           </Button>
-                        </>
-                      )}
+                        ) : item.phase === "reading" ||
+                          (item.phase === "waiting" && item.record) ? null : (
+                          <>
+                            {item.phase === "read_failed" &&
+                              item.record &&
+                              canWrite && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    queue.retry(item.id);
+                                  }}
+                                >
+                                  Đọc lại
+                                </Button>
+                              )}
+                            {item.file &&
+                              canWrite &&
+                              item.target.revision === revision &&
+                              ["failed", "cancelled"].includes(item.phase) && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    queue.retry(item.id);
+                                  }}
+                                >
+                                  Thử lại
+                                </Button>
+                              )}
+                            {item.phase === "duplicate" &&
+                              canWrite &&
+                              item.target.revision === revision && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    queue.retry(item.id, true);
+                                  }}
+                                >
+                                  Vẫn lưu tệp này
+                                </Button>
+                              )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                queue.dismiss(item.id);
+                              }}
+                            >
+                              Ẩn tiến độ
+                            </Button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  {["sending", "validating"].includes(item.phase) && (
-                    <Progress
-                      value={
-                        item.loaded > 0
-                          ? Math.floor((item.loaded / item.size) * 100)
-                          : null
-                      }
-                      aria-label={`Máy chủ đã nhận ${item.name}`}
-                    />
-                  )}
-                </li>
-              ))}
+                    {["sending", "validating"].includes(item.phase) && (
+                      <Progress
+                        value={
+                          item.loaded > 0
+                            ? Math.floor((item.loaded / item.size) * 100)
+                            : null
+                        }
+                        aria-label={`Máy chủ đã nhận ${item.name}`}
+                      />
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
-          {!loading && !records.length && (
+          {!loading && !listFailed && !records.length && (
             <p className="rounded-[var(--radius)] border border-dashed border-border bg-muted/40 p-5 text-center text-sm text-muted-foreground">
               Hồ sơ chưa có tài liệu PDF.
             </p>
@@ -417,13 +522,14 @@ export function CandidatePdfs({
               aria-label="Phiên bản tài liệu"
             >
               {records.map((record) => {
-                const preview =
-                  previews[`${record.id}:${String(record.revision)}`];
                 const viewable = viewablePdf(record);
+                const problem = pdfProblem(record, readingStateOf(record.id));
+                const multipleVersions =
+                  records.length >= 2 || nextAfter !== null;
                 return (
                   <li
                     key={record.id}
-                    className="space-y-2.5 rounded-[var(--radius)] border border-border bg-muted/35 p-3.5"
+                    className="space-y-2 rounded-[var(--radius)] border border-border bg-muted/35 p-3.5"
                   >
                     <div className="pdf-row">
                       <div className="pdf-row-details space-y-0.5">
@@ -431,9 +537,9 @@ export function CandidatePdfs({
                           {record.file_name}
                         </strong>
                         <p className="text-xs text-muted-foreground">
-                          Phiên bản {record.version_number} ·{" "}
-                          {record.page_count} trang · Nguồn tải lên của nhân
-                          viên
+                          {record.page_count} trang
+                          {multipleVersions &&
+                            ` · bản ${String(record.version_number)}`}
                         </p>
                       </div>
                       <div className="pdf-actions">
@@ -447,7 +553,7 @@ export function CandidatePdfs({
                             }}
                           >
                             <IconEye className="size-4" aria-hidden="true" />
-                            Xem PDF
+                            Xem CV
                           </Button>
                         )}
                         {canWrite && !record.invalidated_at && (
@@ -467,32 +573,17 @@ export function CandidatePdfs({
                         )}
                       </div>
                     </div>
-                    <ul className="pdf-checklist" aria-label="Kiểm tra đầu vào">
-                      <li>Đã tải xong</li>
-                      <li>
-                        {record.integrity_verified_at
-                          ? "Đã kiểm tra toàn vẹn"
-                          : "Chưa kiểm tra toàn vẹn"}
-                      </li>
-                      <li>
-                        {record.removed_at
-                          ? "Đã gỡ"
-                          : record.invalidated_at
-                            ? "Tệp không còn khả dụng"
-                            : viewable
-                              ? preview === true
-                                ? "Đã mở xem trước"
-                                : preview === false
-                                  ? "Xem trước không khả dụng"
-                                  : "Chưa mở xem trước"
-                              : "Đang cách ly"}
-                      </li>
-                      {viewable && (
-                        <li>
-                          Mở “Xem PDF” để trích xuất và duyệt dữ kiện trong CV
-                        </li>
-                      )}
-                    </ul>
+                    {problem && (
+                      <p
+                        className={
+                          record.removed_at
+                            ? "text-xs text-muted-foreground"
+                            : "text-xs font-medium text-destructive"
+                        }
+                      >
+                        {problem}
+                      </p>
+                    )}
                   </li>
                 );
               })}
@@ -520,14 +611,15 @@ export function CandidatePdfs({
             record={viewer}
             close={() => {
               setViewer(undefined);
+              reload();
             }}
-            onPreview={onPreview}
             aside={(goTo) => (
               <PdfFacts
                 session={session}
                 target={{ candidate_id: targetId, revision }}
                 documentId={viewer.id}
                 canWrite={canWrite}
+                reading={readingInQueue(viewer.id)}
                 goTo={goTo}
               />
             )}

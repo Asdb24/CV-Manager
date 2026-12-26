@@ -23,17 +23,15 @@ DATABASE_SECRET_ENV = "CV_STANDALONE_DATABASE"  # noqa: S105 - the variable's na
 CONNECTION_LIMIT = 8
 
 
-def write(layout: Layout, api_port: int) -> Settings:
+def _template(layout: Layout) -> dict[str, Any]:
+    """This version's configuration with this machine's paths, and no port of a run yet."""
     try:
         raw: dict[str, Any] = json.loads(layout.base_configuration.read_text(encoding="utf-8"))
-        origin = f"http://127.0.0.1:{api_port}"
         raw["release_manifest"] = str(layout.release_manifest)
-        raw["network"]["api_origin"] = origin
-        raw["network"]["api_binding"] = {"host": "127.0.0.1", "port": api_port}
         dependencies = raw["dependencies"]
         dependencies["database_secret_env"] = DATABASE_SECRET_ENV
         dependencies["document_root"] = str(layout.documents)
-        dependencies["temporary_root"] = str(layout.temporary / "ai-inputs")
+        dependencies["temporary_root"] = str(layout.ai_inputs)
         dependencies["authentication_policy_file"] = str(layout.authentication_policy)
         dependencies["model_manifest"] = str(layout.contracts / "model-manifest.json")
         dependencies["model_root"] = str(layout.models)
@@ -44,9 +42,28 @@ def write(layout: Layout, api_port: int) -> Settings:
         raw["rubric_assistant"]["manifest"] = str(
             layout.contracts / "rubric-assistant-manifest.json"
         )
+        return raw
+    except (OSError, ValueError, KeyError, TypeError):
+        raise StandaloneError("CONFIGURATION_INVALID") from None
+
+
+def installed(layout: Layout) -> Settings:
+    """The configuration this version runs with, whatever the last run left in the data
+    folder: after an upgrade that file is still the old version's until the next `prepare`."""
+    try:
+        return Settings.model_validate(_template(layout))
+    except ValueError:
+        raise StandaloneError("CONFIGURATION_INVALID") from None
+
+
+def write(layout: Layout, api_port: int) -> Settings:
+    raw = _template(layout)
+    try:
+        raw["network"]["api_origin"] = f"http://127.0.0.1:{api_port}"
+        raw["network"]["api_binding"] = {"host": "127.0.0.1", "port": api_port}
         Settings.model_validate(raw)
         rendered = json.dumps(raw, ensure_ascii=False, indent=2) + "\n"
-    except (OSError, ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError):
         raise StandaloneError("CONFIGURATION_INVALID") from None
     pending = layout.api_configuration.with_name("api.json.new")
     try:

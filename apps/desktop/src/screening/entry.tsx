@@ -5,37 +5,38 @@ import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent } from "@cv/ui/components/ui/card";
-import { clientConfiguration } from "../client-configuration";
 import { formatTimestamp } from "../format";
 import {
   positionReadinessReason,
   type PositionReadiness,
 } from "../positions/readiness";
-import { SYNTHETIC_ONLY } from "../refresh";
 import { listRuns, type ScreeningRun } from "./client";
-import { IntakeDialog } from "./intake-dialog";
 import { IntakeError } from "./orchestrator";
 
-const configuration = clientConfiguration();
+export type IntakeTarget = {
+  positionId: string;
+  positionTitle: string;
+};
 
-/** "Sàng lọc lô" on a position: open a batch, and the position's earlier runs. */
+/** "Nạp CV" on a position: open a batch, and the position's earlier runs. */
 export function ScreeningEntry({
   session,
   positionId,
   positionTitle,
   canIntake,
   readiness,
+  onOpenIntake,
 }: {
   session: MemorySessionState;
   positionId: string;
   positionTitle: string;
   canIntake: boolean;
   readiness: PositionReadiness;
+  onOpenIntake: (target: IntakeTarget) => void;
 }) {
   const reasonId = useId();
   const [runs, setRuns] = useState<ScreeningRun[] | null>(null);
   const [message, setMessage] = useState("");
-  const [open, setOpen] = useState(false);
   const notReadyReason = positionReadinessReason(readiness);
 
   useEffect(() => {
@@ -74,7 +75,7 @@ export function ScreeningEntry({
                   id={`screening-${positionId}`}
                   className="m-0 text-base font-semibold text-foreground"
                 >
-                  Sàng lọc lô
+                  Nạp CV
                 </h3>
                 {runs !== null && runs.length > 0 && (
                   <Badge variant="secondary" size="sm">
@@ -95,14 +96,16 @@ export function ScreeningEntry({
               <div className="flex flex-wrap items-center gap-2.5">
                 <Button
                   type="button"
+                  data-next-step-target=""
                   disabled={notReadyReason !== null}
                   aria-describedby={notReadyReason ? reasonId : undefined}
                   onClick={() => {
-                    if (notReadyReason === null) setOpen(true);
+                    if (notReadyReason !== null) return;
+                    onOpenIntake({ positionId, positionTitle });
                   }}
                 >
                   <IconUpload className="size-4" aria-hidden="true" />
-                  Sàng lọc lô
+                  Nạp CV
                 </Button>
                 {notReadyReason && (
                   <p
@@ -143,24 +146,6 @@ export function ScreeningEntry({
                 </li>
               ))}
             </ul>
-          )}
-
-          {open && notReadyReason === null && (
-            <IntakeDialog
-              session={session}
-              positionId={positionId}
-              positionTitle={positionTitle}
-              maxFiles={configuration.screening.max_files_per_batch}
-              progressIntervalMs={configuration.company_ui.session_recheck_ms}
-              syntheticAttestation={SYNTHETIC_ONLY}
-              onClose={() => {
-                setOpen(false);
-              }}
-              onStarted={(runId) => {
-                setOpen(false);
-                window.location.hash = `screening/${encodeURIComponent(runId)}`;
-              }}
-            />
           )}
         </section>
       </CardContent>

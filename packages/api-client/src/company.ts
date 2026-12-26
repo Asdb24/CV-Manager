@@ -12,8 +12,18 @@ export type CompanyCommand = components["schemas"]["CompanyCommandResult"];
 export type CompanyRestore = components["schemas"]["CompanyArchive"];
 export type CompanyRestoreCommand =
   components["schemas"]["CompanyRestoreResult"];
-export type CompanyDelete = components["schemas"]["CompanyArchive"];
+
+/** For a request over a whole run or company, whose size has no cap. Longer than the
+ * server's own limit (time_limits.py), so the server's answer arrives first. */
+export const LARGE_OPERATION_TIMEOUT_MS = 130_000;
+
+export type CompanyDelete = components["schemas"]["CompanyDelete"];
 export type CompanyDeleteCommand = components["schemas"]["CompanyDeleteResult"];
+export type CompanyDeleteItem = components["schemas"]["CompanyDeleteItem"];
+export type CompanyDeleteLeaving =
+  components["schemas"]["CompanyDeleteLeaving"];
+export type CompanyDeletePreview =
+  components["schemas"]["CompanyDeletePreview"];
 export type CompanyFailure = components["schemas"]["CompanyErrorRecord"];
 
 /** Central key includes authority as well as realm. No durable company cache. */
@@ -183,6 +193,7 @@ export class CompanyRepository {
     archived: boolean,
     after: string | null,
     signal: AbortSignal,
+    limit?: number,
   ) {
     return this.#unwrap(
       await this.session.client().GET("/staff/v1/companies", {
@@ -192,6 +203,7 @@ export class CompanyRepository {
             q,
             include_archived: archived,
             ...(after ? { after } : {}),
+            ...(limit !== undefined ? { limit } : {}),
           },
         },
       }),
@@ -271,6 +283,20 @@ export class CompanyRepository {
     );
   }
 
+  async deletePreview(
+    ids: readonly string[],
+    signal: AbortSignal,
+  ): Promise<CompanyDeletePreview> {
+    return this.#unwrap(
+      await this.session
+        .client({ timeoutMs: LARGE_OPERATION_TIMEOUT_MS })
+        .POST("/staff/v1/companies/delete-preview", {
+          signal,
+          body: { company_ids: [...ids] },
+        }),
+    );
+  }
+
   async delete(
     id: string,
     body: CompanyDelete,
@@ -279,7 +305,7 @@ export class CompanyRepository {
   ) {
     return this.#unwrap(
       await this.session
-        .client()
+        .client({ timeoutMs: LARGE_OPERATION_TIMEOUT_MS })
         .POST("/staff/v1/companies/{company_id}/delete", {
           signal,
           body,

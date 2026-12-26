@@ -14,7 +14,7 @@ from ctypes import wintypes
 from dataclasses import dataclass
 from pathlib import Path
 
-from cv_foundation.windows_privacy import protect_directory
+from cv_foundation.windows_privacy import protect_directory, win32_path
 
 
 class StorageError(RuntimeError):
@@ -107,7 +107,7 @@ class StorageFS:
     def mkdir(self, parent: Directory, name: str, *, protect: bool = False) -> None:
         try:
             if self.windows:
-                (parent.path / name).mkdir()
+                os.mkdir(win32_path(parent.path / name))
             else:
                 os.mkdir(name, 0o700, dir_fd=parent.handle)
         except FileExistsError:
@@ -206,22 +206,22 @@ class StorageFS:
         info = os.fstatvfs(directory.handle)
         return info.f_bavail * info.f_frsize
 
+    def _scandir_target(self, directory: Directory) -> str | int:
+        return win32_path(directory.path) if self.windows else directory.handle
+
     def is_empty(self, directory: Directory) -> bool:
-        target = directory.path if self.windows else directory.handle
-        with os.scandir(target) as entries:
+        with os.scandir(self._scandir_target(directory)) as entries:
             return next(entries, None) is None
 
     def names(self, directory: Directory) -> list[str]:
-        target = directory.path if self.windows else directory.handle
-        with os.scandir(target) as entries:
+        with os.scandir(self._scandir_target(directory)) as entries:
             return [entry.name for entry in entries]
 
     def staging_bytes(self, directory: Directory, capacity: int) -> int:
-        target = directory.path if self.windows else directory.handle
         total = 0
         # Count current and interrupted staging entries by metadata only. Unknown
         # names are excluded here and still consume the volume's measured free space.
-        with os.scandir(target) as entries:
+        with os.scandir(self._scandir_target(directory)) as entries:
             for entry in entries:
                 if re.fullmatch(r"[0-9a-f]{32}(?:\.part)?", entry.name) is None:
                     continue
@@ -337,12 +337,13 @@ if sys.platform == "win32":
             self.kernel = ctypes.WinDLL("kernel32", use_last_error=True)
             self.security = ctypes.WinDLL("advapi32", use_last_error=True)
             self._bind()
+            anchor = win32_path(root.anchor)
             drive_fixed = 3
-            if self.kernel.GetDriveTypeW(root.anchor) != drive_fixed:
+            if self.kernel.GetDriveTypeW(anchor) != drive_fixed:
                 raise StorageError("STORAGE_FILESYSTEM_UNSUPPORTED")
             file_system = ctypes.create_unicode_buffer(32)
             if not self.kernel.GetVolumeInformationW(
-                root.anchor, None, 0, None, None, None, file_system, len(file_system)
+                anchor, None, 0, None, None, None, file_system, len(file_system)
             ):
                 raise ctypes.WinError(ctypes.get_last_error())
             if file_system.value != "NTFS":
@@ -473,7 +474,7 @@ if sys.platform == "win32":
 
         def _open(self, path: Path, access: int, sharing: int, mode: int, flags: int) -> int:
             handle = self.kernel.CreateFileW(
-                str(path),
+                win32_path(path),
                 access,
                 sharing,
                 None,
@@ -553,7 +554,7 @@ if sys.platform == "win32":
 
             handle = msvcrt.get_osfhandle(fd)
             self._info(handle, directory=False)
-            name = str(target).encode("utf-16-le")
+            name = win32_path(target).encode("utf-16-le")
             buffer = ctypes.create_string_buffer(ctypes.sizeof(_RenameInfo) + len(name))
             info = _RenameInfo.from_buffer(buffer)
             info.name_bytes = len(name)
@@ -575,7 +576,8 @@ if sys.platform == "win32":
 
         def free_bytes(self, path: Path) -> int:
             available = ctypes.c_ulonglong()
-            if not self.kernel.GetDiskFreeSpaceExW(str(path), ctypes.byref(available), None, None):
+            target = win32_path(path)
+            if not self.kernel.GetDiskFreeSpaceExW(target, ctypes.byref(available), None, None):
                 raise ctypes.WinError(ctypes.get_last_error())
             return available.value
 

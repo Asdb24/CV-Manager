@@ -6,7 +6,7 @@ lives in the candidate's privacy scope, so erasing the scope removes every signa
 The board needs only a count and the kinds per row. They depend only on the stored result
 (its `result_digest`) and on this module's VERSION, so this process keeps them in a small LRU
 cache keyed by both: a new CV, a new parser definition or a new VERSION is a new key. The cache
-holds no CV text. The board's own read (cv.screening_board_v3) returns each row's key; a board
+holds no CV text. The board's own read (cv.screening_board_v4) returns each row's key; a board
 request derives at most FILL_PER_REQUEST missing rows, and the rest show nothing until a later
 poll. The review screen reads one application's signals with their
 excerpts; excerpts are never cached, stored or logged.
@@ -41,6 +41,7 @@ from pydantic import ValidationError
 from cv_api.authentication import Authentication
 from cv_api.errors import (
     APPLICATION_ACCESS_DENIED,
+    DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
     STATUS_MESSAGES,
     classify,
     refusal_code,
@@ -146,7 +147,7 @@ class IntegritySignals:
                     raise IntegrityError(
                         "DATABASE_MIGRATIONS_REQUIRED",
                         503,
-                        "Cần hoàn tất migration trước khi dùng API.",
+                        DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
                     )
                 yield tx
         except PersistenceError as error:

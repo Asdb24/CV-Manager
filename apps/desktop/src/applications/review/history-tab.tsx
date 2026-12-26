@@ -7,7 +7,7 @@ import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import { formatTimestamp, recommendationLabel } from "../../format";
 import { deeper, LevelHeading, type HeadingLevel } from "../../heading-level";
 import { useRedact } from "./blind-pane";
-import { totalLabel } from "./draft";
+import { TOTAL_UNAVAILABLE_LABEL, totalLabel } from "./draft";
 import type { MandatoryState } from "./report-model";
 
 type RequiredMandatoryState = Exclude<MandatoryState, "not_required">;
@@ -25,7 +25,7 @@ const points = new Intl.NumberFormat("vi-VN", {
 const percent = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
 function totalText(record: AssessmentRecord): string {
-  return totalLabel(record.total) ?? "Chưa đủ dữ kiện để tính tổng";
+  return totalLabel(record.total) ?? TOTAL_UNAVAILABLE_LABEL;
 }
 
 function actor(record: AssessmentRecord): string {
@@ -378,7 +378,7 @@ export function HistoryTab({
                   />{" "}
                   Phiên bản {item.revision} · {totalText(item)} ·{" "}
                   {recommendationLabel(item.recommendation)} · {actor(item)} ·{" "}
-                  <time dateTime={item.created_at}>
+                  <time dateTime={item.created_at} title={item.created_at}>
                     {formatTimestamp(item.created_at)}
                   </time>
                 </label>

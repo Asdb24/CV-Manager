@@ -13,7 +13,11 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import {
   BLIND_FAILED,
+  BLIND_NOTE,
+  BLIND_NOTE_DETAIL,
   BlindRequestError,
+  HIDE_NAMES_LABEL,
+  SHOW_NAMES_LABEL,
   blindPieces,
   blindScoring,
   getBlindPages,
@@ -55,15 +59,41 @@ export function BlindToggle() {
     <Button
       type="button"
       size="sm"
-      variant={on ? "default" : "outline"}
-      aria-pressed={on}
+      variant="outline"
+      className="shrink-0"
       onClick={() => {
         setBlindScoring(!on);
       }}
     >
       <IconEyeOff className="size-4" aria-hidden="true" />
-      Chấm ẩn danh
+      {on ? SHOW_NAMES_LABEL : HIDE_NAMES_LABEL}
     </Button>
+  );
+}
+
+/** Notice shown while blind scoring is on, with a live region that stays mounted. */
+export function BlindNotice() {
+  const active = useBlindScoring();
+  return (
+    <div
+      className={
+        active
+          ? "grid min-w-0 gap-1 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--brand-mark)_25%,var(--border))] bg-[color-mix(in_oklab,var(--accent)_55%,var(--card))] px-3 py-2 text-xs text-foreground"
+          : "sr-only"
+      }
+    >
+      <p role="status" className="m-0 font-medium text-[var(--brand-text)]">
+        {active ? BLIND_NOTE : ""}
+      </p>
+      {active && (
+        <details className="text-xs text-muted-foreground">
+          <summary className="w-fit cursor-pointer font-medium text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring">
+            Chi tiết
+          </summary>
+          <p className="mt-1 mb-0 leading-[1.5]">{BLIND_NOTE_DETAIL}</p>
+        </details>
+      )}
+    </div>
   );
 }
 
@@ -73,13 +103,15 @@ type BlindState =
   | { kind: "failed"; message: string };
 
 /**
- * The left pane while blind scoring is on: the application's current CV as the AI reads it,
- * page by page, the hidden parts marked. A citation of that CV scrolls to its page and marks
- * the quote; a citation of another version only names its page, since its text is not here.
+ * The left pane while blind scoring is on: the CV version the reader opened (or the current
+ * one when none is picked) as the AI reads it, page by page, the hidden parts marked. A
+ * citation of that CV scrolls to its page and marks the quote; a citation of another version
+ * only names its page, since its text is not here.
  */
 export function BlindPane({
   session,
   applicationId,
+  requestedId,
   refreshKey,
   documentId,
   page,
@@ -92,6 +124,8 @@ export function BlindPane({
 }: {
   session: MemorySessionState;
   applicationId: string;
+  /** The CV version the reader opened, or null for the current one. */
+  requestedId: string | null;
   refreshKey: number;
   /** The CV upload the screen is on (a citation's), or null for the current one. */
   documentId: string | null;
@@ -113,15 +147,16 @@ export function BlindPane({
   const shownFor = useRef<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    if (shownFor.current !== applicationId) {
-      shownFor.current = applicationId;
+    const target = `${applicationId}:${requestedId ?? ""}`;
+    if (shownFor.current !== target) {
+      shownFor.current = target;
       setState({ kind: "loading" });
     } else {
       setState((previous) =>
         previous.kind === "ready" ? previous : { kind: "loading" },
       );
     }
-    getBlindPages(session, applicationId, controller.signal).then(
+    getBlindPages(session, applicationId, requestedId, controller.signal).then(
       (report) => {
         if (!controller.signal.aborted) setState({ kind: "ready", report });
       },
@@ -137,7 +172,7 @@ export function BlindPane({
     return () => {
       controller.abort();
     };
-  }, [session, applicationId, refreshKey, attempt]);
+  }, [session, applicationId, requestedId, refreshKey, attempt]);
   useEffect(() => {
     if (state.kind === "loading") return;
     onDocument?.(
@@ -205,8 +240,8 @@ export function BlindPane({
           Chưa có bản chữ của CV
         </h2>
         <p className="m-0 text-muted-foreground">
-          CV hiện tại chưa được đọc nên chưa có bản chữ để chấm ẩn danh. Tắt
-          chấm ẩn danh để xem tệp PDF và đọc CV ở tab Dữ kiện.
+          Bản CV này chưa được đọc nên chưa có bản chữ để ẩn tên khi chấm. Bấm{" "}
+          {SHOW_NAMES_LABEL} để xem tệp PDF và đọc CV ở tab Thông tin trong CV.
         </p>
       </div>
     );
@@ -228,8 +263,8 @@ export function BlindPane({
         </p>
         {aiElsewhere && (
           <p className="pdf-pane-note">
-            Đây là bản CV hiện tại; đề xuất AI gần nhất đọc phiên bản{" "}
-            {aiSource.version}.
+            Đề xuất AI gần nhất đọc phiên bản {aiSource.version}, không phải bản
+            đang xem.
           </p>
         )}
       </header>

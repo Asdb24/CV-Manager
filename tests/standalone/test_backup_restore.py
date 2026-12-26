@@ -981,3 +981,104 @@ def test_a_damaged_cluster_is_restored_only_on_request(installation: Installatio
         run.process.wait(timeout=60)
     restored = installation.done("restore", "--from", str(folder))["restored"]
     assert restored["replayed"]["erasure"] == 1
+
+
+def test_restore_clears_staging_leftovers_before_publishing_documents(
+    installation: Installation,
+) -> None:
+    """Leftover staging files filling staging_capacity_bytes (including keys named by the
+    restored database) must be cleared before _publish so a confirmed restore never stalls in
+    RESTORE_UNFINISHED."""
+    layout = layout_of(installation)
+    config = json.loads(layout.base_configuration.read_text(encoding="utf-8"))
+    config["resources"]["max_pdf_bytes"] = 4096
+    config["dependencies"]["document_storage"]["staging_capacity_bytes"] = 6144
+    layout.base_configuration.write_text(json.dumps(config), encoding="utf-8")
+
+    content = b"%PDF-1.4 " + b"x" * 3063
+    run = Supervised(installation)
+    try:
+        prepared = run.expect("prepared")
+        run.expect("ready")
+        admin = Admin(prepared["api_origin"], run)
+        kept = admin.candidate(B_NAME, B_EMAIL)
+        kept_file = add_document(installation, kept, content)
+        # Named in cv.file_intent of the backup (invalidated so not copied into objects).
+        staged = add_document(installation, kept, b"q" * 3500, invalidated=True, on_disk=False)
+        folder = make_backup(installation)
+        stop(run)
+    finally:
+        if run.process.poll() is None:
+            run.process.kill()
+        run.process.wait(timeout=60)
+
+    staging = objects_folder(installation).parent / "staging"
+    (staging / f"{staged.hex}.part").write_bytes(b"q" * 3500)
+    (staging / uuid4().hex).write_bytes(b"u" * 2000)
+    (objects_folder(installation) / kept_file.hex).unlink()
+
+    restored = installation.run("restore", "--from", str(folder))
+    assert restored.code == 0, (restored.error, installation.logs())
+    assert not layout.restore_state.exists() and not layout.restore_work.exists()
+    assert list(staging.iterdir()) == []
+    assert (objects_folder(installation) / kept_file.hex).read_bytes() == content
+    assert "restore" not in installation.done("prepare")
+
+
+def test_backup_after_restoring_pre_bootstrap_backup_and_rebootstrapping_restores(
+    installation: Installation,
+) -> None:
+    """Restoring a pre-bootstrap backup preserves prior privacy-fence records; re-bootstrapping
+    creates a new agency UUID while later backups carry those fence records and must still
+    restore onto this installation."""
+    installation.done("prepare")
+    before_bootstrap = make_backup(installation)
+
+    run = Supervised(installation)
+    try:
+        prepared = run.expect("prepared")
+        run.expect("ready")
+        admin1 = Admin(prepared["api_origin"], run)
+        with superuser(installation) as db:
+            first_row = db.execute("SELECT id FROM cv.agency").fetchone()
+        assert first_row is not None
+        first_agency = first_row[0]
+        admin1.erase(admin1.candidate(A_NAME, A_EMAIL))
+        stop(run)
+    finally:
+        if run.process.poll() is None:
+            run.process.kill()
+        run.process.wait(timeout=60)
+
+    installation.done("restore", "--from", str(before_bootstrap))
+
+    run = Supervised(installation)
+    try:
+        prepared = run.expect("prepared")
+        run.expect("ready")
+        Admin(prepared["api_origin"], run)
+        with superuser(installation) as db:
+            second_row = db.execute("SELECT id FROM cv.agency").fetchone()
+        assert second_row is not None
+        second_agency = second_row[0]
+        assert second_agency != first_agency
+        after_rebootstrap = make_backup(installation)
+        stop(run)
+    finally:
+        if run.process.poll() is None:
+            run.process.kill()
+        run.process.wait(timeout=60)
+
+    [listed] = installation.done("backup-inspect", "--from", str(after_rebootstrap))["backups"]
+    assert listed["compatible"] == "same"
+    restored = installation.run("restore", "--from", str(after_rebootstrap))
+    assert restored.code == 0, (restored.error, installation.logs())
+    installation.done("prepare")
+    with superuser(installation) as db:
+        agencies = {row[0] for row in db.execute("SELECT id FROM cv.agency").fetchall()}
+        fenced_tenants = {
+            row[0]
+            for row in db.execute("SELECT DISTINCT tenant_id FROM cv.privacy_fence").fetchall()
+        }
+    assert agencies == {second_agency}
+    assert first_agency in fenced_tenants

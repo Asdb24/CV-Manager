@@ -103,7 +103,7 @@ def before_migration(
         folder.mkdir(parents=True, exist_ok=True)
         # Every time, not only when the folder is made: a start that made it and then failed
         # to restrict it leaves a folder with the wider list of a shell-made data folder.
-        protect_directory(folder)
+        protect_directory(folder, contents=True)
         with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
             row = connection.execute("SELECT pg_database_size(%s)", (cluster.DATABASE,)).fetchone()
             erasures = erasure_count(connection)

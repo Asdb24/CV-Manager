@@ -13,9 +13,11 @@ the AI 2 stage for the rest. A proposal is advice: nothing here writes cv.assess
 
 A claimed job may wait several model runs for its turn. Right before each of its model turns,
 and again before every request of a turn, the runner asks the database whether the job is still
-running for it (one short transaction each; its time counts against the job's budget). A job
-erased with its privacy scope (or settled) meanwhile is dropped then: its input leaves memory at
-once (no error or outcome kept afterwards refers to it) and nothing of it reaches a model.
+running and live for it (one short transaction each; its time counts against the job's budget). A
+job withdrawn (application, candidate, position or company archived, CV removed, or consent ended),
+erased with its privacy scope, or settled meanwhile is dropped then: its input leaves memory at
+once (no error or outcome kept afterwards refers to it), nothing of it reaches a model, and a
+withdrawn job is recorded as failed (`AI_JOB_WITHDRAWN`).
 
 The runner has no staff session. Its authority over a job is a random secret drawn when the job
 is queued and held only in this process's memory; the job row stores its SHA-256. A restarted
@@ -51,6 +53,7 @@ from cv_foundation.database import PersistenceError, Transaction
 from cv_foundation.rubric_contracts import RubricDefinition
 from cv_foundation.safe_logging import describe
 from cv_foundation.settings import AiQueueOrder, LocalAISettings, Resources, Settings
+from cv_worker.cv_names import cv_names
 from cv_worker.keyword_rank import KeywordProfile
 from cv_worker.local_ai.ai1 import (
     OUTPUT_INVALID,
@@ -63,14 +66,23 @@ from cv_worker.local_ai.citations import (
     HIDDEN_KINDS,
     Locator,
     Span,
+    first_text_page,
     hidden_spans,
     redact_pages,
     redacted_span,
 )
 from cv_worker.local_ai.devices import Provenance
 from cv_worker.local_ai.manifest import LocalAIManifest, LocalAIReadiness, VerificationState
-from cv_worker.local_ai.pipeline import Done, Lease, Outcome, StepTold, evaluate_leased
+from cv_worker.local_ai.pipeline import (
+    DeadlineClient,
+    Done,
+    Lease,
+    Outcome,
+    StepTold,
+    evaluate_leased,
+)
 from cv_worker.local_ai.supervisor import (
+    GPU_REDO,
     INTERRUPTED,
     GpuBackend,
     Launcher,
@@ -85,12 +97,12 @@ from cv_worker.local_ai.supervisor import (
 )
 from cv_worker.pdf_extract import definition_digest, parser_definition
 from cv_worker.pdf_normalization import Extraction
-from cv_worker.person_names import NAME_WORDS, labelled_name, name_spans, recorded_names
+from cv_worker.person_names import NAME_WORDS, name_spans, recorded_names
 from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
 from cv_api.ai_queue_order import GroupKey, Queued, cohort_order
-from cv_api.assessments import Assessments, fail
+from cv_api.assessments import AssessmentError, Assessments, fail
 from cv_api.authentication import Authentication, AuthenticationError
 from cv_api.page_texts import page_texts, withheld_spans
 
@@ -101,8 +113,8 @@ CV_TEXT_MISSING = "AI_CV_TEXT_MISSING"
 CV_TEXT_INVALID = "AI_CV_TEXT_INVALID"
 INPUT_INVALID = "AI_INPUT_INVALID"
 RUNNER_FAILED = "AI_RUNNER_FAILED"
-# A claimed job that left the runner's hands before its turn: erased or settled meanwhile. Never
-# stored; the job row is gone or final.
+# A job that left the runner's hands before its turn: withdrawn (archived record, removed CV or
+# ended consent), erased or settled meanwhile. Recorded as failed when the job row is still open.
 WITHDRAWN = "AI_JOB_WITHDRAWN"
 # Readiness reason when the files are ready but no runner can take a job.
 RUNNER_STOPPED = "LOCAL_AI_RUNNER_STOPPED"
@@ -126,13 +138,15 @@ TASK_TTL_S = 1800.0
 
 
 class Evaluator(Protocol):
-    """Evaluates a batch: one outcome per lease, in lease order. A lease gives its input right
-    before each use and raises LocalAIError once the input may not be used any more; that
-    lease's outcome is then the error. `on_done` may hear an outcome earlier, once it is final
-    (pipeline.Done); an outcome it heard is not stored again. `stop` interrupts a running batch
-    and refuses later ones."""
+    """Evaluates any number of leases: one outcome per lease, in lease order. A lease gives its
+    input right before each use and raises LocalAIError once the input may not be used any more;
+    that lease's outcome is then the error. `on_done` may hear an outcome earlier, once it is
+    final (pipeline.Done); an outcome it heard is not stored again. With `whole`, every outcome
+    comes from the same device. `stop` interrupts a running call and refuses later ones."""
 
-    def __call__(self, leases: Sequence[Lease], on_done: Done) -> list[Outcome]: ...
+    def __call__(
+        self, leases: Sequence[Lease], on_done: Done, *, whole: bool = False
+    ) -> list[Outcome]: ...
 
     def run(self, role: ModelRole, work: Callable[[ModelClient], object], budget_ms: int) -> object:
         """Start the model of `role`, give it to `work`, stop it, and return what `work`
@@ -143,6 +157,13 @@ class Evaluator(Protocol):
 
 
 EvaluatorFactory = Callable[[Settings, LocalAIManifest], Evaluator]
+
+
+def _numbered[T](
+    told: Callable[[int, T], None], indexes: Sequence[int]
+) -> Callable[[int, T], None]:
+    """`told`, called with a position in `indexes`, hears the index there."""
+    return lambda position, news: told(indexes[position], news)
 
 
 class SupervisedEvaluator:
@@ -190,14 +211,68 @@ class SupervisedEvaluator:
                 )
             return self._supervisor
 
-    def __call__(self, leases: Sequence[Lease], on_done: Done) -> list[Outcome]:
-        """One batch on one backend (Supervisor.batch), so every proposal of it records where it
-        was made (`provenance`)."""
+    def __call__(
+        self, leases: Sequence[Lease], on_done: Done, *, whole: bool = False
+    ) -> list[Outcome]:
+        """All leases on one backend (Supervisor.batch), however many, so every proposal records
+        where it was made (`provenance`). On an auto-chosen GPU, CVs that fail with a code in
+        `GPU_REDO` are redone once on the CPU; with `whole=True` (fairness twins), any redo
+        reruns every item on the CPU so the pair is scored on the same device."""
         supervisor = self._current()
+        kept: list[int] = []
+        deferred: list[tuple[int, Outcome]] = []
+        gpu_proposals = 0
+
+        def first_done(index: int, outcome: Outcome) -> None:
+            nonlocal gpu_proposals
+            if (
+                isinstance(outcome, LocalAIError)
+                and supervisor.may_redo
+                and outcome.code in GPU_REDO
+            ):
+                kept.append(index)
+                return
+            if not isinstance(outcome, LocalAIError) and supervisor.may_redo:
+                gpu_proposals += 1
+            if whole and supervisor.may_redo:
+                deferred.append((index, outcome))
+                return
+            on_done(index, outcome)
+
         with supervisor.batch():
-            return evaluate_leased(
-                supervisor, leases, self._settings, on_done, on_step=self._on_step
+            outcomes = self._evaluate(supervisor, leases, range(len(leases)), first_done)
+            if kept and gpu_proposals == 0:
+                supervisor.note_unusable_batch()
+            if not kept:
+                for index, outcome in deferred:
+                    on_done(index, outcome)
+                return [outcomes[index] for index in range(len(leases))]
+
+        redo = range(len(leases)) if whole else sorted(kept)
+        logger.info("AI_BATCH_REDONE_ON_CPU count=%s", len(redo))
+        with supervisor.batch(cpu=True, replaces=whole or gpu_proposals == 0):
+            outcomes |= self._evaluate(supervisor, leases, redo, on_done)
+        return [outcomes[index] for index in range(len(leases))]
+
+    def _evaluate(
+        self, supervisor: Supervisor, leases: Sequence[Lease], indexes: Sequence[int], on_done: Done
+    ) -> dict[int, Outcome]:
+        """The outcomes of `leases[i]` for `i` in `indexes`, on the backend of the open batch,
+        as many at a time as the pipeline accepts. `on_done` and the step listener hear each
+        lease by its own index."""
+        outcomes: dict[int, Outcome] = {}
+        size = self._settings.batch_max_jobs
+        for start in range(0, len(indexes), size):
+            group = indexes[start : start + size]
+            evaluated = evaluate_leased(
+                supervisor,
+                [leases[index] for index in group],
+                self._settings,
+                _numbered(on_done, group),
+                on_step=None if self._on_step is None else _numbered(self._on_step, group),
             )
+            outcomes.update(zip(group, evaluated, strict=True))
+        return outcomes
 
     def provenance(self) -> Provenance | None:
         """Where this thread's batch runs, else the last batch; None before the first."""
@@ -210,7 +285,7 @@ class SupervisedEvaluator:
         stopped afterwards."""
         deadline = time.monotonic() + budget_ms / 1000
         with self._current().model(role, deadline=deadline) as client:
-            return work(client)
+            return work(DeadlineClient(client, deadline))
 
     def stop(self) -> None:
         with self._lock:
@@ -263,12 +338,15 @@ def redacted_pages(
     except ValidationError:
         return CV_TEXT_INVALID
     texts = page_texts(extraction)
-    if not any(text.strip() for text in texts):
+    first = first_text_page(texts)
+    if not first:
         return CV_TEXT_MISSING
-    # The parser hides a labelled name on its own line; the CV may repeat it anywhere. The name
-    # staff recorded is hidden wherever the CV has it, also one that no rule about the opening
-    # lines knows ("John Smith"), except a single word ("An", "Mai"), which is also an ordinary one.
-    names = [labelled_name(texts[0]), *recorded_names(recorded)]
+    # Detect the CV's names once on unredacted text so redacting line 1 into [đã ẩn] never sends
+    # opening_names scanning into employer or title lines. `cv_names` hides any labelled name
+    # together with any bare name heading above it. The name staff recorded is also hidden
+    # wherever the CV has it (except a single word such as "An" or "Mai", which is also an
+    # ordinary word and is hidden only in the blind view).
+    names = [*cv_names(first), *recorded_names(recorded)]
     hidden: list[Locator] = [
         *hidden_spans(extraction.assertions),
         *withheld_spans(extraction, texts),
@@ -396,13 +474,14 @@ class EvaluationTask:
     each input on its own budget), but stored nowhere: the result is one outcome per input,
     in order (an AiProposalDraft or a LocalAIError). The fairness check's CV and its twin.
 
-    `source` is the (privacy scope, application) the inputs were read from. Right before each
-    model turn the runner asks the database whether that application may still be read
-    (cv.fairness_source_live_v1); once it may not (erased, archived, consent withdrawn), the
-    inputs leave the task and nothing more of them reaches a model, as for a job's lease."""
+    `source` is the (privacy scope, application, upload) the inputs were read from. Right before
+    each model turn the runner asks the database whether they may still be read
+    (cv.fairness_source_live_v2); once they may not (erased, archived, consent withdrawn, CV
+    removed), the inputs leave the task and nothing more of them reaches a model, as for a job's
+    lease."""
 
     owner: UUID
-    source: tuple[UUID, UUID]
+    source: tuple[UUID, UUID, UUID]
     inputs: tuple[EvaluationInput, ...]
     context: object = None
 
@@ -641,14 +720,7 @@ class AiJobRunner:
             if task is None:
                 raise LocalAIError(RUNNER_FAILED)
             if isinstance(task, EvaluationTask):
-                leases = self._source_leases(task)
-                # In batches the evaluator accepts (batch_max_jobs may be 1).
-                size = self._batch_max_jobs
-                result = [
-                    outcome
-                    for start in range(0, len(leases), size)
-                    for outcome in self._evaluator(leases[start : start + size], _ignore)
-                ]
+                result = self._evaluator(self._source_leases(task), _ignore, whole=True)
             else:
                 result = self._evaluator.run(task.role, task.work, task.budget_ms)
         except LocalAIError as error:
@@ -703,10 +775,10 @@ class AiJobRunner:
         self._settle()
 
     def _next(self) -> list[UUID]:
-        """The next held jobs still queued, at most one batch: the oldest ("arrival"), or the
-        front of the sealed cohorts ("keyword", _take). The input of every held job that left
-        the queue (erased with its privacy scope, or failed) is dropped here, between two
-        batches."""
+        """The next held jobs still eligible to run, at most one batch: the oldest ("arrival"),
+        or the front of the sealed cohorts ("keyword", _take). Every held job that left the queue
+        (withdrawn, erased with its privacy scope, or failed) drops its input here and is settled
+        as `AI_JOB_WITHDRAWN` before any new batch is claimed."""
         with self._held_lock:
             held = [(job, entry.secret) for job, entry in self._held.items()]
         if not held:
@@ -720,10 +792,14 @@ class AiJobRunner:
             logger.warning("AI_QUEUE_CHECK_FAILED code=%s", error)
             return []
         still = {UUID(str(job)) for job in queued}
-        for job, _ in held:
+        for job, secret in held:
             if job not in still:
                 logger.info("AI_INPUT_DROPPED job=%s", job)
                 self._drop(job)
+                self._record(job, secret, LocalAIError(WITHDRAWN))
+        # Now, not after the batch below: the application stays AI_BUSY until it is recorded.
+        if not self._settle():
+            return []
         live = [job for job, _ in held if job in still]
         if self._queue_order == "keyword":
             return self._take(live)
@@ -781,7 +857,7 @@ class AiJobRunner:
         if held is None:
             return "gone"
         try:
-            AiJob.model_validate(
+            claimed = AiJob.model_validate(
                 self._value("SELECT cv.ai_job_claim_v1(%s,%s)", (job, held.secret))
             )
         except (PersistenceError, AuthenticationError) as error:
@@ -790,6 +866,11 @@ class AiJobRunner:
                 return "gone"
             logger.warning("AI_CLAIM_FAILED job=%s code=%s", job, error)
             return "later"
+        if claimed.state != "running":
+            # Withdrawn before the claim: the database failed the job and gave nothing to run.
+            logger.info("AI_INPUT_DROPPED job=%s", job)
+            self._drop(job)
+            return "gone"
         # Claimed: the input leaves the queue and lives only as long as this batch.
         with self._held_lock:
             self._held.pop(job, None)
@@ -824,9 +905,10 @@ class AiJobRunner:
 
     def _lease(self, job: UUID, secret: bytes) -> Lease:
         """The input of a claimed job, given only while the database still has the job running
-        for this runner. Otherwise the input leaves memory and the job is withdrawn. A database
-        that cannot answer for a moment is asked again (_running_jobs); one that refuses, or
-        stays unavailable, fails the job.
+        and live for this runner. Otherwise the input leaves memory and WITHDRAWN is raised so
+        its failure is recorded if the job is still open. A database that cannot answer for a
+        moment is asked again (_running_jobs); one that refuses, or stays unavailable, fails the
+        job.
 
         The input is read only once the database said yes: a refused lease raises from a frame
         that never held it, so whoever keeps that error keeps no CV text."""
@@ -857,7 +939,7 @@ class AiJobRunner:
 
     def _source_leases(self, task: EvaluationTask) -> list[Lease]:
         """Leases on an evaluation task's inputs, given only while the database says their
-        application may still be read. A refusal, or a database that cannot answer, drops
+        application and upload may still be read. A refusal, or a database that cannot answer, drops
         every input of the task."""
         held: list[EvaluationInput | None] = list(task.inputs)
 
@@ -867,7 +949,7 @@ class AiJobRunner:
         def lease_of(index: int) -> Lease:
             def lease() -> EvaluationInput:
                 try:
-                    live = self._value("SELECT cv.fairness_source_live_v1(%s,%s)", task.source)
+                    live = self._value("SELECT cv.fairness_source_live_v2(%s,%s,%s)", task.source)
                 except (PersistenceError, AuthenticationError) as error:
                     logger.warning("AI_TASK_CHECK_FAILED code=%s", error)
                     drop()
@@ -970,9 +1052,8 @@ class AiJobRunner:
             )
 
     def _record(self, job: UUID, secret: bytes, outcome: Outcome) -> None:
-        """Queue an outcome for `_settle`; a withdrawn job has nothing left to record."""
-        if isinstance(outcome, LocalAIError) and outcome.code == WITHDRAWN:
-            return
+        """Queue an outcome for `_settle`, including `WITHDRAWN` (settled as failed if the job
+        is still open, or discarded as `SETTLED` if it is already gone or final)."""
         self._pending.append(self._outcome(job, secret, outcome))
 
     def _outcome(self, job: UUID, secret: bytes, outcome: Outcome) -> _Outcome:
@@ -1061,35 +1142,48 @@ class AiAssessments:
         if reason is not None or runner is None:
             return self._replay(proof, key, application, run, reason or RUNNER_STOPPED)
         secret = secrets.token_bytes(SECRET_BYTES)
-        with self.assessments.transaction(proof) as tx:
-            created = self.assessments.value(
-                tx,
-                "SELECT cv.ai_job_create_v1(%s,%s,%s,%s)"
-                if run is None
-                else "SELECT cv.ai_job_create_v2(%s,%s,%s,%s,%s)",
-                (application, key, runner.runner_id, secret_digest(secret))
-                if run is None
-                else (application, run, key, runner.runner_id, secret_digest(secret)),
-            )
-            job = AiJob.model_validate(created["job"])
-            if created["replayed"]:
-                return job
-            # The upload the job fixed when it was queued: its quotes open that PDF.
-            source = self.assessments.value(
-                tx,
-                "SELECT cv.ai_assessment_source_v1(%s,%s::cv.digest)",
-                (job.id, self.definition),
-            )
-            built = evaluation_input(
-                source, candidate_name(self.assessments.value, tx, application)
-            )
-            if isinstance(built, str):
-                # Nothing to read: the job is recorded as failed, never left queued.
-                return AiJob.model_validate(
-                    self.assessments.value(
-                        tx, "SELECT cv.ai_job_fail_v1(%s,%s,%s)", (job.id, secret, built)
-                    )
+        pending: tuple[UUID, EvaluationInput] | None = None
+        try:
+            with self.assessments.transaction(proof, writing=True) as tx:
+                created = self.assessments.value(
+                    tx,
+                    "SELECT cv.ai_job_create_v1(%s,%s,%s,%s)"
+                    if run is None
+                    else "SELECT cv.ai_job_create_v2(%s,%s,%s,%s,%s)",
+                    (application, key, runner.runner_id, secret_digest(secret))
+                    if run is None
+                    else (application, run, key, runner.runner_id, secret_digest(secret)),
+                    writing=True,
                 )
+                job = AiJob.model_validate(created["job"])
+                if created["replayed"]:
+                    return job
+                # The upload the job fixed when it was queued: its quotes open that PDF.
+                source = self.assessments.value(
+                    tx,
+                    "SELECT cv.ai_assessment_source_v1(%s,%s::cv.digest)",
+                    (job.id, self.definition),
+                )
+                built = evaluation_input(
+                    source, candidate_name(self.assessments.value, tx, application)
+                )
+                if isinstance(built, str):
+                    # Nothing to read: the job is recorded as failed, never left queued.
+                    return AiJob.model_validate(
+                        self.assessments.value(
+                            tx,
+                            "SELECT cv.ai_job_fail_v1(%s,%s,%s)",
+                            (job.id, secret, built),
+                            writing=True,
+                        )
+                    )
+                pending = (job.id, built)
+        except AssessmentError as error:
+            # A 503 on commit leaves the transaction outcome unknown: hand the secret and input to
+            # the runner. If PostgreSQL committed, the job runs; if it rolled back, _next drops it.
+            if pending is not None and error.status == 503:
+                runner.submit(pending[0], secret, pending[1], run=run)
+            raise
         # Handed over once committed: the runner only ever claims the jobs it holds.
         runner.submit(job.id, secret, built, run=run)
         return job

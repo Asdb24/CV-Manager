@@ -1,7 +1,7 @@
 // AppShell, permission-filtered nav groups, Ctrl+K quick search, blind redaction,
 // sidebar collapse persistence, data-cv-screen placement, and Light/Dark theme persistence.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import {
@@ -12,6 +12,9 @@ import {
 
 const { AppShell, STAFF_NAV_LABELS } = loadTsxModule(
   "packages/ui/src/components/AppShell.tsx",
+);
+const { staffLabels } = loadTsxModule(
+  "packages/ui/src/reference/StaffFrame.tsx",
 );
 const {
   DISPLAY_PREFERENCES_STORAGE_KEY,
@@ -32,6 +35,17 @@ const {
   saveSidebarCollapsed,
 } = loadTsxModule("apps/desktop/src/shell-preferences.ts");
 const { blindAlias } = loadTsxModule("apps/desktop/src/applications/blind.ts");
+const { reviewHash } = loadTsxModule(
+  "apps/desktop/src/applications/review-route.ts",
+);
+const { ReviewHeader } = loadTsxModule(
+  "apps/desktop/src/applications/review/review-header.tsx",
+);
+const { focusScreenHeading } = loadTsxModule("apps/desktop/src/focus.ts");
+const { PendingQueueCard } = loadTsxModule(
+  "apps/desktop/src/overview/pending-queue.tsx",
+);
+const { ReportTable } = loadTsxModule("apps/desktop/src/reports/table.tsx");
 const {
   UnsavedDraftProvider,
   useGuardedRoute,
@@ -80,7 +94,7 @@ function findPathTo(nodes, predicate, path = []) {
   return null;
 }
 
-test("buildNavGroups enforces 4-group layout for all roles and hides empty Trao đổi group by permission", () => {
+test("buildNavGroups enforces 2-group layout for all roles and permission-gates support/announcements under Khác", () => {
   const noComm = buildNavGroups(["company.read"], {
     unassessedCount: 5,
     unreadSupportMessages: 3,
@@ -88,21 +102,17 @@ test("buildNavGroups enforces 4-group layout for all roles and hides empty Trao 
   });
   assert.deepEqual(
     noComm.map((g) => g.title),
-    ["Trang chủ", "Tuyển dụng", "Xử lý hồ sơ"],
+    ["", "Khác"],
   );
   assert.deepEqual(
-    noComm.flatMap((g) => g.items.map((item) => item.id)),
-    [
-      "overview",
-      "companies",
-      "positions",
-      "candidates",
-      "review",
-      "compare",
-      "reports",
-    ],
+    noComm[0].items.map((item) => item.id),
+    ["overview", "positions", "candidates", "review", "compare", "reports"],
   );
-  const reviewItem = noComm[2].items.find((item) => item.id === "review");
+  assert.deepEqual(
+    noComm[1].items.map((item) => item.id),
+    ["companies"],
+  );
+  const reviewItem = noComm[0].items.find((item) => item.id === "review");
   assert.equal(reviewItem?.badge, 5);
 
   const supportOnly = buildNavGroups(["support.read"], {
@@ -112,11 +122,11 @@ test("buildNavGroups enforces 4-group layout for all roles and hides empty Trao 
   });
   assert.deepEqual(
     supportOnly.map((g) => g.title),
-    ["Trang chủ", "Tuyển dụng", "Xử lý hồ sơ", "Trao đổi"],
+    ["", "Khác"],
   );
   assert.deepEqual(
-    supportOnly[3].items.map((i) => i.id),
-    ["support"],
+    supportOnly[1].items.map((i) => i.id),
+    ["companies", "support"],
   );
 
   const announcementOnly = buildNavGroups(["announcement.read"], {
@@ -125,8 +135,8 @@ test("buildNavGroups enforces 4-group layout for all roles and hides empty Trao 
     unreadAnnouncements: 120,
   });
   assert.deepEqual(
-    announcementOnly[3].items.map((i) => i.id),
-    ["announcements"],
+    announcementOnly[1].items.map((i) => i.id),
+    ["companies", "announcements"],
   );
 
   const both = buildNavGroups(["support.manage", "announcement.read"], {
@@ -135,14 +145,21 @@ test("buildNavGroups enforces 4-group layout for all roles and hides empty Trao 
     unreadAnnouncements: 120,
   });
   assert.deepEqual(
-    both[3].items.map((i) => [i.id, i.label, i.badge, i.badgeLabel]),
+    both[1].items.map((i) => [
+      i.id,
+      i.label,
+      i.badge ?? null,
+      i.badgeLabel ?? null,
+    ]),
     [
+      ["companies", "Công ty", null, null],
       ["support", "Tin nhắn", 4, "4 chưa đọc"],
       ["announcements", "Thông báo chung", 120, "120 chưa đọc"],
     ],
   );
+  assert.equal(STAFF_NAV_LABELS.review, "Chấm điểm");
+  assert.equal(STAFF_NAV_LABELS.compare, "So sánh");
   assert.equal(STAFF_NAV_LABELS.positions, "Vị trí tuyển dụng");
-  assert.equal(STAFF_NAV_LABELS.compare, "Đối chiếu");
   assert.equal(STAFF_NAV_LABELS.reports, "Báo cáo");
   assert.equal(STAFF_NAV_LABELS.support, "Tin nhắn");
   assert.equal(STAFF_NAV_LABELS.announcements, "Thông báo chung");
@@ -857,6 +874,7 @@ function queryShellTree(view, selector) {
 /** The shell around one screen that can hold a draft, routed by the address bar. */
 function mountGuardedShell() {
   const opened = [];
+  let openRoute = () => {};
   let replaceRoute = () => {};
   const routeOf = (hash) => hash.replace(/^#/u, "") || "overview";
   function Screen({ dirty }) {
@@ -865,6 +883,7 @@ function mountGuardedShell() {
   }
   function Shell({ dirty }) {
     const { route, open, replace } = useGuardedRoute(routeOf);
+    openRoute = open;
     replaceRoute = replace;
     return HarnessReact.createElement(
       AppShell,
@@ -893,6 +912,15 @@ function mountGuardedShell() {
         route,
       ),
       HarnessReact.createElement("span", { "data-testid": "route" }, route),
+      route.startsWith("review/") &&
+        HarnessReact.createElement(
+          "a",
+          {
+            href: "#candidates/cand-2",
+            "data-testid": "review-candidate-link",
+          },
+          HarnessReact.createElement("span", null, "Hồ sơ ứng viên"),
+        ),
       route.startsWith("review/") &&
         HarnessReact.createElement(Screen, { dirty }),
     );
@@ -930,8 +958,38 @@ function mountGuardedShell() {
       await view.flush();
       return button;
     },
+    async clickLink(href, { nested = false } = {}) {
+      const link = view.find((n) => n.type === "a" && n.props.href === href);
+      assert.ok(link, href);
+      const target = nested ? link.children[0] : link;
+      let prevented = false;
+      window.dispatchEvent({
+        type: "click",
+        button: 0,
+        metaKey: false,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        target,
+        get defaultPrevented() {
+          return prevented;
+        },
+        preventDefault() {
+          prevented = true;
+        },
+      });
+      if (!prevented) {
+        window.location.hash = href;
+      }
+      await view.flush();
+      return prevented;
+    },
     async follow(hash) {
       window.location.hash = hash;
+      await view.flush();
+    },
+    async open(next) {
+      openRoute(next);
       await view.flush();
     },
     async replace(next) {
@@ -940,6 +998,14 @@ function mountGuardedShell() {
     },
     async back() {
       window.history.back();
+      await view.flush();
+    },
+    async forward() {
+      window.history.forward();
+      await view.flush();
+    },
+    async go(delta) {
+      window.history.go(delta);
       await view.flush();
     },
   };
@@ -1264,17 +1330,19 @@ test("R23: staying returns focus to a connected opener, or to main h1 when opene
       navBlock,
       /openCandidate:\s*\(candidateId\)\s*=>\s*\{\s*go\(candidateHash\(candidateId\),\s*focusHeading\);/u,
     );
+    assert.match(navBlock, /\bopenPosition,/u);
     assert.match(
-      navBlock,
-      /openPosition:\s*\(companyId,\s*positionId\)\s*=>\s*\{\s*go\(companyHash\("positions",\s*companyId\),\s*\(\)\s*=>\s*\{\s*setPositionRequest\(\{\s*companyId,\s*positionId\s*\}\);\s*focusHeading\(\);\s*\}\);/u,
+      mainSource,
+      /function openPosition\(\s*companyId: string,\s*positionId: string,?\s*\)\s*\{\s*go\(companyHash\("positions",\s*companyId\),\s*\(\)\s*=>\s*\{\s*setPositionRequest\(\{\s*companyId,\s*positionId\s*\}\);\s*focusHeading\(\);\s*\}\);/u,
+    );
+    assert.match(navBlock, /\bopenCompany: openCompanyRoute,/u);
+    assert.match(
+      mainSource,
+      /function openCompanyRoute\(id: string \| null\)\s*\{\s*go\(companyHash\("companies",\s*id\),\s*focusHeading\);/u,
     );
     assert.match(
       navBlock,
-      /openCompany:\s*\(companyId\)\s*=>\s*\{\s*go\(companyHash\("companies",\s*companyId\),\s*focusHeading\);/u,
-    );
-    assert.match(
-      navBlock,
-      /openReview:\s*\(applicationId\)\s*=>\s*\{\s*go\(`review\/\$\{encodeURIComponent\(applicationId\)\}`,\s*focusHeading\);/u,
+      /openReview:\s*\(applicationId\)\s*=>\s*\{\s*go\(reviewHash\(applicationId\),\s*focusHeading\);/u,
     );
   } finally {
     document.querySelector = previousQuery;
@@ -1363,4 +1431,875 @@ test("R24: refusing a Back navigation uses pushState so the previous history ent
   } finally {
     view.unmount();
   }
+});
+
+test("khung-3: Back, Forward, branched history, hash links, and address edits keep history intact on Stay and Leave", async () => {
+  // 1. Back from [#companies, #overview, ->#review/app-1] + Leave, then Back again reaches #companies (no loop).
+  {
+    const { view, route, dialogs, press, follow, replace, back } =
+      mountGuardedShell();
+    try {
+      await replace("companies");
+      await follow("#overview");
+      await follow("#review/app-1");
+      view.rerender({ dirty: true });
+      await view.flush();
+
+      await back();
+      assert.equal(dialogs().length, 1);
+      assert.equal(route(), "review/app-1");
+      assert.equal(window.location.hash, "#review/app-1");
+
+      await press("Rời màn hình");
+      await view.flush();
+      assert.equal(dialogs().length, 0);
+      assert.equal(route(), "overview");
+      assert.equal(window.location.hash, "#overview");
+
+      await back();
+      assert.equal(dialogs().length, 0);
+      assert.equal(route(), "companies");
+      assert.equal(window.location.hash, "#companies");
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // 2. Branched history (#companies -> #overview -> #reports -> back -> #review/app-1) + Back + Stay -> clean Back chain.
+  {
+    const { view, route, dialogs, press, follow, replace, back } =
+      mountGuardedShell();
+    try {
+      await replace("companies");
+      await follow("#overview");
+      await follow("#reports");
+      await back();
+      assert.equal(route(), "overview");
+      await follow("#review/app-1");
+      view.rerender({ dirty: true });
+      await view.flush();
+
+      await back();
+      assert.equal(dialogs().length, 1);
+      await press("Ở lại tiếp tục chấm");
+      assert.equal(dialogs().length, 0);
+      assert.equal(route(), "review/app-1");
+      assert.equal(window.location.hash, "#review/app-1");
+
+      view.rerender({ dirty: false });
+      await view.flush();
+      await back();
+      assert.equal(route(), "overview");
+      assert.equal(window.location.hash, "#overview");
+      await back();
+      assert.equal(route(), "companies");
+      assert.equal(window.location.hash, "#companies");
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // 3. Forward from [#overview, ->#review/app-1, #candidates] + Stay keeps Forward and Back intact; Forward + Leave moves cleanly.
+  {
+    const { view, route, dialogs, press, follow, replace, back, forward } =
+      mountGuardedShell();
+    try {
+      await replace("overview");
+      await follow("#review/app-1");
+      await follow("#candidates");
+      await back();
+      assert.equal(route(), "review/app-1");
+      view.rerender({ dirty: true });
+      await view.flush();
+
+      await forward();
+      assert.equal(dialogs().length, 1);
+      assert.equal(route(), "review/app-1");
+      assert.equal(window.location.hash, "#review/app-1");
+
+      await press("Ở lại tiếp tục chấm");
+      assert.equal(dialogs().length, 0);
+      assert.equal(route(), "review/app-1");
+      assert.equal(window.location.hash, "#review/app-1");
+
+      view.rerender({ dirty: false });
+      await view.flush();
+      await forward();
+      assert.equal(route(), "candidates");
+      assert.equal(window.location.hash, "#candidates");
+      await back();
+      assert.equal(route(), "review/app-1");
+      await back();
+      assert.equal(route(), "overview");
+
+      // Forward + Leave moves to #candidates without looping on Back.
+      await forward();
+      assert.equal(route(), "review/app-1");
+      view.rerender({ dirty: true });
+      await view.flush();
+      await forward();
+      assert.equal(dialogs().length, 1);
+      await press("Rời màn hình");
+      await view.flush();
+      assert.equal(route(), "candidates");
+      assert.equal(window.location.hash, "#candidates");
+      await back();
+      assert.equal(route(), "review/app-1");
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // 4. Hash link click and direct address bar edit while dirty: Stay keeps Back/Forward clean, Leave navigates cleanly.
+  {
+    const {
+      view,
+      route,
+      dialogs,
+      press,
+      clickLink,
+      follow,
+      replace,
+      back,
+      forward,
+    } = mountGuardedShell();
+    try {
+      await replace("overview");
+      await follow("#review/app-1");
+      await follow("#reports");
+      await back();
+      assert.equal(route(), "review/app-1");
+      view.rerender({ dirty: true });
+      await view.flush();
+
+      // Clicking nested child inside <a href="#candidates/cand-2"> + Stay preserves Forward (#reports) and Back (#overview).
+      const prevented = await clickLink("#candidates/cand-2", { nested: true });
+      assert.equal(prevented, true);
+      assert.equal(dialogs().length, 1);
+      assert.equal(route(), "review/app-1");
+      assert.equal(window.location.hash, "#review/app-1");
+
+      await press("Ở lại tiếp tục chấm");
+      assert.equal(dialogs().length, 0);
+      view.rerender({ dirty: false });
+      await view.flush();
+
+      await forward();
+      assert.equal(route(), "reports");
+      await back();
+      assert.equal(route(), "review/app-1");
+      await back();
+      assert.equal(route(), "overview");
+
+      // Clicking hash link + Leave navigates to #candidates/cand-2 and Back returns to #review/app-1.
+      await forward();
+      assert.equal(route(), "review/app-1");
+      view.rerender({ dirty: true });
+      await view.flush();
+      assert.equal(await clickLink("#candidates/cand-2"), true);
+      assert.equal(dialogs().length, 1);
+      await press("Rời màn hình");
+      await view.flush();
+      assert.equal(route(), "candidates/cand-2");
+      assert.equal(window.location.hash, "#candidates/cand-2");
+      await back();
+      assert.equal(route(), "review/app-1");
+
+      // Direct address edit while dirty + Stay keeps Back pointing to #overview (not #candidates/cand-2).
+      view.rerender({ dirty: true });
+      await view.flush();
+      await follow("#candidates/cand-2");
+      assert.equal(dialogs().length, 1);
+      assert.equal(window.location.hash, "#review/app-1");
+      await press("Ở lại tiếp tục chấm");
+      view.rerender({ dirty: false });
+      await view.flush();
+      await back();
+      assert.equal(route(), "overview");
+      assert.equal(window.location.hash, "#overview");
+
+      // Direct address edit while dirty + Leave goes to #candidates/cand-2 cleanly.
+      await forward();
+      assert.equal(route(), "review/app-1");
+      view.rerender({ dirty: true });
+      await view.flush();
+      await follow("#candidates/cand-2");
+      assert.equal(dialogs().length, 1);
+      await press("Rời màn hình");
+      await view.flush();
+      assert.equal(route(), "candidates/cand-2");
+      assert.equal(window.location.hash, "#candidates/cand-2");
+      await back();
+      assert.equal(route(), "review/app-1");
+    } finally {
+      view.unmount();
+    }
+  }
+});
+
+test("2/cham-7: same-hash popstate (Back after replace or non-adjacent jump) keeps history position synced when blocking dirty leave", async () => {
+  // (a) Logout-like flow via open() and via follow(): "" -> #review -> replace("") -> Back (same hash "") -> #review/app-1 -> dirty -> Back.
+  for (const mode of ["open", "follow"]) {
+    const { view, route, dialogs, press, open, follow, replace, back } =
+      mountGuardedShell();
+    try {
+      assert.equal(route(), "overview");
+      assert.equal(window.location.hash, "");
+      await open("review");
+      assert.equal(route(), "review");
+      assert.equal(window.location.hash, "#review");
+
+      await replace("");
+      assert.equal(route(), "overview");
+      assert.equal(window.location.hash, "");
+
+      // Back to Entry 0 with the same hash "" fires popstate without hashchange.
+      await back();
+      assert.equal(route(), "overview");
+      assert.equal(window.location.hash, "");
+
+      if (mode === "open") {
+        await open("review/app-1");
+      } else {
+        await follow("#review/app-1");
+      }
+      assert.equal(route(), "review/app-1");
+      assert.equal(window.location.hash, "#review/app-1");
+
+      view.rerender({ dirty: true });
+      await view.flush();
+
+      await back();
+      assert.equal(dialogs().length, 1);
+      assert.equal(route(), "review/app-1");
+      assert.equal(window.location.hash, "#review/app-1");
+
+      await press("Ở lại tiếp tục chấm");
+      assert.equal(dialogs().length, 0);
+      assert.equal(route(), "review/app-1");
+      assert.equal(window.location.hash, "#review/app-1");
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // (b) Non-adjacent jump between two entries sharing "#review/app-1".
+  {
+    const { view, route, dialogs, press, open, back, go } = mountGuardedShell();
+    try {
+      await open("review/app-1");
+      await open("candidates");
+      await open("review/app-1");
+      assert.equal(route(), "review/app-1");
+      assert.equal(window.location.hash, "#review/app-1");
+
+      await go(-2);
+      assert.equal(route(), "review/app-1");
+      assert.equal(window.location.hash, "#review/app-1");
+
+      await open("review/app-2");
+      assert.equal(route(), "review/app-2");
+      assert.equal(window.location.hash, "#review/app-2");
+
+      view.rerender({ dirty: true });
+      await view.flush();
+
+      await back();
+      assert.equal(dialogs().length, 1);
+      assert.equal(route(), "review/app-2");
+      assert.equal(window.location.hash, "#review/app-2");
+
+      await press("Ở lại tiếp tục chấm");
+      assert.equal(dialogs().length, 0);
+      assert.equal(route(), "review/app-2");
+      assert.equal(window.location.hash, "#review/app-2");
+    } finally {
+      view.unmount();
+    }
+  }
+});
+
+test("khung-4: refusing sidebar navigation with an unsaved draft keeps sidebar-active-indicator on the active route", async () => {
+  const { view, route, dialogs, press, follow } = mountGuardedShell();
+  try {
+    await follow("#review/app-1");
+    assert.equal(route(), "review/app-1");
+
+    const aside = view.find((n) => n.type === "aside");
+    assert.ok(aside, "desktop sidebar must be mounted");
+    const findInAside = (pred) => {
+      const hit = [];
+      const walk = (nodes) => {
+        for (const n of nodes) {
+          if (!n || typeof n !== "object" || !("type" in n)) continue;
+          if (pred(n)) hit.push(n);
+          if (Array.isArray(n.children)) walk(n.children);
+        }
+      };
+      walk(aside.children);
+      return hit;
+    };
+
+    const indicator = findInAside(
+      (n) => n.props["data-slot"] === "sidebar-active-indicator",
+    )[0];
+    assert.ok(indicator, "sidebar-active-indicator must exist");
+    const navContainer = indicator.parent;
+    assert.ok(navContainer, "indicator must sit inside navContainer");
+    navContainer.offsetHeight = 500;
+
+    const navButtons = findInAside(
+      (n) => n.type === "button" && n.parent?.type === "li",
+    );
+    assert.ok(navButtons.length >= 6);
+    navButtons.forEach((btn, index) => {
+      btn.offsetParent = navContainer;
+      btn.offsetHeight = 44;
+      btn.offsetTop = index * 48;
+    });
+
+    const reviewBtn = navButtons.find((n) => n.text().includes("Chấm điểm"));
+    const candidatesBtn = navButtons.find((n) => n.text().includes("Ứng viên"));
+    assert.ok(reviewBtn && candidatesBtn);
+    const transformAt = (top) => `translate3d(0, ${String(top)}px, 0)`;
+    const reviewTransform = transformAt(reviewBtn.offsetTop);
+    const candidatesTransform = transformAt(candidatesBtn.offsetTop);
+
+    window.dispatchEvent({ type: "resize" });
+    await view.flush();
+    assert.equal(indicator.props.style.opacity, 1);
+    assert.equal(indicator.props.style.transform, reviewTransform);
+
+    view.rerender({ dirty: true });
+    await view.flush();
+
+    const logoBtn = findInAside(
+      (n) => n.type === "button" && n.text().includes("CV Manager"),
+    )[0];
+    const settingsBtn = findInAside(
+      (n) => n.type === "button" && n.text().trim() === "Cài đặt",
+    )[0];
+    const accountBtn = findInAside(
+      (n) => n.props["data-slot"] === "sidebar-account-button",
+    )[0];
+    assert.ok(logoBtn && settingsBtn && accountBtn);
+
+    // Clicking each desktop sidebar navigation control and choosing Stay keeps the indicator pinned on Chấm điểm.
+    for (const [label, control] of [
+      ["candidates", candidatesBtn],
+      ["logo", logoBtn],
+      ["settings", settingsBtn],
+      ["account", accountBtn],
+    ]) {
+      control.props.onClick();
+      await view.flush();
+      assert.equal(dialogs().length, 1, `${label} must open guard dialog`);
+      await press("Ở lại tiếp tục chấm");
+      assert.equal(dialogs().length, 0);
+      assert.equal(route(), "review/app-1");
+      assert.equal(
+        indicator.props.style.opacity,
+        1,
+        `${label} refused: indicator opacity must remain 1`,
+      );
+      assert.equal(
+        indicator.props.style.transform,
+        reviewTransform,
+        `${label} refused: indicator must stay on Chấm điểm`,
+      );
+      assert.equal(
+        indicator.style.opacity,
+        "1",
+        `${label} refused: imperative indicator opacity must remain 1`,
+      );
+      assert.equal(
+        indicator.style.transform,
+        reviewTransform,
+        `${label} refused: imperative indicator transform must stay on Chấm điểm`,
+      );
+    }
+
+    // Leaving to candidates moves the indicator to candidates; leaving to settings hides it.
+    candidatesBtn.props.onClick();
+    await view.flush();
+    await press("Rời màn hình");
+    await view.flush();
+    assert.equal(route(), "candidates");
+    assert.equal(indicator.props.style.opacity, 1);
+    assert.equal(indicator.props.style.transform, candidatesTransform);
+
+    settingsBtn.props.onClick();
+    await view.flush();
+    assert.equal(route(), "settings");
+    assert.equal(indicator.props.style.opacity, 0);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("khung-8: signed-in AppShell header wraps left, right, and breadcrumb without lg:shrink-0 while preserving both notice halves", () => {
+  const view = mount(
+    AppShell,
+    defaultShellProps({
+      route: "positions",
+      connectionLost: true,
+      connection: "Mất kết nối tạm thời, đang thử lại",
+      notice: "Bản thử: chỉ nhập dữ liệu giả",
+      children: HarnessReact.createElement("div", null, "positions"),
+    }),
+  );
+  try {
+    const header = view.find((n) => n.type === "header");
+    assert.ok(header);
+    const headerClass = String(header.props.className ?? "");
+    assert.ok(headerClass.includes("flex-wrap"), "header must have flex-wrap");
+
+    const leftBlock = header.children[0];
+    const rightBlock = header.children[1];
+    assert.ok(leftBlock && rightBlock);
+    const leftClass = String(leftBlock.props.className ?? "");
+    const rightClass = String(rightBlock.props.className ?? "");
+    assert.ok(leftClass.includes("flex-wrap"), "left block must wrap");
+    assert.equal(
+      leftClass.includes("lg:shrink-0"),
+      false,
+      "left block must not lock lg:shrink-0",
+    );
+    assert.ok(rightClass.includes("flex-wrap"), "right block must wrap");
+
+    const breadcrumbList = view.find(
+      (n) => n.props["data-slot"] === "cv-breadcrumb-list",
+    );
+    assert.ok(breadcrumbList);
+    const breadcrumbClass = String(breadcrumbList.props.className ?? "");
+    assert.ok(breadcrumbClass.includes("flex-wrap"));
+    assert.equal(breadcrumbClass.includes("flex-nowrap"), false);
+    assert.equal(breadcrumbClass.includes("whitespace-nowrap"), false);
+
+    assert.ok(header.text().includes("Bản thử: chỉ nhập dữ liệu giả"));
+    assert.ok(header.text().includes("AI chưa kiểm định độc lập"));
+    const hiddenHalf = view.find(
+      (n) =>
+        typeof n.props?.className === "string" &&
+        n.props.className.includes("hidden") &&
+        n.text().includes("Bản thử: chỉ nhập dữ liệu giả"),
+    );
+    assert.equal(hiddenHalf, null);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("khung-10: opening Review from Overview PendingQueueCard focuses main h1 instead of falling to document.body", async () => {
+  const mainSource = readFileSync(
+    path.resolve(import.meta.dirname, "../apps/desktop/src/main.tsx"),
+    "utf8",
+  );
+  assert.match(
+    mainSource,
+    /function openReview\(\s*applicationId: string,\s*runId: string \| null = null,?\s*\)\s*\{\s*go\(reviewHash\(applicationId,\s*runId\),\s*focusHeading\);/u,
+    "main.tsx openReview must call go(reviewHash(...), focusHeading)",
+  );
+  const overviewMatch = /<OverviewDesk\b([\s\S]*?)\/>/u.exec(mainSource);
+  assert.ok(overviewMatch, "<OverviewDesk /> must exist in main.tsx");
+  assert.match(
+    overviewMatch[1],
+    /\bopenReview=\{openReview\}/u,
+    "<OverviewDesk /> must pass openReview={openReview} so opening Review focuses the heading",
+  );
+
+  const pendingRow = {
+    application_id: "app-pending-1",
+    candidate_id: "cand-1",
+    candidate_name: "Nguyễn Văn A",
+    company_id: "comp-1",
+    company_name: "Công ty Alpha",
+    position_id: "pos-1",
+    position_title: "Kỹ sư kiểm thử",
+    stage: "evaluating",
+    stage_label: "Đang đánh giá",
+    score_group: "insufficient",
+    assessment: null,
+    ai_job_state: null,
+    rubric_version: 1,
+    application_revision: 1,
+  };
+  const session = fakeSession(async () => ({
+    response: { ok: true, status: 200 },
+    data: {},
+  }));
+  const routeOf = (hash) => hash.replace(/^#/u, "") || "overview";
+
+  function OverviewToReviewShell() {
+    const { route, open } = useGuardedRoute(routeOf);
+    const openReview = (applicationId) => {
+      open(reviewHash(applicationId), () => {
+        requestAnimationFrame(focusScreenHeading);
+      });
+    };
+    return HarnessReact.createElement(
+      AppShell,
+      defaultShellProps({
+        route: route.split("/")[0],
+        onNavigate: (next) => {
+          open(next);
+        },
+      }),
+      route === "overview"
+        ? HarnessReact.createElement(PendingQueueCard, {
+            rowsState: { kind: "ready", rows: [pendingRow] },
+            rows: [pendingRow],
+            pendingRows: [pendingRow],
+            summaryState: { kind: "loading" },
+            navigate: () => {},
+            openReview,
+            onOpenCandidates: () => {},
+            onRetry: () => {},
+          })
+        : HarnessReact.createElement(ReviewHeader, {
+            session,
+            loaded: null,
+            runId: null,
+            blocked: false,
+            blindOn: false,
+            timelineReport: null,
+            integrityReport: null,
+            reportsLoading: false,
+            onOpenIntegrity: () => {},
+            onMoved: () => {},
+            onAccessLost: () => {},
+          }),
+    );
+  }
+
+  const frames = [];
+  const prevRaf = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (cb) => {
+    frames.push(cb);
+    return frames.length;
+  };
+  const view = mount(
+    () =>
+      HarnessReact.createElement(
+        UnsavedDraftProvider,
+        null,
+        HarnessReact.createElement(OverviewToReviewShell, null),
+      ),
+    {},
+  );
+  const prevQuery = document.querySelector;
+  document.querySelector = (selector) => queryShellTree(view, selector);
+  try {
+    const reviewLink = view.find(
+      (n) => n.type === "a" && n.props.href === "#review/app-pending-1",
+    );
+    assert.ok(reviewLink, "PendingQueueCard must render review link");
+    reviewLink.focus();
+    assert.equal(document.activeElement, reviewLink);
+
+    let prevented = false;
+    reviewLink.props.onClick({
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      preventDefault() {
+        prevented = true;
+      },
+    });
+    assert.equal(prevented, true);
+    await view.flush();
+    assert.equal(reviewLink.isConnected, false);
+
+    while (frames.length > 0) frames.shift()();
+    assert.ok(document.activeElement);
+    assert.equal(document.activeElement.type, "h1");
+    assert.equal(document.activeElement.text(), "Chấm điểm");
+    assert.equal(document.activeElement.isConnected, true);
+  } finally {
+    document.querySelector = prevQuery;
+    if (prevRaf === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = prevRaf;
+    view.unmount();
+  }
+});
+
+test("2/khung-3: hash links and Back/Forward restore keyboard focus to main h1 without stealing self-focused targets", async () => {
+  const reportRow = {
+    application_id: "app-1",
+    candidate_id: "cand-1",
+    candidate_name: "Nguyễn Văn A",
+    company_id: "comp-1",
+    company_name: "Công ty Alpha",
+    position_id: "pos-1",
+    position_title: "Kỹ sư kiểm thử",
+    stage: "evaluating",
+    stage_label: "Đang đánh giá",
+    score_group: "unassessed",
+    assessment: null,
+    ai_job_state: null,
+    rubric_version: 1,
+    application_revision: 1,
+  };
+  const session = fakeSession(async () => ({
+    response: { ok: true, status: 200 },
+    data: {},
+  }));
+  const routeOf = (hash) => hash.replace(/^#/u, "") || "review";
+
+  function CandidateAutoFocus() {
+    const nameRef = HarnessReact.useRef(null);
+    HarnessReact.useEffect(() => {
+      nameRef.current?.focus();
+    }, []);
+    return HarnessReact.createElement(
+      "section",
+      null,
+      HarnessReact.createElement("h1", { tabIndex: -1 }, "Ứng viên"),
+      HarnessReact.createElement(
+        "h2",
+        { ref: nameRef, tabIndex: -1 },
+        "Nguyễn Văn A",
+      ),
+    );
+  }
+
+  function HashFocusShell() {
+    const { route, open } = useGuardedRoute(routeOf);
+    return HarnessReact.createElement(
+      AppShell,
+      defaultShellProps({
+        route: route.split("/")[0],
+        onNavigate: (next) => {
+          open(next);
+        },
+      }),
+      route === "review"
+        ? HarnessReact.createElement(
+            "div",
+            { key: "review-list" },
+            HarnessReact.createElement(
+              "h1",
+              { tabIndex: -1 },
+              "Danh sách chấm điểm",
+            ),
+            HarnessReact.createElement(ReportTable, {
+              rows: [reportRow],
+              showPosition: true,
+              label: "Hồ sơ chờ chấm",
+            }),
+          )
+        : route === "review/app-1"
+          ? HarnessReact.createElement(ReviewHeader, {
+              key: "review-detail",
+              session,
+              loaded: null,
+              runId: null,
+              blocked: false,
+              blindOn: false,
+              timelineReport: null,
+              integrityReport: null,
+              reportsLoading: false,
+              onOpenIntegrity: () => {},
+              onMoved: () => {},
+              onAccessLost: () => {},
+            })
+          : HarnessReact.createElement(CandidateAutoFocus, {
+              key: "candidate-detail",
+            }),
+    );
+  }
+
+  const frames = new Map();
+  let nextFrame = 0;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCancelRaf = globalThis.cancelAnimationFrame;
+  globalThis.requestAnimationFrame = (cb) => {
+    const id = ++nextFrame;
+    frames.set(id, cb);
+    return id;
+  };
+  globalThis.cancelAnimationFrame = (id) => {
+    frames.delete(id);
+  };
+  const drainFrames = () => {
+    while (frames.size > 0) {
+      const [id, cb] = frames.entries().next().value;
+      frames.delete(id);
+      cb(0);
+    }
+  };
+
+  const view = mount(
+    () =>
+      HarnessReact.createElement(
+        UnsavedDraftProvider,
+        null,
+        HarnessReact.createElement(HashFocusShell, null),
+      ),
+    {},
+  );
+  const prevQuery = document.querySelector;
+  document.querySelector = (selector) => queryShellTree(view, selector);
+  try {
+    // 1. From clean #review, following ReportTable's <a href="#review/app-1"> focuses new main h1.
+    const reportLink = view.find(
+      (n) => n.type === "a" && n.props.href === "#review/app-1",
+    );
+    assert.ok(reportLink, "ReportTable must render review link");
+    reportLink.focus();
+    assert.equal(document.activeElement, reportLink);
+
+    window.location.hash = reportLink.props.href;
+    await view.flush();
+    assert.equal(reportLink.isConnected, false);
+    drainFrames();
+    assert.equal(document.activeElement?.type, "h1");
+    assert.equal(document.activeElement?.text(), "Chấm điểm");
+    assert.equal(document.activeElement?.isConnected, true);
+
+    // 2. From clean #review/app-1, following ReviewHeader's <a href="#review"> focuses list main h1.
+    const backLink = view.find(
+      (n) => n.type === "a" && n.props.href === "#review",
+    );
+    assert.ok(backLink, "ReviewHeader must render back link");
+    backLink.focus();
+    assert.equal(document.activeElement, backLink);
+
+    window.location.hash = backLink.props.href;
+    await view.flush();
+    assert.equal(backLink.isConnected, false);
+    drainFrames();
+    assert.equal(document.activeElement?.type, "h1");
+    assert.equal(document.activeElement?.text(), "Danh sách chấm điểm");
+    assert.equal(document.activeElement?.isConnected, true);
+
+    // 3. Browser Back while focus is inside the outgoing view restores focus to the restored screen's main h1.
+    const listLinkAgain = view.find(
+      (n) => n.type === "a" && n.props.href === "#review/app-1",
+    );
+    assert.ok(listLinkAgain);
+    listLinkAgain.focus();
+    assert.equal(document.activeElement, listLinkAgain);
+
+    window.history.back();
+    await view.flush();
+    assert.equal(listLinkAgain.isConnected, false);
+    drainFrames();
+    assert.equal(document.activeElement?.type, "h1");
+    assert.equal(document.activeElement?.text(), "Chấm điểm");
+    assert.equal(document.activeElement?.isConnected, true);
+
+    // 4. Does not steal focus when the destination screen already focused a connected element before rAF runs.
+    const headerLink = view.find(
+      (n) => n.type === "a" && n.props.href === "#review",
+    );
+    assert.ok(headerLink);
+    headerLink.focus();
+    window.location.hash = "#candidates/cand-1";
+    await view.flush();
+    drainFrames();
+    assert.equal(document.activeElement?.type, "h2");
+    assert.equal(document.activeElement?.text(), "Nguyễn Văn A");
+    assert.equal(document.activeElement?.isConnected, true);
+  } finally {
+    document.querySelector = prevQuery;
+    if (prevRaf === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = prevRaf;
+    if (prevCancelRaf === undefined) delete globalThis.cancelAnimationFrame;
+    else globalThis.cancelAnimationFrame = prevCancelRaf;
+    view.unmount();
+  }
+});
+
+test("N2: AppShell header always shows both notice halves wrapped and renders Thiết lập lần đầu statusLabel", () => {
+  const view = mount(
+    AppShell,
+    defaultShellProps({
+      route: "login",
+      account: null,
+      statusLabel: "Thiết lập lần đầu",
+      notice: "Bản thử: chỉ nhập dữ liệu giả",
+      children: HarnessReact.createElement("div", null, "setup"),
+    }),
+  );
+  try {
+    const header = view.find((n) => n.type === "header");
+    assert.ok(header);
+    assert.ok(header.text().includes("Bản thử: chỉ nhập dữ liệu giả"));
+    assert.ok(header.text().includes("AI chưa kiểm định độc lập"));
+    assert.equal(
+      header.text().includes("AI chưa qua kiểm định độc lập"),
+      false,
+    );
+    const noticeBadge = view.find(
+      (n) =>
+        typeof n.props?.className === "string" &&
+        n.props.className.includes("flex-wrap") &&
+        n.text().includes("Bản thử: chỉ nhập dữ liệu giả") &&
+        n.text().includes("AI chưa kiểm định độc lập"),
+    );
+    assert.ok(noticeBadge, "header notice must wrap both halves cleanly");
+    const hiddenHalf = view.find(
+      (n) =>
+        typeof n.props?.className === "string" &&
+        n.props.className.includes("hidden") &&
+        n.text().includes("Bản thử: chỉ nhập dữ liệu giả"),
+    );
+    assert.equal(
+      hiddenHalf,
+      null,
+      "notice half must never hide on narrow viewports",
+    );
+    const status = view.find(
+      (n) => n.props["data-slot"] === "cv-shell-status-label",
+    );
+    assert.equal(status?.text(), "Thiết lập lần đầu");
+  } finally {
+    view.unmount();
+  }
+});
+
+test("one name per task", () => {
+  assert.equal(staffLabels.review, "Chấm điểm");
+  assert.equal(staffLabels.compare, "So sánh");
+  assert.equal(staffLabels.screening, "Lượt sàng lọc");
+
+  const FORBIDDEN_PHRASES = [
+    "Đối chiếu",
+    "Sàng lọc lô",
+    "Mở đánh giá",
+    "Mở chấm điểm",
+    "Chấm hồ sơ",
+    "màn hình đánh giá",
+    "Đánh giá hồ sơ",
+    "danh sách đánh giá",
+  ];
+
+  const desktopSrc = path.resolve(import.meta.dirname, "../apps/desktop/src");
+  const hits = [];
+
+  function walk(dir) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        walk(path.join(dir, entry.name));
+        continue;
+      }
+      if (!entry.isFile() || !/\.tsx?$/u.test(entry.name)) continue;
+      const fullPath = path.join(dir, entry.name);
+      const raw = readFileSync(fullPath, "utf8");
+      const stripped = raw
+        .replace(/\/\*[\s\S]*?\*\//gu, "")
+        .replace(/(^|\s)\/\/.*$/gmu, "$1");
+      for (const phrase of FORBIDDEN_PHRASES) {
+        if (stripped.includes(phrase)) {
+          const rel = path.relative(desktopSrc, fullPath).replaceAll("\\", "/");
+          hits.push(`${rel}: ${phrase}`);
+        }
+      }
+    }
+  }
+
+  walk(desktopSrc);
+  assert.deepEqual(hits, []);
 });

@@ -141,6 +141,19 @@ class CandidateGuard(CandidateRead):
         return value
 
 
+class CandidateConsentRenew(CandidateGuard):
+    consent_expires_at: ConsentInstant
+    consent_confirmed: ExplicitTrue
+    contact: DisplayText | None
+
+    @field_validator("contact")
+    @classmethod
+    def nonblank_contact(cls, value: str | None) -> str | None:
+        if value == "":
+            raise ValueError("CONTACT_INVALID")
+        return value
+
+
 class CandidatePolicyPin(ClosedModel):
     id: UUID
     kind: Literal["source", "consent", "retention", "erasure", "resource"]
@@ -162,6 +175,7 @@ class CandidateEligibility(ClosedModel):
     can_archive: bool
     can_restore: bool
     can_withdraw: bool
+    can_renew: bool = False
     can_request_erasure: bool
     actual_erasure: Literal["later_owner_required"]
 
@@ -180,6 +194,7 @@ class CandidateRecord(ClosedModel):
     consent_expires_at: datetime
     consent_status: Literal["active", "expired", "withdrawn"]
     archived_at: datetime | None
+    consent_max_seconds: int | None = None
     eligibility: CandidateEligibility
     score: None
 
@@ -240,7 +255,7 @@ class CandidateChange(ClosedModel):
     scope_id: UUID
     privacy_epoch: UUID
     actor_id: UUID
-    action: Literal["create", "edit", "archive", "restore", "withdraw"]
+    action: Literal["create", "edit", "archive", "restore", "withdraw", "renew"]
     reason: str
     observed_at: datetime
     assertion_status: Literal["staff_assertion"]
@@ -278,6 +293,7 @@ CandidateField = Literal[
     "display_name",
     "email",
     "phone",
+    "contact",
     "source_kind",
     "source_description",
     "source_policy_id",

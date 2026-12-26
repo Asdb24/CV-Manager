@@ -121,6 +121,80 @@ def test_a_cv_staff_can_no_longer_open_is_no_evidence(
     checked(rate(api, case, url, 2, [], expected=1), 201)
 
 
+def test_a_restored_cv_asks_for_no_citation_until_it_is_read_again(
+    scenario: Scenario, client: TestClient
+) -> None:
+    api, case = client, scenario
+    h = headers(case.business.recruiter)
+    url = application(api, case)
+    document = upload(api, case, pdf(message=b") Tj 0 -20 Td (".join(EXPERIENCE)))
+    extraction = path(case, document)
+    checked(api.post(extraction + "?revision=1", headers=headers(case.business.recruiter)))
+    assert checked(api.get(url, headers=h))["reviewable_facts"] > 0
+
+    item = f"{base(case)}/{document['document_id']}"
+    removed = checked(
+        api.post(
+            f"{item}/remove?revision=1",
+            headers=headers(case.business.recruiter),
+            json={"document_revision": document["revision"]},
+        )
+    )
+    checked(
+        api.post(
+            f"{item}/restore?revision=1",
+            headers=headers(case.business.recruiter),
+            json={"document_revision": removed["revision"]},
+        )
+    )
+
+    after = checked(api.get(url, headers=h))
+    assert (after["reviewable_facts"], after["facts"]) == (0, [])
+    refusal(api.get(extraction + "/facts?revision=1", headers=h), 409, "FACT_EXTRACTION_REQUIRED")
+    checked(rate(api, case, url, 3, []), 201)
+
+    checked(api.post(extraction + "?revision=1", headers=headers(case.business.recruiter)))
+    assert checked(api.get(url, headers=h))["reviewable_facts"] > 0
+
+
+def test_confirmed_facts_of_a_restored_cv_return_after_reading(
+    scenario: Scenario, client: TestClient
+) -> None:
+    api, case = client, scenario
+    h = headers(case.business.recruiter)
+    url = application(api, case)
+    document, extraction, cited = reviewed_cv(api, case)
+    before = checked(api.get(url, headers=h))
+    assert [fact["review_id"] for fact in before["facts"]] == [cited]
+
+    item = f"{base(case)}/{document['document_id']}"
+    removed = checked(
+        api.post(
+            f"{item}/remove?revision=1",
+            headers=headers(case.business.recruiter),
+            json={"document_revision": document["revision"]},
+        )
+    )
+    checked(
+        api.post(
+            f"{item}/restore?revision=1",
+            headers=headers(case.business.recruiter),
+            json={"document_revision": removed["revision"]},
+        )
+    )
+
+    after_restore = checked(api.get(url, headers=h))
+    assert (after_restore["facts"], after_restore["reviewable_facts"]) == ([], 0)
+    refusal(rate(api, case, url, 3, [cited]), 409, "ASSESSMENT_EVIDENCE_INVALID")
+
+    checked(api.post(extraction + "?revision=1", headers=headers(case.business.recruiter)))
+    after_read = checked(api.get(url, headers=h))
+    assert [fact["review_id"] for fact in after_read["facts"]] == [cited]
+    assert after_read["reviewable_facts"] > 0
+    saved = checked(rate(api, case, url, 3, [cited]), 201)["assessment"]
+    assert [ev["review_id"] for ev in saved["ratings"][0]["evidence"]] == [cited]
+
+
 def test_facts_a_later_reading_replaced_ask_for_no_citation(
     scenario: Scenario, client: TestClient
 ) -> None:
@@ -341,7 +415,13 @@ def test_a_person_recorded_under_a_wrong_clock_can_be_erased(scenario: Scenario)
     # One policy has: no clock opens the record again.
     [ended] = checked(api.get("/staff/v1/erasure/due", headers=admin))["items"]
     assert ended["consent_status"] == "policy_ended"
-    checked(api.post(f"{CANDIDATES}/{target}/erasure", headers=headers(case.business.admin)))
+    checked(
+        api.post(
+            f"{CANDIDATES}/{target}/erasure",
+            headers=headers(case.business.admin),
+            json={"expected_revision": ended["revision"]},
+        )
+    )
     assert checked(api.get("/staff/v1/erasure/due", headers=admin))["items"] == []
 
 
@@ -476,7 +556,7 @@ def during(case: Scenario, token: str, change: str, parameters: tuple[Any, ...],
         return answer.result(timeout=30)
 
 
-ERASE = "SELECT cv.candidate_erase_v1(%s)"
+ERASE = "SELECT cv.candidate_erase_v2(%s,%s)"
 EDIT = (
     "SELECT cv.candidate_write_v2('edit',%s,1,%s,%s,cv.candidate_installed_limits()->'definition')"
 )
@@ -488,7 +568,7 @@ def test_a_list_leaves_out_a_person_erased_meanwhile(scenario: Scenario, read: s
     # The same contact as the scenario's candidate, so each is the other's duplicate.
     gone = create_candidate(case.workspace, case.business)
     url = CANDIDATES if read == "list" else f"{CANDIDATES}/{case.candidate['id']}/duplicates"
-    answer = checked(during(case, case.admin, ERASE, (gone["id"],), url))
+    answer = checked(during(case, case.admin, ERASE, (gone["id"], 1), url))
     left = [case.candidate["id"]] if read == "list" else []
     assert [item["id"] for item in answer["items"]] == left
 
@@ -498,7 +578,7 @@ def test_the_page_cursor_moves_past_an_erased_person(scenario: Scenario) -> None
     people = [create_candidate(case.workspace, case.business)["id"] for _ in range(2)]
     first, second, third = sorted([case.candidate["id"], *people])
     url = f"{CANDIDATES}?limit=2"
-    page = checked(during(case, case.admin, ERASE, (second,), url))
+    page = checked(during(case, case.admin, ERASE, (second, 1), url))
     assert [item["id"] for item in page["items"]] == [first]
     rest = case.workspace.client.get(
         f"{url}&after={page['next_after']}", headers=headers(case.business.recruiter)
@@ -522,7 +602,7 @@ def test_a_read_shows_a_person_as_edited_meanwhile(scenario: Scenario, read: str
 def test_a_detail_read_during_an_erasure_finds_nobody(scenario: Scenario) -> None:
     case = scenario
     target = case.candidate["id"]
-    answer = during(case, case.admin, ERASE, (target,), f"{CANDIDATES}/{target}")
+    answer = during(case, case.admin, ERASE, (target, 1), f"{CANDIDATES}/{target}")
     refusal(answer, 404, "CANDIDATE_NOT_FOUND")
 
 
@@ -655,3 +735,54 @@ def test_existing_support_thread_blocks_new_messages_after_staff_deactivation(
         404,
         "SUPPORT_THREAD_NOT_FOUND",
     )
+
+
+def test_support_threads_mark_promoted_admin_inactive_and_keep_recruiter_active(
+    workspace: AuthWorkspace,
+) -> None:
+    w = workspace
+    w.bootstrap()
+    admin = w.login()
+    promoted = checked(
+        w.client.post(
+            "/staff/v1/users",
+            headers=headers(admin),
+            json={
+                "login_name": "synthetic-promoted-" + uuid4().hex,
+                "password": w.password,
+                "role": "recruiter",
+            },
+        )
+    )
+    active_staff = checked(
+        w.client.post(
+            "/staff/v1/users",
+            headers=headers(admin),
+            json={
+                "login_name": "synthetic-recruiter-" + uuid4().hex,
+                "password": w.password,
+                "role": "recruiter",
+            },
+        )
+    )
+    promoted_id = str(promoted["user_id"])
+    active_id = str(active_staff["user_id"])
+    for staff_id in (promoted_id, active_id):
+        checked(
+            w.client.post(
+                f"/staff/v1/support/threads/{staff_id}/messages",
+                headers=headers(admin),
+                json={"body": "Trao đổi hỗ trợ (hư cấu)"},
+            ),
+            201,
+        )
+    checked(
+        w.client.post(
+            f"/staff/v1/users/{promoted_id}",
+            headers=headers(admin),
+            json={"expected_revision": promoted["revision"], "role": "admin", "active": True},
+        )
+    )
+    items = checked(w.client.get("/staff/v1/support/threads", headers=headers(admin)))["items"]
+    by_staff = {item["staff_user_id"]: item["active"] for item in items}
+    assert by_staff == {promoted_id: False, active_id: True}

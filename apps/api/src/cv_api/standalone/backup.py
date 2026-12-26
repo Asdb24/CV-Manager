@@ -30,8 +30,8 @@ import shutil
 import stat
 import subprocess
 import time
-from collections.abc import Iterable, Iterator
-from contextlib import ExitStack, contextmanager
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import ExitStack, contextmanager, suppress
 from ctypes import wintypes
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -76,6 +76,8 @@ DRIVE_REMOTE = 4
 FREE_MARGIN = 64 * 1024 * 1024
 # How long a document store held by the running application's maintenance is waited for.
 STORE_WAIT_SECONDS = 30.0
+# Short backoff when an antivirus/indexer briefly holds a file inside the partial folder.
+REPLACE_RETRY_DELAYS = (0.1, 0.2, 0.4, 0.8)
 NOTICE = (
     "Bản sao lưu chứa dữ liệu cá nhân thật, không được mã hóa, kèm mã băm mật khẩu (argon2) "
     "của các tài khoản ứng dụng. Hãy cất ở nơi an toàn và tự xóa khi không còn cần; chỉ khôi "
@@ -195,32 +197,43 @@ def stored_revision(connection: Connection) -> str | None:
     return str(row[0]) if row and row[0] is not None else None
 
 
-def open_store(
-    settings: Settings, seconds: float = STORE_WAIT_SECONDS, *, root: Path | None = None
-) -> LocalFileStorage:
+def retry_when_busy[T](action: Callable[[], T]) -> T:
+    """Run `action`, retrying with backoff while the store reports STORAGE_BUSY."""
+    deadline, pause = time.monotonic() + STORE_WAIT_SECONDS, 0.2
+    while True:
+        try:
+            return action()
+        except StorageError as error:
+            if error.code != "STORAGE_BUSY":
+                raise
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise
+            time.sleep(min(pause, remaining))
+            pause = min(pause * 2, 2.0)
+
+
+def open_store(settings: Settings, *, root: Path | None = None) -> LocalFileStorage:
     """The document store as the API opens it. While the running application's maintenance
     holds it, opening is tried again for up to `seconds`."""
     policy = settings.dependencies.document_storage
     target = settings.dependencies.document_root if root is None else root
     if policy is None or target is None:
         raise StandaloneError("CONFIGURATION_INVALID")
-    deadline, pause = time.monotonic() + seconds, 0.2
-    while True:
-        try:
-            return LocalFileStorage(
+    try:
+        return retry_when_busy(
+            lambda: LocalFileStorage(
                 Path(target),
                 settings.realm_key,
                 max_bytes=settings.resources.max_pdf_bytes,
                 staging_capacity_bytes=policy.staging_capacity_bytes,
                 free_reserve_bytes=policy.free_reserve_bytes,
-            )
-        except StorageError as error:
-            if error.code != "STORAGE_BUSY":
-                raise StandaloneError("DOCUMENT_STORAGE_ROOT_UNAVAILABLE") from None
-            if time.monotonic() >= deadline:
-                raise StandaloneError("BACKUP_STORAGE_BUSY") from None
-            time.sleep(pause)
-            pause = min(pause * 2, 2.0)
+            ),
+        )
+    except StorageError as error:
+        if error.code == "STORAGE_BUSY":
+            raise StandaloneError("BACKUP_STORAGE_BUSY") from None
+        raise StandaloneError("DOCUMENT_STORAGE_ROOT_UNAVAILABLE") from None
 
 
 # Reading a backup folder.
@@ -251,6 +264,13 @@ def _fields(value: object, names: set[str]) -> dict[str, Any]:
 def _dir_exists(path: Path) -> bool:
     try:
         return path.is_dir()
+    except OSError:
+        return False
+
+
+def _file_exists(path: Path) -> bool:
+    try:
+        return path.is_file()
     except OSError:
         return False
 
@@ -443,17 +463,53 @@ def _destination(layout: Layout, destination: Path | None) -> Path:
     return target
 
 
+def _discard_partial(folder: Path) -> None:
+    """Remove an incomplete backup folder, keeping its marker while any other entry
+    remains so a later `_sweep()` finishes removing the leftovers."""
+    if not _dir_exists(folder):
+        return
+    marker = folder / MARKER
+    if not _file_exists(marker):
+        with suppress(OSError):
+            marker.write_bytes(b"")
+        if not _file_exists(marker):
+            return
+    try:
+        entries = list(folder.iterdir())
+    except OSError:
+        return
+    for entry in entries:
+        if entry.name == MARKER:
+            continue
+        with suppress(OSError):
+            if entry.is_dir() and not entry.is_symlink():
+                shutil.rmtree(entry, ignore_errors=True)
+            else:
+                entry.unlink()
+    try:
+        if any(entry.name != MARKER for entry in folder.iterdir()):
+            return
+    except OSError:
+        return
+    with suppress(OSError):
+        marker.unlink(missing_ok=True)
+        folder.rmdir()
+        return
+    with suppress(OSError):
+        marker.write_bytes(b"")
+
+
 def _sweep(target: Path) -> None:
     """Remove what an interrupted backup left in this folder: only a folder of ours."""
     for folder in target.glob(PREFIX + "*" + PARTIAL):
-        ours = (folder / MARKER).is_file()
+        ours = _file_exists(folder / MARKER)
         if not ours:
             try:
                 ours = json.loads((folder / MANIFEST).read_bytes()).get("format") == FORMAT
             except (OSError, ValueError, AttributeError):
                 ours = False
-        if folder.is_dir() and ours:
-            shutil.rmtree(folder, ignore_errors=True)
+        if ours:
+            _discard_partial(folder)
 
 
 @contextmanager
@@ -471,15 +527,15 @@ def _database(layout: Layout) -> Iterator[tuple[int, OwnerPasswords]]:
         if closed and (not cluster.initialized(layout) or not layout.api_configuration.is_file()):
             raise StandaloneError("NOT_PREPARED")
         owner = secrets.owner(layout.secrets)
-        port = cluster.running_port(layout)
-        started = False
-        if port is None:
+        if closed:
+            cluster.require_supported(layout)
+
+        def choose_port() -> int:
             if not closed:
                 raise StandaloneError("DATABASE_STOPPED")
-            cluster.require_supported(layout)
-            port = ports.choose(startup.read_ports(layout).postgres)
-            cluster.start(layout, port)
-            started = True
+            return ports.choose(startup.read_ports(layout).postgres)
+
+        port, started = cluster.ensure_ready(layout, choose_port, patient=False)
         try:
             yield port, owner
         finally:
@@ -488,6 +544,31 @@ def _database(layout: Layout) -> Iterator[tuple[int, OwnerPasswords]]:
                     cluster.stop(layout)
                 except StandaloneError:
                     pass  # the next start finds it running and uses it
+
+
+# What a step answers when its connection goes away.
+_CONNECTION_LOST = frozenset(
+    {"CLUSTER_CONNECTION_FAILED", "ERASURE_REPLAY_FAILED", "BACKUP_DUMP_FAILED"}
+)
+
+
+@contextmanager
+def _stop_named(layout: Layout) -> Iterator[None]:
+    """A database that stopped during the backup is named as such, whichever step met it."""
+    try:
+        yield
+    except (psycopg.Error, StandaloneError) as error:
+        if isinstance(error, StandaloneError) and error.code not in _CONNECTION_LOST:
+            raise
+        try:
+            stopped = cluster.running_port(layout) is None
+        except (StandaloneError, OSError):
+            stopped = False
+        if stopped:
+            raise StandaloneError("DATABASE_STOPPED") from None
+        if isinstance(error, StandaloneError):
+            raise
+        raise StandaloneError("BACKUP_DUMP_FAILED") from None
 
 
 def _require_head(layout: Layout, port: int, owner: OwnerPasswords) -> str:
@@ -617,24 +698,48 @@ def listable(layout: Layout, archive: Path) -> bool:
         return process.wait() == 0
 
 
+def _copy_document(
+    layout: Layout, store: LocalFileStorage, document: Document, folder: Path
+) -> str | None:
+    try:
+        content = retry_when_busy(
+            lambda: store.read_verified(document.key, document.bytes, document.sha256)
+        )
+    except StorageError as error:
+        if error.code == "STORAGE_MISSING":
+            return "missing"
+        if error.code == "STORAGE_INTEGRITY_FAILED":
+            return "damaged"
+        if error.code == "STORAGE_BUSY":
+            journal.note(layout, event="backup-document", outcome="busy", error=error.code)
+            raise StandaloneError("BACKUP_STORAGE_BUSY") from None
+        journal.note(layout, event="backup-document", outcome="unavailable", error=error.code)
+        raise StandaloneError("DOCUMENT_STORAGE_ROOT_UNAVAILABLE") from None
+    try:
+        with (folder / document.key.hex).open("xb") as output:
+            output.write(content)
+            _sync(output)
+    except OSError as error:
+        raise _write_failed(error) from None
+    return None
+
+
 def _copy_documents(
-    layout: Layout, store: LocalFileStorage, documents: tuple[Document, ...], folder: Path
+    layout: Layout,
+    store: LocalFileStorage,
+    documents: tuple[Document, ...],
+    folder: Path,
 ) -> list[tuple[Document, str]]:
     """Copy each document after checking it; return the ones that could not be copied."""
-    folder.mkdir()
+    try:
+        folder.mkdir()
+    except OSError as error:
+        raise _write_failed(error) from None
     failed: list[tuple[Document, str]] = []
     for done, document in enumerate(documents, start=1):
-        try:
-            content = store.read_verified(document.key, document.bytes, document.sha256)
-        except StorageError as error:
-            failed.append((document, "missing" if error.code == "STORAGE_MISSING" else "damaged"))
-        else:
-            try:
-                with (folder / document.key.hex).open("xb") as output:
-                    output.write(content)
-                    _sync(output)
-            except OSError as error:
-                raise _write_failed(error) from None
+        reason = _copy_document(layout, store, document, folder)
+        if reason is not None:
+            failed.append((document, reason))
         report("documents", done, len(documents))
     return failed
 
@@ -706,9 +811,12 @@ def _damage(path: Path) -> None:
 def _final_name(target: Path, created: datetime) -> Path:
     stamp = created.astimezone().strftime("%Y%m%d-%H%M%S")
     name, number = PREFIX + stamp, 1
-    while (target / name).exists() or (target / (name + PARTIAL)).exists():
-        number += 1
-        name = f"{PREFIX}{stamp}-{number}"
+    try:
+        while (target / name).exists() or (target / (name + PARTIAL)).exists():
+            number += 1
+            name = f"{PREFIX}{stamp}-{number}"
+    except OSError as error:
+        raise _write_failed(error) from None
     return target / name
 
 
@@ -718,24 +826,21 @@ def create(layout: Layout, destination: Path | None, *, damage: bool = False) ->
     target = _destination(layout, destination)
     if layout.restore_state.exists() or layout.restore_request.exists():
         raise StandaloneError("RESTORE_PENDING")
-    with startup.backing_up(layout), _database(layout) as (port, owner):
+    with startup.backing_up(layout), _database(layout) as (port, owner), _stop_named(layout):
         _require_head(layout, port, owner)
         _sweep(target)
         report("journal")
         journal.reconcile(layout, port, owner.cluster_admin, full=False)
-        store = open_store(runtime.settings_of(layout))
+        store = open_store(runtime.installed(layout))
         created = datetime.now(UTC)
         final = _final_name(target, created)
         partial = final.with_name(final.name + PARTIAL)
         with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
-            try:
-                snapshot = _snapshot(connection)
-            except psycopg.Error:
-                raise StandaloneError("BACKUP_DUMP_FAILED") from None
+            snapshot = _snapshot(connection)
             needed = snapshot.database_bytes + sum(d.bytes for d in snapshot.documents)
-            if shutil.disk_usage(target).free < needed + FREE_MARGIN:
-                raise StandaloneError("BACKUP_NO_ROOM")
             try:
+                if shutil.disk_usage(target).free < needed + FREE_MARGIN:
+                    raise StandaloneError("BACKUP_NO_ROOM")
                 partial.mkdir()
                 (partial / MARKER).write_bytes(b"")
             except OSError as error:
@@ -754,7 +859,7 @@ def create(layout: Layout, destination: Path | None, *, damage: bool = False) ->
                     damage,
                 )
             except BaseException:
-                shutil.rmtree(partial, ignore_errors=True)
+                _discard_partial(partial)
                 raise
 
 
@@ -815,6 +920,30 @@ def _protect(partial: Path) -> bool:
     return protected
 
 
+def _finalize_partial(partial: Path, final: Path) -> None:
+    """Drop the partial marker and rename the verified backup into place, retrying brief
+    Windows sharing locks before failing."""
+    try:
+        (partial / MARKER).unlink(missing_ok=True)
+    except OSError as error:
+        raise _write_failed(error) from None
+    delays = iter(REPLACE_RETRY_DELAYS)
+    try:
+        while True:
+            try:
+                os.replace(partial, final)
+                return
+            except PermissionError:
+                delay = next(delays, None)
+                if delay is None:
+                    raise
+                time.sleep(delay)
+    except OSError as error:
+        with suppress(OSError):
+            (partial / MARKER).write_bytes(b"")
+        raise _write_failed(error) from None
+
+
 def _fill(
     layout: Layout,
     port: int,
@@ -850,6 +979,14 @@ def _fill(
         release = json.loads(layout.release_manifest.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         raise StandaloneError("PAYLOAD_INCOMPLETE") from None
+    try:
+        storage_binding = retry_when_busy(store.root_binding)
+    except StorageError as error:
+        if error.code == "STORAGE_BUSY":
+            journal.note(layout, event="backup-store", outcome="busy", error=error.code)
+            raise StandaloneError("BACKUP_STORAGE_BUSY") from None
+        journal.note(layout, event="backup-store", outcome="unavailable", error=error.code)
+        raise StandaloneError("DOCUMENT_STORAGE_ROOT_UNAVAILABLE") from None
     manifest = {
         "format": FORMAT,
         "created": created.isoformat(),
@@ -860,7 +997,7 @@ def _fill(
             "instance_id": str(snapshot.instance_id),
             # The identity of this installation's document store, which a restore compares
             # with the store it would write into: in place only.
-            "storage_binding": store.root_binding(),
+            "storage_binding": storage_binding,
         },
         "database": {
             "file": DUMP,
@@ -907,11 +1044,7 @@ def _fill(
         except OSError:
             raise StandaloneError("BACKUP_WRITE_VERIFY_FAILED") from None
         report("verify", done, len(expected))
-    try:
-        (partial / MARKER).unlink()
-        os.replace(partial, final)
-    except OSError:
-        raise StandaloneError("BACKUP_DESTINATION_INVALID") from None
+    _finalize_partial(partial, final)
     return {
         "backup": {
             "folder": str(final),
@@ -957,7 +1090,7 @@ def _current_storage_binding(layout: Layout) -> str | None:
     """This installation's document store identity; None when the store does not
     exist yet or cannot be read."""
     try:
-        settings = runtime.settings_of(layout)
+        settings = runtime.installed(layout)
         if not LocalFileStorage.made_at(layout.documents, settings.realm_key):
             return None
         return open_store(settings, root=layout.documents).root_binding()
@@ -1023,12 +1156,12 @@ def require_compatible(
 
 def _is_backup(path: Path) -> bool:
     name = path.name.lower()
-    return (
-        name.startswith(PREFIX)
-        and not name.endswith(PARTIAL)
-        and path.is_dir()
-        and (path / MANIFEST).exists()
-    )
+    if not name.startswith(PREFIX) or name.endswith(PARTIAL):
+        return False
+    try:
+        return path.is_dir() and (path / MANIFEST).exists()
+    except PermissionError:
+        return False
 
 
 def _candidates(folder: Path) -> list[Path]:

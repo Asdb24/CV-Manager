@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import {
@@ -14,6 +14,17 @@ const fixture = JSON.parse(readFileSync(evidencePrivatePath(file), "utf8")) as {
   api_origin: string;
   employee: string;
 };
+async function openCompanyFromList(page: Page, companyName: string) {
+  await page
+    .getByRole("navigation", { name: "Điều hướng chính" })
+    .getByRole("button", { name: "Công ty", exact: true })
+    .click();
+  await page
+    .getByLabel("Tìm theo tên hoặc địa điểm", { exact: true })
+    .fill(companyName);
+  await page.getByRole("button", { name: "Tìm", exact: true }).click();
+  await page.getByRole("link", { name: companyName, exact: true }).click();
+}
 for (const width of [1280, 1024]) {
   test(`employee company and JD workflow requires no purpose ${String(width)}`, async ({
     page,
@@ -62,24 +73,45 @@ for (const width of [1280, 1024]) {
       .getByRole("navigation", { name: "Điều hướng chính" })
       .getByRole("button", { name: "Vị trí tuyển dụng", exact: true })
       .click();
-    await page.getByRole("link", { name: companyName, exact: true }).click();
+    await expect(
+      page.getByRole("region", {
+        name: "Tất cả vị trí tuyển dụng",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await openCompanyFromList(page, companyName);
     await page
-      .getByRole("button", { name: "Tạo vị trí mới", exact: true })
+      .getByRole("link", { name: "Mở màn Vị trí", exact: true })
       .click();
+    const workspace = page.getByRole("region", {
+      name: "Vị trí và tiêu chí đánh giá",
+      exact: true,
+    });
+    await workspace
+      .getByRole("button", { name: "Tạo vị trí", exact: true })
+      .click();
+    const createDialog = page.getByRole("dialog", {
+      name: "Tạo vị trí",
+      exact: true,
+    });
     const title = "SYNTHETIC role job " + randomUUID();
-    await page.getByLabel("Tên vị trí mới", { exact: true }).fill(title);
-    await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
-    await page
-      .getByRole("region", { name: "Danh sách vị trí", exact: true })
-      .locator("button[aria-pressed]")
-      .filter({ hasText: title })
-      .click();
+    await createDialog
+      .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
+      .fill(title);
+    const submitCreate = createDialog.getByRole("button", {
+      name: "Tạo vị trí",
+      exact: true,
+    });
+    await expect(submitCreate).not.toHaveAttribute("aria-disabled", "true");
+    await submitCreate.click();
+    await expect(createDialog).toHaveCount(0);
     const detail = page.getByRole("article");
     await expect(detail).toContainText(title);
     await detail.getByRole("tab", { name: "Mô tả", exact: true }).click();
     const content =
       "SYNTHETIC yêu cầu công việc được ghi nhận, không phải năng lực ứng viên đã xác minh.";
     await detail.getByLabel("Nội dung JD", { exact: true }).fill(content);
+    await detail.locator('[data-fold="jd-advanced"]').click();
     await detail
       .getByLabel("Nguồn JD", { exact: true })
       .fill("SYNTHETIC staff authored source");
@@ -107,6 +139,20 @@ for (const width of [1280, 1024]) {
     expect(((await readback.json()) as { content: string }).content).toBe(
       content,
     );
+    await openCompanyFromList(page, companyName);
+    const companyPositions = page.getByRole("region", {
+      name: "Vị trí tuyển dụng",
+      exact: true,
+    });
+    await companyPositions
+      .getByRole("button", { name: title, exact: true })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`#positions/${saved.company.id}$`));
+    await expect(
+      page
+        .getByRole("article")
+        .getByRole("heading", { name: title, exact: true }),
+    ).toBeFocused();
     await page.screenshot({
       path: evidenceScratch(`role-business-${String(width)}.png`),
       fullPage: true,

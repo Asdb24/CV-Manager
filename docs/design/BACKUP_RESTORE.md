@@ -65,6 +65,16 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
   như lúc sao lưu (như mọi thay đổi tài khoản khác), nên mật khẩu đã đặt lại hoặc tự đổi sau thời
   điểm sao lưu phải đặt lại hoặc đổi lại lần nữa. Khôi phục đóng mọi phiên đang mở với lý do `restore`. Hàng rào riêng tư
   không đổi.
+- **Gia hạn đồng ý ứng viên (migration 0067, mục 1.4c):** bảng `cv.consent_renewal` gắn với phạm vi
+  riêng tư (`ON DELETE CASCADE`), nên xóa ứng viên (kể cả khi phát lại nhật ký sau khôi phục) xóa
+  hết các dòng gia hạn cùng phạm vi đó. Gia hạn không vào hàng rào riêng tư: khôi phục bản sao lưu
+  trước khi gia hạn giữ hạn đồng ý cũ. Rút lại đồng ý vẫn ghi được khi hồ sơ đã hết hạn (và vào
+  hàng rào). Khi phát lại bản ghi `withdrawal` hoặc `erasure`, `cv.privacy_fence_replay_v1` áp dụng
+  cho mọi phạm vi của cùng ứng viên (kể cả phạm vi mới tạo sau lần hiệu chỉnh liên hệ) — thu hồi
+  mọi phạm vi chưa thu hồi khi phát lại `withdrawal`, hoặc xóa mọi phạm vi cùng tệp chờ xóa khi
+  phát lại `erasure` — và trigger ghi thêm các phạm vi đó vào hàng rào; gia hạn đồng ý cũng kiểm
+  tra `cv.privacy_fence` cho mọi phạm vi của ứng viên đó nên không thể gia hạn lại sau khi đã rút
+  đồng ý.
 
 ---
 
@@ -98,7 +108,7 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
 | A file that fails its check on read is quarantined: `storage_invalidated_at` is set and the intent stays `finalized`. `storage_removed_at` (staff removal) is reversible and keeps the file. | `documents.py:417-425,455-467,499-510,545-570`; `0043…sql:25-47,727` |
 | `file_intent` rows without a storage instance are allowed (legacy shape). | `0043…sql:25-31` |
 | `cv.digest` is 64 lowercase hex. `object_key` is `gen_random_uuid()`. | `0001_core.sql:8`; `0043…sql:529` |
-| `SCHEMA_REVISION = "0066_company_delete"` (it was `0058_candidate_erasure` when this table was written); the API refuses another revision. | `packages/foundation/src/cv_foundation/database.py:20`; `apps/api/src/cv_api/erasure.py:68-78` |
+| `SCHEMA_REVISION = "0074_settled_work"` (it was `0058_candidate_erasure` when this table was written); the API refuses another revision. | `packages/foundation/src/cv_foundation/database.py:20`; `apps/api/src/cv_api/erasure.py:68-78` |
 | `release.json` holds exactly `{manifest_version, release_kind, owner}`; `ReleaseManifest` is a closed model (`extra="forbid"`) and is part of the API settings. | `infra/config/release-installed.json`; `packages/foundation/src/cv_foundation/settings.py:24-26,356-366`; `standalone/runtime.py:167` |
 | `realm_key` is the template constant `"local-workspace"`; only `instance_id` and the storage binding tell installations apart. | `infra/config/standalone.json:3` |
 | `windows_privacy.private(dir)` says whether the access list names this account only; it returns False when there is no list at all. | `packages/foundation/src/cv_foundation/windows_privacy.py:120,176-200` |
@@ -483,6 +493,52 @@ code:
   the head, and a backup newer than the application is refused.
 - **Not encrypted.** A backup holds display names and password hashes (Argon2id), like the rest
   of the account data.
+
+### 1.4c Migration `0067_consent_renewal`: consent renewal ledger, cross-scope fence replay and screening run consent dates
+
+Migration 0067 adds the append-only table `cv.consent_renewal`, allows `cv.scope_policy_check` to
+extend `cv.privacy_scope.consent_expires_at` only when a matching ledger row exists, adds
+`cv.candidate_consent_renew_v1`, widens `cv.candidate_change_v2` action with `renew`, lets
+`cv.candidate_write_base_v2` record a withdrawal on an expired scope, updates
+`cv.privacy_fence_replay_v1` for cross-scope withdrawals and erasures, adds revision-checked
+`cv.candidate_erase_v2` (with `revision` in `cv.erasure_due_v1`), and adds
+`cv.screening_consent_v1`. The journal file format and backup/restore flow do not change:
+
+- `pg_dump` carries `cv.consent_renewal` with the rest of schema `cv`, and `restore` loads it.
+- **Erasure and replay across scopes.** `cv.consent_renewal` references
+  `cv.privacy_scope(tenant_id, id) ON DELETE CASCADE` and uses `cv.immutable_row()`, so erasing a
+  candidate (`cv.candidate_erase_v2`) or replaying an `erasure` fence record removes every renewal
+  row with its scope. When replaying an `erasure` record, `cv.privacy_fence_replay_v1` loops over
+  every `cv.privacy_scope` of the same `candidate_id` (as `cv.candidate_erase_v2` does), creating
+  an `erasure_request` with the original `requested_at` and `replayed_at`, copying its
+  `erasure_file` rows, deleting each scope, setting each request's status from its own removed
+  files, and returning the combined list of pending file keys. If a pre-correction copy `B0` is
+  restored and erased (fencing only `S1`), and a post-correction copy `B1` (with `S2` current) is
+  then restored, replaying `erasure(S1)` erases both `S1` and `S2`, returns the pending file keys
+  from both, and the insert trigger on `cv.erasure_request` fences `S2` too; a later replay of
+  `erasure(S1)` or `erasure(S2)` finds no scope left and returns `[]`.
+- **Withdrawal and replay across scopes.** A renewal keeps the same `privacy_scope.id` and
+  `privacy_epoch`, and is not fenced: restoring a copy made before a renewal leaves the earlier
+  `consent_expires_at`. Withdrawing consent also works on an expired scope, setting `revoked_at`
+  and writing the `withdrawal` fence record so the scope cannot later be renewed. When replaying
+  a `withdrawal` record, `cv.privacy_fence_replay_v1` revokes every unrevoked scope of the same
+  `candidate_id` (not only the subject scope): if a copy `B0` made before a contact correction is
+  restored, withdrawn (fencing only `S1`), and a post-correction copy `B1` (with `S2` current) is
+  then restored, replaying `withdrawal(S1)` also sets `revoked_at` on `S2` and triggers fencing
+  `S2`. Because a database already restored under the older replay still has `withdrawal(S1)` in
+  `cv.privacy_fence` without `S2.revoked_at`, both `cv.candidate_consent_renew_v1` and
+  `cv.candidate_record_v2` (`can_renew`) also refuse renewal whenever any scope of the candidate
+  has a `withdrawal` row in `cv.privacy_fence` (`CANDIDATE_CONSENT_WITHDRAWN`, 409). A contact
+  correction alone writes no fence row and remains renewable.
+
+### 1.4d Migration `0071_visible_work`: replaying an erasure under another policy
+
+`cv.storage_require_candidate_erasure_v1` refuses an erasure whose erasure policy does not allow
+one. It now applies to an erasure asked for in the application only: a replayed one
+(`replayed_at` set, by `cv.privacy_fence_replay_v1` alone) was allowed when it was asked for. A
+candidate whose current scope had since been pinned to a policy without `candidate_erasure_allowed`
+made the whole restore fail with `ERASURE_POLICY_REQUIRED`. A restore upgrades the copy before it
+replays the journal, so a backup that failed for this reason can be restored now.
 
 ### 1.5 CLI (`python -m cv_api.standalone …`)
 

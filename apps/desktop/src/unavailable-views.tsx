@@ -1,3 +1,9 @@
+import { useEffect, useState } from "react";
+import {
+  ReportRepository,
+  ReportRequestError,
+  type ReportRow,
+} from "@cv/api-client/report";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { IconInfoCircle, IconUsers } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
@@ -7,37 +13,99 @@ import {
   CardDescription,
   CardHeader,
 } from "@cv/ui/components/ui/card";
-import { CompareBar, useCompareSelection } from "./compare/selection";
-import { ReportTable } from "./reports/table";
+import { openUnfilteredCandidates } from "./candidates/list-memory";
+import {
+  EmptyApplicationsNotice,
+  UNREAD_APPLICATIONS_MESSAGE,
+} from "./overview/empty-applications";
+import { ReportList } from "./reports/list";
 import { useReportRows } from "./reports/use-rows";
+
+export const REVIEW_LIST_MEMORY_KEY = "review.list";
+
+type LockedCheck =
+  | { kind: "loading" }
+  | { kind: "ready"; count: number }
+  | { kind: "failed"; message: string };
 
 /** The review route without an application: every application, each one a link to its review. */
 export function ReviewStart({
   session,
   openCandidates,
+  openPositions,
 }: {
   session: MemorySessionState | undefined;
   openCandidates: () => void;
+  openPositions: () => void;
 }) {
   const { state, retry } = useReportRows(session, null);
-  const { chosen, select, refused, clear } = useCompareSelection(
-    state.kind === "ready" ? state.rows : [],
-  );
+  const [lockedState, setLockedState] = useState<{
+    rows: ReportRow[];
+    result: LockedCheck;
+  } | null>(null);
+
+  const emptyRows =
+    state.kind === "ready" && state.rows.length === 0 ? state.rows : null;
+
+  useEffect(() => {
+    if (!session || emptyRows === null) return;
+    const controller = new AbortController();
+    const repo = new ReportRepository(session);
+    void repo
+      .summary({ companyId: null, positionId: null }, controller.signal)
+      .then(
+        (summary) => {
+          if (controller.signal.aborted) return;
+          setLockedState({
+            rows: emptyRows,
+            result: { kind: "ready", count: summary.locked_by_consent },
+          });
+        },
+        (error: unknown) => {
+          if (controller.signal.aborted) return;
+          setLockedState({
+            rows: emptyRows,
+            result: {
+              kind: "failed",
+              message:
+                error instanceof ReportRequestError
+                  ? error.detail
+                  : UNREAD_APPLICATIONS_MESSAGE,
+            },
+          });
+        },
+      );
+    return () => {
+      controller.abort();
+    };
+  }, [session, emptyRows]);
+
+  const locked: LockedCheck =
+    lockedState !== null && lockedState.rows === emptyRows
+      ? lockedState.result
+      : { kind: "loading" };
+
+  const errorMessage =
+    state.kind === "failed"
+      ? state.message
+      : emptyRows !== null && locked.kind === "failed"
+        ? locked.message
+        : null;
 
   return (
     <section
       data-cv-screen=""
-      aria-label="Chọn hồ sơ để đánh giá"
+      aria-label="Chọn hồ sơ để chấm điểm"
       className="space-y-3"
     >
       <Card>
         <CardHeader className="flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
-              Chọn hồ sơ ứng tuyển để đánh giá
+              Chọn hồ sơ để chấm điểm
             </h2>
             <CardDescription className="mt-1">
-              Bấm “Mở đánh giá” ở hồ sơ cần chấm. Màn hình đánh giá đặt CV bên
+              Bấm “Chấm điểm” ở hồ sơ cần chấm. Màn hình chấm điểm đặt CV bên
               cạnh bảng chấm theo tiêu chí và đề xuất AI.
             </CardDescription>
           </div>
@@ -48,7 +116,8 @@ export function ReviewStart({
         </CardHeader>
 
         <CardContent className="space-y-3.5">
-          {state.kind === "loading" && (
+          {(state.kind === "loading" ||
+            (emptyRows !== null && locked.kind === "loading")) && (
             <p
               role="status"
               className="m-0 rounded-[var(--radius)] border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground"
@@ -57,13 +126,13 @@ export function ReviewStart({
             </p>
           )}
 
-          {state.kind === "failed" && (
+          {errorMessage !== null && (
             <div
               role="alert"
               className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft p-4"
             >
               <p className="m-0 text-sm font-medium text-destructive-soft-fg">
-                {state.message}
+                {errorMessage}
               </p>
               <Button variant="outline" onClick={retry}>
                 Thử lại
@@ -71,29 +140,27 @@ export function ReviewStart({
             </div>
           )}
 
-          {state.kind === "ready" &&
-            (state.rows.length === 0 ? (
-              <p className="m-0 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-5 text-sm text-muted-foreground">
-                Chưa có hồ sơ ứng tuyển nào. Tạo hồ sơ ứng tuyển từ trang của
-                ứng viên.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {state.rows.length >= 2 && (
-                  <CompareBar chosen={chosen} clear={clear} refused={refused} />
-                )}
-                <ReportTable
-                  rows={state.rows}
-                  showPosition
-                  label="Hồ sơ ứng tuyển có thể đánh giá"
-                  select={state.rows.length >= 2 ? select : undefined}
-                />
-              </div>
-            ))}
+          {emptyRows !== null && locked.kind === "ready" && (
+            <EmptyApplicationsNotice
+              lockedByConsent={locked.count}
+              onOpenCandidates={() => {
+                openUnfilteredCandidates(session, openCandidates);
+              }}
+              onOpenPositions={openPositions}
+            />
+          )}
 
-          <p className="m-0 text-sm text-muted-foreground">
-            Cũng có thể mở mục Ứng viên, chọn ứng viên rồi mở hồ sơ ứng tuyển.
-          </p>
+          {state.kind === "ready" && state.rows.length > 0 && (
+            <ReportList
+              session={session}
+              memoryKey={REVIEW_LIST_MEMORY_KEY}
+              rows={state.rows}
+              showPosition
+              label="Hồ sơ ứng tuyển có thể chấm điểm"
+              initialFilter="pending"
+              comparable
+            />
+          )}
 
           <div className="flex items-start gap-2.5 border-t border-border pt-3 text-xs text-muted-foreground">
             <IconInfoCircle

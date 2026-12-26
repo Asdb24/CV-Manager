@@ -2,13 +2,14 @@ import type { RefObject } from "react";
 import { CompanyRequestError, type Company } from "@cv/api-client/company";
 import type { PositionPage } from "@cv/api-client/position";
 import type { MemorySessionState } from "@cv/api-client/session";
+import type { PermissionCollection } from "./quick-create-handoff";
 import type {
-  PermissionCollection,
   QuickCreateCheckpoint,
   QuickCreateConstraints,
   QuickCreateField,
+  QuickCreateInput,
   QuickCreateStep,
-} from "./quick-create-flow";
+} from "./quick-create-validation";
 
 export const COMPANY_SEARCH_DEBOUNCE_MS = 250;
 
@@ -28,6 +29,44 @@ export const SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT = {
   new: `${SAVED_COMPANY_UNAVAILABLE_TITLE}. Vị trí sẽ thuộc công ty mới bạn nhập.`,
 } as const;
 
+/** What the status line reads about the company list. A failed list and its retry are
+ * read in both modes: the retry is offered while a new company is typed too. */
+export function companyListAnnouncement({
+  mode,
+  loading,
+  loadingMore,
+  error,
+  savedCompanyGone,
+  listOpen,
+  search,
+  count,
+  nextAfter,
+}: {
+  mode: "existing" | "new";
+  loading: boolean;
+  loadingMore: boolean;
+  error: string | null;
+  savedCompanyGone: boolean;
+  listOpen: boolean;
+  search: string;
+  count: number;
+  nextAfter: string | null;
+}): string {
+  if (loading) return "Đang tải danh sách công ty...";
+  if (loadingMore) return "Đang tải thêm danh sách công ty...";
+  if (error !== null) return error;
+  if (savedCompanyGone) return SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT[mode];
+  const searched = search.trim() !== "";
+  if (mode === "new" || (!listOpen && !searched)) return "";
+  if (count === 0) {
+    return searched ? "Không tìm thấy công ty nào." : "Không có công ty nào.";
+  }
+  const suffix = nextAfter !== null ? ", còn thêm kết quả." : ".";
+  return searched
+    ? `Tìm thấy ${String(count)} công ty${suffix}`
+    : `Có ${String(count)} công ty${suffix}`;
+}
+
 /** The company itself is gone for this user, not the connection. */
 export function isCompanyUnavailable(error: unknown): boolean {
   return (
@@ -35,23 +74,6 @@ export function isCompanyUnavailable(error: unknown): boolean {
     (error.status === 403 || error.status === 404 || error.status === 410)
   );
 }
-
-export const JD_STATUS_OPTIONS: readonly {
-  value: "approved" | "draft";
-  title: string;
-  subtitle: string;
-}[] = [
-  {
-    value: "approved",
-    title: "Duyệt JD ngay",
-    subtitle: "Dùng được Trợ lý AI soạn bộ tiêu chí ngay",
-  },
-  {
-    value: "draft",
-    title: "Lưu nháp JD",
-    subtitle: "Lưu nháp để xem lại trước khi duyệt",
-  },
-];
 
 export function deduplicateActiveCompanies(
   items: readonly Company[],
@@ -66,13 +88,30 @@ export function deduplicateActiveCompanies(
   return result;
 }
 
+export type QuickPositionCompanyOption = {
+  id: string;
+  name: string;
+};
+
+/**
+ * Carried onto the opened position when steps 1–3 succeeded (position + approved
+ * JD exist) and only step 4 (writing the JD as an approved source) failed.
+ */
+export type QuickPositionSourceFailure = {
+  message: string;
+  checkpoint: QuickCreateCheckpoint;
+  input: QuickCreateInput;
+};
+
 export type QuickPositionCreated = {
   companyId: string;
   companyName: string;
   positionId: string;
   jdId: string | null;
+  sourceId: string | null;
   hasJd: boolean;
-  jdStatus: "approved" | "draft" | "blank";
+  sourceSaved: boolean;
+  sourceFailure?: QuickPositionSourceFailure | null | undefined;
 };
 
 export type QuickPositionDraft = {
@@ -83,8 +122,8 @@ export type QuickPositionDraft = {
   title: string;
   jdContent: string;
   jdSource: string;
+  jdUsageRight: string;
   referenceDate: string;
-  jdStatus: "approved" | "draft";
 };
 
 /** The dialog's progress: step keys, created ids and the typed text. */
@@ -127,6 +166,11 @@ export type QuickPositionDialogProps = {
   session: MemorySessionState;
   permissions: PermissionCollection;
   defaultCompanyId?: string | null | undefined;
+  /**
+   * When opened from a specific company page, starts as one row
+   * ("Công ty: {name}" + "Đổi") instead of an expanded picker.
+   */
+  defaultCompany?: QuickPositionCompanyOption | null | undefined;
   constraints?: PositionPage["constraints"] | null | undefined;
   checkpoint?: QuickCreateCheckpoint | undefined;
   onCheckpointChange?:
@@ -151,9 +195,10 @@ export type QuickPositionFormContentProps = {
   canCreateCompany: boolean;
   companies: readonly Company[];
   companiesLoading?: boolean | undefined;
+  companyListStale: boolean;
   companiesError?: string | null | undefined;
   companySearch?: string | undefined;
-  searchHasNoMatches?: boolean | undefined;
+  searchHasNoMatches: boolean;
   companiesNextAfter?: string | null | undefined;
   loadingMoreCompanies?: boolean | undefined;
   loadMoreError?: string | null | undefined;
@@ -163,6 +208,10 @@ export type QuickPositionFormContentProps = {
    */
   savedCompanyUnavailable?: boolean | undefined;
   defaultCompanyId?: string | null | undefined;
+  defaultCompany?: QuickPositionCompanyOption | null | undefined;
+  compactCompanyMode: boolean;
+  companyListOpen?: boolean | undefined;
+  selectedCompanyName: string;
   companyMode: "existing" | "new";
   existingCompanyId: string;
   newCompanyName: string;
@@ -170,21 +219,22 @@ export type QuickPositionFormContentProps = {
   title: string;
   jdContent: string;
   jdSource: string;
+  jdUsageRight: string;
   referenceDate: string;
-  jdStatus: "approved" | "draft";
   checkpoint: QuickCreateCheckpoint;
   pending?: boolean | undefined;
   error?: QuickPositionError | null | undefined;
   advancedOpen?: boolean | undefined;
   closeConfirmVisible?: boolean | undefined;
-  statusAnnouncement?: string | undefined;
+  statusAnnouncement: string;
   constraints?: QuickCreateConstraints | undefined;
-  companySelectRef?: RefObject<HTMLButtonElement | null> | undefined;
+  companyInputRef?: RefObject<HTMLInputElement | null> | undefined;
   newCompanyNameRef?: RefObject<HTMLInputElement | null> | undefined;
   newCompanyLocationRef?: RefObject<HTMLInputElement | null> | undefined;
   positionTitleRef?: RefObject<HTMLInputElement | null> | undefined;
   jdContentRef?: RefObject<HTMLTextAreaElement | null> | undefined;
   jdSourceRef?: RefObject<HTMLInputElement | null> | undefined;
+  jdUsageRightRef?: RefObject<HTMLInputElement | null> | undefined;
   referenceDateRef?: RefObject<HTMLInputElement | null> | undefined;
   advancedDetailsRef?: RefObject<HTMLDetailsElement | null> | undefined;
   submitButtonRef?: RefObject<HTMLButtonElement | null> | undefined;
@@ -198,6 +248,8 @@ export type QuickPositionFormContentProps = {
   onResetDraft?: (() => void) | undefined;
   onOpenCreatedCompany?: ((companyId: string) => void) | undefined;
   onOpenCreatedPosition?: (() => void) | undefined;
+  onStartChangeCompany?: (() => void) | undefined;
+  onCompanyListOpenChange?: ((open: boolean) => void) | undefined;
   onCompanySearchChange?: ((value: string) => void) | undefined;
   onClearCompanySearch?: (() => void) | undefined;
   onLoadMoreCompanies?: (() => void) | undefined;
@@ -210,7 +262,7 @@ export type QuickPositionFormContentProps = {
   onTitleChange?: ((value: string) => void) | undefined;
   onJdContentChange?: ((value: string) => void) | undefined;
   onJdSourceChange?: ((value: string) => void) | undefined;
+  onJdUsageRightChange?: ((value: string) => void) | undefined;
   onReferenceDateChange?: ((value: string) => void) | undefined;
-  onJdStatusChange?: ((value: "approved" | "draft") => void) | undefined;
   onAdvancedOpenChange?: ((open: boolean) => void) | undefined;
 };
