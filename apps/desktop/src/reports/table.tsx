@@ -18,9 +18,11 @@ import { useBlindScoring } from "../applications/review/blind-pane";
 import { MANDATORY_STATE_LABELS } from "../applications/review/report-model";
 import {
   AI_JOB_STATE_LABELS,
+  openReviewLabel,
   RECOMMENDATION_VARIANT,
   recommendationLabel,
 } from "../format";
+import { hasPendingAiProposal } from "./row-filter";
 
 export const SORT_CAPTION = "Sắp xếp theo tổng điểm đã chấm";
 export const UNKNOWN_TOTAL_GROUP = "Đã chấm, còn mục Chưa rõ";
@@ -132,6 +134,7 @@ function Rows({
   const blindOn = useBlindScoring();
   return rows.map((row) => {
     const hasNumericTotal = row.assessment?.total != null;
+    const actionLabel = openReviewLabel(hasPendingAiProposal(row));
     return (
       <TableRow key={row.application_id}>
         {select && <SelectCell row={row} select={select} />}
@@ -180,9 +183,9 @@ function Rows({
             <a
               href={`#${reviewHash(row.application_id)}`}
               data-report-open={row.application_id}
-              aria-label={`Chấm điểm: mở hồ sơ của ${candidateName(row, blindOn, "ứng viên")}`}
+              aria-label={`${actionLabel}: mở hồ sơ của ${candidateName(row, blindOn, "ứng viên")}`}
             >
-              Chấm điểm
+              {actionLabel}
               <IconArrowRight className="size-4" aria-hidden="true" />
             </a>
           </Button>

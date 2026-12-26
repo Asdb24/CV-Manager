@@ -150,6 +150,11 @@ export const AI_JOB_STATE_LABELS: Record<AiJobState, string> = {
   failed: "AI lỗi",
 };
 
+/** Label for opening an application: "Xem đề xuất" while a usable AI proposal awaits review. */
+export function openReviewLabel(proposalAwaitingReview: boolean): string {
+  return proposalAwaitingReview ? "Xem đề xuất" : "Chấm điểm";
+}
+
 /** Privacy-policy ownership labels do not describe staff session authority. */
 export function policyOwnerRoleLabel(value: string): string {
   if (value === "workspace-admin") return "Quản trị viên không gian làm việc";

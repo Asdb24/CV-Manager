@@ -16715,3 +16715,117 @@ test("StageControl and ReviewScreen suppress stale settled stage-move success wh
     }
   }
 });
+
+test("ReportTable labels open link Xem đề xuất only when AI completed and assessment is absent", async () => {
+  const { ReportTable: HarnessReportTable } = loadTsxModule(
+    "apps/desktop/src/reports/table.tsx",
+  );
+  const { blindAlias: harnessAlias, setBlindScoring: setHarnessBlind } =
+    loadTsxModule("apps/desktop/src/applications/blind.ts");
+  const { reviewHash: harnessReviewHash } = loadTsxModule(
+    "apps/desktop/src/applications/review-route.ts",
+  );
+
+  const rows = [
+    sampleRow({
+      application_id: "rep-scored-ai",
+      candidate_name: "Trần Đã Chấm",
+      ai_job_state: "completed",
+    }),
+    sampleRow({
+      application_id: "rep-unknown-ai",
+      candidate_name: "Lê Chưa Rõ",
+      score_group: "insufficient",
+      assessment: {
+        ...sampleRow().assessment,
+        total: null,
+        exact_total: null,
+        recommendation: "pending",
+        mandatory: "unknown",
+      },
+      ai_job_state: "completed",
+    }),
+    sampleRow({
+      application_id: "rep-ready-ai",
+      candidate_name: "Nguyễn Đề Xuất",
+      score_group: "insufficient",
+      assessment: null,
+      ai_job_state: "completed",
+    }),
+    sampleRow({
+      application_id: "rep-failed-ai",
+      candidate_name: "Phạm AI Lỗi",
+      score_group: "insufficient",
+      assessment: null,
+      ai_job_state: "failed",
+    }),
+    sampleRow({
+      application_id: "rep-running-ai",
+      candidate_name: "Hoàng AI Chạy",
+      score_group: "insufficient",
+      assessment: null,
+      ai_job_state: "running",
+    }),
+    sampleRow({
+      application_id: "rep-queued-ai",
+      candidate_name: "Đỗ AI Chờ",
+      score_group: "insufficient",
+      assessment: null,
+      ai_job_state: "queued",
+    }),
+    sampleRow({
+      application_id: "rep-no-ai",
+      candidate_name: "Vũ Chưa AI",
+      score_group: "insufficient",
+      assessment: null,
+      ai_job_state: null,
+    }),
+  ];
+
+  setHarnessBlind(false);
+  const view = mount(HarnessReportTable, {
+    rows,
+    showPosition: true,
+    label: "Hồ sơ ứng tuyển trong báo cáo",
+  });
+  const linkFor = (id) =>
+    view.find((n) => n.type === "a" && n.props["data-report-open"] === id);
+  try {
+    const cases = [
+      ["rep-ready-ai", "Xem đề xuất", "Nguyễn Đề Xuất"],
+      ["rep-scored-ai", "Chấm điểm", "Trần Đã Chấm"],
+      ["rep-unknown-ai", "Chấm điểm", "Lê Chưa Rõ"],
+      ["rep-failed-ai", "Chấm điểm", "Phạm AI Lỗi"],
+      ["rep-running-ai", "Chấm điểm", "Hoàng AI Chạy"],
+      ["rep-queued-ai", "Chấm điểm", "Đỗ AI Chờ"],
+      ["rep-no-ai", "Chấm điểm", "Vũ Chưa AI"],
+    ];
+    for (const [id, label, name] of cases) {
+      const link = linkFor(id);
+      assert.ok(link, id);
+      assert.equal(link.text().trim(), label, id);
+      assert.equal(
+        link.props["aria-label"],
+        `${label}: mở hồ sơ của ${name}`,
+        id,
+      );
+      assert.equal(link.props.href, `#${harnessReviewHash(id)}`, id);
+    }
+
+    setHarnessBlind(true);
+    await view.flush();
+    assert.equal(linkFor("rep-ready-ai")?.text().trim(), "Xem đề xuất");
+    assert.equal(
+      linkFor("rep-ready-ai")?.props["aria-label"],
+      `Xem đề xuất: mở hồ sơ của ${harnessAlias("rep-ready-ai")}`,
+    );
+    assert.equal(
+      linkFor("rep-scored-ai")?.props["aria-label"],
+      `Chấm điểm: mở hồ sơ của ${harnessAlias("rep-scored-ai")}`,
+    );
+    assert.equal(view.text().includes("Nguyễn Đề Xuất"), false);
+  } finally {
+    view.unmount();
+    setHarnessBlind(false);
+  }
+});

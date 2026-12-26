@@ -7730,3 +7730,338 @@ test("ScreeningBoardPage manual access Thử lại shows loading state, disables
     else globalThis.document = prevDoc;
   }
 });
+
+test("ConfirmedTable and PendingTable label OpenReview Xem đề xuất only for unconfirmed rows with a usable AI proposal on the application rubric", async () => {
+  const {
+    ConfirmedTable: HarnessConfirmedTable,
+    PendingTable: HarnessPendingTable,
+  } = loadTsxModule("apps/desktop/src/screening/board-tables.tsx");
+  const {
+    GROUP_PAGE_SIZE: HARNESS_GROUP_PAGE_SIZE,
+    pendingGroups: harnessPendingGroups,
+    pendingRows: harnessPendingRows,
+  } = loadTsxModule("apps/desktop/src/screening/matching.ts");
+  const { blindAlias: harnessBlindAlias, setBlindScoring: setHarnessBlind } =
+    loadTsxModule("apps/desktop/src/applications/blind.ts");
+  const { reviewHash: harnessReviewHash } = loadTsxModule(
+    "apps/desktop/src/applications/review-route.ts",
+  );
+
+  const completedJob = (id, sourceDocId) => ({
+    id,
+    state: "completed",
+    created_at: "2026-12-10T07:59:00Z",
+    started_at: "2026-12-10T08:00:00Z",
+    finished_at: "2026-12-10T08:01:00Z",
+    step: null,
+    step_started_at: null,
+    error_code: null,
+    error_message: null,
+    source_document_id: sourceDocId,
+  });
+
+  const runId = "run-open-label";
+  const confirmedRows = [
+    {
+      ...SAMPLE_CONFIRMED_ROW,
+      application_id: "app-conf-ai",
+      candidate_name: "Nguyễn Đã Chấm",
+      added_at: "2026-12-10T08:00:00Z",
+      ai_job: completedJob("job-conf-1", "doc-1"),
+      ai_proposal: { source_state: "current" },
+    },
+    {
+      ...SAMPLE_CONFIRMED_UNKNOWN_ROW,
+      application_id: "app-conf-unknown-ai",
+      candidate_name: "Trần Đã Chấm Chưa Rõ",
+      added_at: "2026-12-10T08:01:00Z",
+      ai_job: completedJob("job-conf-2", "doc-1"),
+      ai_proposal: { source_state: "current" },
+    },
+  ];
+
+  const basePending = {
+    ...SAMPLE_PENDING_FULL_ROW,
+    added_at: "2026-12-10T08:00:00Z",
+  };
+  const pendingInput = [
+    {
+      ...basePending,
+      application_id: "app-ready-full",
+      candidate_name: "Lê Đủ Đề Xuất",
+    },
+    {
+      ...SAMPLE_PENDING_PARTIAL_ROW,
+      application_id: "app-ready-partial",
+      candidate_name: "Phạm Một Phần",
+      added_at: "2026-12-10T08:01:00Z",
+    },
+    {
+      ...basePending,
+      application_id: "app-no-ai",
+      candidate_name: "Hoàng Chưa AI",
+      ai_job: null,
+      ai_proposal: null,
+      ai_estimate: null,
+      ai_coverage: null,
+    },
+    {
+      ...basePending,
+      application_id: "app-queued",
+      candidate_name: "Đỗ Đang Chờ",
+      ai_job: {
+        ...completedJob("job-q", "doc-2"),
+        state: "queued",
+        started_at: null,
+        finished_at: null,
+      },
+      ai_proposal: null,
+      ai_estimate: null,
+      ai_coverage: null,
+    },
+    {
+      ...basePending,
+      application_id: "app-running",
+      candidate_name: "Bùi Đang Chạy",
+      ai_job: {
+        ...completedJob("job-r", "doc-2"),
+        state: "running",
+        finished_at: null,
+      },
+      ai_proposal: null,
+      ai_estimate: null,
+      ai_coverage: null,
+    },
+    {
+      ...basePending,
+      application_id: "app-failed",
+      candidate_name: "Hồ AI Lỗi",
+      ai_job: {
+        ...completedJob("job-f", "doc-2"),
+        state: "failed",
+        error_code: "AI_INTERRUPTED",
+      },
+      ai_proposal: null,
+      ai_estimate: null,
+      ai_coverage: null,
+    },
+    {
+      ...basePending,
+      application_id: "app-stale-doc",
+      candidate_name: "Vũ CV Cũ",
+      document: {
+        upload: "ready",
+        document_id: "doc-new",
+        extraction: "complete",
+      },
+      ai_job: completedJob("job-stale", "doc-old"),
+      ai_proposal: { source_state: "replaced" },
+      ai_estimate: null,
+      ai_coverage: null,
+    },
+    {
+      ...basePending,
+      application_id: "app-replaced-null-src",
+      candidate_name: "Ngô Thay CV",
+      ai_job: completedJob("job-rep-null", null),
+      ai_proposal: { source_state: "replaced" },
+      ai_estimate: null,
+      ai_coverage: null,
+    },
+    {
+      ...basePending,
+      application_id: "app-unavailable",
+      candidate_name: "Đinh CV Gỡ",
+      ai_job: completedJob("job-unavail", "doc-2"),
+      ai_proposal: { source_state: "unavailable" },
+      ai_estimate: null,
+      ai_coverage: null,
+    },
+    {
+      ...basePending,
+      application_id: "app-pinned-ready",
+      candidate_name: "Dương Bộ Cũ Có AI",
+      rubric_version: 1,
+      rubric_matches_run: false,
+      document: {
+        upload: "ready",
+        document_id: "doc-pin-1",
+        extraction: "complete",
+      },
+      ai_job: completedJob("job-run-old", "doc-older"),
+      pinned_job: completedJob("job-pin-1", "doc-pin-1"),
+      ai_proposal: { source_state: "replaced" },
+      ai_estimate: null,
+      ai_coverage: null,
+    },
+    {
+      ...basePending,
+      application_id: "app-pinned-stale",
+      candidate_name: "Tạ Bộ Cũ CV Cũ",
+      rubric_version: 1,
+      rubric_matches_run: false,
+      document: {
+        upload: "ready",
+        document_id: "doc-pin-new",
+        extraction: "complete",
+      },
+      ai_job: completedJob("job-run-new", "doc-pin-new"),
+      pinned_job: completedJob("job-pin-old", "doc-pin-old"),
+      ai_proposal: { source_state: "current" },
+    },
+    {
+      ...basePending,
+      application_id: "app-pinned-removed",
+      candidate_name: "Mai Bộ Cũ Mất CV",
+      rubric_version: 1,
+      rubric_matches_run: false,
+      document: { upload: "none", document_id: null, extraction: null },
+      ai_job: null,
+      pinned_job: completedJob("job-pin-gone", "doc-pin-gone"),
+      ai_proposal: null,
+      ai_estimate: null,
+      ai_coverage: null,
+    },
+    {
+      ...basePending,
+      application_id: "app-pinned-no-job",
+      candidate_name: "Cao Bộ Cũ Chưa AI",
+      rubric_version: 1,
+      rubric_matches_run: false,
+      document: {
+        upload: "ready",
+        document_id: "doc-pin-3",
+        extraction: "complete",
+      },
+      ai_job: completedJob("job-run-3", "doc-pin-3"),
+      pinned_job: null,
+      ai_proposal: { source_state: "current" },
+    },
+    {
+      ...basePending,
+      application_id: "app-pinned-scored",
+      candidate_name: "Lý Bộ Cũ Đã Chấm",
+      rubric_version: 1,
+      rubric_matches_run: false,
+      document: {
+        upload: "ready",
+        document_id: "doc-pin-4",
+        extraction: "complete",
+      },
+      confirmed: null,
+      confirmed_elsewhere: {
+        total: "4.00",
+        recommendation: "tot",
+        rubric_version: 1,
+        assessed_at: "2026-12-10T09:00:00Z",
+        ai_assisted: true,
+      },
+      ai_job: null,
+      pinned_job: completedJob("job-pin-4", "doc-pin-4"),
+      ai_proposal: null,
+      ai_estimate: null,
+      ai_coverage: null,
+    },
+  ];
+
+  const groups = harnessPendingGroups(harnessPendingRows(pendingInput), {
+    canWrite: true,
+    autoQueue: false,
+    intakeActive: false,
+    failures: new Map(),
+  });
+  const openGroups = new Map([
+    [0, true],
+    [1, true],
+    [2, true],
+  ]);
+
+  setHarnessBlind(false);
+  const confirmedView = mount(HarnessConfirmedTable, {
+    rows: confirmedRows,
+    limit: HARNESS_GROUP_PAGE_SIZE,
+    onMore: noop,
+    runId,
+    now: Date.parse("2026-12-10T08:05:00Z"),
+  });
+  const pendingView = mount(HarnessPendingTable, {
+    groups,
+    runVersion: 2,
+    partialRule: SAMPLE_PARTIAL_RULE,
+    working: null,
+    onRerun: noop,
+    onRead: noop,
+    changes: null,
+    now: Date.parse("2026-12-10T08:05:00Z"),
+    sourceTitle: null,
+    openGroups,
+    onToggleGroup: noop,
+    bandLimits: {},
+    onMoreBand: noop,
+    runId,
+  });
+  const linkIn = (view, id) =>
+    view.find((n) => n.type === "a" && n.props["data-board-open"] === id);
+  try {
+    for (const [id, name] of [
+      ["app-conf-ai", "Nguyễn Đã Chấm"],
+      ["app-conf-unknown-ai", "Trần Đã Chấm Chưa Rõ"],
+    ]) {
+      const link = linkIn(confirmedView, id);
+      assert.ok(link, id);
+      assert.equal(link.text().trim(), "Chấm điểm");
+      assert.equal(
+        link.props["aria-label"],
+        `Chấm điểm — Mở màn hình chấm điểm của ${name}`,
+      );
+      assert.equal(link.props.href, `#${harnessReviewHash(id, runId)}`);
+    }
+
+    const expectedPending = [
+      ["app-ready-full", "Xem đề xuất", "Lê Đủ Đề Xuất"],
+      ["app-ready-partial", "Xem đề xuất", "Phạm Một Phần"],
+      ["app-pinned-ready", "Xem đề xuất", "Dương Bộ Cũ Có AI"],
+      ["app-no-ai", "Chấm điểm", "Hoàng Chưa AI"],
+      ["app-queued", "Chấm điểm", "Đỗ Đang Chờ"],
+      ["app-running", "Chấm điểm", "Bùi Đang Chạy"],
+      ["app-failed", "Chấm điểm", "Hồ AI Lỗi"],
+      ["app-stale-doc", "Chấm điểm", "Vũ CV Cũ"],
+      ["app-replaced-null-src", "Chấm điểm", "Ngô Thay CV"],
+      ["app-unavailable", "Chấm điểm", "Đinh CV Gỡ"],
+      ["app-pinned-stale", "Chấm điểm", "Tạ Bộ Cũ CV Cũ"],
+      ["app-pinned-removed", "Chấm điểm", "Mai Bộ Cũ Mất CV"],
+      ["app-pinned-no-job", "Chấm điểm", "Cao Bộ Cũ Chưa AI"],
+      ["app-pinned-scored", "Chấm điểm", "Lý Bộ Cũ Đã Chấm"],
+    ];
+    for (const [id, label, name] of expectedPending) {
+      const link = linkIn(pendingView, id);
+      assert.ok(link, id);
+      assert.equal(link.text().trim(), label, id);
+      assert.equal(
+        link.props["aria-label"],
+        `${label} — Mở màn hình chấm điểm của ${name}`,
+        id,
+      );
+      assert.equal(link.props.href, `#${harnessReviewHash(id, runId)}`, id);
+    }
+
+    setHarnessBlind(true);
+    await pendingView.flush();
+    assert.equal(
+      linkIn(pendingView, "app-ready-full")?.text().trim(),
+      "Xem đề xuất",
+    );
+    assert.equal(
+      linkIn(pendingView, "app-ready-full")?.props["aria-label"],
+      `Xem đề xuất — Mở màn hình chấm điểm của ${harnessBlindAlias("app-ready-full")}`,
+    );
+    assert.equal(
+      linkIn(pendingView, "app-stale-doc")?.props["aria-label"],
+      `Chấm điểm — Mở màn hình chấm điểm của ${harnessBlindAlias("app-stale-doc")}`,
+    );
+  } finally {
+    confirmedView.unmount();
+    pendingView.unmount();
+    setHarnessBlind(false);
+  }
+});

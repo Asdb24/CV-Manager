@@ -19,7 +19,8 @@ import { candidateName } from "../applications/blind";
 import { reviewHash } from "../applications/review-route";
 import { useBlindScoring } from "../applications/review/blind-pane";
 import { candidateInitials } from "../candidates/detail";
-import { AI_JOB_STATE_LABELS } from "../format";
+import { AI_JOB_STATE_LABELS, openReviewLabel } from "../format";
+import { hasPendingAiProposal } from "../reports/row-filter";
 import {
   EmptyApplicationsNotice,
   UNREAD_APPLICATIONS_MESSAGE,
@@ -263,6 +264,7 @@ export function PendingQueueCard({
                     ? Number(row.assessment.total)
                     : null;
                 const reviewHref = `#${reviewHash(row.application_id)}`;
+                const actionLabel = openReviewLabel(hasPendingAiProposal(row));
 
                 return (
                   <TableRow key={row.application_id}>
@@ -353,7 +355,7 @@ export function PendingQueueCard({
                       <Button asChild size="sm" variant="outline">
                         <a
                           href={reviewHref}
-                          aria-label={`Chấm điểm — Mở màn hình chấm điểm của ${displayName}`}
+                          aria-label={`${actionLabel} — Mở màn hình chấm điểm của ${displayName}`}
                           onClick={(event) => {
                             if (
                               event.metaKey ||
@@ -366,7 +368,7 @@ export function PendingQueueCard({
                             openReview(row.application_id);
                           }}
                         >
-                          Chấm điểm
+                          {actionLabel}
                           <IconArrowRight
                             className="size-4"
                             aria-hidden="true"

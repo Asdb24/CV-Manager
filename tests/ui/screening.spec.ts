@@ -604,6 +604,9 @@ test.describe.serial("Batch screening", () => {
       await expect(pending).not.toContainText(word);
     }
 
+    await expect(
+      hinted.getByRole("link", { name: /^Chấm điểm/u }),
+    ).toBeVisible();
     await page.screenshot({
       path: path.join(shotsDir, "screening-board.png"),
       fullPage: true,
@@ -625,6 +628,9 @@ test.describe.serial("Batch screening", () => {
     ).toHaveCount(1);
     const interrupted = pending.getByRole("row", { name: /Hồ Thị Gián Đoạn/u });
     await expect(interrupted).toContainText("AI bị gián đoạn");
+    await expect(
+      interrupted.getByRole("link", { name: /^Chấm điểm/u }),
+    ).toBeVisible();
     await interrupted.getByRole("button", { name: "Chạy lại AI" }).click();
     await expect(page.getByText(/Đã xếp hàng AI cho hồ sơ/u)).toBeVisible();
     // The pressed button is disabled and leaves its row: focus waits on the notice.
@@ -643,9 +649,9 @@ test.describe.serial("Batch screening", () => {
     expect(rerun?.key).toBeTruthy();
 
     await expect(
-      high.getByRole("link", { name: /^Chấm điểm/u }),
+      high.getByRole("link", { name: /^Xem đề xuất/u }),
     ).toHaveAttribute("href", `#review/${id(5)}/${RUN_ID}`);
-    await high.getByRole("link", { name: /^Chấm điểm/u }).click();
+    await high.getByRole("link", { name: /^Xem đề xuất/u }).click();
     await expect(page).toHaveURL(new RegExp(`#review/${id(5)}/${RUN_ID}$`));
   });
 
@@ -1325,7 +1331,7 @@ test.describe.serial("Batch screening", () => {
 
     await go(page, `screening/${RUN_ID}`);
     const firstRow = page.getByRole("row", { name: /Ngô Thị Ước Cao/u });
-    const firstLink = firstRow.getByRole("link", { name: /Mở chấm điểm/u });
+    const firstLink = firstRow.getByRole("link", { name: /^Xem đề xuất/u });
     await expect(firstLink).toHaveAttribute(
       "href",
       `#review/${app1}/${RUN_ID}`,
