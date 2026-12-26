@@ -1,4 +1,5 @@
 import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
 import {
   integrityBadgeText,
   integrityReasons,
@@ -32,15 +33,16 @@ export function IntegrityBadge({
   const title = integrityTitle(summary.codes);
   if (onOpen)
     return (
-      <Badge
+      <Button
+        type="button"
         variant="outline"
-        className="integrity-badge h-auto min-h-11 max-w-full cursor-pointer rounded-[var(--radius)] border-[var(--control-border)] px-3 py-2 text-start whitespace-normal text-foreground hover:bg-accent hover:text-accent-foreground"
-        asChild
+        size="sm"
+        className="integrity-badge max-w-full text-start whitespace-normal"
+        title={title}
+        onClick={onOpen}
       >
-        <button type="button" title={title} onClick={onOpen}>
-          {content}
-        </button>
-      </Badge>
+        {content}
+      </Button>
     );
   return (
     <Badge
