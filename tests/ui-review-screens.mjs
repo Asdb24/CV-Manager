@@ -2633,7 +2633,7 @@ test("409 conflict on first save or after an earlier save never shows Đã lưu.
         if (postCallsSecond === 1) {
           return {
             response: { ok: true, status: 201 },
-            data: { assessment: { id: "rev-1", revision: 1 } },
+            data: { assessment: rev1.history[0], replayed: false },
           };
         }
         return {
@@ -2765,7 +2765,33 @@ test("AssessmentPanel tells both save/conflict outcome and reload failure when r
       if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
         return {
           response: { ok: true, status: 201 },
-          data: { assessment: { id: "rev-1", revision: 1 } },
+          data: {
+            assessment: {
+              ...sampleContext().history[0],
+              id: "rev-1",
+              revision: 1,
+              reason: null,
+              ratings: [
+                {
+                  criterion_key: "python",
+                  level: null,
+                  source: "staff",
+                  evidence_confirmed: false,
+                  override_reason: null,
+                  evidence: [],
+                },
+                {
+                  criterion_key: "sql",
+                  level: null,
+                  source: "staff",
+                  evidence_confirmed: false,
+                  override_reason: null,
+                  evidence: [],
+                },
+              ],
+            },
+            replayed: false,
+          },
         };
       }
       return { response: { ok: false, status: 404 }, error: {} };
@@ -2799,16 +2825,15 @@ test("AssessmentPanel tells both save/conflict outcome and reload failure when r
       .find((n) => n.type === "button" && n.text().includes("Lưu đánh giá"))
       .props.onClick();
     await view1.waitFor(() =>
-      view1.text().includes("chưa đọc lại được phiên bản mới"),
+      view1.text().includes("chưa làm mới đầy đủ từ máy chủ"),
     );
     const statusText = view1
       .findAll((n) => n.props.role === "status")
       .map((n) => n.text())
       .join(" ");
     assert.ok(statusText.includes("Đã lưu đánh giá"));
-    assert.ok(statusText.includes("chưa đọc lại được phiên bản mới"));
-    assert.notEqual(statusText.trim(), "Đã lưu đánh giá.");
-    assert.equal(view1.text().includes("Đã lưu đánh giá."), false);
+    assert.ok(statusText.includes("chưa làm mới đầy đủ từ máy chủ"));
+    assert.ok(view1.text().includes("Đã lưu đánh giá."));
   } finally {
     view1.unmount();
   }
@@ -7744,9 +7769,11 @@ test("after a save the scoring bar offers the next application", async () => {
           response: { ok: true, status: 201 },
           data: {
             assessment: {
+              ...sampleContext().history[0],
               id: `rev-${String(savedRevision)}`,
               revision: savedRevision,
             },
+            replayed: false,
           },
         };
       }
@@ -8877,7 +8904,23 @@ test("the stage changes from the scoring screen", async () => {
         savedRevision = 1;
         return {
           response: { ok: true, status: 201 },
-          data: { assessment: { id: "rev-1", revision: 1 } },
+          data: {
+            assessment: {
+              ...sampleContext().history[0],
+              id: "rev-1",
+              revision: 1,
+              reason: null,
+              ratings: (options?.body?.ratings ?? []).map((r) => ({
+                criterion_key: r.criterion_key,
+                level: r.level,
+                source: "staff",
+                evidence_confirmed: r.evidence_confirmed,
+                override_reason: r.override_reason ?? null,
+                evidence: [],
+              })),
+            },
+            replayed: false,
+          },
         };
       }
       return { response: { ok: false, status: 404 }, error: {} };
@@ -11725,7 +11768,23 @@ test("a CV without extracted facts uses one whole-CV attestation checkbox", asyn
         posts.push(options?.body);
         return {
           response: { ok: true, status: 201 },
-          data: { assessment: { id: "rev-1", revision: 1 } },
+          data: {
+            assessment: {
+              ...sampleContext().history[0],
+              id: "rev-1",
+              revision: 1,
+              reason: null,
+              ratings: (options?.body?.ratings ?? []).map((r) => ({
+                criterion_key: r.criterion_key,
+                level: r.level,
+                source: "staff",
+                evidence_confirmed: r.evidence_confirmed,
+                override_reason: r.override_reason ?? null,
+                evidence: [],
+              })),
+            },
+            replayed: false,
+          },
         };
       }
       return { response: { ok: false, status: 404 }, error: {} };
@@ -12143,5 +12202,1903 @@ test("AI tab button style, technical details, fairness button and optional overr
     } finally {
       view.unmount();
     }
+  }
+});
+
+test("cham-2: in-flight stage move settles vault after leaving candidate A and archiving A clears stuck command for candidate B", async () => {
+  const { StageControl: HarnessStageControl } = loadTsxModule(
+    "apps/desktop/src/applications/review/stage-control.tsx",
+  );
+  const { ApplicationsWorkspace: HarnessApplicationsWorkspace } = loadTsxModule(
+    "apps/desktop/src/applications/workspace.tsx",
+  );
+  const { applicationCommands, currentApplicationCommand } = loadTsxModule(
+    "apps/desktop/src/applications/commands.ts",
+  );
+  const { staffAuthorityKey } = loadTsxModule(
+    "packages/api-client/src/company.ts",
+  );
+
+  function createDeferred() {
+    let resolve;
+    const promise = new Promise((res) => {
+      resolve = res;
+    });
+    return { promise, resolve };
+  }
+
+  const candA = {
+    id: "cand-cham2-a",
+    display_name: "Ứng viên A",
+    consent_status: "active",
+    archived_at: null,
+    scope_id: "scope-a",
+    privacy_epoch: "epoch-a",
+    revision: 1,
+  };
+  const candB = {
+    id: "cand-cham2-b",
+    display_name: "Ứng viên B",
+    consent_status: "active",
+    archived_at: null,
+    scope_id: "scope-b",
+    privacy_epoch: "epoch-b",
+    revision: 1,
+  };
+  const appA = {
+    id: APP_1,
+    candidate_id: candA.id,
+    company_id: "comp-1",
+    company_name: "Công ty Mẫu",
+    position_id: POS_1,
+    position_title: "Kỹ sư Backend",
+    stage: "received",
+    stage_label: "Đã nhận",
+    revision: 1,
+    jd_version: 1,
+    rubric_version: 2,
+    score: null,
+    archived_at: null,
+  };
+  const appB = {
+    ...appA,
+    id: APP_2,
+    candidate_id: candB.id,
+  };
+
+  // Part 1 & 2: POST settles with 200 OK or 409 refusal after candidate A unmounts.
+  for (const outcome of ["ok", "conflict"]) {
+    const postArrived = createDeferred();
+    const postRelease = createDeferred();
+    const session = makeMockSession({
+      GET: async (apiPath, options) => {
+        if (apiPath === "/staff/v1/applications") {
+          const cid = options?.params?.query?.candidate_id;
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: cid === candB.id ? [appB] : [appA],
+              next_after: null,
+              constraints: {
+                page_size: 25,
+                max_page_size: 100,
+                reason_characters: 500,
+              },
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      POST: async (apiPath) => {
+        if (apiPath === "/staff/v1/applications/{application_id}/stage") {
+          postArrived.resolve();
+          await postRelease.promise;
+          if (outcome === "ok") {
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                application: {
+                  ...appA,
+                  stage: "evaluating",
+                  stage_label: "Đang đánh giá",
+                  revision: 2,
+                },
+              },
+            };
+          }
+          return {
+            response: { ok: false, status: 409 },
+            error: {
+              code: "APPLICATION_REVISION_CONFLICT",
+              message: "Hồ sơ đã thay đổi.",
+              field: null,
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+    const access = {
+      identity: session.identity(),
+      permissions: [
+        "candidate.read",
+        "candidate.write",
+        "company.read",
+        "position.read",
+      ],
+    };
+    const authority = staffAuthorityKey(session);
+    applicationCommands.begin(session, candA.id, {
+      kind: "move",
+      id: appA.id,
+      base: appA,
+      body: { expected_revision: 1, target_stage: "evaluating", reason: null },
+      key: `key-cham2-${outcome}`,
+      authority,
+      ticket: session.ticket(),
+      candidateId: candA.id,
+      scopeId: candA.scope_id,
+      privacyEpoch: candA.privacy_epoch,
+      selectionAtStart: appA.id,
+      active: false,
+      completion: null,
+    });
+
+    const viewA = mount(HarnessStageControl, {
+      session,
+      application: appA,
+      candidate: candA,
+      access,
+      blocked: false,
+      onMoved() {},
+      onAccessLost() {},
+    });
+    let stageB = null;
+    let wsB = null;
+    try {
+      const retryBtn = viewA.find(
+        (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại",
+      );
+      assert.ok(retryBtn);
+      retryBtn.props.onClick();
+      await postArrived.promise;
+      await viewA.flush();
+      viewA.unmount();
+
+      stageB = mount(HarnessStageControl, {
+        session,
+        application: appB,
+        candidate: candB,
+        access,
+        blocked: false,
+        onMoved() {},
+        onAccessLost() {},
+      });
+      wsB = mount(HarnessApplicationsWorkspace, {
+        session,
+        candidate: candB,
+        access,
+        blocked: false,
+        onOpenCandidate() {},
+        onOpenPositions() {},
+      });
+      await wsB.waitFor(() => wsB.text().includes("Kỹ sư Backend"));
+
+      assert.equal(
+        stageB.find(
+          (n) => n.type === "button" && n.text().includes("Chuyển giai đoạn"),
+        )?.props.disabled,
+        true,
+      );
+      assert.ok(stageB.text().includes("ở ứng viên khác"));
+      assert.equal(
+        wsB.find(
+          (n) =>
+            n.type === "button" &&
+            n.text().includes("Đưa vào vị trí tuyển dụng"),
+        )?.props.disabled,
+        true,
+      );
+
+      postRelease.resolve();
+      await stageB.waitFor(
+        () =>
+          stageB.find(
+            (n) => n.type === "button" && n.text().includes("Chuyển giai đoạn"),
+          )?.props.disabled === false,
+      );
+      await wsB.waitFor(
+        () =>
+          wsB.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().includes("Đưa vào vị trí tuyển dụng"),
+          )?.props.disabled === false,
+      );
+      assert.equal(applicationCommands.current(session), null);
+      assert.equal(stageB.text().includes("ở ứng viên khác"), false);
+      assert.equal(wsB.text().includes("ứng viên khác"), false);
+    } finally {
+      applicationCommands.purge(session);
+      viewA.unmount();
+      stageB?.unmount();
+      wsB?.unmount();
+      session.clear();
+    }
+  }
+
+  // Part 3: archiving candidate A purges its stuck command and unlocks candidate B.
+  {
+    const session = makeMockSession({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/applications") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [appB],
+              next_after: null,
+              constraints: {
+                page_size: 25,
+                max_page_size: 100,
+                reason_characters: 500,
+              },
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+    const access = {
+      identity: session.identity(),
+      permissions: [
+        "candidate.read",
+        "candidate.write",
+        "company.read",
+        "position.read",
+      ],
+    };
+    const archivedA = {
+      ...candA,
+      archived_at: "2026-12-20T10:00:00Z",
+    };
+    const makeOp = (key) => ({
+      kind: "move",
+      id: appA.id,
+      base: appA,
+      body: { expected_revision: 1, target_stage: "evaluating", reason: null },
+      key,
+      authority: staffAuthorityKey(session),
+      ticket: session.ticket(),
+      candidateId: candA.id,
+      scopeId: candA.scope_id,
+      privacyEpoch: candA.privacy_epoch,
+      selectionAtStart: appA.id,
+      active: false,
+      completion: null,
+    });
+    let wsArchived = null;
+    let wsB = null;
+    try {
+      applicationCommands.begin(session, candA.id, makeOp("key-archived-1"));
+      assert.equal(currentApplicationCommand(session, archivedA), null);
+      assert.equal(applicationCommands.current(session), null);
+
+      applicationCommands.begin(session, candA.id, makeOp("key-archived-2"));
+      wsArchived = mount(HarnessApplicationsWorkspace, {
+        session,
+        candidate: archivedA,
+        access,
+        blocked: false,
+        onOpenCandidate() {},
+        onOpenPositions() {},
+      });
+      await wsArchived.flush();
+      assert.equal(applicationCommands.current(session), null);
+      wsArchived.unmount();
+      wsArchived = null;
+
+      wsB = mount(HarnessApplicationsWorkspace, {
+        session,
+        candidate: candB,
+        access,
+        blocked: false,
+        onOpenCandidate() {},
+        onOpenPositions() {},
+      });
+      await wsB.waitFor(() => wsB.text().includes("Kỹ sư Backend"));
+      assert.equal(
+        wsB.find(
+          (n) =>
+            n.type === "button" &&
+            n.text().includes("Đưa vào vị trí tuyển dụng"),
+        )?.props.disabled,
+        false,
+      );
+      assert.equal(wsB.text().includes("ứng viên khác"), false);
+    } finally {
+      applicationCommands.purge(session);
+      wsArchived?.unmount();
+      wsB?.unmount();
+      session.clear();
+    }
+  }
+});
+
+test("cham-4: retrying failed CV list only reloads pdfs and preserves unsaved assessment draft; reload catch clears ReviewHeader", async () => {
+  const { ReviewScreen: HarnessReviewScreen } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+
+  // Part 1: retrying in "Chưa mở được CV" only calls listPdfs and never unmounts AssessmentPanel.
+  {
+    let accessCalls = 0;
+    let pdfCalls = 0;
+    let failAccess = false;
+    const session = makeMockSession({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/access") {
+          accessCalls += 1;
+          if (failAccess) throw new Error("network down");
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              identity: session.identity(),
+              permissions: ["candidate.read", "candidate.write"],
+              constraints: { reason_characters: 500 },
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              id: APP_1,
+              candidate_id: "cand-1",
+              company_id: "comp-1",
+              company_name: "Công ty Mẫu",
+              position_id: POS_1,
+              position_title: "Kỹ sư Backend",
+              stage: "evaluating",
+              stage_label: "Đang đánh giá",
+              revision: 1,
+              jd_version: 1,
+              rubric_version: 2,
+              score: null,
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              id: "cand-1",
+              display_name: REAL_NAME,
+              consent_status: "active",
+              archived_at: null,
+              revision: 1,
+              scope_id: "scope-1",
+              privacy_epoch: "epoch-1",
+              score: null,
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+          pdfCalls += 1;
+          if (pdfCalls === 1) {
+            return {
+              response: { ok: false, status: 503 },
+              error: {
+                code: "DATABASE_UNAVAILABLE",
+                message: "Tạm thời không đọc được danh sách CV.",
+              },
+            };
+          }
+          if (pdfCalls === 2) {
+            return {
+              response: { ok: false, status: 503 },
+              error: {
+                code: "DATABASE_UNAVAILABLE",
+                message: "Vẫn chưa đọc được danh sách CV.",
+              },
+            };
+          }
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [
+                {
+                  id: "doc-1",
+                  file_name: "cv-v1.pdf",
+                  version_number: 1,
+                  page_count: 1,
+                  revision: 1,
+                  removed_at: null,
+                  invalidated_at: null,
+                  security_state: "not_required",
+                },
+              ],
+              next_after: null,
+            },
+          };
+        }
+        if (
+          apiPath ===
+          "/staff/v1/applications/{application_id}/ai-assessments/latest"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { job: null, busy: null, proposal: null },
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+          return {
+            response: { ok: true, status: 200 },
+            data: sampleContext({
+              application_id: APP_1,
+              current_revision: 0,
+              history: [],
+              facts: [],
+              reviewable_facts: 0,
+            }),
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}/timeline") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              application_id: APP_1,
+              state: "unavailable",
+              document_id: null,
+              version_number: null,
+              version: "tl-v1",
+              as_of: { year: 2026, month: 12 },
+              work_months: 0,
+              omitted: 0,
+              notes_omitted: 0,
+              spans: [],
+              notes: [],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}/integrity") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              application_id: APP_1,
+              state: "unavailable",
+              document_id: null,
+              version_number: null,
+              version: "ig-v1",
+              items: [],
+            },
+          };
+        }
+        if (
+          apiPath ===
+          "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { document_id: "doc-1", version_number: 1, facts: [] },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+
+    setHarnessBlind(false);
+    const view = mount(HarnessReviewScreen, {
+      session,
+      applicationId: APP_1,
+      openReview: () => {},
+      blocked: false,
+    });
+    try {
+      await view.waitFor(
+        () =>
+          view.text().includes("Chưa mở được CV") &&
+          view.find((n) => n.props.role === "checkbox") !== null,
+      );
+      assert.equal(accessCalls, 1);
+      assert.equal(pdfCalls, 1);
+
+      view.find((n) => n.props.role === "checkbox").props.onClick();
+      await view.flush();
+
+      const firstLevel3 = () => {
+        const ol = view.find(
+          (n) => n.type === "ol" && n.props["aria-label"] === "Tiêu chí chấm",
+        );
+        const firstLi = ol
+          ? findInside(
+              ol,
+              (n) =>
+                n.type === "li" && n.props["aria-labelledby"] !== undefined,
+            )
+          : null;
+        return firstLi
+          ? findInside(
+              firstLi,
+              (n) =>
+                n.props.role === "radio" && n.props["aria-label"] === "Mức 3",
+            )
+          : null;
+      };
+      firstLevel3().props.onClick();
+      await view.flush();
+      assert.equal(firstLevel3()?.props["data-state"], "on");
+
+      // Break /access so a full-screen reload would fail and unmount AssessmentPanel.
+      failAccess = true;
+      const cvRetryBtn = () => {
+        const alertBox = view.find(
+          (n) =>
+            n.props.role === "alert" && n.text().includes("Chưa mở được CV"),
+        );
+        return alertBox
+          ? findInside(
+              alertBox,
+              (n) => n.type === "button" && n.text().trim() === "Thử lại",
+            )
+          : null;
+      };
+      cvRetryBtn().props.onClick();
+      await view.flush();
+      await view.waitFor(() =>
+        view.text().includes("Vẫn chưa đọc được danh sách CV."),
+      );
+      assert.equal(accessCalls, 1);
+      assert.equal(pdfCalls, 2);
+      assert.equal(
+        view.text().includes("Chưa mở được màn hình chấm điểm"),
+        false,
+      );
+      assert.equal(firstLevel3()?.props["data-state"], "on");
+
+      // A subsequent retry that succeeds loads the PDF while keeping the unsaved score.
+      cvRetryBtn().props.onClick();
+      await view.flush();
+      await view.waitFor(() => view.text().includes("cv-v1.pdf"));
+      assert.equal(accessCalls, 1);
+      assert.equal(pdfCalls, 3);
+      assert.equal(view.text().includes("Chưa mở được CV"), false);
+      assert.equal(firstLevel3()?.props["data-state"], "on");
+    } finally {
+      view.unmount();
+      setHarnessBlind(false);
+    }
+  }
+
+  // Part 2: onAccessLost triggering reload with a network failure clears ReviewHeader.
+  {
+    let failAccess = false;
+    const session = makeMockSession({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/access") {
+          if (failAccess) throw new Error("offline");
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              identity: session.identity(),
+              permissions: ["candidate.read", "candidate.write"],
+              constraints: { reason_characters: 500 },
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/applications") {
+          return {
+            response: { ok: false, status: 403 },
+            error: { code: "FORBIDDEN", message: "Hết quyền.", field: null },
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              id: APP_1,
+              candidate_id: "cand-1",
+              company_id: "comp-1",
+              company_name: "Công ty Mẫu",
+              position_id: POS_1,
+              position_title: "Kỹ sư Backend",
+              stage: "evaluating",
+              stage_label: "Đang đánh giá",
+              revision: 1,
+              jd_version: 1,
+              rubric_version: 2,
+              score: null,
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              id: "cand-1",
+              display_name: REAL_NAME,
+              consent_status: "active",
+              archived_at: null,
+              revision: 1,
+              scope_id: "scope-1",
+              privacy_epoch: "epoch-1",
+              score: null,
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [], next_after: null },
+          };
+        }
+        if (
+          apiPath ===
+          "/staff/v1/applications/{application_id}/ai-assessments/latest"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { job: null, busy: null, proposal: null },
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+          return {
+            response: { ok: true, status: 200 },
+            data: sampleContext({
+              application_id: APP_1,
+              facts: [],
+              reviewable_facts: 0,
+            }),
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}/timeline") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              application_id: APP_1,
+              state: "unavailable",
+              document_id: null,
+              version_number: null,
+              version: "tl-v1",
+              as_of: { year: 2026, month: 12 },
+              work_months: 0,
+              omitted: 0,
+              notes_omitted: 0,
+              spans: [],
+              notes: [],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}/integrity") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              application_id: APP_1,
+              state: "unavailable",
+              document_id: null,
+              version_number: null,
+              version: "ig-v1",
+              items: [],
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+
+    setHarnessBlind(false);
+    const view = mount(HarnessReviewScreen, {
+      session,
+      applicationId: APP_1,
+      openReview: () => {},
+      blocked: false,
+    });
+    try {
+      await view.waitFor(
+        () =>
+          view.text().includes(REAL_NAME) &&
+          view.find(
+            (n) => n.type === "button" && n.text().includes("Chuyển giai đoạn"),
+          ) !== null &&
+          view.find(
+            (n) => n.type === "button" && n.text().includes("In hoặc lưu PDF"),
+          ) !== null,
+      );
+
+      failAccess = true;
+      view
+        .find(
+          (n) => n.type === "button" && n.text().includes("Chuyển giai đoạn"),
+        )
+        .props.onClick();
+      await view.flush();
+      await view.waitFor(() =>
+        view.text().includes("Chưa mở được màn hình chấm điểm"),
+      );
+      assert.equal(view.text().includes(REAL_NAME), false);
+      assert.equal(
+        view.find(
+          (n) => n.type === "button" && n.text().includes("Chuyển giai đoạn"),
+        ),
+        null,
+      );
+      assert.equal(
+        view.find(
+          (n) => n.type === "button" && n.text().includes("In hoặc lưu PDF"),
+        ),
+        null,
+      );
+    } finally {
+      view.unmount();
+      setHarnessBlind(false);
+    }
+  }
+});
+
+test("cham-6: saving assessment applies returned AssessmentRecord when follow-up GET fails, clears dirty/beforeunload, and sends expected_revision 1 next", async () => {
+  const { useAssessmentDraft } = loadTsxModule(
+    "apps/desktop/src/applications/review/use-assessment-draft.ts",
+  );
+  const { ScoreBar: HarnessScoreBar } = loadTsxModule(
+    "apps/desktop/src/applications/review/score-bar.tsx",
+  );
+
+  const workFact = {
+    review_id: "f-work-1",
+    document_id: "doc-1",
+    item: 1,
+    decision: "confirmed",
+    kind: "work_period",
+    alias: null,
+    value: "2022-2025 Python",
+    quote: "2022-2025 Python",
+    page: 1,
+  };
+  const initialCtx = sampleContext({
+    application_id: APP_1,
+    current_revision: 0,
+    history: [],
+    facts: [workFact],
+    reviewable_facts: 0,
+  });
+  const savedRev1 = {
+    id: "rev-1",
+    application_id: APP_1,
+    revision: 1,
+    previous_id: null,
+    rubric_definition_id: RUBRIC_1,
+    actor_id: "u1",
+    actor_login_name: "tuyendung",
+    created_at: "2026-12-20T10:00:00+07:00",
+    total: "3.00",
+    exact_total: "3",
+    recommendation: "xem_xet",
+    mandatory: { python: "pass" },
+    reasons: [],
+    reason: null,
+    ai_proposal_id: null,
+    ratings: [
+      {
+        criterion_key: "python",
+        level: 3,
+        source: "staff",
+        evidence_confirmed: true,
+        override_reason: null,
+        evidence: [workFact],
+      },
+      {
+        criterion_key: "sql",
+        level: 3,
+        source: "staff",
+        evidence_confirmed: true,
+        override_reason: null,
+        evidence: [workFact],
+      },
+    ],
+  };
+  const savedRev2 = {
+    ...savedRev1,
+    id: "rev-2",
+    revision: 2,
+    previous_id: "rev-1",
+    total: "2.40",
+    exact_total: "12/5",
+    reason: "Điều chỉnh sau kiểm tra",
+    ratings: [{ ...savedRev1.ratings[0], level: 2 }, savedRev1.ratings[1]],
+  };
+
+  let getCount = 0;
+  const posts = [];
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        getCount += 1;
+        if (getCount === 1) {
+          return { response: { ok: true, status: 200 }, data: initialCtx };
+        }
+        if (getCount === 2) {
+          return {
+            response: { ok: false, status: 503 },
+            error: {
+              code: "DATABASE_UNAVAILABLE",
+              message: "Máy chủ tạm bận.",
+            },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            ...initialCtx,
+            current_revision: 2,
+            history: [savedRev2, savedRev1],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        posts.push({
+          key: options?.params?.header?.["Idempotency-Key"],
+          body: options?.body,
+        });
+        if (posts.length === 1) {
+          return {
+            response: { ok: true, status: 201 },
+            data: { assessment: savedRev1, replayed: false },
+          };
+        }
+        if (options?.body?.expected_revision !== 1) {
+          return {
+            response: { ok: false, status: 409 },
+            error: {
+              code: "ASSESSMENT_REVISION_CONFLICT",
+              message: "Đánh giá đã có phiên bản mới.",
+            },
+          };
+        }
+        return {
+          response: { ok: true, status: 201 },
+          data: { assessment: savedRev2, replayed: false },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  function beforeUnloadBlocked() {
+    const event = {
+      type: "beforeunload",
+      defaultPrevented: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+    };
+    globalThis.window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  let latest = null;
+  function Probe() {
+    latest = useAssessmentDraft(session, APP_1, 0);
+    if (!latest.context) return null;
+    return HarnessReact.createElement(HarnessScoreBar, {
+      context: latest.context,
+      review: latest,
+      editable: true,
+    });
+  }
+
+  const view = mount(Probe, {});
+  try {
+    await view.waitFor(() => latest?.context !== null);
+    latest.setFacts("python", ["f-work-1"]);
+    latest.setLevel("python", 3);
+    latest.setFacts("sql", ["f-work-1"]);
+    latest.setLevel("sql", 3);
+    await view.flush();
+
+    assert.equal(latest.dirty, true);
+    assert.equal(beforeUnloadBlocked(), true);
+
+    await latest.save();
+    await view.flush();
+
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0].body.expected_revision, 0);
+    assert.equal(getCount, 2);
+    assert.equal(latest.dirty, false);
+    assert.equal(latest.savedHere, true);
+    assert.equal(latest.context.current_revision, 1);
+    assert.equal(latest.context.history[0]?.id, "rev-1");
+    assert.equal(beforeUnloadBlocked(), false);
+    assert.ok(view.text().includes("Đã lưu đánh giá."));
+    assert.ok(view.text().includes("3,00 / 5"));
+    assert.ok(view.text().includes("Xem xét"));
+    assert.equal(view.text().includes("chưa lưu"), false);
+
+    // Subsequent edit + save sends expected_revision 1 instead of causing a false 409.
+    latest.setLevel("python", 2);
+    latest.setReason("Điều chỉnh sau kiểm tra");
+    await view.flush();
+    assert.equal(latest.dirty, true);
+
+    await latest.save();
+    await view.flush();
+    assert.equal(posts.length, 2);
+    assert.equal(posts[1].body.expected_revision, 1);
+    assert.notEqual(posts[1].key, posts[0].key);
+    assert.equal(latest.conflict, false);
+    assert.equal(latest.context.current_revision, 2);
+    assert.equal(latest.dirty, false);
+  } finally {
+    view.unmount();
+    session.clear();
+  }
+});
+
+test("cham-10: toggling blind scoring keeps active CV version aligned across pane, FactsTab, and open citations", async () => {
+  const { ReviewScreen: HarnessReviewScreen } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+
+  const doc1Fact = {
+    review_id: "rev-doc-1",
+    document_id: "doc-1",
+    version_number: 1,
+    page: 1,
+    quote: "Kinh nghiệm PHP bản 1",
+    value: null,
+    kind: "job_text",
+    decision: "confirmed",
+    alias: null,
+  };
+  const doc2Fact = {
+    review_id: "rev-doc-2",
+    document_id: "doc-2",
+    version_number: 2,
+    page: 1,
+    quote: "Kinh nghiệm Rust bản 2",
+    value: null,
+    kind: "job_text",
+    decision: "confirmed",
+    alias: null,
+  };
+
+  function makeVersionedSession(blindRequests, factsRequests) {
+    const session = makeMockSession({
+      GET: async (apiPath, options) => {
+        if (apiPath === "/staff/v1/access") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              identity: session.identity(),
+              permissions: ["candidate.read", "candidate.write"],
+              constraints: { reason_characters: 500 },
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              id: APP_1,
+              candidate_id: "cand-1",
+              company_id: "comp-1",
+              company_name: "Công ty Mẫu",
+              position_id: POS_1,
+              position_title: "Kỹ sư Backend",
+              stage: "evaluating",
+              stage_label: "Đang đánh giá",
+              revision: 1,
+              jd_version: 1,
+              rubric_version: 2,
+              score: null,
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              id: "cand-1",
+              display_name: REAL_NAME,
+              consent_status: "active",
+              archived_at: null,
+              revision: 1,
+              scope_id: "scope-1",
+              privacy_epoch: "epoch-1",
+              score: null,
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [
+                {
+                  id: "doc-2",
+                  file_name: "cv-v2.pdf",
+                  version_number: 2,
+                  page_count: 1,
+                  revision: 1,
+                  removed_at: null,
+                  invalidated_at: null,
+                  security_state: "not_required",
+                },
+                {
+                  id: "doc-1",
+                  file_name: "cv-v1.pdf",
+                  version_number: 1,
+                  page_count: 1,
+                  revision: 1,
+                  removed_at: null,
+                  invalidated_at: null,
+                  security_state: "not_required",
+                },
+              ],
+              next_after: null,
+            },
+          };
+        }
+        if (
+          apiPath ===
+          "/staff/v1/applications/{application_id}/ai-assessments/latest"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              job: null,
+              busy: null,
+              proposal: {
+                id: "prop-v1",
+                job_id: "job-v1",
+                rubric_definition_id: RUBRIC_1,
+                created_at: "2026-12-10T10:00:00+07:00",
+                rejected_quotes: 0,
+                source: {
+                  document_id: "doc-1",
+                  version_number: 1,
+                  state: "replaced",
+                },
+                summary_vi: "",
+                verify_items_vi: [],
+                interview_questions_vi: [],
+                criteria: [],
+              },
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+          const base = sampleContext({
+            application_id: APP_1,
+            facts: [doc1Fact, doc2Fact],
+            reviewable_facts: 0,
+          });
+          base.history[0].ratings[0].evidence = [doc1Fact, doc2Fact];
+          return { response: { ok: true, status: 200 }, data: base };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}/blind-pages") {
+          blindRequests.push(options?.params?.query);
+          const docId = options?.params?.query?.document_id ?? "doc-2";
+          return {
+            response: { ok: true, status: 200 },
+            data:
+              docId === "doc-1"
+                ? {
+                    application_id: APP_1,
+                    state: "ready",
+                    document_id: "doc-1",
+                    version_number: 1,
+                    marker: "[đã ẩn]",
+                    pages: [
+                      {
+                        page: 1,
+                        text: "Bản chữ CV phiên bản 1: Kinh nghiệm PHP bản 1 tại Công ty A",
+                      },
+                    ],
+                  }
+                : {
+                    application_id: APP_1,
+                    state: "ready",
+                    document_id: "doc-2",
+                    version_number: 2,
+                    marker: "[đã ẩn]",
+                    pages: [
+                      {
+                        page: 1,
+                        text: "Bản chữ CV phiên bản 2: Kinh nghiệm Rust bản 2 tại Công ty B",
+                      },
+                    ],
+                  },
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}/timeline") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              application_id: APP_1,
+              state: "unavailable",
+              document_id: null,
+              version_number: null,
+              version: "tl-v1",
+              as_of: { year: 2026, month: 12 },
+              work_months: 0,
+              omitted: 0,
+              notes_omitted: 0,
+              spans: [],
+              notes: [],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}/integrity") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              application_id: APP_1,
+              state: "unavailable",
+              document_id: null,
+              version_number: null,
+              version: "ig-v1",
+              items: [],
+            },
+          };
+        }
+        if (
+          apiPath ===
+          "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts"
+        ) {
+          const docId = options.params.path.document_id;
+          factsRequests.push(docId);
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              document_id: docId,
+              version_number: docId === "doc-2" ? 2 : 1,
+              facts: [
+                {
+                  item: 1,
+                  assertion: {
+                    section: "work",
+                    kind: "job_text",
+                    polarity: "asserted",
+                    locator: {
+                      namespace: "candidate_pdf",
+                      content_digest: "d",
+                      page: 1,
+                      start: 0,
+                      end: 21,
+                      quote_digest: "q",
+                    },
+                    quote:
+                      docId === "doc-2"
+                        ? "Kinh nghiệm Rust bản 2"
+                        : "Kinh nghiệm PHP bản 1",
+                    alias: docId === "doc-2" ? "Rust" : "PHP",
+                    quantity: null,
+                    period: null,
+                    normalized_value: null,
+                  },
+                  history: [],
+                },
+              ],
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+    return session;
+  }
+
+  const findChip = (root, snippet) =>
+    root.find(
+      (n) =>
+        n.type === "button" &&
+        String(n.props["aria-label"] ?? "").includes(snippet),
+    );
+  const findMark = (root) =>
+    root.find(
+      (n) =>
+        n.type === "mark" &&
+        String(n.props.className ?? "").includes("blind-quote"),
+    );
+
+  // Branch A: false -> true keeps doc-1, preserves citation highlight, and never requests doc-2 facts.
+  {
+    const blindRequests = [];
+    const factsRequests = [];
+    const session = makeVersionedSession(blindRequests, factsRequests);
+    setHarnessBlind(false);
+    const view = mount(HarnessReviewScreen, {
+      session,
+      applicationId: APP_1,
+      openReview: () => {},
+      blocked: false,
+    });
+    try {
+      await view.waitFor(
+        () =>
+          view.text().includes("Phiên bản 1") &&
+          findChip(view, "Kinh nghiệm PHP bản 1") !== null &&
+          factsRequests.includes("doc-1"),
+      );
+      findChip(view, "Kinh nghiệm PHP bản 1").props.onClick();
+      await view.flush();
+
+      setHarnessBlind(true);
+      await view.flush();
+      await view.waitFor(
+        () => findMark(view)?.text() === "Kinh nghiệm PHP bản 1",
+      );
+      assert.equal(blindRequests.at(-1)?.document_id, "doc-1");
+      assert.ok(view.text().includes("Phiên bản 1"));
+      assert.equal(
+        view.text().includes("Trích dẫn này thuộc một phiên bản CV khác"),
+        false,
+      );
+      assert.equal(factsRequests.includes("doc-2"), false);
+    } finally {
+      view.unmount();
+      setHarnessBlind(false);
+    }
+  }
+
+  // Branch B: true -> false keeps doc-2 on PdfPane and FactsTab instead of jumping back to doc-1.
+  {
+    const blindRequests = [];
+    const factsRequests = [];
+    const session = makeVersionedSession(blindRequests, factsRequests);
+    setHarnessBlind(true);
+    const view = mount(HarnessReviewScreen, {
+      session,
+      applicationId: APP_1,
+      openReview: () => {},
+      blocked: false,
+    });
+    try {
+      await view.waitFor(
+        () =>
+          view.text().includes("Phiên bản 2") &&
+          view.text().includes("Bản chữ CV phiên bản 2") &&
+          factsRequests.includes("doc-2"),
+      );
+      assert.equal(factsRequests.includes("doc-1"), false);
+
+      setHarnessBlind(false);
+      await view.flush();
+      await view.waitFor(
+        () =>
+          view.text().includes("cv-v2.pdf") &&
+          view.text().includes("Phiên bản 2"),
+      );
+      assert.equal(view.text().includes("cv-v1.pdf"), false);
+      assert.equal(factsRequests.includes("doc-1"), false);
+    } finally {
+      view.unmount();
+      setHarnessBlind(false);
+    }
+  }
+});
+
+test("hanhtrinh-12: ComparePage with positionId shows position info, switch link, TooFewScored when < 2 scored, and keeps Tất cả when >= 2 scored", async () => {
+  const { ComparePage: HarnessComparePage } = loadTsxModule(
+    "apps/desktop/src/compare/page.tsx",
+  );
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+
+  // Part 1: 2 unscored rows for pos-1 -> shows position name, switch link, TooFewScored, and Đi chấm điểm.
+  {
+    const unscoredRows = [
+      sampleRow({
+        application_id: "pos1-u1",
+        position_id: "pos-1",
+        position_title: "Kỹ sư Dữ liệu",
+        company_name: "Công ty Mẫu Phương Đông",
+        candidate_name: "An U1",
+        score_group: "insufficient",
+        assessment: null,
+      }),
+      sampleRow({
+        application_id: "pos1-u2",
+        position_id: "pos-1",
+        position_title: "Kỹ sư Dữ liệu",
+        company_name: "Công ty Mẫu Phương Đông",
+        candidate_name: "Bình U2",
+        score_group: "insufficient",
+        assessment: null,
+      }),
+    ];
+    const session = makeMockSession({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/reports/applications") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              as_of: "2026-12-22T02:00:00Z",
+              sort: "total_desc",
+              limit: 50,
+              next_after: null,
+              items: unscoredRows,
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+    let wentReview = 0;
+    clearScreenMemory();
+    const view = mount(HarnessComparePage, {
+      session,
+      positionId: "pos-1",
+      applicationIds: [],
+      onGoReview: () => {
+        wentReview += 1;
+      },
+    });
+    try {
+      await view.waitFor(() => view.text().includes("An U1"));
+      assert.ok(view.text().includes("Kỹ sư Dữ liệu"));
+      assert.ok(view.text().includes("Công ty Mẫu Phương Đông"));
+      assert.ok(
+        view.find((n) => n.type === "a" && n.props.href === "#compare"),
+      );
+      assert.ok(view.text().includes("Vị trí này chưa đủ 2 hồ sơ đã chấm."));
+      const goReviewBtn = view.find(
+        (n) => n.type === "button" && n.text().trim() === "Đi chấm điểm",
+      );
+      assert.ok(goReviewBtn);
+      goReviewBtn.props.onClick();
+      assert.equal(wentReview, 1);
+    } finally {
+      view.unmount();
+      clearScreenMemory();
+      session.clear();
+    }
+  }
+
+  // Part 2: 2 scored + 1 unscored for pos-1 -> keeps Tất cả filter without TooFewScored.
+  {
+    const mixedRows = [
+      sampleRow({
+        application_id: "pos1-s1",
+        position_id: "pos-1",
+        position_title: "Kỹ sư Dữ liệu",
+        company_name: "Công ty Mẫu Phương Đông",
+        candidate_name: "Chi S1",
+      }),
+      sampleRow({
+        application_id: "pos1-s2",
+        position_id: "pos-1",
+        position_title: "Kỹ sư Dữ liệu",
+        company_name: "Công ty Mẫu Phương Đông",
+        candidate_name: "Dũng S2",
+      }),
+      sampleRow({
+        application_id: "pos1-s3",
+        position_id: "pos-1",
+        position_title: "Kỹ sư Dữ liệu",
+        company_name: "Công ty Mẫu Phương Đông",
+        candidate_name: "Em S3",
+        score_group: "insufficient",
+        assessment: null,
+      }),
+    ];
+    const session = makeMockSession({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/reports/applications") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              as_of: "2026-12-22T02:00:00Z",
+              sort: "total_desc",
+              limit: 50,
+              next_after: null,
+              items: mixedRows,
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+    clearScreenMemory();
+    const view = mount(HarnessComparePage, {
+      session,
+      positionId: "pos-1",
+      applicationIds: [],
+      onGoReview: () => {},
+    });
+    try {
+      await view.waitFor(() => view.text().includes("Chi S1"));
+      assert.ok(view.text().includes("Kỹ sư Dữ liệu"));
+      assert.ok(
+        view.find((n) => n.type === "a" && n.props.href === "#compare"),
+      );
+      assert.ok(view.text().includes("Dũng S2"));
+      assert.ok(view.text().includes("Em S3"));
+      const allRadio = view.find(
+        (n) => n.props.role === "radio" && n.text().includes("Tất cả (3)"),
+      );
+      assert.equal(allRadio?.props["aria-checked"], true);
+      assert.equal(
+        view.text().includes("Vị trí này chưa đủ 2 hồ sơ đã chấm."),
+        false,
+      );
+    } finally {
+      view.unmount();
+      clearScreenMemory();
+      session.clear();
+    }
+  }
+});
+
+test("StageControl delivers a 200 or 409 stage move that settled while blocked once access returns", async () => {
+  const { StageControl: HarnessStageControl } = loadTsxModule(
+    "apps/desktop/src/applications/review/stage-control.tsx",
+  );
+  const { applicationCommands } = loadTsxModule(
+    "apps/desktop/src/applications/commands.ts",
+  );
+
+  function createDeferred() {
+    let resolve;
+    const promise = new Promise((res) => {
+      resolve = res;
+    });
+    return { promise, resolve };
+  }
+
+  const candidate = {
+    id: "cand-blocked-move",
+    display_name: REAL_NAME,
+    consent_status: "active",
+    archived_at: null,
+    scope_id: "scope-1",
+    privacy_epoch: "epoch-1",
+    revision: 1,
+  };
+  const baseApp = {
+    id: APP_1,
+    candidate_id: candidate.id,
+    company_id: "comp-1",
+    company_name: "Công ty Mẫu",
+    position_id: POS_1,
+    position_title: "Kỹ sư Backend",
+    stage: "received",
+    stage_label: "Đã nhận",
+    revision: 1,
+    jd_version: 1,
+    rubric_version: 2,
+    score: null,
+    archived_at: null,
+  };
+
+  for (const outcome of ["ok", "conflict"]) {
+    const postArrived = createDeferred();
+    const postRelease = createDeferred();
+    const session = makeMockSession({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/applications") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [baseApp],
+              next_after: null,
+              constraints: {
+                page_size: 25,
+                max_page_size: 100,
+                reason_characters: 500,
+              },
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      POST: async (apiPath) => {
+        if (apiPath === "/staff/v1/applications/{application_id}/stage") {
+          postArrived.resolve();
+          await postRelease.promise;
+          if (outcome === "ok") {
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                application: {
+                  ...baseApp,
+                  stage: "evaluating",
+                  stage_label: "Đang đánh giá",
+                  revision: 2,
+                },
+              },
+            };
+          }
+          return {
+            response: { ok: false, status: 409 },
+            error: {
+              code: "APPLICATION_REVISION_CONFLICT",
+              message: "Người khác vừa chuyển giai đoạn. Bấm Tải lại.",
+              field: null,
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+    const access = {
+      identity: session.identity(),
+      permissions: ["candidate.read", "candidate.write"],
+    };
+    const moved = [];
+    function Host({ blocked }) {
+      const [cur, setCur] = HarnessReact.useState(baseApp);
+      return HarnessReact.createElement(HarnessStageControl, {
+        session,
+        application: cur,
+        candidate,
+        access,
+        blocked,
+        onMoved(next) {
+          moved.push(next);
+          setCur(next);
+        },
+        onAccessLost() {},
+      });
+    }
+
+    const view = mount(Host, { blocked: false });
+    try {
+      view
+        .find(
+          (n) =>
+            n.type === "button" &&
+            n.text().includes("Đã nhận · Chuyển giai đoạn"),
+        )
+        .props.onClick();
+      await view.waitFor(
+        () => view.find((n) => n.props.role === "dialog") !== null,
+      );
+      view
+        .find(
+          (n) =>
+            n.props.role === "radio" && n.text().trim() === "Đang đánh giá",
+        )
+        .props.onClick();
+      await view.flush();
+      const form = view.find((n) => n.type === "form");
+      form.props.onSubmit({ preventDefault() {} });
+      await postArrived.promise;
+      await view.flush();
+
+      // Connection drops while POST is in flight; POST settles while blocked=true.
+      view.rerender({ blocked: true });
+      await view.flush();
+      postRelease.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await view.flush();
+
+      assert.equal(applicationCommands.current(session), null, outcome);
+      assert.equal(moved.length, 0, outcome);
+
+      // Access returns: the settled outcome is delivered once.
+      view.rerender({ blocked: false });
+      await view.flush();
+
+      if (outcome === "ok") {
+        await view.waitFor(
+          () =>
+            moved.length === 1 &&
+            view.find((n) => n.props.role === "dialog") === null &&
+            view.text().includes("Đã chuyển sang giai đoạn Đang đánh giá."),
+        );
+        assert.equal(moved[0].revision, 2);
+        assert.ok(
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().includes("Đang đánh giá · Chuyển giai đoạn"),
+          ),
+        );
+        view.rerender({ blocked: true });
+        await view.flush();
+        view.rerender({ blocked: false });
+        await view.flush();
+        assert.equal(moved.length, 1);
+      } else {
+        await view.waitFor(
+          () =>
+            view
+              .text()
+              .includes("Người khác vừa chuyển giai đoạn. Bấm Tải lại.") &&
+            view.find(
+              (n) => n.type === "button" && n.text().trim() === "Tải lại",
+            ) !== null,
+        );
+        assert.equal(moved.length, 0);
+      }
+    } finally {
+      applicationCommands.purge(session);
+      view.unmount();
+      session.clear();
+    }
+  }
+});
+
+test("local CV retry refreshes candidate revision after 409 STORAGE_CONFLICT and keeps unsaved scores", async () => {
+  const { ReviewScreen: HarnessReviewScreen } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+
+  let accessCalls = 0;
+  let candidateRev = 1;
+  let failCandidate = false;
+  let pdfCalls = 0;
+  const pdfRevisions = [];
+  const factsRevisions = [];
+
+  const session = makeMockSession({
+    GET: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/access") {
+        accessCalls += 1;
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity: session.identity(),
+            permissions: ["candidate.read", "candidate.write"],
+            constraints: { reason_characters: 500 },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            id: APP_1,
+            candidate_id: "cand-1",
+            company_id: "comp-1",
+            company_name: "Công ty Mẫu",
+            position_id: POS_1,
+            position_title: "Kỹ sư Backend",
+            stage: "evaluating",
+            stage_label: "Đang đánh giá",
+            revision: 1,
+            jd_version: 1,
+            rubric_version: 2,
+            score: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+        if (failCandidate) {
+          return {
+            response: { ok: false, status: 503 },
+            error: {
+              code: "DATABASE_UNAVAILABLE",
+              message: "Tạm thời không đọc được ứng viên.",
+            },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            id: "cand-1",
+            display_name: REAL_NAME,
+            consent_status: "active",
+            archived_at: null,
+            revision: candidateRev,
+            scope_id: "scope-1",
+            privacy_epoch: "epoch-1",
+            score: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+        pdfCalls += 1;
+        const rev = options?.params?.query?.revision;
+        pdfRevisions.push(rev);
+        if (pdfCalls === 1) {
+          return {
+            response: { ok: false, status: 503 },
+            error: {
+              code: "DATABASE_UNAVAILABLE",
+              message: "Tạm thời không đọc được danh sách CV.",
+            },
+          };
+        }
+        if (rev !== candidateRev) {
+          return {
+            response: { ok: false, status: 409 },
+            error: {
+              code: "STORAGE_CONFLICT",
+              message:
+                "Hồ sơ hoặc thao tác đã thay đổi. Hãy tải lại rồi thử lại.",
+            },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              {
+                id: "doc-1",
+                file_name: "cv-v1.pdf",
+                version_number: 1,
+                page_count: 1,
+                revision: 1,
+                removed_at: null,
+                invalidated_at: null,
+                security_state: "not_required",
+              },
+            ],
+            next_after: null,
+          },
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/content"
+      ) {
+        return new Promise(() => {});
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { job: null, busy: null, proposal: null },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleContext({
+            application_id: APP_1,
+            current_revision: 0,
+            history: [],
+            facts: [],
+            reviewable_facts: 0,
+          }),
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/timeline") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            application_id: APP_1,
+            state: "unavailable",
+            document_id: null,
+            version_number: null,
+            version: "tl-v1",
+            as_of: { year: 2026, month: 12 },
+            work_months: 0,
+            omitted: 0,
+            notes_omitted: 0,
+            spans: [],
+            notes: [],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/integrity") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            application_id: APP_1,
+            state: "unavailable",
+            document_id: null,
+            version_number: null,
+            version: "ig-v1",
+            items: [],
+          },
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts"
+      ) {
+        factsRevisions.push(options?.params?.query?.revision);
+        return {
+          response: { ok: true, status: 200 },
+          data: { document_id: "doc-1", version_number: 1, facts: [] },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  setHarnessBlind(false);
+  const view = mount(HarnessReviewScreen, {
+    session,
+    applicationId: APP_1,
+    openReview: () => {},
+    blocked: false,
+  });
+  const firstLevel3 = () => {
+    const ol = view.find(
+      (n) => n.type === "ol" && n.props["aria-label"] === "Tiêu chí chấm",
+    );
+    const firstLi = ol
+      ? findInside(
+          ol,
+          (n) => n.type === "li" && n.props["aria-labelledby"] !== undefined,
+        )
+      : null;
+    return firstLi
+      ? findInside(
+          firstLi,
+          (n) => n.props.role === "radio" && n.props["aria-label"] === "Mức 3",
+        )
+      : null;
+  };
+  const cvRetryBtn = () => {
+    const alertBox = view.find(
+      (n) => n.props.role === "alert" && n.text().includes("Chưa mở được CV"),
+    );
+    return alertBox
+      ? findInside(
+          alertBox,
+          (n) => n.type === "button" && n.text().trim() === "Thử lại",
+        )
+      : null;
+  };
+  try {
+    await view.waitFor(
+      () =>
+        view.text().includes("Chưa mở được CV") &&
+        view.find((n) => n.props.role === "checkbox") !== null,
+    );
+    assert.deepEqual(pdfRevisions, [1]);
+
+    view.find((n) => n.props.role === "checkbox").props.onClick();
+    await view.flush();
+    firstLevel3().props.onClick();
+    await view.flush();
+    assert.equal(firstLevel3()?.props["data-state"], "on");
+
+    // Someone updates the candidate (revision 1 -> 2), so revision 1 would now 409.
+    candidateRev = 2;
+
+    // If the candidate refresh fails, only the CV pane fails; unsaved scores stay intact.
+    failCandidate = true;
+    cvRetryBtn().props.onClick();
+    await view.flush();
+    await view.waitFor(() =>
+      view
+        .text()
+        .includes(
+          "Chưa đọc được danh sách CV. Kiểm tra kết nối rồi bấm Thử lại.",
+        ),
+    );
+    assert.equal(accessCalls, 1);
+    assert.equal(
+      view.text().includes("Chưa mở được màn hình chấm điểm"),
+      false,
+    );
+    assert.equal(firstLevel3()?.props["data-state"], "on");
+
+    // Next retry reads candidate revision 2, lists PDFs with revision 2, and preserves scores.
+    failCandidate = false;
+    cvRetryBtn().props.onClick();
+    await view.flush();
+    await view.waitFor(
+      () => view.text().includes("cv-v1.pdf") && factsRevisions.includes(2),
+    );
+    assert.equal(accessCalls, 1);
+    assert.deepEqual(pdfRevisions, [1, 2]);
+    assert.equal(view.text().includes("Chưa mở được CV"), false);
+    assert.equal(firstLevel3()?.props["data-state"], "on");
+  } finally {
+    view.unmount();
+    setHarnessBlind(false);
+    session.clear();
   }
 });

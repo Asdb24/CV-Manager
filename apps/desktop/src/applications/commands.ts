@@ -47,7 +47,8 @@ export function stageReasonRequired(
 }
 
 type Completion =
-  { ok: true; value: ApplicationResult } | { ok: false; error: unknown };
+  | { ok: true; value: ApplicationResult; settled: boolean }
+  | { ok: false; error: unknown; settled: boolean };
 
 export type ApplicationCommand = {
   key: string;
@@ -67,19 +68,63 @@ export type ApplicationCommand = {
 export const applicationCommands =
   new CandidateCommandVault<ApplicationCommand>();
 
+const commandListeners = new WeakMap<MemorySessionState, Set<() => void>>();
+
+/** Subscribes a mounted view to command vault changes for this session. */
+export function subscribeApplicationCommands(
+  session: MemorySessionState,
+  listener: () => void,
+): () => void {
+  const existing = commandListeners.get(session);
+  const set = existing ?? new Set<() => void>();
+  if (!existing) commandListeners.set(session, set);
+  set.add(listener);
+  return () => {
+    set.delete(listener);
+    if (set.size === 0) commandListeners.delete(session);
+  };
+}
+
+/** Notifies mounted views after a command begins, updates, completes, or is purged. */
+export function notifyApplicationCommands(session: MemorySessionState): void {
+  const set = commandListeners.get(session);
+  if (!set) return;
+  for (const listener of [...set]) listener();
+}
+
+function commandValidForCandidate(
+  command: ApplicationCommand,
+  candidate: Candidate,
+): boolean {
+  return (
+    command.candidateId !== candidate.id ||
+    (command.scopeId === candidate.scope_id &&
+      command.privacyEpoch === candidate.privacy_epoch &&
+      candidate.consent_status === "active" &&
+      candidate.archived_at === null)
+  );
+}
+
+/** Reads the active command without mutating or notifying subscribers during render. */
+export function peekApplicationCommand(
+  session: MemorySessionState,
+  candidate: Candidate,
+): ApplicationCommand | null {
+  const command = applicationCommands.current(session);
+  return command && commandValidForCandidate(command, candidate)
+    ? command
+    : null;
+}
+
 /** A new privacy scope never inherits an unresolved command or its private data. */
 export function currentApplicationCommand(
   session: MemorySessionState,
   candidate: Candidate,
 ): ApplicationCommand | null {
   const command = applicationCommands.activate(session);
-  if (
-    command?.candidateId === candidate.id &&
-    (command.scopeId !== candidate.scope_id ||
-      command.privacyEpoch !== candidate.privacy_epoch ||
-      candidate.consent_status !== "active")
-  ) {
+  if (command && !commandValidForCandidate(command, candidate)) {
     applicationCommands.purge(session);
+    notifyApplicationCommands(session);
     return null;
   }
   return command;

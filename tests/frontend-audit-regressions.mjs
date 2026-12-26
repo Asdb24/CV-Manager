@@ -87,6 +87,30 @@ function makeAssessmentContext(overrides = {}) {
   };
 }
 
+function makeAssessmentResult(revision, ratings = []) {
+  return {
+    assessment: {
+      id: `rev-${String(revision)}`,
+      application_id: "app-1",
+      revision,
+      previous_id: revision > 1 ? `rev-${String(revision - 1)}` : null,
+      rubric_definition_id: "rub-1",
+      actor_id: "user-1",
+      actor_login_name: "staff-1",
+      created_at: "2026-12-20T10:00:00+07:00",
+      total: null,
+      exact_total: null,
+      recommendation: "pending",
+      mandatory: {},
+      reasons: [],
+      reason: null,
+      ai_proposal_id: null,
+      ratings,
+    },
+    replayed: false,
+  };
+}
+
 function makeSessionDouble(name, handlers) {
   const identity = {
     instance_id: `inst-${name}`,
@@ -131,7 +155,7 @@ test("useAssessmentDraft switches repository when session prop changes and ignor
     },
     POST: async () => ({
       response: { ok: true, status: 201 },
-      data: { revision: 1 },
+      data: makeAssessmentResult(1),
     }),
   });
   const sessionB = makeSessionDouble("B", {
@@ -143,7 +167,7 @@ test("useAssessmentDraft switches repository when session prop changes and ignor
     },
     POST: async () => ({
       response: { ok: true, status: 201 },
-      data: { revision: 1 },
+      data: makeAssessmentResult(1),
     }),
   });
 
@@ -290,7 +314,7 @@ test("useAssessmentDraft keeps draft revision across reloadFacts and FACTS_CHANG
       }
       return {
         response: { ok: true, status: 201 },
-        data: { revision: serverRevision + 1 },
+        data: makeAssessmentResult(serverRevision + 1),
       };
     },
   });
@@ -377,7 +401,7 @@ test("useAssessmentDraft keeps draft revision across reloadFacts and FACTS_CHANG
       }
       return {
         response: { ok: true, status: 201 },
-        data: { revision: revB + 1 },
+        data: makeAssessmentResult(revB + 1),
       };
     },
   });
@@ -1391,14 +1415,20 @@ test("useAssessmentDraft, PdfFacts, and RubricAssistant clear stale cross-target
       response: { ok: true, status: 200 },
       data: makeAssessmentContext({ rubric_name: "Rubric A" }),
     }),
-    POST: async () => ({ response: { ok: true, status: 201 }, data: {} }),
+    POST: async () => ({
+      response: { ok: true, status: 201 },
+      data: makeAssessmentResult(1),
+    }),
   });
   const sessionB = makeSessionDouble("DraftB", {
     GET: async () => ({
       response: { ok: false, status: 503 },
       error: { code: "UNAVAILABLE", message: "Mất kết nối B." },
     }),
-    POST: async () => ({ response: { ok: true, status: 201 }, data: {} }),
+    POST: async () => ({
+      response: { ok: true, status: 201 },
+      data: makeAssessmentResult(1),
+    }),
   });
   let draftState;
   function DraftHarness({ session }) {

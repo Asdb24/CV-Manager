@@ -1033,7 +1033,36 @@ test("an assessment is resent under its key only when it is unchanged", async ()
           );
           return;
         }
-        res.end(JSON.stringify({ assessment: { id: "rev-1" } }));
+        res.end(
+          JSON.stringify({
+            assessment: {
+              id: "rev-1",
+              application_id: "app-1",
+              revision: 1,
+              previous_id: null,
+              rubric_definition_id: "rub-1",
+              actor_id: "u1",
+              actor_login_name: "staff",
+              created_at: "2026-12-20T10:00:00+07:00",
+              total: "4.00",
+              exact_total: "4",
+              recommendation: "tot",
+              mandatory: {},
+              reasons: [],
+              reason: body.reason ?? null,
+              ai_proposal_id: body.ai_proposal_id ?? null,
+              ratings: body.ratings.map((r) => ({
+                criterion_key: r.criterion_key,
+                level: r.level,
+                source: "staff",
+                evidence_confirmed: r.evidence_confirmed,
+                override_reason: r.override_reason ?? null,
+                evidence: [],
+              })),
+            },
+            replayed: false,
+          }),
+        );
         return;
       }
       res.statusCode = 404;
@@ -1368,7 +1397,44 @@ test("a citation gone since the panel opened is dropped, and the assessment can 
           );
           return;
         }
-        res.end(JSON.stringify({ assessment: { id: "rev-1" } }));
+        res.end(
+          JSON.stringify({
+            assessment: {
+              id: "rev-1",
+              application_id: "app-ev",
+              revision: 1,
+              previous_id: null,
+              rubric_definition_id: "rub-1",
+              actor_id: "u1",
+              actor_login_name: "staff",
+              created_at: "2026-12-20T10:00:00+07:00",
+              total: "3.00",
+              exact_total: "3",
+              recommendation: "xem_xet",
+              mandatory: {},
+              reasons: [],
+              reason: body.reason ?? null,
+              ai_proposal_id: body.ai_proposal_id ?? null,
+              ratings: body.ratings.map((r) => ({
+                criterion_key: r.criterion_key,
+                level: r.level,
+                source: "staff",
+                evidence_confirmed: r.evidence_confirmed,
+                override_reason: r.override_reason ?? null,
+                evidence: r.evidence.map((review_id) => ({
+                  review_id,
+                  document_id: "doc-2",
+                  kind: "work_period",
+                  alias: null,
+                  value: null,
+                  quote: "3 năm Python",
+                  page: 1,
+                })),
+              })),
+            },
+            replayed: false,
+          }),
+        );
         return;
       }
       res.statusCode = 404;
