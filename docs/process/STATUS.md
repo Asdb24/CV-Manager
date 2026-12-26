@@ -48,10 +48,10 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 25/12/2026 (`main` tại commit `ccfdedb2`; bản 0.1.2 ở nhánh
+đâu. Cập nhật lần cuối: 26/12/2026 (`main` tại commit `ccfdedb2`; bản 0.1.2 ở nhánh
 `claude/ban-0-1-2`).
 
-- **Bản 0.1.2 (25/12/2026), đang làm ở nhánh `claude/ban-0-1-2`:** bỏ các chỗ bất tiện tìm thấy khi dùng
+- **Bản 0.1.2 (26/12/2026), đang làm ở nhánh `claude/ban-0-1-2`, PR #89:** bỏ các chỗ bất tiện tìm thấy khi dùng
   0.1.0 và 0.1.1. Head schema `0071_visible_work`.
   - Tạo vị trí: một hộp với tên và mô tả công việc; AI soạn bộ tiêu chí ngay sau đó; nhân viên đọc,
     đánh dấu một ô rồi duyệt. Mã cấu hình, mã tiêu chí và ngưỡng do ứng dụng điền. Trọng số chọn bằng
@@ -68,16 +68,22 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   - Vòng thử khắc nghiệt trước khi đăng: một nhóm Gemini tìm lỗi, nhóm khác cố bác bỏ, chỉ sửa lỗi đứng
     vững và mỗi lỗi có bài thử. Vòng 1: 94 lỗi có thật, 6 bị bác bỏ. Migration `0071_visible_work` gom
     phần cơ sở dữ liệu: AI dừng khi hồ sơ không còn được mở, chỉ duyệt tiêu chí trên JD hiện hành, xóa
-    công ty lớn không còn quét cả bảng.
+    công ty lớn không còn quét cả bảng. Vòng 2 rà lại bản sửa và cả hành trình sử dụng: phần sửa giao
+    diện, máy chủ và cơ sở dữ liệu đã gộp; một lỗi khóa chéo do Codex tìm thấy (nạp CV cùng lúc xóa công
+    ty) đã sửa ở `0068` và `0071`.
   - Lỗi có thật nhưng hiếm, để bản sau: PDF giấu chữ bằng màu trùng nền; số điện thoại cũ chứa dấu `/`
     hoặc `_` không được nhận ra là trùng; thư mục dữ liệu có đường dẫn quá 260 ký tự; hai người cùng
-    lúc chấm lại và xóa thì một người phải bấm lại. Trước khi đổi bộ đọc PDF lần tới phải xử lý xác
-    nhận thông tin của bộ đọc cũ (`fact_review_usable_v1`).
+    lúc chấm lại và xóa thì một người phải bấm lại; AI ghi xong đề xuất đúng lúc ứng viên rút đồng ý
+    thì đề xuất đó còn trong dữ liệu nhưng không ai mở được; danh sách ứng viên báo từ chối một lần nếu
+    chính sách bị thu hồi đúng lúc đang đọc; hai quản trị viên xóa công ty và ứng viên cùng lúc thì ứng
+    viên vừa hết hồ sơ có thể bị xóa theo danh sách đã xem trước; phiên hết hạn đúng lúc chờ khóa báo
+    nhầm là không có quyền. Trước khi đổi bộ đọc PDF lần tới phải xử lý xác nhận thông tin của bộ đọc
+    cũ (`fact_review_usable_v1`).
   - AI chạy trên card đồ họa NVIDIA, AMD hoặc Intel bằng bản Vulkan có sẵn trong bộ cài; không chạy
     được thì tự về bộ xử lý.
   - `release.yml` thử nâng cấp từ cả 0.1.0 và 0.1.1.
-  - Còn lại: chạy đủ bài thử, đo tốc độ và chất lượng AI trên card, PR, CI, Codex, merge, chạy
-    `release.yml` rồi đăng (chủ dự án đã đồng ý đăng khi mọi kiểm tra đạt).
+  - Còn lại: số đo chất lượng AI trên card, CI, Codex, merge, chạy `release.yml` rồi đăng (chủ dự án đã
+    đồng ý đăng khi mọi kiểm tra đạt).
 
 - **Bản 0.1.1 (24/12/2026), đã đăng:** [v0.1.1](https://github.com/Asdb24/CV-Manager/releases/tag/v0.1.1)
   (PR #87). Từ chối sớm và nói rõ lý do; xóa công ty chưa từng có vị trí (migration
