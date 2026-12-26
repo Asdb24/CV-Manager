@@ -543,15 +543,40 @@ export function aiJobActiveOrDone(
   );
 }
 
-/** The run's latest completed AI job read an earlier CV than the one currently stored. */
-function aiJobStaleForCv(row: BoardRow): boolean {
-  const job = row.ai_job;
+/** Whether the job read an earlier CV than the one currently stored. */
+function jobStaleForCv(
+  job: BoardRow["ai_job"] | undefined,
+  document: BoardRow["document"],
+): boolean {
   return (
     job?.state === "completed" &&
-    row.document.document_id !== null &&
-    job.source_document_id !== null &&
-    job.source_document_id !== row.document.document_id
+    document.document_id != null &&
+    job.source_document_id != null &&
+    job.source_document_id !== document.document_id
   );
+}
+
+/** The run's latest completed AI job read an earlier CV than the one currently stored. */
+function aiJobStaleForCv(row: BoardRow): boolean {
+  return jobStaleForCv(row.ai_job, row.document);
+}
+
+/** Whether the application has a usable AI proposal on the rubric staff score it on,
+ * and staff have not saved a score yet. */
+export function hasPendingBoardProposal(row: BoardRow): boolean {
+  if (row.confirmed || row.confirmed_elsewhere) return false;
+  const job = intakeJob(row);
+  if (job?.state !== "completed") return false;
+  if (jobStaleForCv(job, row.document)) return false;
+  if (job.source_document_id != null && row.document.document_id == null)
+    return false;
+  if (
+    row.rubric_matches_run &&
+    (row.ai_proposal?.source_state === "replaced" ||
+      row.ai_proposal?.source_state === "unavailable")
+  )
+    return false;
+  return true;
 }
 
 /** Rows the AI has not read for the current CV on the run's rubric yet and could

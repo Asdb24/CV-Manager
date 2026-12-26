@@ -13,6 +13,13 @@ export function isPendingRow(row: ReportRow): boolean {
   return !row.assessment || row.assessment.total === null;
 }
 
+/** Whether the row has a finished AI proposal waiting for a first staff assessment. */
+export function hasPendingAiProposal(
+  row: Pick<ReportRow, "ai_job_state" | "assessment">,
+): boolean {
+  return row.ai_job_state === "completed" && !row.assessment;
+}
+
 export function rowCounts(
   rows: readonly ReportRow[],
 ): Record<RowFilter, number> {

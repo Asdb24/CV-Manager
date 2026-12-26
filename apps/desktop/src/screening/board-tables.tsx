@@ -23,6 +23,7 @@ import { FoldButton } from "../fold-button";
 import {
   consentLeft,
   formatTimestamp,
+  openReviewLabel,
   RECOMMENDATION_VARIANT,
   recommendationLabel,
 } from "../format";
@@ -39,6 +40,7 @@ import {
 } from "./estimate";
 import {
   GROUP_PAGE_SIZE,
+  hasPendingBoardProposal,
   nextShownLimit,
   progressText,
   rankChangeText,
@@ -93,15 +95,16 @@ export function OpenReview({
   runId?: string | null | undefined;
 }) {
   const name = candidateName(row, useBlindScoring(), "ứng viên");
+  const label = openReviewLabel(hasPendingBoardProposal(row));
   return (
     <Button variant="link" size="sm" className="px-2 whitespace-nowrap" asChild>
       <a
         href={`#${reviewHash(row.application_id, runId)}`}
-        aria-label={`Chấm điểm — Mở màn hình chấm điểm của ${name}`}
+        aria-label={`${label} — Mở màn hình chấm điểm của ${name}`}
         data-board-open={row.application_id}
         data-application-id={row.application_id}
       >
-        Chấm điểm
+        {label}
       </a>
     </Button>
   );

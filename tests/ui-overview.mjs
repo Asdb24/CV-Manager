@@ -1815,3 +1815,154 @@ test("2/khung-1: OverviewDesk treats 403 APPLICATION_ACCESS_DENIED as retryable 
     }
   }
 });
+
+test("PendingQueueCard labels review link Xem đề xuất only when AI completed without a saved assessment", async () => {
+  setBlindScoring(false);
+  const openedReviews = [];
+  const basePending = sampleRows()[2];
+  const baseUnknown = sampleRows()[1];
+  const baseScored = sampleRows()[0];
+  const rows = [
+    {
+      ...basePending,
+      application_id: "app-ai-ready",
+      candidate_id: "cand-ai-ready",
+      candidate_name: "Nguyễn Đề Xuất",
+      ai_job_state: "completed",
+      assessment: null,
+    },
+    {
+      ...baseUnknown,
+      application_id: "app-unknown-ai",
+      candidate_id: "cand-unknown-ai",
+      candidate_name: "Lê Đã Chấm Chưa Rõ",
+      ai_job_state: "completed",
+    },
+    {
+      ...basePending,
+      application_id: "app-failed-ai",
+      candidate_id: "cand-failed-ai",
+      candidate_name: "Trần AI Lỗi",
+      ai_job_state: "failed",
+      assessment: null,
+    },
+    {
+      ...basePending,
+      application_id: "app-running-ai",
+      candidate_id: "cand-running-ai",
+      candidate_name: "Phạm AI Chạy",
+      ai_job_state: "running",
+      assessment: null,
+    },
+    {
+      ...basePending,
+      application_id: "app-no-ai",
+      candidate_id: "cand-no-ai",
+      candidate_name: "Hoàng Chưa AI",
+      ai_job_state: null,
+      assessment: null,
+    },
+    {
+      ...baseScored,
+      application_id: "app-scored-ai",
+      candidate_id: "cand-scored-ai",
+      candidate_name: "Vũ Đã Có Điểm",
+      ai_job_state: "completed",
+    },
+  ];
+  const session = fakeSession(async (apiPath) => {
+    if (apiPath === "/staff/v1/reports/summary") {
+      return { response: { ok: true, status: 200 }, data: sampleSummary() };
+    }
+    if (apiPath === "/staff/v1/reports/applications") {
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          as_of: "2026-12-22T02:00:00Z",
+          sort: "total_desc",
+          limit: 25,
+          next_after: null,
+          constraints: { page_size: 25, max_page_size: 100 },
+          items: rows,
+        },
+      };
+    }
+    return { response: { ok: false, status: 404 }, error: {} };
+  });
+
+  const view = mount(OverviewDesk, {
+    session,
+    navigate: () => {},
+    openReview: (id) => openedReviews.push(id),
+    permissions: [],
+    openPosition: () => {},
+    openCompany: () => {},
+  });
+  const linkFor = (id) =>
+    view.find((n) => n.type === "a" && n.props.href === `#${reviewHash(id)}`);
+  try {
+    await view.waitFor(() => linkFor("app-ai-ready") !== null);
+
+    // Chờ chấm tab: only unassessed + completed AI shows "Xem đề xuất".
+    assert.equal(linkFor("app-ai-ready")?.text().trim(), "Xem đề xuất");
+    assert.equal(
+      linkFor("app-ai-ready")?.props["aria-label"],
+      "Xem đề xuất — Mở màn hình chấm điểm của Nguyễn Đề Xuất",
+    );
+    assert.equal(linkFor("app-unknown-ai")?.text().trim(), "Chấm điểm");
+    assert.equal(
+      linkFor("app-unknown-ai")?.props["aria-label"],
+      "Chấm điểm — Mở màn hình chấm điểm của Lê Đã Chấm Chưa Rõ",
+    );
+    assert.equal(linkFor("app-failed-ai")?.text().trim(), "Chấm điểm");
+    assert.equal(linkFor("app-running-ai")?.text().trim(), "Chấm điểm");
+    assert.equal(linkFor("app-no-ai")?.text().trim(), "Chấm điểm");
+
+    linkFor("app-ai-ready").props.onClick({
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      preventDefault() {},
+    });
+    assert.deepEqual(openedReviews, ["app-ai-ready"]);
+
+    // Blind mode keeps the exact label prefix with the blind alias.
+    setBlindScoring(true);
+    await view.flush();
+    assert.equal(linkFor("app-ai-ready")?.text().trim(), "Xem đề xuất");
+    assert.equal(
+      linkFor("app-ai-ready")?.props["aria-label"],
+      `Xem đề xuất — Mở màn hình chấm điểm của ${blindAlias("app-ai-ready")}`,
+    );
+    assert.equal(
+      linkFor("app-unknown-ai")?.props["aria-label"],
+      `Chấm điểm — Mở màn hình chấm điểm của ${blindAlias("app-unknown-ai")}`,
+    );
+    setBlindScoring(false);
+    await view.flush();
+
+    // Có đề xuất AI tab: assessed rows keep "Chấm điểm" while unassessed keeps "Xem đề xuất".
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Có đề xuất AI")
+      .props.onClick();
+    await view.flush();
+    assert.equal(linkFor("app-ai-ready")?.text().trim(), "Xem đề xuất");
+    assert.equal(linkFor("app-unknown-ai")?.text().trim(), "Chấm điểm");
+    assert.equal(linkFor("app-scored-ai")?.text().trim(), "Chấm điểm");
+    assert.equal(
+      linkFor("app-scored-ai")?.props["aria-label"],
+      "Chấm điểm — Mở màn hình chấm điểm của Vũ Đã Có Điểm",
+    );
+
+    // Điểm cao nhất tab: scored row with completed AI keeps "Chấm điểm".
+    view
+      .find((n) => n.type === "button" && n.text().includes("Điểm cao nhất"))
+      .props.onClick();
+    await view.flush();
+    assert.equal(linkFor("app-scored-ai")?.text().trim(), "Chấm điểm");
+  } finally {
+    view.unmount();
+    setBlindScoring(false);
+  }
+});
