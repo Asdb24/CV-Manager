@@ -5,7 +5,7 @@ viên của đơn vị. Bạn không cần biết lập trình. Tài liệu nói
 đưa mô hình AI vào máy, cách nâng cấp, xóa dữ liệu và xử lý khi ứng dụng không mở được. Cách dùng
 hằng ngày (ứng viên, CV, chấm điểm) nằm trong [Hướng dẫn sử dụng](HUONG_DAN_SU_DUNG.md).
 
-Tài liệu viết cho phiên bản 0.1.2. Cách đọc giống hướng dẫn sử dụng: tên nút, mục menu và ô nhập
+Tài liệu viết cho phiên bản 1.1.4. Cách đọc giống hướng dẫn sử dụng: tên nút, mục menu và ô nhập
 được in **đậm**. Câu ứng dụng hiện ra được đặt trong ngoặc kép "...". Phần trong ngoặc nhọn, ví
 dụ {mã}, là chỗ ứng dụng điền nội dung cụ thể, hoặc chỗ bạn thay bằng giá trị của máy mình, ví dụ
 {tên tài khoản}. Khi gõ, không gõ dấu ngoặc nhọn.
@@ -628,8 +628,8 @@ Từ bản 0.1.1, ứng dụng tự báo khi có phiên bản mới và cài gi�
    (migration). Thư mục dữ liệu được giữ nguyên.
 
 Quy trình phát hành thử cả hai cách trên một máy ảo Windows của GitHub: cài từng bản đã phát
-hành (0.1.0, rồi 0.1.1), nhập một công ty, một vị trí có bộ tiêu chí, hai ứng viên và CV (dữ liệu tổng hợp), nâng cấp, rồi so
-lại các bản ghi và từng tệp CV trước và sau.
+hành (0.1.0, rồi 0.1.1, rồi 0.1.2), nhập một công ty, một vị trí có bộ tiêu chí, hai ứng viên và
+CV (dữ liệu tổng hợp), nâng cấp, rồi so lại các bản ghi và từng tệp CV trước và sau.
 
 ### Bản sao trước nâng cấp
 

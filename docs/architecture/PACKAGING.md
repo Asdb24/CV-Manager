@@ -359,8 +359,9 @@ Hai PR riêng.
   phải chạy bộ cài mới một lần.
 - Trước khi chạy bộ cài, vỏ dừng quét mô hình, tắt runtime theo thứ tự và bỏ giới hạn
   `KILL_ON_JOB_CLOSE` của Job Object, để bộ cài sống tiếp khi vỏ thoát.
-- `tests/installer-upgrade.ps1` chạy trên runner: nâng cấp từ từng bộ cài đã phát hành (0.1.0 và 0.1.1), rồi cho một
-  vỏ cũ hơn tự cập nhật qua một `latest.json` ở máy cục bộ, ký bằng khóa thử.
+- `tests/installer-upgrade.ps1` chạy trên runner: nâng cấp từ từng bộ cài đã phát hành
+  (0.1.0, 0.1.1 và 0.1.2), rồi cho một vỏ cũ hơn tự cập nhật qua một `latest.json` ở máy cục bộ,
+  ký bằng khóa thử.
 
 **Nâng cấp** (STATUS mục 7):
 
