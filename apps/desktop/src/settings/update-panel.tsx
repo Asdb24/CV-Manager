@@ -270,15 +270,24 @@ export function UpdatePanel() {
               {checking ? "Đang kiểm tra…" : "Kiểm tra phiên bản mới"}
             </Button>
           )}
-          <div className="flex items-center gap-2.5">
-            <Checkbox
-              id={`${id}-automatic`}
-              checked={status.automatic}
-              onCheckedChange={(value) => void setAutomatic(value === true)}
-            />
-            <Label htmlFor={`${id}-automatic`} className="cursor-pointer">
-              Tự kiểm tra phiên bản mới sau khi đăng nhập
-            </Label>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2.5">
+              <Checkbox
+                id={`${id}-automatic`}
+                checked={status.automatic}
+                aria-describedby={`${id}-automatic-help`}
+                onCheckedChange={(value) => void setAutomatic(value === true)}
+              />
+              <Label htmlFor={`${id}-automatic`} className="cursor-pointer">
+                Tự kiểm tra phiên bản mới sau khi đăng nhập
+              </Label>
+            </div>
+            <p
+              id={`${id}-automatic-help`}
+              className="m-0 text-xs text-muted-foreground"
+            >
+              Chỉ hỏi trang phát hành trên GitHub, không gửi dữ liệu của bạn.
+            </p>
           </div>
         </CardContent>
       </Card>

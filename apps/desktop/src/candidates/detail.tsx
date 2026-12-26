@@ -273,8 +273,8 @@ export function CandidateDetail({
           </div>
           {record.eligibility.can_edit && pdfPresence === "present" && (
             <p className="m-0 text-sm text-muted-foreground">
-              Hồ sơ đã có CV nên không sửa được, nếu sai hãy gỡ khỏi danh sách
-              rồi nạp lại CV.
+              Hồ sơ đã có CV nên không sửa được. Nếu sai, gỡ khỏi danh sách rồi
+              nạp lại CV; điểm đã chấm không chuyển theo.
             </p>
           )}
           {record.eligibility.can_edit && pdfPresence === "loading" && (

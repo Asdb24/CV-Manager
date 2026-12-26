@@ -472,7 +472,7 @@ test("happy path: existing company + JD approves JD and writes approved source i
         previous_id: null,
         title: "JD bản 1",
         content:
-          "Yêu cầu tuyển dụng trong JD bản 1 đã duyệt. Xem toàn văn ở thẻ Mô tả.",
+          "Yêu cầu tuyển dụng trong mô tả công việc (JD) bản 1 đã duyệt của vị trí này. Toàn văn xem ở thẻ Mô tả.",
         provenance: "Nhân viên nhập",
         license: QUICK_CREATE_JD_USAGE_RIGHT,
         status: "approved",
@@ -3460,7 +3460,7 @@ test("pending step-4 source retries stay scoped to session/authority/position an
   assert.equal(OVERVIEW_QUICK_CREATE_SCOPE, "overview");
   assert.equal(
     C5_JD_USAGE_RIGHT,
-    "Khách hàng cung cấp JD này để tuyển dụng, chỉ dùng nội bộ.",
+    "Khách hàng cung cấp mô tả công việc này để tuyển dụng; dùng nội bộ để soạn tiêu chí và chấm hồ sơ.",
   );
   const { session } = makeSessionAndAccess(["position.read", "position.write"]);
   const authority = staffAuthorityKey(session);
@@ -3812,7 +3812,7 @@ test("2r2/10: QuickPositionFormContent and QuickPositionFeedbackNotices have no 
     false,
     "dead sourceStale copy must be removed",
   );
-  assert.ok(html.includes("Kiểm tra lại quyền sử dụng JD"));
+  assert.ok(html.includes("Kiểm tra quyền sử dụng JD"));
 
   // Without jdSaved, field-less step=source cannot happen; no generic fallback block renders.
   const noJdHtml = renderWithUi(

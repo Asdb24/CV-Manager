@@ -297,7 +297,7 @@ export function staleBackups(
 
 export function reminderText(stale: readonly KnownBackup[]): string {
   if (stale.length === 0) return "";
-  return `Có ${count.format(stale.length)} bản sao lưu cũ hơn 30 ngày chưa mã hóa, hãy tự xóa vì ứng dụng không tự xóa.`;
+  return `Có ${count.format(stale.length)} bản sao lưu cũ hơn 30 ngày, chưa mã hóa. Hãy tự xóa bản không cần nữa.`;
 }
 
 /** The line under an old backup in the reminder. */
@@ -407,10 +407,13 @@ export function backupMessage(code: string | null): string {
   );
 }
 
+export const RESTORE_ACCOUNT_CHANGES_WARNING =
+  "Khóa tài khoản, đổi hay đặt lại mật khẩu sau lúc sao lưu sẽ mất, cần làm lại.";
+
 /** Detailed backup and restore notes shown inside the "Chi tiết" fold. */
 export const BACKUP_DETAILS: readonly string[] = [
-  "Bản sao lưu gồm cơ sở dữ liệu, tệp CV và nhật ký xóa dữ liệu.",
-  "Bản sao lưu chưa mã hóa gồm hồ sơ, CV và mật khẩu đã băm, hãy tự xóa khi không cần.",
-  "Khôi phục làm mất thay đổi tài khoản sau đó và đóng ứng dụng để đăng nhập lại.",
-  "Các lần xóa và rút đồng ý sau lúc sao lưu sẽ được áp lại khi khôi phục.",
+  "Bản sao lưu không được mã hóa: ai mở được thư mục là đọc được hồ sơ, CV và mật khẩu đã băm.",
+  "Khôi phục thay toàn bộ dữ liệu hiện tại bằng dữ liệu lúc sao lưu, rồi mọi người phải đăng nhập lại.",
+  RESTORE_ACCOUNT_CHANGES_WARNING,
+  "Bản sao lưu cũ vẫn chứa dữ liệu của người đã bị xóa. Hãy tự xóa bản không cần nữa.",
 ];

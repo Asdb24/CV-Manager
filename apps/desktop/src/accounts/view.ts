@@ -1,5 +1,6 @@
 // How the staff account screen words names, passwords and sessions. Pure (no React, no CSS),
 // so Node runs it in tests.
+import { passwordPolicyText, type PasswordLimits } from "../companies/access";
 
 export const DISPLAY_NAME_MAX = 80;
 
@@ -17,15 +18,6 @@ export type SessionView = {
   end_reason: SessionEndReason | null;
   current: boolean;
 };
-export type PasswordLimits = {
-  password_min_characters: number;
-  password_max_characters: number;
-};
-
-export const DEFAULT_PASSWORD_LIMITS: PasswordLimits = {
-  password_min_characters: 15,
-  password_max_characters: 128,
-};
 
 export const PASSWORD_POLICY_REFUSAL =
   "Mật khẩu chưa đúng quy định. Kiểm tra độ dài và bỏ ký tự điều khiển.";
@@ -35,16 +27,6 @@ export const STAFF_FORBIDDEN_TEXT =
 
 export const SESSION_EXPIRED_TEXT =
   "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục.";
-
-export function passwordPolicyText(
-  limits: PasswordLimits,
-  includeControlHint = false,
-): string {
-  const range = `Mật khẩu từ ${String(limits.password_min_characters)} đến ${String(limits.password_max_characters)} ký tự`;
-  return includeControlHint
-    ? `${range}, không có ký tự điều khiển.`
-    : `${range}.`;
-}
 
 /** The name a person is shown by: their display name when set, else their login name. */
 export function staffLabel(person: {
@@ -210,7 +192,7 @@ export const SESSIONS_DIALOG_TEXT = {
 /** What the reset dialog says before the administrator sets a password. */
 export function resetWarnings(role: "admin" | "recruiter"): string[] {
   const warnings = [
-    "Người này sẽ đăng xuất ngay. Ghi lại mật khẩu mới vì ứng dụng không hiện lại.",
+    "Người này sẽ bị đăng xuất ngay. Báo mật khẩu mới cho họ, ứng dụng không hiện lại.",
     "Lần đăng nhập tới, người này bắt buộc đổi mật khẩu mới.",
   ];
   if (role === "admin")

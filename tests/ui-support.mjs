@@ -250,6 +250,10 @@ test("classifySendError handles 404 SUPPORT_MESSAGE_NOT_FOUND retry vs 403/401/5
   const outage = classifySendError(503, null);
   assert.equal(outage.clearIdempotencyKey, false);
   assert.equal(outage.keepDraft, true);
+  assert.equal(
+    outage.message,
+    "Chưa gửi được tin nhắn. Nội dung vẫn còn, hãy gửi lại.",
+  );
 
   const denied = classifySendError(403, "FORBIDDEN");
   assert.equal(denied.kind, "forbidden");

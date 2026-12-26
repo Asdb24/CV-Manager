@@ -18,6 +18,7 @@ import {
 } from "./client";
 import type { CandidateCommand } from "./commands";
 import { renewalEndProblem } from "./consent";
+import { sourceDescriptionError } from "./draft";
 import { candidateBody, missingChoices, type CandidateDraft } from "./form";
 
 /** Recorded when staff archive or restore a candidate without typing a reason. */
@@ -204,9 +205,11 @@ function refuseParagraphs(
     text: string;
     limit: number;
   }[],
+  leadingErrors: readonly FieldError[] = [],
 ): CandidateFailure | null {
-  const errors = fields.flatMap(
-    ({ field, label, text, limit }): FieldError[] => {
+  const errors = [
+    ...leadingErrors,
+    ...fields.flatMap(({ field, label, text, limit }): FieldError[] => {
       const length = paragraphLength(text);
       if (length === 0)
         return [
@@ -221,8 +224,8 @@ function refuseParagraphs(
           },
         ];
       return [];
-    },
-  );
+    }),
+  ];
   const [first, ...others] = errors;
   if (!first) return null;
   return {
@@ -299,14 +302,12 @@ export function buildCandidateCommand({
     }
     const body = candidateBody(draft, syntheticAttestation);
     if (!body) return { ok: false, failure: null };
-    const refused = refuseParagraphs([
-      {
-        field: "source_description",
-        label: "Ghi rõ thêm về nguồn",
-        text: draft.source_description,
-        limit: constraints.source_characters,
-      },
-      ...(editor.kind === "edit"
+    const sourceError = sourceDescriptionError(
+      draft.source_description,
+      constraints.source_characters,
+    );
+    const refused = refuseParagraphs(
+      editor.kind === "edit"
         ? [
             {
               field: "correction_reason" as const,
@@ -315,8 +316,9 @@ export function buildCandidateCommand({
               limit: constraints.reason_characters,
             },
           ]
-        : []),
-    ]);
+        : [],
+      sourceError ? [sourceError] : [],
+    );
     if (refused) return { ok: false, failure: refused };
     if (editor.kind === "edit") {
       if (!editor.base) return { ok: false, failure: null };

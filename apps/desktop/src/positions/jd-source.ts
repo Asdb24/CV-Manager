@@ -145,7 +145,7 @@ export function jdLengthProblem(
 }
 
 export const QUICK_CREATE_JD_USAGE_RIGHT =
-  "Khách hàng cung cấp JD này để tuyển dụng, chỉ dùng nội bộ.";
+  "Khách hàng cung cấp mô tả công việc này để tuyển dụng; dùng nội bộ để soạn tiêu chí và chấm hồ sơ.";
 
 export const C5_JD_USAGE_RIGHT = QUICK_CREATE_JD_USAGE_RIGHT;
 
@@ -211,7 +211,7 @@ function sourceFieldsFromJd(jd: {
   const version = String(jd.version);
   return {
     title: `JD bản ${version}`,
-    content: `Yêu cầu tuyển dụng trong JD bản ${version} đã duyệt. Xem toàn văn ở thẻ Mô tả.`,
+    content: `Yêu cầu tuyển dụng trong mô tả công việc (JD) bản ${version} đã duyệt của vị trí này. Toàn văn xem ở thẻ Mô tả.`,
     provenance: (jd.source ?? "").trim(),
   };
 }

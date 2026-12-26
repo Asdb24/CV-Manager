@@ -30,9 +30,8 @@ import { modelsAvailable } from "./settings/models";
 import { SettingsSection } from "./settings/shell-settings";
 import { UpdateNotice } from "./settings/update-panel";
 import { updatesAvailable } from "./settings/updates";
-import { DesktopAccess } from "./companies/access";
+import { DEFAULT_PASSWORD_LIMITS, DesktopAccess } from "./companies/access";
 import {
-  DEFAULT_PASSWORD_LIMITS,
   PASSWORD_CHANGE_SUCCESS,
   didMandatoryChangeComplete,
   shouldAcceptMandatoryCompletion,

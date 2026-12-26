@@ -627,13 +627,15 @@ function PdfFactsView({
 
   return shell(
     <>
-      <p
-        ref={progressLine}
-        tabIndex={-1}
-        className="pdf-facts-progress text-xs"
-      >
-        {factsProgressText(reviewed, list.facts.length)}
-      </p>
+      {list.facts.length > 0 && (
+        <p
+          ref={progressLine}
+          tabIndex={-1}
+          className="pdf-facts-progress text-xs"
+        >
+          {factsProgressText(reviewed, list.facts.length)}
+        </p>
+      )}
       {canWrite && state.confirmable.length > 0 && (
         <Button
           size="sm"
@@ -659,12 +661,14 @@ function PdfFactsView({
       )}
       <ol className="pdf-facts-list">{list.facts.map(renderFact)}</ol>
     </>,
-    <Badge
-      variant={allDone ? "success" : "secondary"}
-      className="font-mono tabular-nums"
-    >
-      {reviewed}/{list.facts.length}
-    </Badge>,
+    list.facts.length > 0 && (
+      <Badge
+        variant={allDone ? "success" : "secondary"}
+        className="font-mono tabular-nums"
+      >
+        {reviewed}/{list.facts.length}
+      </Badge>
+    ),
   );
 }
 

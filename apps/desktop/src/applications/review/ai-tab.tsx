@@ -276,7 +276,7 @@ export function AiTab({
           )}
         {state !== "running" && ai.finished === "screening" && (
           <p className="m-0 text-[0.8125rem] text-muted-foreground">
-            Lượt sàng lọc đã chạy xong, bạn có thể chạy đề xuất AI ngay.
+            Bạn có thể chạy đề xuất AI cho hồ sơ này.
           </p>
         )}
       </div>

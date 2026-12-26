@@ -2,15 +2,11 @@ import { useId, useState } from "react";
 import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
+import type { PasswordLimits } from "../companies/access";
 import { AccessNotice } from "./access-notice";
 import type { PendingAccount, StaffRecord } from "./commands";
 import { AccountDialog } from "./dialog";
-import {
-  passwordProblem,
-  resetWarnings,
-  staffLabel,
-  type PasswordLimits,
-} from "./view";
+import { passwordProblem, resetWarnings, staffLabel } from "./view";
 
 /** An administrator sets a new password for another account. The password lives in the
  * parent's state only while the dialog is open or its outcome is uncertain. */

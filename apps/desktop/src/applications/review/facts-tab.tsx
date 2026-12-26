@@ -201,62 +201,64 @@ export function FactsTab({
       aria-label="Thông tin trong CV"
     >
       {heading}
-      <p
-        ref={progressLine}
-        tabIndex={-1}
-        className="pdf-facts-progress m-0 text-[0.8125rem] text-muted-foreground focus-visible:rounded-[var(--radius)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        {factsProgressText(reviewed, list.facts.length)}
-      </p>
       {list.facts.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <ToggleGroup
-            type="single"
-            size="sm"
-            aria-label="Lọc theo trạng thái xem"
-            value={onlyOpen ? "open" : "all"}
-            onValueChange={(value) => {
-              if (value) setOnlyOpen(value === "open");
-            }}
+        <>
+          <p
+            ref={progressLine}
+            tabIndex={-1}
+            className="pdf-facts-progress m-0 text-[0.8125rem] text-muted-foreground focus-visible:rounded-[var(--radius)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <ToggleGroupItem value="all">Tất cả</ToggleGroupItem>
-            <ToggleGroupItem value="open">
-              Chưa xem ({open.length})
-            </ToggleGroupItem>
-          </ToggleGroup>
-          {kinds.length > 1 && (
-            <Select value={activeKind} onValueChange={setKind}>
-              <SelectTrigger
-                size="sm"
-                className="w-auto min-w-[9rem]"
-                aria-label="Loại thông tin"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent data-cv-screen="" position="popper">
-                <SelectItem value={ALL_KINDS}>Mọi loại</SelectItem>
-                {kinds.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {kindLabel(value)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          {canWrite && facts.confirmable.length > 0 && (
-            <Button
+            {factsProgressText(reviewed, list.facts.length)}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <ToggleGroup
+              type="single"
               size="sm"
-              disabled={busy}
-              onClick={() => {
-                settle.current = null;
-                progressLine.current?.focus();
-                void facts.confirmAll();
+              aria-label="Lọc theo trạng thái xem"
+              value={onlyOpen ? "open" : "all"}
+              onValueChange={(value) => {
+                if (value) setOnlyOpen(value === "open");
               }}
             >
-              {confirmAllLabel(facts)}
-            </Button>
-          )}
-        </div>
+              <ToggleGroupItem value="all">Tất cả</ToggleGroupItem>
+              <ToggleGroupItem value="open">
+                Chưa xem ({open.length})
+              </ToggleGroupItem>
+            </ToggleGroup>
+            {kinds.length > 1 && (
+              <Select value={activeKind} onValueChange={setKind}>
+                <SelectTrigger
+                  size="sm"
+                  className="w-auto min-w-[9rem]"
+                  aria-label="Loại thông tin"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent data-cv-screen="" position="popper">
+                  <SelectItem value={ALL_KINDS}>Mọi loại</SelectItem>
+                  {kinds.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {kindLabel(value)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {canWrite && facts.confirmable.length > 0 && (
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() => {
+                  settle.current = null;
+                  progressLine.current?.focus();
+                  void facts.confirmAll();
+                }}
+              >
+                {confirmAllLabel(facts)}
+              </Button>
+            )}
+          </div>
+        </>
       )}
       {!list.facts.length && (
         <p className="m-0 text-sm text-muted-foreground">

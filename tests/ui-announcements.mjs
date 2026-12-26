@@ -264,7 +264,12 @@ test("resolvePublishOperation, mergeAnnouncements and error classification behav
   assert.equal(err404.kind, "deleted_retry");
   assert.equal(err404.clearIdempotencyKey, true);
   assert.equal(classifyAnnouncementError(403, "FORBIDDEN").kind, "forbidden");
-  assert.equal(classifyAnnouncementError(503, null).clearIdempotencyKey, false);
+  const err503 = classifyAnnouncementError(503, null);
+  assert.equal(err503.clearIdempotencyKey, false);
+  assert.equal(
+    err503.message,
+    "Chưa thực hiện được. Nội dung vẫn còn, hãy thử lại.",
+  );
 });
 
 function renderAnnouncements(props) {

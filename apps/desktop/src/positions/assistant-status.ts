@@ -35,8 +35,7 @@ export function completedDraftIds(
   );
 }
 
-export const AI_WEIGHTS_NOTICE =
-  "Trọng số do AI gợi ý, sửa nếu khách hàng nêu khác.";
+export const AI_WEIGHTS_NOTICE = "Trọng số AI gợi ý, khách hàng chưa xác nhận.";
 
 export const ASSISTANT_RUNNING_TEXT =
   "AI đang soạn bản nháp; việc này có thể mất vài phút.";

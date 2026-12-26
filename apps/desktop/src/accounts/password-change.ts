@@ -5,11 +5,13 @@ import type {
 } from "@cv/api-client/session";
 import {
   DEFAULT_PASSWORD_LIMITS,
+  passwordPolicyText,
+  type PasswordLimits,
+} from "../companies/access";
+import {
   PASSWORD_POLICY_REFUSAL,
   SESSION_EXPIRED_TEXT,
-  passwordPolicyText,
   passwordProblem,
-  type PasswordLimits,
 } from "./view";
 
 export { DEFAULT_PASSWORD_LIMITS };

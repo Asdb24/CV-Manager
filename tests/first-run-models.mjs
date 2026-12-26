@@ -1129,7 +1129,7 @@ test("N2: FirstRunSetup defaults login to quantri, toggles both passwords, and u
       view
         .text()
         .includes(
-          "Từ 1 đến 64 ký tự, bắt đầu bằng chữ thường không dấu hoặc số",
+          "Tên đăng nhập 1–64 ký tự, chỉ dùng chữ thường không dấu, số, . _ - và bắt đầu bằng chữ hoặc số.",
         ),
     );
     view
@@ -1140,10 +1140,7 @@ test("N2: FirstRunSetup defaults login to quantri, toggles both passwords, and u
       view.findAll((n) => n.type === "input")[1].props.value,
       "lan.admin",
     );
-    assert.equal(
-      view.text().includes("Từ 1 đến 64 ký tự, bắt đầu bằng chữ thường"),
-      false,
-    );
+    assert.equal(view.text().includes("Tên đăng nhập 1–64 ký tự"), false);
   } finally {
     view.unmount();
   }
