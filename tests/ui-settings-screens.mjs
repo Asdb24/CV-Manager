@@ -301,7 +301,7 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
   assert.ok(modelsHtml.includes("Mô hình AI"));
   assert.ok(
     modelsHtml.includes(
-      "AI đọc CV và đề xuất mức điểm. Cần tải một lần, khoảng 5,6 GB; sau đó chạy ngay trên máy, không cần mạng.",
+      "Tải một lần khoảng 5,6 GB, sau đó AI chạy trực tiếp trên máy không cần mạng.",
     ),
   );
   assert.ok(modelsHtml.includes("Cách khác và chi tiết"));
@@ -314,7 +314,7 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
   assert.ok(backupHtml.includes("Sao lưu và khôi phục"));
   assert.ok(
     backupHtml.includes(
-      "Sao lưu giữ một bản toàn bộ dữ liệu và CV. Chỉ khôi phục được trên chính máy và tài khoản Windows này.",
+      "Chỉ khôi phục được trên chính máy và tài khoản Windows này.",
     ),
   );
   assert.ok(backupHtml.includes("Bản sao lưu không được mã hóa:"));
@@ -323,7 +323,7 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
   assert.ok(backupHtml.includes("Khôi phục từ bản sao lưu…"));
   assert.equal(
     backupHtml.includes(
-      "những người đó, những tin nhắn và thông báo đó được xóa lại",
+      "Các lần xóa và rút đồng ý sau lúc sao lưu sẽ được áp lại khi khôi phục.",
     ),
     false,
   );

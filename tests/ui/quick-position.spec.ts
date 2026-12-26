@@ -4038,10 +4038,7 @@ test("header next-step button goes straight to the step from each default openin
     detail.getByRole("tab", { name: "Hồ sơ", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
   await expect(
-    detail.getByText(
-      "Chưa có hồ sơ nào. Bấm Nạp CV ở trên để đưa nhiều tệp PDF vào cùng lúc.",
-      { exact: true },
-    ),
+    detail.getByText("Chưa có hồ sơ nào. Bấm Nạp CV ở trên.", { exact: true }),
   ).toBeVisible();
   const entryIntakeBtn = detail
     .getByRole("tabpanel", { name: "Hồ sơ" })

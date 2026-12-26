@@ -7404,7 +7404,7 @@ test("Lỗi 7, 9, 14: AI/Assessment instructions name Đọc CV and Xem CV, Repo
     assessView.unmount();
   }
 
-  // Lỗi 9: ReportTable caption keeps the rule that "Chưa rõ" is not counted as 0.
+  // Lỗi 9: ReportTable caption states the sort order concisely.
   const tableHtml = renderWithUi(
     React.createElement(ReportTable, {
       rows: [sampleRow()],
@@ -7412,7 +7412,7 @@ test("Lỗi 7, 9, 14: AI/Assessment instructions name Đọc CV and Xem CV, Repo
       label: "Bảng hồ sơ mẫu",
     }),
   );
-  assert.ok(tableHtml.includes("“Chưa rõ” không được tính là 0."));
+  assert.ok(tableHtml.includes("Sắp xếp theo tổng điểm đã chấm."));
 
   // Lỗi 14: ApplicationsWorkspace waiting banner for another candidate names Mở ứng viên của thao tác.
   const { ApplicationsWorkspace: HarnessApplicationsWorkspace } = loadTsxModule(

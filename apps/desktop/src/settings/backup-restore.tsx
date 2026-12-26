@@ -69,8 +69,8 @@ export function BackupRestoreFold({
               lưu.
             </p>
             <p className="m-0 rounded-[var(--radius)] border border-warning/45 bg-warning-soft px-3.5 py-2.5 text-sm leading-relaxed text-foreground">
-              Mật khẩu cũng trở về như lúc sao lưu: tài khoản nào đã đổi mật
-              khẩu sau đó thì cần đổi lại.
+              Mật khẩu trở về như lúc sao lưu, cần đổi lại cho tài khoản đã đổi
+              sau đó.
             </p>
             <div className="space-y-1.5">
               <Label htmlFor={`${id}-source`}>Thư mục chứa bản sao lưu</Label>

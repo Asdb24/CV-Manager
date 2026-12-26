@@ -731,7 +731,7 @@ test("empty, loading, and error states render accessible feedback and recovery a
       onRetryReport() {},
     }),
   );
-  assert.ok(unselected.includes("Chọn công ty và vị trí ở bộ lọc phía trên"));
+  assert.ok(unselected.includes("Chọn công ty và vị trí ở trên"));
 
   // Position has no approved rubric versions (empty or draft-only)
   const noVersions = renderWithUi(

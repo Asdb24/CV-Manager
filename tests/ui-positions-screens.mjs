@@ -4747,11 +4747,7 @@ test("C4 + N1: positionNextStep, usePositionTab, reader/writer/archived headers,
   });
   try {
     await appsView.waitFor(() =>
-      appsView
-        .text()
-        .includes(
-          "Chưa có hồ sơ nào. Bấm Nạp CV ở trên để đưa nhiều tệp PDF vào cùng lúc.",
-        ),
+      appsView.text().includes("Chưa có hồ sơ nào. Bấm Nạp CV ở trên."),
     );
     assert.equal(appsView.text().includes("trang của ứng viên"), false);
   } finally {

@@ -45,7 +45,7 @@ export function PositionApplications({
         (state.rows.length === 0 ? (
           <p className="m-0 text-sm text-muted-foreground">
             {canIntake
-              ? "Chưa có hồ sơ nào. Bấm Nạp CV ở trên để đưa nhiều tệp PDF vào cùng lúc."
+              ? "Chưa có hồ sơ nào. Bấm Nạp CV ở trên."
               : "Chưa có hồ sơ nào."}
           </p>
         ) : (
