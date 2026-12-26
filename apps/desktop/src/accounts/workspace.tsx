@@ -17,6 +17,7 @@ import {
   accountCommands,
   subscribeAuthorityScope,
   type StaffAccess,
+  type StaffListed,
   type StaffRecord,
 } from "./commands";
 import {
@@ -60,8 +61,8 @@ export function StaffAccounts({
   const [state, setState] = useState<"loading" | "ready" | "denied" | "error">(
     "loading",
   );
-  const [rows, setRows] = useState<StaffRecord[]>([]);
-  const rowsRef = useRef<StaffRecord[]>([]);
+  const [rows, setRows] = useState<StaffListed[]>([]);
+  const rowsRef = useRef<StaffListed[]>([]);
   const [more, setMore] = useState(false);
   const [reading, setReading] = useState(false);
   const [stale, setStale] = useState(false);
@@ -103,21 +104,33 @@ export function StaffAccounts({
     recheckMs > 0 &&
     recheckMs <= 2_147_483_647;
 
-  const resetDialogs = useCallback(() => {
+  const closeEditor = useCallback(() => {
     setEditor(null);
     setPassword("");
     setVisible(false);
     setFormError("");
     setNameProblem("");
-    setConflict(false);
-    setConfirmedDisable(false);
+  }, []);
+
+  const closeReset = useCallback(() => {
     setResetFor(null);
     setResetPassword("");
     setResetRepeat("");
     setResetError("");
+  }, []);
+
+  const closeSessions = useCallback(() => {
     setSessionsFor(null);
     setSessionsNotice(null);
   }, []);
+
+  const resetDialogs = useCallback(() => {
+    closeEditor();
+    setConflict(false);
+    setConfirmedDisable(false);
+    closeReset();
+    closeSessions();
+  }, [closeEditor, closeReset, closeSessions]);
 
   const clearView = useCallback(() => {
     accessRef.current = null;
@@ -192,7 +205,7 @@ export function StaffAccounts({
           setRows([]);
           setMore(false);
           setListError(
-            "Chưa tải được danh sách tài khoản. Kiểm tra kết nối rồi chọn “Tải lại danh sách”.",
+            "Chưa tải được danh sách tài khoản. Kiểm tra kết nối rồi thử lại.",
           );
         }
       } finally {
@@ -265,7 +278,7 @@ export function StaffAccounts({
           clearView();
           setState("error");
           setAccessError(
-            "Chưa xác nhận được quyền quản lý tài khoản. Kiểm tra kết nối rồi chọn “Kiểm tra lại quyền”. Nếu vẫn lỗi, đăng nhập lại.",
+            "Chưa xác nhận được quyền quản lý. Thử kiểm tra lại quyền hoặc đăng nhập lại.",
           );
           return;
         }
@@ -400,9 +413,9 @@ export function StaffAccounts({
       setNameProblem("");
       setSuccess(
         done.kind === "create"
-          ? "Đã tạo tài khoản. Nhân viên đăng nhập trên máy này bằng tên và mật khẩu vừa đặt."
+          ? "Đã tạo tài khoản. Nhân viên đăng nhập trên máy này."
           : done.base.user_id === access.identity.user_id
-            ? "Đã cập nhật tài khoản. Tên mới hiện trên nút tài khoản từ lần đăng nhập sau."
+            ? "Đã cập nhật tài khoản. Tên mới sẽ hiện từ lần đăng nhập sau."
             : "Đã cập nhật tài khoản.",
       );
       commands.acknowledge(command);
@@ -420,21 +433,6 @@ export function StaffAccounts({
     state === "ready" && access?.permissions.includes("staff.manage") === true;
   const locked = !!command;
   const ownId = access?.identity.user_id ?? null;
-
-  function closeEditor() {
-    setEditor(null);
-    setPassword("");
-    setVisible(false);
-    setFormError("");
-    setNameProblem("");
-  }
-
-  function closeReset() {
-    setResetFor(null);
-    setResetPassword("");
-    setResetRepeat("");
-    setResetError("");
-  }
 
   function submitReset() {
     if (
@@ -683,13 +681,14 @@ export function StaffAccounts({
           reloadToken={sessionsReload}
           notice={sessionsNotice}
           onRevokeAll={revokeAll}
+          onRevoked={() => {
+            if (blockedRef.current) listLoadedRef.current = false;
+            else if (accessRef.current) void loadUsers(accessRef.current);
+          }}
           onRetry={() => {
             if (command && !blocked) void commands.send(command);
           }}
-          onClose={() => {
-            setSessionsFor(null);
-            setSessionsNotice(null);
-          }}
+          onClose={closeSessions}
         />
       )}
     </section>

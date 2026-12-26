@@ -5,7 +5,6 @@ import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
 
 const {
   FAIRNESS_INTRO,
-  FAIRNESS_NOTE,
   SWAP_LABELS,
   aiVerdict,
   differingLevels,
@@ -85,7 +84,7 @@ test("every swap kind has a label", () => {
 });
 
 test("the input verdict says whether the AI can tell the versions apart", () => {
-  assert.match(inputVerdict(check({})), /không đến được AI/u);
+  assert.match(inputVerdict(check({})), /giống hệt nhau/u);
   assert.match(
     inputVerdict(
       check({
@@ -96,7 +95,7 @@ test("the input verdict says whether the AI can tell the versions apart", () => 
     ),
     /3 dòng khác nhau/u,
   );
-  assert.match(inputVerdict(check({ swaps: [] })), /không có gì để so sánh/u);
+  assert.match(inputVerdict(check({ swaps: [] })), /không có tên.*để so sánh/u);
 });
 
 test("the AI verdict counts the criteria whose level differs, unknown included", () => {
@@ -117,7 +116,7 @@ test("the AI verdict counts the criteria whose level differs, unknown included",
   // "Chưa rõ" on both sides is never "the same level".
   assert.equal(
     aiVerdict([level("a", 2, 2), level("b", null, null)]),
-    "AI cho cùng mức ở 1 tiêu chí với hai bản. 1 tiêu chí AI chưa rõ ở cả hai bản nên chưa so sánh được.",
+    "AI cho cùng mức ở 1 tiêu chí với hai bản. 1 tiêu chí chưa rõ ở cả hai bản.",
   );
   assert.match(
     aiVerdict([level("a", null, null)]),
@@ -163,9 +162,9 @@ test("a history line sums up the record", () => {
 });
 
 test("the wording stays neutral and says it is not a score", () => {
-  assert.match(FAIRNESS_INTRO, /không ảnh hưởng điểm/iu);
+  assert.match(FAIRNESS_INTRO, /không phải điểm/iu);
   const texts = [
-    FAIRNESS_INTRO.replace(/không ảnh hưởng điểm/iu, ""),
+    FAIRNESS_INTRO.replace(/không phải điểm/iu, ""),
     inputVerdict(
       check({
         same_input: false,
@@ -180,7 +179,6 @@ test("the wording stays neutral and says it is not a score", () => {
         !text.toLocaleLowerCase("vi").includes(word),
         `${word} in ${text}`,
       );
-  assert.match(FAIRNESS_NOTE, /không phải điểm/u);
 });
 
 test("a running AI check is remembered until it ends, for the authority that started it", () => {
@@ -334,7 +332,7 @@ test("FairnessCheckButton shows only the failure reason when a restarted AI run 
     const text = view.text();
     assert.equal(text.includes("CV phiên bản"), false);
     assert.equal(text.includes("bộ tiêu chí phiên bản"), false);
-    assert.equal(text.includes("không có họ tên"), false);
+    assert.equal(text.includes("không có tên"), false);
     const verdict = view.find((n) => "data-same" in n.props);
     assert.equal(verdict, null);
     assert.equal(harnessFairness.pendingCheck(authority, appId), null);

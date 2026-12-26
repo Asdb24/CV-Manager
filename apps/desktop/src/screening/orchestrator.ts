@@ -107,10 +107,12 @@ export function rowState(row: IntakeRow): IntakeState {
 export class IntakeError extends Error {
   readonly code: string;
   readonly refused: boolean;
-  constructor(code: string, message: string, refused = false) {
+  readonly status: number;
+  constructor(code: string, message: string, refused = false, status = 0) {
     super(message);
     this.code = code;
     this.refused = refused;
+    this.status = status;
     this.name = "IntakeError";
   }
 }
@@ -241,11 +243,12 @@ export function editPerson(
   };
 }
 
+export const UNREADABLE_CV_ADVICE = "Chấm tay hoặc tải bản PDF có chữ.";
+
 const extractionFailures: Partial<Record<ExtractionState, IntakeFailure>> = {
   unreadable: {
     code: "PDF_EXTRACTION_UNREADABLE",
-    message:
-      "Không đọc được chữ trong CV này. Mở hồ sơ để chấm tay hoặc tải bản PDF có chữ.",
+    message: `Không đọc được chữ trong CV. ${UNREADABLE_CV_ADVICE}`,
     refused: true,
   },
   failed: {
@@ -257,20 +260,19 @@ const extractionFailures: Partial<Record<ExtractionState, IntakeFailure>> = {
 
 const corrected = new IntakeError(
   "SCREENING_CANDIDATE_CORRECTED",
-  "Thông tin ứng viên vừa được hiệu chỉnh nên hồ sơ ứng tuyển và CV cũ đã ẩn. Thêm lại CV và hồ sơ ứng tuyển từ trang ứng viên, hoặc nạp CV này trong một lô mới.",
+  "Ứng viên vừa được hiệu chỉnh. Mở trang ứng viên để thêm lại CV hoặc nạp lô mới.",
   true,
 );
 
 const replaced = new IntakeError(
   "SCREENING_CV_REPLACED",
-  "Một CV mới hơn của ứng viên này vừa được tải lên ở nơi khác, nên AI đọc CV đó chứ không phải CV của hàng này. Mở trang chấm điểm để xem AI đã đọc CV nào.",
+  "Ứng viên vừa có CV mới hơn nên AI đọc bản đó. Mở Chấm điểm để xem.",
   true,
 );
 
 const aiStillBusy: IntakeFailure = {
   code: "AI_BUSY",
-  message:
-    "AI vẫn đang chạy một lượt cũ cho hồ sơ này. Bấm Thử lại sau để AI đọc CV vừa nạp.",
+  message: "AI đang chạy lượt cũ cho hồ sơ này. Bấm Thử lại sau.",
   refused: false,
 };
 

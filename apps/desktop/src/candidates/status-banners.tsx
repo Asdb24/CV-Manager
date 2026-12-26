@@ -116,12 +116,12 @@ export function CandidateWorkspaceBanners({
           kind="error"
           title={
             failure.code === "CANDIDATE_CONFIGURATION_INVALID"
-              ? "Chưa mở được danh sách ứng viên. Nhờ quản trị viên kiểm tra cấu hình, sau đó tải lại."
+              ? "Chưa mở được danh sách ứng viên. Nhờ quản trị viên kiểm tra cấu hình."
               : failure.message
           }
         >
           <div className="mt-3">
-            <Button variant="outline" onClick={onReloadAll}>
+            <Button variant="outline" size="sm" onClick={onReloadAll}>
               Tải lại
             </Button>
           </div>
@@ -138,13 +138,10 @@ export function CandidateWorkspaceBanners({
             pending ? "Đang chờ kết quả lưu" : "Chưa biết đã lưu được chưa"
           }
         >
-          <p className="m-0">
-            Bấm “Kiểm tra lại” để xác nhận lần lưu trước. Chưa tạo thêm hồ sơ
-            mới khi kết quả chưa rõ.
-          </p>
           <div className="mt-3">
             <Button
               variant="outline"
+              size="sm"
               disabled={pending || blocked || !canWrite}
               onClick={onResume}
             >
@@ -160,7 +157,7 @@ export function CandidateWorkspaceBanners({
         >
           {conflict && onReloadConflict && (
             <div className="mt-3">
-              <Button variant="outline" onClick={onReloadConflict}>
+              <Button variant="outline" size="sm" onClick={onReloadConflict}>
                 Tải lại
               </Button>
             </div>
@@ -187,6 +184,7 @@ export function CandidateWorkspaceBanners({
           <div className="mt-3">
             <Button
               variant="outline"
+              size="sm"
               disabled={accessLoading}
               onClick={onReloadAccess}
             >

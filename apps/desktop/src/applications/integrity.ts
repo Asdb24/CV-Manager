@@ -17,12 +17,8 @@ export const INTEGRITY_LABELS: Record<IntegrityCode, string> = {
 
 export const INTEGRITY_BADGE = "Nên đọc kỹ CV";
 export const INTEGRITY_TAB = "Kiểm tra CV";
-export const INTEGRITY_NOTE =
-  "Đây là gợi ý để nhân viên xem lại. Tín hiệu không đổi điểm, thứ tự hay kết quả của hồ sơ.";
-export const INTEGRITY_NONE =
-  "Phần mềm không thấy dấu hiệu nào cần xem lại. Nhân viên vẫn đọc CV như thường.";
-export const INTEGRITY_UNAVAILABLE =
-  "Chưa có kết quả đọc CV hiện tại để kiểm tra: chưa có CV, CV đang được đọc hoặc chưa đọc được.";
+export const INTEGRITY_NONE = "Không thấy dấu hiệu nào cần xem lại.";
+export const INTEGRITY_UNAVAILABLE = "Chưa có kết quả đọc CV hiện tại.";
 export const INTEGRITY_NO_EXCERPT =
   "Không hiện trích dẫn vì dòng này có thể chứa thông tin cá nhân.";
 export const INTEGRITY_FAILED =
@@ -64,6 +60,15 @@ export function showIntegrityBadge(
   return !!summary && summary.count > 0;
 }
 
+/** Why staff must open this CV themselves before its proposal may be applied: it has hints
+ * to look at, or it has not been read by the current reader yet. Null when neither. */
+export function closeReadingReason(report: IntegrityReport): string | null {
+  if (report.state !== "ready") return INTEGRITY_UNAVAILABLE;
+  return report.items.length > 0
+    ? `${INTEGRITY_BADGE}: ${integrityReasons(reportCodes(report))}. Hãy mở hồ sơ để chấm.`
+    : null;
+}
+
 /** The kinds in a report, distinct and in a fixed order. */
 export function reportCodes(report: IntegrityReport): IntegrityCode[] {
   return Array.from(new Set(report.items.map((item) => item.code))).sort();
@@ -87,9 +92,11 @@ export function documentNote(
 export class IntegrityRequestError extends Error {
   // A plain field, not a parameter property: Node strips types but does not compile them.
   readonly code: string;
-  constructor(code: string, message: string) {
+  readonly status: number;
+  constructor(code: string, message: string, status = 0) {
     super(message);
     this.code = code;
+    this.status = status;
     this.name = "IntegrityRequestError";
   }
 }
@@ -116,6 +123,14 @@ export async function getIntegrityReport(
     "message" in error &&
     typeof error.message === "string"
   )
-    throw new IntegrityRequestError(error.code, error.message);
-  throw new IntegrityRequestError("INTEGRITY_REQUEST_FAILED", INTEGRITY_FAILED);
+    throw new IntegrityRequestError(
+      error.code,
+      error.message,
+      result.response.status,
+    );
+  throw new IntegrityRequestError(
+    "INTEGRITY_REQUEST_FAILED",
+    INTEGRITY_FAILED,
+    result.response.status,
+  );
 }

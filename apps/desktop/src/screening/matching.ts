@@ -154,7 +154,7 @@ export function fileProblem(
     name !== name.trim() ||
     /[/\\\p{C}]/u.test(name)
   )
-    return "Tên tệp có khoảng trắng ở đầu hoặc cuối, dấu gạch chéo hoặc ký tự ẩn. Đổi tên tệp rồi thả lại.";
+    return "Tên tệp có ký tự không hợp lệ hoặc khoảng trắng thừa. Đổi tên tệp rồi thả lại.";
   return null;
 }
 
@@ -248,12 +248,12 @@ export function rowProblem(
     return { text: `${row.blocked} Bỏ tệp này khỏi lô.`, at: "remove" };
   if (conflict?.kind === "contact")
     return {
-      text: `Trùng email hoặc số điện thoại với ${conflict.file} trong lô này. Bỏ một dòng hoặc sửa email hoặc số điện thoại.`,
+      text: `Trùng liên hệ với ${conflict.file}. Bỏ một dòng hoặc sửa email, số điện thoại.`,
       at: "email",
     };
   if (conflict?.kind === "candidate")
     return {
-      text: `Cùng ứng viên có sẵn với ${conflict.file} trong lô này. Bỏ một dòng, hoặc chọn ứng viên khác hay Tạo mới.`,
+      text: `Trùng ứng viên với ${conflict.file}. Bỏ một dòng, chọn ứng viên khác hay Tạo mới.`,
       at: "choice",
     };
   if (!row.person.display_name.trim())
@@ -543,15 +543,40 @@ export function aiJobActiveOrDone(
   );
 }
 
-/** The run's latest completed AI job read an earlier CV than the one currently stored. */
-function aiJobStaleForCv(row: BoardRow): boolean {
-  const job = row.ai_job;
+/** Whether the job read an earlier CV than the one currently stored. */
+function jobStaleForCv(
+  job: BoardRow["ai_job"] | undefined,
+  document: BoardRow["document"],
+): boolean {
   return (
     job?.state === "completed" &&
-    row.document.document_id !== null &&
-    job.source_document_id !== null &&
-    job.source_document_id !== row.document.document_id
+    document.document_id != null &&
+    job.source_document_id != null &&
+    job.source_document_id !== document.document_id
   );
+}
+
+/** The run's latest completed AI job read an earlier CV than the one currently stored. */
+function aiJobStaleForCv(row: BoardRow): boolean {
+  return jobStaleForCv(row.ai_job, row.document);
+}
+
+/** Whether the application has a usable AI proposal on the rubric staff score it on,
+ * and staff have not saved a score yet. */
+export function hasPendingBoardProposal(row: BoardRow): boolean {
+  if (row.confirmed || row.confirmed_elsewhere) return false;
+  const job = intakeJob(row);
+  if (job?.state !== "completed") return false;
+  if (jobStaleForCv(job, row.document)) return false;
+  if (job.source_document_id != null && row.document.document_id == null)
+    return false;
+  if (
+    row.rubric_matches_run &&
+    (row.ai_proposal?.source_state === "replaced" ||
+      row.ai_proposal?.source_state === "unavailable")
+  )
+    return false;
+  return true;
 }
 
 /** Rows the AI has not read for the current CV on the run's rubric yet and could

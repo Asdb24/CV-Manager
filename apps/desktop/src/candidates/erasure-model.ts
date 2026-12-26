@@ -17,19 +17,22 @@ export type ErasureReceipt = components["schemas"]["ErasureReceipt"];
 export const ERASE_CONFIRMATION = DELETE_CONFIRMATION;
 
 export const ERASE_WARNING =
-  "Xóa vĩnh viễn mọi dữ liệu của ứng viên này: thông tin liên hệ, nguồn và đồng ý, mọi hồ sơ ứng tuyển, tệp CV, thông tin trong CV, phiếu chấm, đề xuất AI, kết quả sàng lọc và kiểm tra công bằng. Không thể hoàn tác. Các tệp CSV đã xuất ra máy trước đó không bị xóa.";
+  "Xóa vĩnh viễn liên hệ, CV, ứng tuyển và điểm chấm. Không thể hoàn tác, tệp CSV đã xuất không bị xóa.";
 
 export function multiEraseWarning(count: number): string {
-  return `Xóa vĩnh viễn mọi dữ liệu của ${String(count)} người đã chọn ở mọi công ty: thông tin liên hệ, tệp CV, hồ sơ ứng tuyển, điểm và kết quả AI. Không thể hoàn tác. Các tệp CSV đã xuất ra máy trước đó không bị xóa.`;
+  return `Xóa vĩnh viễn mọi dữ liệu của ${String(count)} người ở mọi công ty. Không thể hoàn tác, tệp CSV đã xuất không bị xóa.`;
 }
 
 export const DUE_INTRO =
-  "Các ứng viên đã hết hạn hoặc đã rút lại đồng ý, hoặc có chính sách đã hết hiệu lực: nội dung hồ sơ đang bị khóa. Hồ sơ chỉ hết hạn đồng ý mở lại được khi ứng viên đồng ý tiếp và nhân viên bấm Gia hạn đồng ý trong hồ sơ. Ứng dụng không tự xóa; quản trị viên xóa vĩnh viễn từng hồ sơ khi không còn cần giữ. Danh sách không hiện tên vì thông tin liên hệ đã bị khóa.";
+  "Nội dung các hồ sơ này đang bị khóa. Hồ sơ chỉ hết hạn đồng ý vẫn gia hạn được.";
 
-/** XÓA in any case; XOA too, for a keyboard without Vietnamese input. */
+/** The word with the tone mark in either usual place, or without marks. */
+const ACCEPTED_CONFIRMATIONS = new Set([ERASE_CONFIRMATION, "XOÁ", "XOA"]);
+
 export function confirmationMatches(typed: string): boolean {
-  const word = typed.trim().normalize("NFC").toLocaleUpperCase("vi-VN");
-  return word === ERASE_CONFIRMATION || word === "XOA";
+  return ACCEPTED_CONFIRMATIONS.has(
+    typed.trim().normalize("NFC").toLocaleUpperCase("vi-VN"),
+  );
 }
 
 /** A short label for a candidate no longer shown by name. */
@@ -53,7 +56,7 @@ export function dueStatusText(item: ErasureDueItem): string {
   if (item.consent_status === "withdrawn") return "Đã rút lại đồng ý";
   if (item.consent_status === "expired") return "Hết hạn đồng ý";
   if (item.consent_status === "policy_not_started")
-    return "Chính sách của hồ sơ chưa bắt đầu: kiểm tra ngày giờ của máy trước khi xóa";
+    return "Chính sách chưa bắt đầu, kiểm tra ngày giờ của máy trước khi xóa";
   return "Chính sách của hồ sơ đã hết hiệu lực";
 }
 

@@ -43,6 +43,7 @@ export function SessionsDialog({
   reloadToken,
   notice,
   onRevokeAll,
+  onRevoked,
   onRetry,
   onClose,
 }: {
@@ -55,6 +56,7 @@ export function SessionsDialog({
   reloadToken: number;
   notice: { text: string; alert: boolean } | null;
   onRevokeAll: () => void;
+  onRevoked?: (() => void) | undefined;
   onRetry: () => void;
   onClose: () => void;
 }) {
@@ -70,6 +72,8 @@ export function SessionsDialog({
   const alive = useRef(true);
   const blockedRef = useRef(blocked);
   blockedRef.current = blocked;
+  const onRevokedRef = useRef(onRevoked);
+  onRevokedRef.current = onRevoked;
   const generation = useRef(0);
   const abort = useRef<AbortController | null>(null);
   const reloadRef = useRef<HTMLButtonElement>(null);
@@ -216,6 +220,7 @@ export function SessionsDialog({
       if (result.response.ok) {
         focusAfter.current =
           neighbourAfterRemoval(ids, item.session_id) ?? "reload";
+        onRevokedRef.current?.();
       }
     } catch {
       if (alive.current) setStatus(revokeOneText(null));
@@ -236,17 +241,11 @@ export function SessionsDialog({
       className="w-[min(52rem,calc(100vw-2rem))]"
     >
       <div className="space-y-4">
-        <div className="space-y-1 text-sm text-muted-foreground">
-          <p className="m-0">
-            Tài khoản:{" "}
-            <strong className="font-semibold text-foreground">{label}</strong> (
-            {base.login_name})
-          </p>
-          <p className="m-0">
-            Chỉ ghi thời điểm bắt đầu, hết hạn và lý do kết thúc; ứng dụng không
-            ghi địa chỉ mạng hay tên máy.
-          </p>
-        </div>
+        <p className="m-0 text-sm text-muted-foreground">
+          Tài khoản:{" "}
+          <strong className="font-semibold text-foreground">{label}</strong> (
+          {base.login_name})
+        </p>
 
         <AccessNotice blocked={blocked} stale={stale} />
 
@@ -301,6 +300,7 @@ export function SessionsDialog({
                 <Button
                   type="button"
                   variant="outline"
+                  size="sm"
                   disabled={blocked}
                   aria-disabled={pending || blocked}
                   onClick={() => {
@@ -383,7 +383,7 @@ export function SessionsDialog({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        aria-label={`Đăng xuất lần đăng nhập bắt đầu lúc ${formatTimestamp(item.created_at)}`}
+                        aria-label={`Đăng xuất lần đăng nhập lúc ${formatTimestamp(item.created_at)}`}
                         disabled={blocked}
                         aria-disabled={locked}
                         onClick={() => {
@@ -405,14 +405,15 @@ export function SessionsDialog({
         {confirming && (
           <div className="space-y-3 rounded-[var(--radius)] border border-warning/45 bg-warning-soft p-3.5 text-sm">
             <p className="m-0 font-medium text-foreground">
-              Đăng xuất khỏi mọi nơi ({live.length} lần đăng nhập đang mở của{" "}
-              {label} ({base.login_name}))? Người này phải đăng nhập lại.
+              Đăng xuất {live.length} lần đăng nhập của {label}? Người này phải
+              đăng nhập lại.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 ref={confirmRef}
                 type="button"
                 variant="destructive"
+                size="sm"
                 disabled={locked}
                 onClick={() => {
                   setConfirming(false);
@@ -426,6 +427,7 @@ export function SessionsDialog({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 onClick={() => {
                   restoreRevokeAll.current = true;
                   setConfirming(false);

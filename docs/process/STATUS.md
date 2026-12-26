@@ -50,6 +50,16 @@ Quyết định của chủ dự án còn hiệu lực:
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
 đâu. Cập nhật lần cuối: 26/12/2026 (`main` tại commit `5bab16b7`, v0.1.2 đã đăng).
 
+- **Bản 1.1.4 (26/12/2026), bản sửa nhanh, đang chuẩn bị (PR #91):** ô xác nhận xóa nhận cả `XÓA`,
+  `XOÁ` và `XOA`; nút mở hồ sơ ghi **Xem đề xuất** khi AI đọc xong; chữ giải thích trên giao diện
+  được rút gọn; nút cỡ nhỏ (`size="sm"`) cao 36px, vùng bấm vẫn 44px; tiêu đề cột của bảng bằng cỡ
+  chữ trong bảng và không xuống dòng; bảng lượt sàng lọc chọn được nhiều hồ sơ rồi **Áp dụng đề xuất
+  AI** một lần (nhân viên đánh dấu một ô xác nhận; tiêu chí "Chưa rõ" giữ nguyên; hồ sơ đã chấm không
+  bị ghi đè; CV "Nên đọc kỹ" phải mở riêng); cột **Trạng thái** ở bảng tài khoản nhân viên hiện đúng tình trạng đăng nhập
+  (đang đăng nhập, đã đăng xuất, chưa đăng nhập trong 7 ngày qua, hoặc đã vô hiệu hóa) và ô bật/tắt
+  đổi nhãn thành **Cho phép đăng nhập**; không đổi cơ sở dữ liệu (vẫn `0074_settled_work`). Số phiên bản
+  do chủ dự án chọn, nên bản sau phải lớn hơn 1.1.4.
+
 - **Bản 0.1.2 (26/12/2026), đã đăng:** [v0.1.2](https://github.com/Asdb24/CV-Manager/releases/tag/v0.1.2)
   (PR #89), bộ cài do [lượt chạy tay của `release.yml`](https://github.com/Asdb24/CV-Manager/actions/runs/51956592597)
   dựng từ `5bab16b7`. Bỏ các chỗ bất tiện tìm thấy khi dùng 0.1.0 và 0.1.1. Head schema `0074_settled_work`.
@@ -410,7 +420,7 @@ Rà soát toàn bộ phạm vi ngày 08/12/2026, đối chiếu với mã trên 
   ở `docs/architecture/PACKAGING.md` mục 11.
 - Lệnh lùi về bản sao lưu này: `restore --pre-upgrade` (PR #56, hướng dẫn vận hành mục 8).
 - Nâng cấp giữa các bộ cài thật: `release.yml` chạy `tests/installer-upgrade.ps1` từ từng bản đã đăng
-  (0.1.0 và 0.1.1), so lại dữ liệu và tệp CV, rồi thử cập nhật ngay trong ứng dụng.
+  (0.1.0, 0.1.1 và 0.1.2), so lại dữ liệu và tệp CV, rồi thử cập nhật ngay trong ứng dụng.
   `tests/standalone/test_upgrade_backup.py` thử thêm phần bản sao trước nâng cấp.
 - Còn lại: thử nâng cấp trên máy của người dùng thật.
 

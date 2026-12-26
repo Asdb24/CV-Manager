@@ -35,7 +35,7 @@ import { ReportList } from "../reports/list";
 import { isPendingRow } from "../reports/row-filter";
 import { useReportRows, type ReportRows } from "../reports/use-rows";
 import { rememberScreen, useScreenMemory } from "../screen-memory";
-import { compareHash, MAX_COMPARED, MIN_COMPARED, sameRubric } from "./model";
+import { compareHash, MIN_COMPARED, sameRubric } from "./model";
 import { ShortlistPrintControls } from "./shortlist-print";
 import { CompareTable, RubricMismatch, type Column } from "./table";
 
@@ -150,7 +150,7 @@ function Failure({ message, retry }: { message: string; retry: () => void }) {
       className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-destructive/35 bg-destructive-soft px-4 py-3.5 text-destructive-soft-fg"
     >
       <p className="m-0 text-sm font-medium">{message}</p>
-      <Button variant="outline" onClick={retry}>
+      <Button variant="outline" size="sm" onClick={retry}>
         Thử lại
       </Button>
     </div>
@@ -217,15 +217,9 @@ function CompareStart({
       className="flex min-w-0 flex-col gap-3.5 rounded-[var(--radius-card)] border border-border bg-card p-5 text-card-foreground shadow-[var(--shadow-card)]"
       aria-label="Chọn hồ sơ để so sánh"
     >
-      <div className="flex flex-col gap-1">
-        <h2 className="m-0 text-lg font-bold text-foreground">
-          Chọn hồ sơ để so sánh
-        </h2>
-        <p className="m-0 text-sm text-muted-foreground">
-          Chọn {MIN_COMPARED}–{MAX_COMPARED} người cùng vị trí để xem điểm từng
-          tiêu chí cạnh nhau.
-        </p>
-      </div>
+      <h2 className="m-0 text-lg font-bold text-foreground">
+        Chọn hồ sơ để so sánh
+      </h2>
       {state.kind === "loading" && (
         <p role="status" className="m-0 text-sm text-muted-foreground">
           Đang tải hồ sơ ứng tuyển…
@@ -342,7 +336,7 @@ function useContexts(session: MemorySessionState, applicationIds: string[]) {
           message:
             error instanceof AssessmentRequestError && error.status !== 0
               ? error.status === 404 || error.status === 403
-                ? "Không tìm thấy một hồ sơ ứng tuyển đã chọn hoặc bạn không có quyền xem."
+                ? "Không tìm thấy hồ sơ đã chọn hoặc bạn không có quyền xem."
                 : error.detail
               : "Chưa đọc được bản đánh giá của hồ sơ. Kiểm tra kết nối rồi thử lại.",
         });
@@ -423,7 +417,7 @@ function usePdfDialog(session: MemorySessionState, blindOn: boolean) {
       if (blindOn) {
         // The PDF shows who the candidate is; the review screen shows the text the AI read.
         setNotice(
-          "Đang ẩn tên khi chấm nên màn So sánh không mở tệp CV. Mở màn Chấm điểm của hồ sơ để xem bản chữ AI đọc.",
+          "Đang ẩn tên nên không mở tệp CV ở đây. Mở Chấm điểm để xem bản chữ.",
         );
         return;
       }
@@ -580,8 +574,8 @@ function Comparison({
             role="alert"
             className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-3 text-sm font-medium text-destructive-soft-fg"
           >
-            Có hồ sơ không thuộc vị trí này hoặc bạn không có quyền xem. Chọn
-            lại hồ sơ từ danh sách của vị trí.
+            Có hồ sơ không thuộc vị trí này hoặc không có quyền xem. Chọn lại hồ
+            sơ.
           </p>
         ) : readyColumns ? (
           <CompareTable columns={readyColumns} pdf={pdf} />
@@ -599,9 +593,6 @@ function Comparison({
           {pdf.notice}
         </p>
       )}
-      <p className="m-0 text-[0.8125rem] leading-relaxed text-muted-foreground">
-        Điểm là mức nhân viên đã chấm. “AI đề xuất” chỉ để tham khảo.
-      </p>
       <QuotePdfDialog
         viewer={pdf.viewer}
         close={pdf.close}

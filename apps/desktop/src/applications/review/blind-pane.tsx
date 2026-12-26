@@ -14,7 +14,6 @@ import { Button } from "@cv/ui/components/ui/button";
 import {
   BLIND_FAILED,
   BLIND_NOTE,
-  BLIND_NOTE_DETAIL,
   BlindRequestError,
   HIDE_NAMES_LABEL,
   SHOW_NAMES_LABEL,
@@ -85,14 +84,6 @@ export function BlindNotice() {
       <p role="status" className="m-0 font-medium text-[var(--brand-text)]">
         {active ? BLIND_NOTE : ""}
       </p>
-      {active && (
-        <details className="text-xs text-muted-foreground">
-          <summary className="w-fit cursor-pointer font-medium text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring">
-            Chi tiết
-          </summary>
-          <p className="mt-1 mb-0 leading-[1.5]">{BLIND_NOTE_DETAIL}</p>
-        </details>
-      )}
     </div>
   );
 }
@@ -228,7 +219,7 @@ export function BlindPane({
           Chưa mở được bản chữ của CV
         </h2>
         <p className="m-0 text-muted-foreground">{state.message}</p>
-        <Button type="button" variant="outline" onClick={retry}>
+        <Button type="button" variant="outline" size="sm" onClick={retry}>
           Thử lại
         </Button>
       </div>
@@ -240,8 +231,8 @@ export function BlindPane({
           Chưa có bản chữ của CV
         </h2>
         <p className="m-0 text-muted-foreground">
-          Bản CV này chưa được đọc nên chưa có bản chữ để ẩn tên khi chấm. Bấm{" "}
-          {SHOW_NAMES_LABEL} để xem tệp PDF và đọc CV ở tab Thông tin trong CV.
+          Bản CV này chưa được đọc, bấm {SHOW_NAMES_LABEL} để đọc ở tab Thông
+          tin trong CV.
         </p>
       </div>
     );
@@ -256,10 +247,6 @@ export function BlindPane({
         <p>
           Phiên bản {state.report.version_number} · {state.report.pages.length}{" "}
           trang
-        </p>
-        <p className="pdf-pane-note">
-          Phần “{marker}” là chỗ đã ẩn: tên, liên hệ và các dòng thông tin cá
-          nhân có nhãn.
         </p>
         {aiElsewhere && (
           <p className="pdf-pane-note">
@@ -276,14 +263,12 @@ export function BlindPane({
               <q>{redact(quote)}</q>
               {!here ? (
                 <span className="pdf-quote-missing">
-                  Trích dẫn này thuộc một phiên bản CV khác với bản chữ đang
-                  hiện; đối chiếu theo nội dung trích dẫn.
+                  Trích dẫn thuộc phiên bản CV khác bản đang xem.
                 </span>
               ) : (
                 !found && (
                   <span className="pdf-quote-missing">
-                    Không định vị được đoạn này trong bản chữ; đối chiếu theo
-                    nội dung trích dẫn.
+                    Không định vị được đoạn này trong bản chữ.
                   </span>
                 )
               )}

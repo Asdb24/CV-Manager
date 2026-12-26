@@ -22,7 +22,7 @@ export const INTAKE_RUNNING_NOTICE =
   "Đang nạp CV vào một lượt sàng lọc. Đợi nạp xong rồi xóa công ty.";
 
 export const UNSUPPORTED_COMPANY_REASON =
-  "Công ty có dữ liệu từ bản thử nghiệm cũ nên phiên bản này chưa xóa được. Hãy lưu trữ công ty và báo người phụ trách ứng dụng.";
+  "Dữ liệu từ bản cũ nên chưa xóa được. Hãy lưu trữ công ty và báo người phụ trách ứng dụng.";
 
 export function previewLines(preview: CompanyDeletePreview): string[] {
   const { totals } = preview;

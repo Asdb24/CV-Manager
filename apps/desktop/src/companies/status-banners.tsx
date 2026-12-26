@@ -3,7 +3,6 @@ import { IconEye, IconPlus } from "@tabler/icons-react";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
-import { InfoHint } from "@cv/ui/components/ui/info-hint";
 import type {
   Company,
   CompanyCommand,
@@ -23,7 +22,7 @@ export function CompanyBlockedNotice({ onRecheck }: { onRecheck: () => void }) {
           Kiểm tra kết nối rồi chọn “Kiểm tra lại” để xác nhận quyền truy cập.
         </p>
         <div className="mt-3">
-          <Button variant="outline" onClick={onRecheck}>
+          <Button variant="outline" size="sm" onClick={onRecheck}>
             Kiểm tra lại
           </Button>
         </div>
@@ -90,13 +89,6 @@ export function CompanyWorkspaceBanners(props: CompanyWorkspaceBannersProps) {
     : props.selectedId
       ? "Chi tiết công ty"
       : "Công ty";
-  const headingHint = isPositions
-    ? canWrite
-      ? "Quản lý vị trí, mô tả công việc và bộ tiêu chí của công ty này."
-      : "Tra cứu vị trí, mô tả công việc và bộ tiêu chí đã duyệt của công ty này."
-    : canWrite
-      ? "Thông tin doanh nghiệp khách hàng và nhân viên phụ trách tuyển dụng."
-      : "Tra cứu thông tin doanh nghiệp khách hàng khi đối chiếu hồ sơ (chế độ chỉ đọc).";
 
   return (
     <>
@@ -110,9 +102,6 @@ export function CompanyWorkspaceBanners(props: CompanyWorkspaceBannersProps) {
             >
               {headingTitle}
             </HeadingTag>
-            <InfoHint label={`Thông tin mục ${headingTitle}`}>
-              {headingHint}
-            </InfoHint>
             {canRead && !canWrite && (
               <Badge variant="secondary" size="sm">
                 <IconEye className="size-3.5" aria-hidden="true" />
@@ -142,6 +131,7 @@ export function CompanyWorkspaceBanners(props: CompanyWorkspaceBannersProps) {
           <div className="mt-3">
             <Button
               variant="outline"
+              size="sm"
               aria-disabled={resumeWaiting || undefined}
               onClick={(event) => {
                 if (resumeWaiting) {
@@ -164,10 +154,7 @@ export function CompanyWorkspaceBanners(props: CompanyWorkspaceBannersProps) {
       )}
       {suggestions.length > 0 && (
         <UiStateNotice kind="info" title="Có công ty trùng tên">
-          <p className="m-0">
-            Các công ty vẫn được lưu riêng. Mở từng công ty để kiểm tra thông
-            tin:
-          </p>
+          <p className="m-0">Mở từng công ty bên dưới để kiểm tra:</p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             {suggestions.map((item) => (
               <li key={item.id}>
@@ -188,7 +175,7 @@ export function CompanyWorkspaceBanners(props: CompanyWorkspaceBannersProps) {
           title={failure.message}
         >
           <div className="mt-3">
-            <Button variant="outline" onClick={onReloadAll}>
+            <Button variant="outline" size="sm" onClick={onReloadAll}>
               Tải lại
             </Button>
           </div>
@@ -206,6 +193,7 @@ export function CompanyWorkspaceBanners(props: CompanyWorkspaceBannersProps) {
           <div className="mt-3">
             <Button
               variant="outline"
+              size="sm"
               disabled={accessLoading}
               onClick={onReloadAccess}
             >

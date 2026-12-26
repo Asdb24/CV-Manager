@@ -398,6 +398,8 @@ for (const width of [1280, 1024]) {
       role: "recruiter",
       active: true,
       revision: 1,
+      signed_in: false,
+      last_sign_in_at: null,
     };
     const target = {
       ...first,
@@ -577,7 +579,7 @@ test("create account dialog shows Vietnamese login rule instead of browser valid
       .getByRole("button", { name: "Lưu tài khoản", exact: true })
       .click();
     await expect(dialog.getByRole("alert")).toHaveText(
-      "Tên đăng nhập chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang, và bắt đầu bằng chữ hoặc số.",
+      "Tên đăng nhập 1–64 ký tự, chỉ dùng chữ thường không dấu, số, . _ - và bắt đầu bằng chữ hoặc số.",
     );
     expect(createPosts).toBe(0);
   } finally {

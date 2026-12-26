@@ -2248,7 +2248,8 @@ test("SSR QuickPositionFormContent renders strictly ONE persistent role='status'
         error: {
           step: "jd",
           field: "jdContent",
-          message: "Nội dung mô tả công việc tối đa 20 ký tự.",
+          message:
+            "Mô tả công việc tối đa 20 ký tự, hiện có 21. Rút gọn rồi thử lại.",
         },
       }),
     },
@@ -2725,9 +2726,7 @@ test("SSR PositionWorkspace mounted again offers the kept quick position progres
     html.includes("Đang giữ tiến trình tạo vị trí"),
     "the kept progress is announced on the workspace",
   );
-  assert.ok(
-    html.includes("Vị trí đã được tạo nhưng mô tả công việc chưa lưu."),
-  );
+  assert.ok(html.includes("Vị trí đã tạo nhưng chưa lưu JD."));
   assert.ok(html.includes("Tiếp tục tạo vị trí"));
 
   // Another company's workspace shows nothing kept.
@@ -2808,7 +2807,7 @@ test("SSR quick position: a failed company list holds back only the existing-com
     ),
   );
   assert.ok(newModeHtml.includes("Chưa tải được danh sách công ty có sẵn"));
-  assert.ok(newModeHtml.includes("Bạn vẫn tạo được công ty mới."));
+  assert.ok(newModeHtml.includes("Vẫn tạo được công ty mới bên dưới."));
   assert.ok(newModeHtml.includes("Thử lại tải công ty"));
 
   // Existing company mode: the failure disables submit and shows its error and retry.
@@ -2947,7 +2946,9 @@ test("SSR quick position: a stale JD step offers opening the position or startin
 
   const staleHtml = render(true);
   assert.equal(submitOf(staleHtml)?.attrs["aria-disabled"], "true");
-  assert.ok(staleHtml.includes("thử lại cũng không lưu được mô tả công việc"));
+  assert.ok(
+    staleHtml.includes("Vị trí đã đổi hoặc bị lưu trữ, không thử lại được."),
+  );
   assert.ok(staleHtml.includes("Bắt đầu lại từ đầu"));
   assert.ok(staleHtml.includes("Mở vị trí vừa tạo"));
   assert.ok(
@@ -2960,7 +2961,9 @@ test("SSR quick position: a stale JD step offers opening the position or startin
   assert.notEqual(submitOf(retryableHtml)?.attrs["aria-disabled"], "true");
   assert.ok(retryableHtml.includes("Thử lại lưu JD"));
   assert.equal(
-    retryableHtml.includes("thử lại cũng không lưu được mô tả công việc"),
+    retryableHtml.includes(
+      "Vị trí đã đổi hoặc bị lưu trữ, không thử lại được.",
+    ),
     false,
   );
 });
@@ -3014,7 +3017,7 @@ test("SSR quick position: a failed company list keeps its retry mounted while it
 
 test("SSR quick position: a kept company that is gone is not replaced; the user is told and chooses again", () => {
   const title = "Công ty đã chọn trước đó không còn khả dụng";
-  const announcement = `${title}. Hãy chọn lại công ty khách hàng.`;
+  const announcement = `${title}. Chọn công ty khác.`;
   const statusOf = (html) =>
     /<div class="sr-only" role="status" aria-live="polite">([^<]*)<\/div>/u.exec(
       html,
@@ -3037,7 +3040,7 @@ test("SSR quick position: a kept company that is gone is not replaced; the user 
 
   const gone = render({});
   assert.ok(gone.includes(title), "the notice names what happened");
-  assert.ok(gone.includes("Hãy chọn lại công ty khách hàng"));
+  assert.ok(gone.includes("Chọn công ty khác."));
   assert.equal(statusOf(gone), announcement, "the status line reads it once");
   assert.equal(
     countRole(gone, "alert"),
@@ -3079,19 +3082,16 @@ test("SSR quick position: a kept company that is gone is not replaced; the user 
   assert.ok(newMode.includes(title));
   assert.notEqual(submitOf(newMode)?.attrs["aria-disabled"], "true");
   // The hint matches the screen: there is nothing to choose again here.
-  assert.equal(newMode.includes("Hãy chọn lại công ty khách hàng"), false);
-  assert.ok(newMode.includes("Vị trí sẽ thuộc công ty mới bạn nhập bên dưới."));
-  assert.equal(
-    statusOf(newMode),
-    `${title}. Vị trí sẽ thuộc công ty mới bạn nhập.`,
-  );
+  assert.equal(newMode.includes("Chọn công ty khác."), false);
+  assert.ok(newMode.includes("Vị trí sẽ thuộc công ty mới."));
+  assert.equal(statusOf(newMode), `${title}. Vị trí sẽ thuộc công ty mới.`);
   // Switched to a new company because no active company is left.
   const noneLeft = render({
     companies: [],
     companyMode: "new",
   });
   assert.ok(noneLeft.includes(title));
-  assert.equal(noneLeft.includes("Hãy chọn lại công ty khách hàng"), false);
+  assert.equal(noneLeft.includes("Chọn công ty khác."), false);
 
   // A locked company step has its company already; nothing is said.
   const locked = render({
@@ -3430,7 +3430,11 @@ test("a run that stopped away from its dialog leaves its reason for the workspac
   const html = render("comp-1");
   assert.ok(html.includes("Lần tạo vị trí trước chưa xong"));
   assert.ok(html.includes("Máy chủ tạm thời không phản hồi."));
-  assert.ok(html.includes("Nội dung đã gửi vẫn được giữ."));
+  assert.ok(
+    html.includes(
+      "Mở Tạo vị trí và gửi lại đúng nội dung cũ để tránh tạo trùng.",
+    ),
+  );
   assert.ok(html.includes("Thử lại tạo vị trí"));
   assert.equal(render("comp-2").includes("chưa xong"), false);
 
@@ -3705,18 +3709,16 @@ test("2/vitri-7: PositionQuickProgressNotice and QuickPositionFormContent handle
     }),
   );
   assert.ok(
-    failedAwayHtml.includes(
-      "Vị trí và mô tả công việc đã được lưu nhưng chưa ghi được nguồn.",
-    ),
+    failedAwayHtml.includes("Vị trí và JD đã lưu nhưng chưa ghi nguồn."),
   );
   assert.ok(failedAwayHtml.includes("Thử lại ghi nguồn"));
   assert.equal(
-    failedAwayHtml.includes("mô tả công việc chưa lưu"),
+    failedAwayHtml.includes("chưa lưu JD"),
     false,
     "must not claim JD is unsaved when jdSaved is true",
   );
   assert.equal(
-    failedAwayHtml.includes("sửa nội dung có thể tạo trùng"),
+    failedAwayHtml.includes("gửi lại đúng nội dung cũ để tránh tạo trùng"),
     false,
     "must not warn against editing jdUsageRight after step-4 failure",
   );
@@ -3734,13 +3736,9 @@ test("2/vitri-7: PositionQuickProgressNotice and QuickPositionFormContent handle
       onOpenQuickCreate: () => {},
     }),
   );
-  assert.ok(
-    keptHtml.includes(
-      "Vị trí và mô tả công việc đã được lưu nhưng chưa ghi được nguồn.",
-    ),
-  );
+  assert.ok(keptHtml.includes("Vị trí và JD đã lưu nhưng chưa ghi nguồn."));
   assert.ok(keptHtml.includes("Tiếp tục ghi nguồn"));
-  assert.equal(keptHtml.includes("mô tả công việc chưa lưu"), false);
+  assert.equal(keptHtml.includes("chưa lưu JD"), false);
 
   // 3. QuickPositionFormContent shows 'Tiếp tục ghi nguồn' + kept notice when error cleared, and accurate close confirm.
   const formKeptHtml = renderWithUi(
@@ -3757,12 +3755,8 @@ test("2/vitri-7: PositionQuickProgressNotice and QuickPositionFormContent handle
   assert.ok(
     formKeptHtml.includes("Đang giữ tiến trình ghi nguồn cho vị trí đã tạo"),
   );
-  assert.ok(
-    formKeptHtml.includes(
-      "Vị trí và mô tả công việc đã được lưu nhưng chưa ghi được nguồn.",
-    ),
-  );
-  assert.equal(formKeptHtml.includes("mô tả công việc chưa lưu"), false);
+  assert.ok(formKeptHtml.includes("Vị trí và JD đã lưu nhưng chưa ghi nguồn."));
+  assert.equal(formKeptHtml.includes("chưa lưu JD"), false);
 
   const formErrHtml = renderWithUi(
     React.createElement(
@@ -3818,7 +3812,7 @@ test("2r2/10: QuickPositionFormContent and QuickPositionFeedbackNotices have no 
     false,
     "dead sourceStale copy must be removed",
   );
-  assert.ok(html.includes("Kiểm tra lại quyền sử dụng JD"));
+  assert.ok(html.includes("Kiểm tra quyền sử dụng JD"));
 
   // Without jdSaved, field-less step=source cannot happen; no generic fallback block renders.
   const noJdHtml = renderWithUi(

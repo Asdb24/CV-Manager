@@ -129,7 +129,7 @@ export function ApplicationsWorkspace({
       setReadFailure(null);
       setSuccess(
         operation.kind === "create"
-          ? `Đã đưa vào vị trí ${result.application.position_title}. Bấm Chấm điểm để bắt đầu.`
+          ? `Đã đưa vào vị trí ${result.application.position_title}.`
           : `Đã chuyển sang giai đoạn ${result.application.stage_label}.`,
       );
       if (
@@ -418,12 +418,13 @@ export function ApplicationsWorkspace({
             {working || command.active
               ? "Đang chờ kết quả lưu."
               : sameCandidate
-                ? "Chưa biết đã lưu được chưa. Bấm Kiểm tra lại để xác nhận lần gửi trước."
-                : "Chưa biết lần lưu của một ứng viên khác đã xong chưa. Bấm “Mở ứng viên của thao tác” để kiểm tra."}
+                ? "Chưa biết đã lưu được chưa."
+                : "Chưa biết lần lưu của ứng viên khác đã xong chưa."}
           </p>
           <Button
             type="button"
             variant="outline"
+            size="sm"
             disabled={working || command.active || !canWrite}
             onClick={retry}
           >
@@ -451,6 +452,7 @@ export function ApplicationsWorkspace({
         <Button
           type="button"
           variant="outline"
+          size="sm"
           disabled={loadingList}
           onClick={() => {
             void loadList(page.next_after);

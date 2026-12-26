@@ -24,7 +24,9 @@ import {
 } from "../positions/all-positions-client";
 
 const COMPANY_NO_READY_POSITION_MESSAGE =
-  "Công ty này chưa có vị trí nào nhận được CV. Chọn công ty khác hoặc mở vị trí tuyển dụng.";
+  "Công ty này chưa có vị trí nào nhận được CV.";
+const APPROVE_RUBRIC_HINT =
+  "Duyệt bộ tiêu chí ở màn hình Vị trí tuyển dụng để vị trí nhận hồ sơ.";
 
 export function CompanyPositionFields({
   session,
@@ -237,6 +239,7 @@ export function CompanyPositionFields({
           <Button
             type="button"
             variant="outline"
+            size="sm"
             disabled={disabled || loadingCompanies}
             onClick={() => {
               void loadCompanies(companies.next_after);
@@ -286,6 +289,7 @@ export function CompanyPositionFields({
           <Button
             type="button"
             variant="outline"
+            size="sm"
             disabled={disabled || loadingPositions}
             onClick={() => {
               void loadPositions(company, positions.next_after);
@@ -324,14 +328,12 @@ export function CompanyPositionFields({
             role="status"
             className="m-0 text-[0.8125rem] text-muted-foreground"
           >
-            Vị trí này chưa có bộ tiêu chí đã duyệt; chọn vị trí khác hoặc duyệt
-            bộ tiêu chí ở màn hình Vị trí tuyển dụng.
+            {APPROVE_RUBRIC_HINT}
           </p>
         ))}
       {!chosen && someNotReady && hasReadyPosition && (
         <p className="m-0 text-[0.8125rem] text-muted-foreground">
-          Vị trí ghi “chưa có bộ tiêu chí đã duyệt” chưa nhận hồ sơ mới. Duyệt
-          bộ tiêu chí ở màn hình Vị trí tuyển dụng rồi quay lại đây.
+          {APPROVE_RUBRIC_HINT}
         </p>
       )}
       {readError && !hideReadError && (
@@ -346,6 +348,7 @@ export function CompanyPositionFields({
         <Button
           type="button"
           variant="outline"
+          size="sm"
           disabled={disabled || loadingCompanies || loadingPositions}
           onClick={() => {
             void loadCompanies(null);

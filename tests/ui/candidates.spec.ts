@@ -1478,7 +1478,7 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
     try {
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       const staleNotice = page.getByText(
-        "Chưa làm mới được dữ liệu. Đang hiển thị lần tải gần nhất, bản nháp vẫn được giữ. Ứng dụng sẽ thử lại tự động.",
+        "Chưa làm mới được dữ liệu, đang hiển thị lần tải gần nhất.",
         { exact: true },
       );
       await expect(staleNotice).toBeVisible();

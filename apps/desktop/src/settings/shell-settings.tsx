@@ -11,12 +11,13 @@ import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent, CardHeader } from "@cv/ui/components/ui/card";
 import { staffLabels } from "@cv/ui/reference/StaffFrame";
 import { StaffAccounts } from "../accounts";
+import { shouldAcceptMandatoryCompletion } from "../accounts/password-change";
+import { PasswordChangeDialog } from "../accounts/password-change-form";
 import {
   DEFAULT_PASSWORD_LIMITS,
-  shouldAcceptMandatoryCompletion,
-} from "../accounts/password-change";
-import { PasswordChangeDialog } from "../accounts/password-change-form";
-import type { AccessSnapshot, DesktopAccess } from "../companies/access";
+  type AccessSnapshot,
+  type DesktopAccess,
+} from "../companies/access";
 import { DefaultPoliciesPanel } from "../companies/default-policies";
 import { FoldButton } from "../fold-button";
 import { formatDate, localDateOf } from "../format";

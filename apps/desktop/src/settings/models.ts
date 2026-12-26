@@ -2,7 +2,9 @@
 // the desktop shell (src-tauri/src/models.rs) and the standalone runtime; this file only calls
 // the shell and words what it answers.
 import {
+  INTERNAL_ERROR_MESSAGE,
   listenJob,
+  PAYLOAD_INCOMPLETE_MESSAGE,
   pickShellFolder,
   shellAvailable,
   shellCaller,
@@ -250,9 +252,8 @@ export function doneOutcome(
 /** After a job that succeeded: AI needs both models, and a file import may bring only one. */
 export function doneMessage(status: ModelsStatus | null): string {
   const left = status?.models.filter((item) => item.state !== "ready") ?? [];
-  if (left.length === 0)
-    return "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng (vài giây).";
-  return `Đã đưa vào phần mềm. AI cần đủ hai mô hình, còn thiếu ${String(left.length)}: bấm “Tải AI về” hoặc nhập từ thư mục.`;
+  if (left.length === 0) return "Đã xong, AI sẵn sàng sau vài giây.";
+  return `Đã thêm, còn thiếu ${String(left.length)} mô hình: bấm “Tải AI về” hoặc nhập từ thư mục.`;
 }
 
 /**
@@ -281,14 +282,14 @@ export function scanLabel(progress: ScanProgress): string {
 export function scanMessage(found: number, lacking: number): string {
   if (found <= 0) return "Không thấy mô hình nào trên các ổ đĩa của máy.";
   if (found >= lacking) return "Đã tìm thấy đủ mô hình trên máy.";
-  return `Tìm thấy ${String(found)} trong ${String(lacking)} mô hình còn cần. Phần còn lại cần tải về hoặc nhập.`;
+  return `Tìm thấy ${String(found)} trong ${String(lacking)} mô hình, tải hoặc nhập phần còn lại.`;
 }
 
 /** After a check of every file (`status(true)`): what it found, in a sentence. */
 export function verifiedMessage(status: ModelsStatus): string {
   const damaged = status.models.filter((item) => item.state === "damaged");
   if (damaged.length > 0)
-    return `Có ${String(damaged.length)} tệp hỏng. Hãy bấm “Tải AI về” hoặc nhập lại từ USB để thay.`;
+    return `Có ${String(damaged.length)} tệp hỏng, bấm “Tải AI về” hoặc nhập lại từ USB.`;
   if (status.models.every((item) => item.state === "ready"))
     return "Các tệp mô hình nguyên vẹn, khớp mã kiểm tra.";
   return "Còn thiếu tệp mô hình.";
@@ -305,25 +306,24 @@ export const MODEL_MESSAGES: Readonly<Record<string, string>> = {
   MODEL_DISK_FULL:
     "Ổ đĩa không đủ chỗ cho mô hình. Hãy giải phóng thêm dung lượng rồi thử lại.",
   MODEL_WRITE_FAILED:
-    "Không ghi được tệp mô hình vào thư mục dữ liệu của ứng dụng. Hãy kiểm tra ổ đĩa rồi thử lại.",
+    "Không ghi được tệp mô hình vào thư mục dữ liệu. Kiểm tra ổ đĩa rồi thử lại.",
   MODEL_NOT_AVAILABLE:
-    "Hugging Face không cho tải tệp này. Hãy nhập gói mô hình từ USB chuẩn bị trên một máy khác.",
+    "Hugging Face không cho tải tệp này. Nhập gói mô hình từ USB.",
   MODEL_DOWNLOAD_FAILED:
     "Mất kết nối khi tải. Bấm “Tải AI về” để tải tiếp từ chỗ đã dừng.",
   MODEL_DIGEST_MISMATCH:
     "Tệp nhận được không khớp mã kiểm tra nên đã bị bỏ. Hãy thử lại.",
   MODEL_REDIRECT_REFUSED:
-    "Máy chủ chuyển hướng tới một nơi không phải Hugging Face nên ứng dụng dừng tải.",
+    "Máy chủ chuyển hướng ngoài Hugging Face nên đã dừng tải. Kiểm tra mạng rồi thử lại.",
   MODEL_SOURCE_INVALID:
     "Hãy gõ đủ đường dẫn thư mục chứa gói mô hình, ví dụ E:\\CV-Manager-models.",
-  MODEL_SOURCE_NOT_FOUND:
-    "Thư mục này không có đủ hai tệp mô hình (đúng tên tệp).",
+  MODEL_SOURCE_NOT_FOUND: "Thư mục này chưa có đủ hai tệp mô hình đúng tên.",
   MODEL_SOURCE_WRONG_SIZE:
-    "Tệp mô hình trong thư mục này không đúng kích thước, có thể chưa chép xong.",
+    "Tệp mô hình sai kích thước, có thể chưa chép xong. Hãy chép lại.",
   MODEL_SOURCE_UNREADABLE:
-    "Không đọc hết được tệp mô hình nguồn: ổ USB bị rút ra, ổ đĩa lỗi hoặc chương trình khác đang giữ tệp. Hãy kiểm tra rồi thử lại.",
+    "Không đọc được tệp nguồn do ổ USB bị rút, ổ lỗi hoặc tệp đang mở. Kiểm tra rồi thử lại.",
   MODEL_FILE_IN_USE:
-    "Tệp mô hình đang được ứng dụng hoặc chương trình khác giữ nên chưa kiểm tra hay thay được. Hãy thử lại sau ít phút.",
+    "Tệp mô hình đang bị chương trình khác giữ nên chưa kiểm tra hay thay được. Thử lại sau.",
   MODELS_BUSY: "Đang có một lần tải hoặc nhập khác chạy.",
   MODELS_CANCELLED: "Đã dừng. Phần đã tải được giữ lại để lần sau tải tiếp.",
   MODELS_SCAN_BUSY: "Đang quét máy rồi.",
@@ -332,9 +332,8 @@ export const MODEL_MESSAGES: Readonly<Record<string, string>> = {
   MODELS_UNAVAILABLE:
     "Chưa quản lý được gói AI lúc này. Hãy đóng và mở lại ứng dụng.",
   MODELS_FAILED: "Không hoàn tất được. Chi tiết trong nhật ký.",
-  PAYLOAD_INCOMPLETE: "Bản cài thiếu tệp. Hãy cài lại ứng dụng.",
-  INTERNAL_ERROR:
-    "Có lỗi không lường trước. Chi tiết trong tệp logs\\standalone-error.log của thư mục dữ liệu.",
+  PAYLOAD_INCOMPLETE: PAYLOAD_INCOMPLETE_MESSAGE,
+  INTERNAL_ERROR: INTERNAL_ERROR_MESSAGE,
 };
 
 /** Why files found on this machine could not be taken; null when the general message fits. */

@@ -289,7 +289,7 @@ export function BackupPanel({
       if (goneRef.current || inspectOp.current !== op) return;
       setFound(inspection.backups);
       if (inspection.backups.length === 0)
-        setRestoreMessage("Không tìm thấy bản sao lưu trong thư mục này.");
+        setRestoreMessage(backupMessage("BACKUP_NOT_FOUND"));
     } catch (error) {
       if (goneRef.current || inspectOp.current !== op) return;
       setRestoreMessage(backupMessage((error as Error).message));
@@ -398,8 +398,7 @@ export function BackupPanel({
 
         <CardContent className="space-y-5">
           <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-            Sao lưu giữ một bản toàn bộ dữ liệu và CV. Chỉ khôi phục được trên
-            chính máy và tài khoản Windows này.
+            Chỉ khôi phục được trên chính máy và tài khoản Windows này.
           </p>
 
           <div className="flex items-start gap-3 rounded-[var(--radius)] border border-warning/45 bg-warning-soft p-3.5 text-sm leading-relaxed text-foreground">
@@ -559,9 +558,8 @@ export function BackupPanel({
             )}
             {!busy && made && !made.protected && (
               <p className="m-0 rounded-[var(--radius)] border border-warning/45 bg-warning-soft px-3.5 py-2.5 text-xs leading-relaxed text-foreground">
-                Thư mục này không giới hạn quyền đọc (ổ USB định dạng FAT hay
-                exFAT, hoặc thư mục chia sẻ trên mạng): ai mở được ổ hay thư mục
-                chia sẻ là đọc được bản sao lưu. Hãy cất ở nơi an toàn.
+                Thư mục không khóa quyền đọc nên ai mở cũng xem được, hãy cất
+                nơi an toàn.
               </p>
             )}
           </div>

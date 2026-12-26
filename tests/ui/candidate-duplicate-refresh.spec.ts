@@ -67,7 +67,12 @@ for (const mode of ["empty", "failed"] as const) {
     if (mode === "empty") await expect(suggestions(page)).toHaveCount(0);
     else {
       await expect(
-        page.getByText("Chưa nhận được kết quả từ dịch vụ.", { exact: false }),
+        page.getByText(
+          "Chưa nhận được kết quả. Kiểm tra kết nối rồi thử lại.",
+          {
+            exact: false,
+          },
+        ),
       ).toBeVisible();
       await expect(suggestions(page)).toHaveCount(0);
     }
@@ -173,7 +178,10 @@ test("background refresh outage keeps the draft and the last view", async ({
     window.duplicateRefreshProbe.refresh("outage");
   });
   await expect(
-    editor.getByText("Chưa làm mới được dữ liệu.", { exact: false }),
+    editor.getByText(
+      "Chưa làm mới được dữ liệu, đang hiển thị lần tải gần nhất.",
+      { exact: false },
+    ),
   ).toBeVisible();
   await expect(name).toHaveValue("SYNTHETIC draft during outage");
   await expect(suggestions(page)).toContainText(

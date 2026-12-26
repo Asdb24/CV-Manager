@@ -513,8 +513,8 @@ test.describe.serial("Batch screening", () => {
       "Hồ Thị Gián Đoạn (hư cấu)",
       "Bùi Văn Chờ (hư cấu)",
     ]);
-    await expect(pending.locator("caption")).toContainText(
-      "Thứ tự do AI gợi ý, chưa phải điểm. Mở từng hồ sơ để chấm.",
+    await expect(pending.locator("caption")).toHaveText(
+      "Thứ tự do AI gợi ý, chưa phải điểm.",
     );
     const captionBox = await pending.locator("caption").boundingBox();
     const headerBox = await pending.locator("thead").boundingBox();
@@ -525,10 +525,12 @@ test.describe.serial("Batch screening", () => {
         headerBox.y + 1,
       );
     }
-    await page.getByRole("button", { name: "Cách xếp thứ tự" }).click();
     await expect(
-      page.getByText(/“Chưa rõ” không được tính là 0/u),
-    ).toBeVisible();
+      page.getByText("Xếp theo ước tính của AI, chưa phải điểm."),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Cách xếp thứ tự" }),
+    ).toHaveCount(0);
     // Two sections, never one shared numeric column.
     await expect(pending.getByRole("columnheader")).not.toContainText([
       "Tổng điểm đã chấm",
@@ -540,7 +542,7 @@ test.describe.serial("Batch screening", () => {
     await expect(badge).toHaveCSS("border-top-style", "dashed");
     // A note on a mandatory criterion changes neither the number nor the order.
     await expect(high).toContainText(
-      "AI đề xuất mức 2 ở tiêu chí bắt buộc “Kinh nghiệm Python” (yêu cầu từ mức 3); nhân viên cần kiểm tra",
+      "Bắt buộc “Kinh nghiệm Python”: AI gợi ý mức 2, yêu cầu từ mức 3, cần kiểm tra",
     );
     // An estimate on the known criteria says so in words, not only by its look.
     const partly = pending.getByRole("row", { name: /Lý Thị Một Phần/u });
@@ -604,6 +606,9 @@ test.describe.serial("Batch screening", () => {
       await expect(pending).not.toContainText(word);
     }
 
+    await expect(
+      hinted.getByRole("link", { name: /^Chấm điểm/u }),
+    ).toBeVisible();
     await page.screenshot({
       path: path.join(shotsDir, "screening-board.png"),
       fullPage: true,
@@ -625,6 +630,9 @@ test.describe.serial("Batch screening", () => {
     ).toHaveCount(1);
     const interrupted = pending.getByRole("row", { name: /Hồ Thị Gián Đoạn/u });
     await expect(interrupted).toContainText("AI bị gián đoạn");
+    await expect(
+      interrupted.getByRole("link", { name: /^Chấm điểm/u }),
+    ).toBeVisible();
     await interrupted.getByRole("button", { name: "Chạy lại AI" }).click();
     await expect(page.getByText(/Đã xếp hàng AI cho hồ sơ/u)).toBeVisible();
     // The pressed button is disabled and leaves its row: focus waits on the notice.
@@ -643,9 +651,9 @@ test.describe.serial("Batch screening", () => {
     expect(rerun?.key).toBeTruthy();
 
     await expect(
-      high.getByRole("link", { name: /^Chấm điểm/u }),
+      high.getByRole("link", { name: /^Xem đề xuất/u }),
     ).toHaveAttribute("href", `#review/${id(5)}/${RUN_ID}`);
-    await high.getByRole("link", { name: /^Chấm điểm/u }).click();
+    await high.getByRole("link", { name: /^Xem đề xuất/u }).click();
     await expect(page).toHaveURL(new RegExp(`#review/${id(5)}/${RUN_ID}$`));
   });
 
@@ -1325,7 +1333,7 @@ test.describe.serial("Batch screening", () => {
 
     await go(page, `screening/${RUN_ID}`);
     const firstRow = page.getByRole("row", { name: /Ngô Thị Ước Cao/u });
-    const firstLink = firstRow.getByRole("link", { name: /Mở chấm điểm/u });
+    const firstLink = firstRow.getByRole("link", { name: /^Xem đề xuất/u });
     await expect(firstLink).toHaveAttribute(
       "href",
       `#review/${app1}/${RUN_ID}`,

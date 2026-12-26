@@ -99,13 +99,6 @@ export function CriterionDuration({
         </Label>
       </div>
 
-      {usesDuration && (
-        <p className="m-0 text-xs text-muted-foreground">
-          Nhập số tháng cho từng mức; hệ thống kiểm tra chồng lấn khi lưu và
-          duyệt.
-        </p>
-      )}
-
       {levels.map((anchor, index) => {
         const duration = anchor.duration;
         if (!duration) return null;

@@ -30,7 +30,16 @@ function findButton(view, label) {
 }
 
 test("only XÓA unlocks the erase button", () => {
-  for (const typed of ["XÓA", "xóa", " Xóa ", "XOA", "xoa"])
+  for (const typed of [
+    "XÓA",
+    "xóa",
+    " Xóa ",
+    "xoá",
+    "xoá".normalize("NFD"),
+    "XOÁ",
+    "XOA",
+    "xoa",
+  ])
     assert.ok(confirmationMatches(typed), typed);
   for (const typed of ["", "XO", "XÓA DỮ LIỆU", "DELETE", "x ó a"])
     assert.ok(!confirmationMatches(typed), typed);
@@ -41,7 +50,10 @@ test("a due candidate is shown by a short id, never a name", () => {
     shortCandidateId("6214ce28-8aba-4813-86ba-5eb175340d48"),
     "Hồ sơ #6214CE28",
   );
-  assert.match(DUE_INTRO, /không hiện tên/u);
+  assert.equal(
+    DUE_INTRO,
+    "Nội dung các hồ sơ này đang bị khóa. Hồ sơ chỉ hết hạn đồng ý vẫn gia hạn được.",
+  );
   const item = (consent_status, openable = false) => ({
     candidate_id: "a",
     revision: 1,
@@ -179,6 +191,7 @@ test("ErasureDueView shows Mở hồ sơ only when item.openable is true and pas
 
     foldButton.props.onClick();
     await view.flush();
+    assert.ok(view.text().includes(DUE_INTRO));
 
     const openButtons = view.findAll(
       (node) => node.type === "button" && node.text().trim() === "Mở hồ sơ",
@@ -303,6 +316,7 @@ test("ErasureDueView shows uncapped total in the fold label, notes earliest cap 
 
     foldButton.props.onClick();
     await view.flush();
+    assert.ok(view.text().includes(DUE_INTRO));
     assert.ok(view.text().includes("Đang hiện 2 hồ sơ hết hạn sớm nhất."));
   } finally {
     view.unmount();
@@ -460,7 +474,7 @@ test("DeleteCandidatesDialog unlocks on xóa, hides Đóng while running, report
       view
         .text()
         .includes(
-          "Một số tệp CV trên máy chưa xóa xong. Mở màn Ứng viên để ứng dụng xóa tiếp; mục “Hồ sơ hết hạn đồng ý” cho biết còn bao nhiêu lần xóa đang chờ.",
+          "Một số tệp CV trên máy chưa xóa xong. Mở mục Ứng viên để xóa tiếp.",
         ),
     );
 
@@ -739,7 +753,7 @@ test("DeleteCandidatesDialog calls onReload after a 0-deleted interrupted run, r
 
 test("nguoi-8: DeleteCandidatesDialog reports pending CV files when resumed erasure gets 404", async () => {
   const filesWarning =
-    "Một số tệp CV trên máy chưa xóa xong. Mở màn Ứng viên để ứng dụng xóa tiếp; mục “Hồ sơ hết hạn đồng ý” cho biết còn bao nhiêu lần xóa đang chờ.";
+    "Một số tệp CV trên máy chưa xóa xong. Mở mục Ứng viên để xóa tiếp.";
 
   async function runResumed404(dueReply) {
     let postCalls = 0;

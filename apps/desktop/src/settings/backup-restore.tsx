@@ -6,6 +6,7 @@ import { Label } from "@cv/ui/components/ui/label";
 import { FoldButton } from "../fold-button";
 import { formatTimestamp } from "../format";
 import {
+  RESTORE_ACCOUNT_CHANGES_WARNING,
   byteSize,
   changesAfterText,
   compatibilityLabel,
@@ -69,8 +70,7 @@ export function BackupRestoreFold({
               lưu.
             </p>
             <p className="m-0 rounded-[var(--radius)] border border-warning/45 bg-warning-soft px-3.5 py-2.5 text-sm leading-relaxed text-foreground">
-              Mật khẩu cũng trở về như lúc sao lưu: tài khoản nào đã đổi mật
-              khẩu sau đó thì cần đổi lại.
+              {RESTORE_ACCOUNT_CHANGES_WARNING}
             </p>
             <div className="space-y-1.5">
               <Label htmlFor={`${id}-source`}>Thư mục chứa bản sao lưu</Label>
@@ -170,6 +170,7 @@ export function BackupRestoreFold({
                         <Button
                           type="button"
                           variant="outline"
+                          size="sm"
                           aria-label={
                             item.created
                               ? `Khôi phục bản sao lưu lúc ${formatTimestamp(item.created)}`

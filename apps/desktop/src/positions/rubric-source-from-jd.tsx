@@ -43,8 +43,7 @@ export function RubricSourceFromJd({
         Dùng JD đã duyệt làm nguồn
       </legend>
       <p className="m-0 text-sm text-muted-foreground">
-        Kiểm tra bốn ô dưới đây rồi bấm. Sửa quyền sử dụng nếu khách hàng nêu
-        khác.
+        Kiểm tra rồi sửa quyền sử dụng nếu khách hàng nêu khác.
       </p>
       {SOURCE_FIELDS.map((field) => {
         const fieldId = `${idPrefix}-${field.key}`;

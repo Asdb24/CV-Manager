@@ -319,7 +319,7 @@ export function usePositionQuickHandoff({
         ((dirty || aiDraft !== null) &&
           (typeof window === "undefined" ||
             !window.confirm(
-              "Nội dung đang soạn chưa lưu sẽ bị bỏ qua nếu mở vị trí vừa tạo. Bạn có muốn tiếp tục?",
+              "Mở vị trí vừa tạo sẽ mất nội dung chưa lưu. Bạn có muốn tiếp tục?",
             )))
       ) {
         onStatusReset();

@@ -6,7 +6,6 @@ import {
   type CSSProperties,
 } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import {
   Tooltip,
@@ -29,8 +28,6 @@ import {
   TIMELINE_EMPTY,
   TIMELINE_FAILED,
   TIMELINE_NO_NOTES,
-  TIMELINE_NOTE,
-  TIMELINE_SOURCE,
   TIMELINE_TITLE,
   TIMELINE_UNAVAILABLE,
   timelineDocumentNote,
@@ -313,9 +310,6 @@ export function TimelineSection({
             {notesOmitted}
           </p>
         )}
-        <p className="m-0 text-[0.8125rem] text-muted-foreground">
-          {TIMELINE_SOURCE}
-        </p>
       </>
     );
   }
@@ -326,7 +320,6 @@ export function TimelineSection({
       aria-label={TIMELINE_TITLE}
     >
       {heading}
-      <UiStateNotice kind="info" title={TIMELINE_NOTE} />
       {body()}
     </section>
   );

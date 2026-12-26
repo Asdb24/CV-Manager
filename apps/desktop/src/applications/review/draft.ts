@@ -1,6 +1,7 @@
 // Pure rules of the staff draft. Type imports only, so Node can run this file in tests.
 import type {
   AiCriterionProposal,
+  AiJob,
   AiProposal,
   AssessmentContext,
   RatingInput,
@@ -29,6 +30,22 @@ export const EMPTY_ENTRY: DraftEntry = {
 };
 /** Recorded for a level that differs from the AI proposal when no reason was typed. */
 export const DEFAULT_OVERRIDE_REASON = "Nhân viên chọn mức khác đề xuất AI.";
+
+/** Why an application's assessment cannot be scored yet, keyed by `unavailable_reason`. */
+export const RUBRIC_UNAVAILABLE_MESSAGES: Record<string, string> = {
+  RUBRIC_NOT_PINNED:
+    "Hồ sơ chưa gắn bộ tiêu chí, chỉ chấm được sau khi vị trí đã duyệt bộ tiêu chí.",
+  RUBRIC_NOT_APPROVED:
+    "Bộ tiêu chí chưa được duyệt. Duyệt bộ tiêu chí của vị trí trước khi chấm.",
+};
+
+/** A newer AI run than the proposal shown exists (it failed or is still running). */
+export function isProposalStale(
+  proposal: Pick<AiProposal, "job_id"> | null,
+  job: Pick<AiJob, "id"> | null,
+): boolean {
+  return proposal !== null && job !== null && proposal.job_id !== job.id;
+}
 
 /** Maximum reviewed CV facts a single criterion rating may cite; matches RatingInput. */
 export const EVIDENCE_PER_CRITERION_MAX = 20;
@@ -156,13 +173,11 @@ export function capText(
   const cap = levelCap(context, cited);
   if (cap >= LEVELS.length) return null;
   if (!hasExperience(context, cited))
-    return `Mới có kỹ năng hoặc học vấn nên chỉ chọn được tới mức ${String(cap)}. Thêm bằng chứng về kinh nghiệm làm việc.`;
+    return `Mới có kỹ năng hoặc học vấn nên tối đa mức ${String(cap)}, thêm bằng chứng kinh nghiệm.`;
   const distinct = distinctFacts(context, cited);
-  const repeated =
-    distinct < cited.length
-      ? " (Bằng chứng trùng nội dung chỉ tính một lần.)"
-      : "";
-  return `Mới có ${String(distinct)} bằng chứng khác nhau nên chỉ chọn được tới mức ${String(cap)}. Thêm bằng chứng khác để chọn mức cao hơn.${repeated}`;
+  return distinct < cited.length
+    ? `Chỉ có ${String(distinct)} bằng chứng không trùng nên tối đa mức ${String(cap)}, thêm bằng chứng khác.`
+    : `Mới có ${String(distinct)} bằng chứng nên tối đa mức ${String(cap)}, thêm bằng chứng khác.`;
 }
 
 /** The entry rests on a basis: a cited fact, or the attestation when there is none to cite. */
@@ -371,7 +386,7 @@ export function applyProposal(
       } else {
         nextHints.set(
           key,
-          `AI đề xuất mức ${String(item.level)}/5. Đánh dấu ô xác nhận đã đọc CV ở trên để dùng mức này.`,
+          `AI đề xuất mức ${String(item.level)}/5. Đánh dấu ô xác nhận ở trên để dùng.`,
         );
       }
     }
@@ -397,13 +412,13 @@ export function applyProposal(
       if (capped < item.level)
         nextHints.set(
           key,
-          `AI đề xuất mức ${String(item.level)}/5 nhưng bằng chứng hiện tại chỉ cho phép tối đa mức ${String(allowed)}. Thêm bằng chứng về kinh nghiệm làm việc để dùng mức này.`,
+          `AI đề xuất mức ${String(item.level)}/5, thêm bằng chứng để vượt mức ${String(allowed)}.`,
         );
     } else {
       nextDraft[key] = { ...current, facts, level: null };
       nextHints.set(
         key,
-        `AI đề xuất mức ${String(item.level)}/5. Chọn ít nhất một bằng chứng trong CV để dùng mức này.`,
+        `AI đề xuất mức ${String(item.level)}/5, chọn bằng chứng trong CV để dùng.`,
       );
     }
   }

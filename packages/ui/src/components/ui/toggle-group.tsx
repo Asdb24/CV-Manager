@@ -16,7 +16,7 @@ const toggleGroupItemVariants = cva(
       },
       size: {
         default: "min-h-11 px-3.5 pt-2 pb-2.5",
-        sm: "min-h-[44px] min-w-11 px-2.5 pt-1.5 pb-2 text-xs",
+        sm: "relative min-h-9 min-w-11 px-2.5 py-1 text-[0.8125rem] after:content-[''] after:absolute after:-inset-x-[1px] after:-inset-y-[5px]",
       },
     },
     defaultVariants: {

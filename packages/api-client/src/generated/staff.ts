@@ -5655,6 +5655,37 @@ export interface components {
             user_id: string;
         };
         /**
+         * StaffListed
+         * @description A staff account in the directory with its session summary.
+         *
+         *     Derived from cv.staff_sessions_v1, which returns only live sessions and sessions that ended
+         *     or expired within the last 7 days; last_sign_in_at is None when there is none in that window.
+         */
+        StaffListed: {
+            /** Active */
+            active: boolean;
+            /** Display Name */
+            display_name?: string | null;
+            /** Last Sign In At */
+            last_sign_in_at: string | null;
+            /** Login Name */
+            login_name: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "recruiter";
+            /** Signed In */
+            signed_in: boolean;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /**
          * StaffPasswordChange
          * @description A staff member's current and replacement passwords; never logged or shown back.
          */
@@ -14237,7 +14268,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StaffRecord"][];
+                    "application/json": components["schemas"]["StaffListed"][];
                 };
             };
             /** @description Unauthorized */

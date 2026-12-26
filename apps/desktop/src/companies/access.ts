@@ -6,7 +6,26 @@ import {
   type SessionTicket,
 } from "@cv/api-client/session";
 import type { ClientConfiguration } from "@cv/api-client/configuration";
-import type { PasswordLimits } from "../accounts/view";
+
+export type PasswordLimits = {
+  password_min_characters: number;
+  password_max_characters: number;
+};
+
+export const DEFAULT_PASSWORD_LIMITS: PasswordLimits = {
+  password_min_characters: 15,
+  password_max_characters: 128,
+};
+
+export function passwordPolicyText(
+  limits: PasswordLimits,
+  includeControlHint = false,
+): string {
+  const range = `Mật khẩu từ ${String(limits.password_min_characters)} đến ${String(limits.password_max_characters)} ký tự`;
+  return includeControlHint
+    ? `${range}, không có ký tự điều khiển.`
+    : `${range}.`;
+}
 
 /** Whether this page load reloads the same document (F5), not a new or reopened tab. */
 function reloaded(): boolean {
@@ -105,28 +124,29 @@ export function validSetupLoginName(value: string): boolean {
   return LOGIN_NAME_PATTERN.test(value);
 }
 
+export function loginNameRule(min = 1, max = LOGIN_NAME_MAX_LENGTH): string {
+  return `Tên đăng nhập ${String(min)}–${String(max)} ký tự, chỉ dùng chữ thường không dấu, số, . _ - và bắt đầu bằng chữ hoặc số.`;
+}
+
 export const SETUP_MESSAGES: Readonly<Record<string, string>> = {
-  PASSWORD_POLICY:
-    "Mật khẩu chưa đạt yêu cầu: dài từ 15 đến 128 ký tự và không chứa ký tự điều khiển.",
+  PASSWORD_POLICY: passwordPolicyText(DEFAULT_PASSWORD_LIMITS, true),
   INPUT_INVALID:
-    "Thông tin chưa hợp lệ. Tên đăng nhập dài từ 1 đến 64 ký tự, bắt đầu bằng chữ thường không dấu hoặc số, phần còn lại chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang; tên công ty dịch vụ từ 1 đến 200 ký tự.",
-  BOOTSTRAP_DENIED:
-    "Không tạo được quản trị viên: mã thiết lập đã hết hạn hoặc không còn hiệu lực. Bấm tạo lại để thử với mã mới.",
+    "Kiểm tra lại: tên công ty 1–200 ký tự, tên đăng nhập 1–64 ký tự chữ thường không dấu, số và . _ -.",
+  BOOTSTRAP_DENIED: "Mã thiết lập đã hết hạn. Bấm tạo lại để thử mã mới.",
   BOOTSTRAP_CLOSED: "Bản cài này đã có quản trị viên. Hãy đăng nhập.",
   BOOTSTRAP_PROOF_UNAVAILABLE:
-    "Không lấy được mã thiết lập từ ứng dụng. Đóng và mở lại ứng dụng rồi thử lại.",
+    "Không lấy được mã thiết lập. Mở lại ứng dụng rồi thử lại.",
 };
 
 const LOGIN_MESSAGES = {
   SESSION_LIMIT:
-    "Tài khoản này đang có quá nhiều phiên mở, kể cả những lần mở ứng dụng trước mà chưa đăng xuất. Bấm “Đóng phiên cũ nhất và đăng nhập” bên dưới để tiếp tục.",
+    "Tài khoản đang có quá nhiều phiên mở. Bấm “Đóng phiên cũ nhất và đăng nhập” bên dưới.",
   AUTH_BUSY: "Hệ thống đang bận xử lý đăng nhập. Chờ một lát rồi thử lại.",
   TOO_MANY_REQUESTS:
     "Bạn gửi yêu cầu đăng nhập quá nhanh. Chờ một phút rồi thử lại.",
-  SERVICE_ERROR:
-    "Dịch vụ đăng nhập đang gặp sự cố hoặc tạm gián đoạn. Thử lại sau ít phút.",
+  SERVICE_ERROR: "Dịch vụ đăng nhập tạm gián đoạn. Thử lại sau ít phút.",
   INVALID_CREDENTIALS:
-    "Không đăng nhập được. Kiểm tra tên đăng nhập và mật khẩu (phân biệt chữ hoa, chữ thường). Nếu đã nhập sai nhiều lần, chờ một phút rồi thử lại.",
+    "Không đăng nhập được. Kiểm tra tên đăng nhập và mật khẩu, hoặc chờ một phút nếu đã sai nhiều lần.",
 } as const;
 
 /** Developer and installed-copy identity UI; the connected realm is out of scope. */
@@ -184,8 +204,7 @@ export class DesktopAccess {
     if (!SIGN_IN_PROFILES.includes(this.configuration.profile)) {
       this.#publish({
         state: "error",
-        message:
-          "Bản cài đặt này chưa hỗ trợ đăng nhập. Chỉ bản chạy trên máy này đăng nhập được.",
+        message: "Bản cài đặt này chưa hỗ trợ đăng nhập.",
         pending: false,
       });
       return;

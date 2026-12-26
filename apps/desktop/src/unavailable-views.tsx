@@ -5,14 +5,9 @@ import {
   type ReportRow,
 } from "@cv/api-client/report";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { IconInfoCircle, IconUsers } from "@tabler/icons-react";
+import { IconUsers } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-} from "@cv/ui/components/ui/card";
+import { Card, CardContent, CardHeader } from "@cv/ui/components/ui/card";
 import { openUnfilteredCandidates } from "./candidates/list-memory";
 import {
   EmptyApplicationsNotice,
@@ -99,16 +94,10 @@ export function ReviewStart({
       className="space-y-3"
     >
       <Card>
-        <CardHeader className="flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
-              Chọn hồ sơ để chấm điểm
-            </h2>
-            <CardDescription className="mt-1">
-              Bấm “Chấm điểm” ở hồ sơ cần chấm. Màn hình chấm điểm đặt CV bên
-              cạnh bảng chấm theo tiêu chí và đề xuất AI.
-            </CardDescription>
-          </div>
+        <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
+            Chọn hồ sơ để chấm điểm
+          </h2>
           <Button variant="outline" onClick={openCandidates}>
             <IconUsers className="size-4" aria-hidden="true" />
             Mở danh sách ứng viên
@@ -161,18 +150,6 @@ export function ReviewStart({
               comparable
             />
           )}
-
-          <div className="flex items-start gap-2.5 border-t border-border pt-3 text-xs text-muted-foreground">
-            <IconInfoCircle
-              className="mt-0.5 size-4 shrink-0"
-              aria-hidden="true"
-            />
-            <p className="m-0">
-              Chỉ bản đánh giá do nhân viên lưu mới được tính điểm. Mức “Chưa
-              rõ” không được tính là 0 và kết quả đánh giá không tự chuyển giai
-              đoạn.
-            </p>
-          </div>
         </CardContent>
       </Card>
     </section>

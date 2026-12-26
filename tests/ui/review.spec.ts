@@ -669,7 +669,7 @@ test.describe.serial("Review split screen", () => {
     );
     expect(nested).toBeLessThanOrEqual(1);
     await expect(
-      documentPane.getByText("Bản CV mà đề xuất AI gần nhất đã đọc."),
+      documentPane.getByText("Bản CV AI gần nhất đã đọc."),
     ).toBeVisible();
     // The work column is five tabs over one draft; scoring comes first. With no
     // review hints the "Kiểm tra CV" tab carries no count.
@@ -786,7 +786,7 @@ test.describe.serial("Review split screen", () => {
     });
     await expect(breakdown).toBeVisible();
     await expect(breakdown).toContainText(
-      "Độ dài thanh theo trọng số; phần tô theo mức đã chấm.",
+      "Độ dài thanh theo trọng số, phần tô theo mức đã chấm.",
     );
     const rows = breakdown.getByRole("listitem");
     await expect(rows).toHaveCount(3);
@@ -800,7 +800,7 @@ test.describe.serial("Review split screen", () => {
     const unknown = rows.nth(2);
     await expect(unknown).toContainText("Làm việc nhóm");
     await expect(unknown).toContainText("Chưa rõ");
-    await expect(unknown).toContainText("không tính là 0");
+    await expect(unknown).toContainText("Chưa rõ, không có điểm đóng góp");
     await expect(unknown).not.toContainText("Đóng góp");
     await expect(unknown.locator(".score-fill-unknown")).toBeVisible();
     await expect(unknown.locator(".score-fill")).toHaveCount(0);
@@ -817,7 +817,9 @@ test.describe.serial("Review split screen", () => {
       line: parseFloat(getComputedStyle(element).lineHeight),
     }));
     expect(box.height).toBeLessThan(box.line * 1.5);
-    await expect(breakdown).toContainText("Mức Chưa rõ không được tính là 0.");
+    await expect(breakdown).toContainText(
+      "Chưa có tổng điểm vì còn tiêu chí Chưa rõ.",
+    );
     await breakdown.screenshot({
       path: path.join(shotsDir, "02-diem-theo-tieu-chi.png"),
     });
@@ -1115,7 +1117,7 @@ test.describe.serial("Review split screen", () => {
       hasText: "Chưa mở được màn hình chấm điểm",
     });
     await expect(alert).toContainText(
-      "Đồng ý của ứng viên đã hết hạn. Gia hạn đồng ý trong hồ sơ ứng viên",
+      "Đồng ý đã hết hạn, bấm Gia hạn đồng ý trong hồ sơ ứng viên để mở lại.",
     );
     await expect(alert).not.toContainText("Kiểm tra kết nối");
     await expect(
@@ -1183,7 +1185,7 @@ test.describe.serial("Review split screen", () => {
     );
     const { documentPane } = await openReview(page);
     await expect(documentPane).toContainText(
-      "Bản CV mà đề xuất AI gần nhất đã đọc; ứng viên đã có bản CV mới hơn.",
+      "Bản CV AI gần nhất đã đọc. Đã có bản mới hơn.",
     );
     await expect(documentPane).toContainText("Phiên bản 1");
     await expect(documentPane).not.toContainText("Bản CV mới nhất");
@@ -1231,9 +1233,6 @@ test.describe.serial("Review split screen", () => {
       name: "Kiểm tra CV",
       exact: true,
     });
-    await expect(check).toContainText(
-      "Đây là gợi ý để nhân viên xem lại. Tín hiệu không đổi điểm, thứ tự hay kết quả của hồ sơ.",
-    );
     await expect(check).toContainText("Trang chưa đọc được do cách trình bày");
     await expect(check).toContainText("Dòng giống câu ra lệnh cho phần mềm");
     // The line is plain text: markup in it is shown, never rendered.
@@ -1262,9 +1261,7 @@ test.describe.serial("Review split screen", () => {
     await openTab(panel, "Kiểm tra CV");
     await expect(
       page.getByRole("complementary", { name: "Kiểm tra CV", exact: true }),
-    ).toContainText(
-      "Phần mềm không thấy dấu hiệu nào cần xem lại. Nhân viên vẫn đọc CV như thường.",
-    );
+    ).toContainText("Không thấy dấu hiệu nào cần xem lại.");
   });
 
   test("17. The CV info tab shows extracted items before the timeline; a bar turns the CV to its line", async () => {

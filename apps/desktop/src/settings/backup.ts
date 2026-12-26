@@ -2,7 +2,10 @@
 // by the desktop shell (src-tauri/src/backups.rs) and the standalone runtime; this file only
 // calls the shell and words what it answers.
 import {
+  INTERNAL_ERROR_MESSAGE,
   listenJob,
+  modelsBusyMessage,
+  PAYLOAD_INCOMPLETE_MESSAGE,
   pickShellFolder,
   shellAvailable,
   shellCaller,
@@ -184,13 +187,12 @@ export function byteSize(bytes: number): string {
 
 const COMPATIBILITY: Readonly<Record<Compatibility, string>> = {
   same: "Khôi phục được",
-  older: "Khôi phục được; dữ liệu được nâng lên phiên bản này khi khôi phục",
+  older: "Khôi phục được, dữ liệu sẽ tự nâng cấp",
   newer: "Do phiên bản mới hơn tạo, phiên bản này không khôi phục được",
   other_installation:
-    "Của một bản cài khác; chỉ khôi phục được trên đúng máy và tài khoản đã tạo nó",
+    "Thuộc bản cài khác, chỉ khôi phục được trên đúng máy và tài khoản đã tạo",
   damaged: "Hỏng hoặc thiếu tệp, không khôi phục được",
-  unsupported:
-    "Định dạng hoặc phiên bản cơ sở dữ liệu mà phiên bản này không đọc được",
+  unsupported: "Định dạng cơ sở dữ liệu không được phiên bản này hỗ trợ",
 };
 
 export function compatibilityLabel(value: Compatibility): string {
@@ -217,7 +219,7 @@ export function changesAfterText(changes: ChangesAfter | undefined): string {
     .map(([n, what]) => `${count.format(n)} ${what}`);
   const last = named.pop();
   if (last === undefined)
-    return "Sau thời điểm này chưa có lần xóa ứng viên, rút đồng ý, thu hồi chính sách, xóa tin nhắn hay xóa thông báo nào.";
+    return "Chưa có lần xóa hay rút đồng ý nào sau thời điểm sao lưu.";
   const listed = named.length === 0 ? last : `${named.join(", ")} và ${last}`;
   return `${listed} sau thời điểm này sẽ được làm lại khi khôi phục.`;
 }
@@ -270,10 +272,7 @@ export function inspectionOutcome(record: InspectionRecord): {
     const found = record.result.backups;
     return {
       found,
-      message:
-        found.length === 0
-          ? "Không tìm thấy bản sao lưu trong thư mục này."
-          : "",
+      message: found.length === 0 ? backupMessage("BACKUP_NOT_FOUND") : "",
     };
   }
   return { found: null, message: backupMessage(record.code ?? null) };
@@ -298,116 +297,107 @@ export function staleBackups(
 
 export function reminderText(stale: readonly KnownBackup[]): string {
   if (stale.length === 0) return "";
-  const which =
-    stale.length === 1
-      ? "Có 1 bản sao lưu do ứng dụng này tạo đã cũ hơn 30 ngày."
-      : `Có ${count.format(stale.length)} bản sao lưu do ứng dụng này tạo đã cũ hơn 30 ngày.`;
-  return `${which} Bản sao lưu chứa dữ liệu cá nhân chưa mã hóa, kể cả của người đã yêu cầu xóa sau đó. Nếu không còn cần, hãy tự xóa các thư mục dưới đây; ứng dụng không tự xóa bản sao lưu.`;
+  return `Có ${count.format(stale.length)} bản sao lưu cũ hơn 30 ngày, chưa mã hóa. Hãy tự xóa bản không cần nữa.`;
 }
 
 /** The line under an old backup in the reminder. */
 export function staleNote(item: KnownBackup, created: string): string {
   if (item.reachable) return `Tạo lúc ${created}`;
   if (item.present)
-    return `Tạo lúc ${created}. Không thấy bản này trên ổ đang dùng tên ${item.root}. Nếu bạn đã xóa nó thì không cần làm gì; nếu nó nằm trên ổ khác, hãy cắm ổ đó để kiểm tra.`;
-  return `Tạo lúc ${created}. Chưa truy cập được ${item.root}: hãy cắm ổ hoặc kết nối lại thư mục chia sẻ đó để kiểm tra hoặc xóa bản này.`;
+    return `Tạo lúc ${created}. Không thấy trên ổ ${item.root}, bỏ qua nếu đã xóa hoặc cắm ổ chứa bản này.`;
+  return `Tạo lúc ${created}. Chưa truy cập được ${item.root}, hãy cắm ổ hoặc kết nối lại để kiểm tra.`;
 }
 
 export const BACKUP_MESSAGES: Readonly<Record<string, string>> = {
   BACKUP_BUSY:
     "Đang có một lần sao lưu hoặc khôi phục khác chạy. Hãy chờ nó xong.",
   BACKUP_DESTINATION_INVALID:
-    "Không ghi được vào thư mục đã chọn. Hãy chọn một thư mục có sẵn mà tài khoản này ghi được, và gõ đủ đường dẫn, ví dụ E:\\Sao lưu CV Manager.",
+    "Không ghi được vào thư mục này. Chọn thư mục có quyền ghi và nhập đủ đường dẫn.",
   BACKUP_DESTINATION_INSIDE_DATA:
-    "Không lưu bản sao vào thư mục dữ liệu hay thư mục cài của ứng dụng. Hãy chọn thư mục khác, tốt nhất là trên ổ đĩa khác.",
+    "Không lưu vào thư mục cài hoặc thư mục dữ liệu ứng dụng. Chọn thư mục trên ổ khác.",
   BACKUP_DESTINATION_ACL_UNSUPPORTED:
-    "Ổ đĩa đích không giữ được quyền chỉ cho tài khoản này mà vẫn cho chính nó ghi. Bản dở đã bị xóa; hãy chọn ổ đĩa khác.",
+    "Ổ đĩa đích không hỗ trợ phân quyền ghi cho tài khoản này. Chọn ổ đĩa khác.",
   BACKUP_NO_ROOM:
-    "Ổ đĩa đích không đủ chỗ trống để sao lưu. Hãy giải phóng dung lượng hoặc chọn ổ đĩa khác.",
-  BACKUP_DUMP_FAILED:
-    "Không sao lưu được cơ sở dữ liệu. Dữ liệu hiện tại không bị thay đổi; hãy thử lại.",
+    "Ổ đĩa đích không đủ chỗ trống để sao lưu. Giải phóng dung lượng hoặc chọn ổ khác.",
+  BACKUP_DUMP_FAILED: "Không sao lưu được cơ sở dữ liệu. Hãy thử lại.",
   BACKUP_STORAGE_BUSY:
     "Kho tài liệu đang bận nên chưa sao lưu được. Hãy thử lại sau ít phút.",
   BACKUP_DOCUMENT_MISSING:
-    "Thiếu một tệp hồ sơ trong kho tài liệu nên chưa sao lưu được. Kho tài liệu có thể đã hỏng; hãy xem nhật ký.",
+    "Thiếu tệp hồ sơ trong kho tài liệu nên chưa sao lưu được. Xem nhật ký để kiểm tra.",
   BACKUP_DOCUMENT_DAMAGED:
-    "Một tệp hồ sơ trong kho tài liệu không khớp mã kiểm tra nên chưa sao lưu được. Kho tài liệu có thể đã hỏng; hãy xem nhật ký.",
+    "Có tệp hồ sơ không khớp mã kiểm tra nên chưa sao lưu được. Xem nhật ký để kiểm tra.",
   BACKUP_WRITE_VERIFY_FAILED:
-    "Bản sao lưu vừa ghi đọc lại không khớp (ổ đĩa đích có thể lỗi). Bản này đã bị bỏ; hãy thử ổ đĩa khác.",
+    "Bản sao lưu vừa ghi đọc lại không khớp, ổ đích có thể lỗi. Hãy thử ổ đĩa khác.",
   BACKUP_NOT_FOUND: "Không tìm thấy bản sao lưu trong thư mục này.",
   BACKUP_SOURCE_INVALID:
     "Hãy gõ đủ đường dẫn thư mục chứa bản sao lưu, ví dụ E:\\Sao lưu CV Manager.",
   BACKUP_SOURCE_UNREADABLE:
-    "Không đọc được bản sao lưu (ổ đĩa có thể đã bị rút ra hoặc đọc lỗi). Bản sao lưu không bị coi là hỏng; hãy cắm lại ổ đĩa rồi kiểm tra lại.",
+    "Không đọc được bản sao lưu do ổ đĩa bị rút ra hoặc lỗi đọc. Cắm lại ổ rồi kiểm tra lại.",
   BACKUP_CHECK_BUSY:
     "Đang kiểm tra một bản sao lưu khác. Hãy chờ lần kiểm tra đó xong.",
   BACKUP_UNSUPPORTED_FORMAT:
     "Bản sao lưu có định dạng mà phiên bản này không đọc được.",
   BACKUP_DAMAGED:
-    "Bản sao lưu bị hỏng hoặc thiếu tệp (không khớp mã kiểm tra). Dữ liệu hiện tại không bị thay đổi.",
+    "Bản sao lưu bị hỏng hoặc thiếu tệp. Hãy chọn bản sao lưu khác.",
   BACKUP_NEWER_THAN_APPLICATION:
-    "Bản sao lưu do một phiên bản mới hơn của ứng dụng tạo. Hãy cài phiên bản đó rồi khôi phục. Dữ liệu hiện tại không bị thay đổi.",
+    "Bản sao lưu tạo từ phiên bản ứng dụng mới hơn. Cài phiên bản đó rồi khôi phục.",
   BACKUP_FROM_OTHER_INSTALLATION:
-    "Bản sao lưu thuộc một bản cài khác (máy, tài khoản Windows hay thư mục dữ liệu khác). Phiên bản này chỉ khôi phục tại chỗ.",
-  BACKUP_CANCELLED:
-    "Đã dừng sao lưu. Không có bản sao lưu nào được tạo; thư mục dở có đuôi .partial sẽ được xóa ở lần sao lưu sau vào cùng chỗ.",
+    "Bản sao lưu thuộc máy hoặc tài khoản khác. Chỉ khôi phục được trên chính máy đã tạo.",
+  BACKUP_CANCELLED: "Đã dừng sao lưu, chưa tạo bản sao lưu nào.",
   BACKUP_UNAVAILABLE:
     "Chưa dùng được sao lưu lúc này. Hãy đóng và mở lại ứng dụng.",
   BACKUP_FAILED: "Không hoàn tất được. Chi tiết trong nhật ký.",
   BACKUP_FORBIDDEN: "Chỉ cửa sổ chính của ứng dụng được sao lưu.",
   NOT_PREPARED: "Hãy mở ứng dụng một lần cho xong rồi sao lưu.",
   DATABASE_STOPPED:
-    "Cơ sở dữ liệu của ứng dụng đã dừng. Hãy đóng và mở lại ứng dụng rồi sao lưu.",
+    "Cơ sở dữ liệu đã dừng. Đóng rồi mở lại ứng dụng và thử lại.",
   RESTORE_PENDING:
-    "Đang có một lần khôi phục chưa xong. Hãy đóng rồi mở lại ứng dụng để nó hoàn tất hoặc hoàn tác, rồi sao lưu.",
-  RESTORE_CANCELLED: "Chưa khôi phục. Dữ liệu hiện tại không thay đổi.",
+    "Đang có lần khôi phục chưa xong. Đóng rồi mở lại ứng dụng để hoàn tất rồi sao lưu.",
+  RESTORE_CANCELLED: "Đã hủy khôi phục.",
   RESTORE_NO_ROOM:
-    "Ổ chứa dữ liệu không đủ chỗ để khôi phục (cần giữ cả bản hiện tại cho tới khi khôi phục xong). Hãy giải phóng thêm dung lượng.",
+    "Ổ chứa dữ liệu không đủ chỗ trống để khôi phục. Hãy giải phóng thêm dung lượng.",
   RESTORE_COPY_FAILED:
-    "Không chép được tệp từ bản sao lưu: ổ chứa bản sao lưu bị rút ra hoặc đọc lỗi, hoặc ổ dữ liệu đầy hay không ghi được. Dữ liệu hiện tại được giữ nguyên; hãy kiểm tra hai ổ đĩa rồi thử lại.",
+    "Không chép được tệp sao lưu do lỗi đọc hoặc ổ dữ liệu đầy. Kiểm tra hai ổ rồi thử lại.",
   RESTORE_DOCUMENTS_INCOMPLETE:
-    "Bản sao lưu thiếu tệp hồ sơ mà cơ sở dữ liệu của nó cần. Dữ liệu hiện tại được giữ nguyên.",
-  RESTORE_FAILED:
-    "Không khôi phục được. Dữ liệu hiện tại được giữ nguyên. Chi tiết trong nhật ký.",
+    "Bản sao lưu thiếu tệp hồ sơ đi kèm cơ sở dữ liệu. Hãy chọn bản sao lưu khác.",
+  RESTORE_FAILED: "Không khôi phục được. Xem chi tiết trong nhật ký.",
   CLUSTER_VERSION_UNSUPPORTED:
-    "Bản sao lưu dùng một phiên bản PostgreSQL mà bản cài này không chạy được.",
-  MODELS_BUSY:
-    "Đang tải hoặc nhập mô hình AI. Hãy chờ xong hoặc bấm “Dừng” ở phần Mô hình AI rồi khôi phục.",
+    "Phiên bản PostgreSQL của bản sao lưu không tương thích. Cài đúng phiên bản ứng dụng.",
+  MODELS_BUSY: modelsBusyMessage("khôi phục"),
   ERASURE_JOURNAL_BUSY:
-    "Nhật ký xóa dữ liệu đang được ghi bởi một tiến trình khác. Hãy thử lại.",
+    "Nhật ký xóa dữ liệu đang bận. Hãy thử lại sau ít giây.",
   ERASURE_JOURNAL_DAMAGED:
-    "Nhật ký xóa dữ liệu (erasure-journal.jsonl) bị hỏng và không dựng lại được. Đừng chép đè tệp này; hãy liên hệ người hỗ trợ.",
+    "Nhật ký xóa dữ liệu bị hỏng. Không chép đè tệp này và liên hệ người hỗ trợ.",
   ERASURE_JOURNAL_UNWRITABLE:
-    "Không ghi được nhật ký xóa dữ liệu trong thư mục dữ liệu. Hãy kiểm tra dung lượng ổ đĩa và quyền ghi.",
-  PAYLOAD_INCOMPLETE: "Bản cài thiếu tệp. Hãy cài lại ứng dụng.",
+    "Không ghi được nhật ký xóa dữ liệu. Kiểm tra dung lượng ổ đĩa và quyền ghi.",
+  PAYLOAD_INCOMPLETE: PAYLOAD_INCOMPLETE_MESSAGE,
   POSTGRESQL_TOOL_MISSING:
     "Bản cài thiếu công cụ sao lưu của PostgreSQL. Hãy cài lại ứng dụng.",
   PATH_NOT_SUPPORTED_BY_POSTGRESQL:
-    "Thư mục cài đặt hoặc thư mục dữ liệu có tên mà cơ sở dữ liệu không đọc được trên máy này. Hãy cài lại ứng dụng vào thư mục tên không dấu.",
+    "Đường dẫn thư mục cài hoặc dữ liệu có ký tự không hỗ trợ. Cài lại vào thư mục không dấu.",
   CONFIGURATION_INVALID:
     "Cấu hình của ứng dụng không đọc được. Hãy đóng và mở lại ứng dụng.",
   DOCUMENT_STORAGE_ROOT_UNAVAILABLE:
-    "Không mở được kho tài liệu trong thư mục dữ liệu. Hãy đóng và mở lại ứng dụng.",
+    "Không mở được kho tài liệu. Đóng rồi mở lại ứng dụng.",
   ERASURE_REPLAY_FAILED:
-    "Không áp lại được các lần xóa hay rút đồng ý đã ghi trong nhật ký. Chi tiết trong nhật ký.",
+    "Không áp lại được các lần xóa và rút đồng ý đã ghi. Xem chi tiết trong nhật ký.",
   SECRETS_REJECTED:
-    "Cơ sở dữ liệu không chấp nhận khóa của dữ liệu. Hãy đóng và mở lại ứng dụng; nếu vẫn lỗi, xem hướng dẫn vận hành mục 8.",
+    "Cơ sở dữ liệu từ chối khóa dữ liệu. Đóng mở lại ứng dụng hoặc xem hướng dẫn mục 8.",
   SECRETS_MISSING:
-    "Không mở được khóa của dữ liệu. Hãy đóng và mở lại ứng dụng; nếu vẫn lỗi, xem hướng dẫn vận hành mục 8.",
+    "Thiếu khóa dữ liệu. Đóng mở lại ứng dụng hoặc xem hướng dẫn mục 8.",
   SECRETS_UNREADABLE:
-    "Không mở được khóa của dữ liệu. Hãy đóng và mở lại ứng dụng; nếu vẫn lỗi, xem hướng dẫn vận hành mục 8.",
+    "Không đọc được khóa dữ liệu. Đóng mở lại ứng dụng hoặc xem hướng dẫn mục 8.",
   CLUSTER_CONNECTION_FAILED:
-    "Không kết nối được cơ sở dữ liệu của ứng dụng. Hãy đóng và mở lại ứng dụng rồi thử lại.",
+    "Không kết nối được cơ sở dữ liệu. Đóng rồi mở lại ứng dụng và thử lại.",
   CLUSTER_START_FAILED:
-    "Cơ sở dữ liệu của ứng dụng không khởi động được. Hãy đóng và mở lại ứng dụng.",
+    "Không khởi động được cơ sở dữ liệu. Đóng rồi mở lại ứng dụng.",
   CLUSTER_DAMAGED:
-    "Cơ sở dữ liệu của ứng dụng có thể đã hỏng. Xem hướng dẫn vận hành mục 8, phần khi cơ sở dữ liệu hỏng hẳn.",
+    "Cơ sở dữ liệu có thể đã hỏng. Xem hướng dẫn vận hành mục 8 để xử lý.",
   CLUSTER_STATE_UNREADABLE:
-    "Không đọc được trạng thái cơ sở dữ liệu của ứng dụng. Hãy đóng và mở lại ứng dụng.",
-  INTERNAL_ERROR:
-    "Có lỗi không lường trước. Chi tiết trong tệp logs\\standalone-error.log của thư mục dữ liệu.",
+    "Không đọc được trạng thái cơ sở dữ liệu. Đóng rồi mở lại ứng dụng.",
+  INTERNAL_ERROR: INTERNAL_ERROR_MESSAGE,
   DATA_DIRECTORY_UNAVAILABLE:
-    "Không ghi được vào thư mục dữ liệu của ứng dụng. Hãy kiểm tra dung lượng ổ đĩa và quyền ghi.",
+    "Không ghi được vào thư mục dữ liệu. Kiểm tra dung lượng ổ đĩa và quyền ghi.",
 };
 
 export function backupMessage(code: string | null): string {
@@ -417,12 +407,13 @@ export function backupMessage(code: string | null): string {
   );
 }
 
+export const RESTORE_ACCOUNT_CHANGES_WARNING =
+  "Khóa tài khoản, đổi hay đặt lại mật khẩu sau lúc sao lưu sẽ mất, cần làm lại.";
+
 /** Detailed backup and restore notes shown inside the "Chi tiết" fold. */
 export const BACKUP_DETAILS: readonly string[] = [
-  "Bản sao lưu gồm cơ sở dữ liệu, các tệp CV và nhật ký xóa dữ liệu, lưu vào một thư mục bạn chọn. Chỉ khôi phục được tại chỗ: trên đúng máy, đúng tài khoản Windows và đúng thư mục dữ liệu đã tạo ra bản sao lưu.",
-  "Bản sao lưu không được mã hóa. Thư mục sao lưu chứa dữ liệu cá nhân thật (hồ sơ, CV, tài khoản) và mã băm mật khẩu của mọi tài khoản ứng dụng ở dạng đọc được. Ai có thư mục này là đọc được dữ liệu và có thể thử đoán mật khẩu. Hãy cất nó ở nơi chỉ người có trách nhiệm mở được, và tự xóa khi không còn cần; ứng dụng không bao giờ tự xóa bản sao lưu.",
-  "Tốt nhất là thư mục có sẵn trên một ổ đĩa khác, không nằm trong thư mục dữ liệu hay thư mục cài. Mọi người vẫn làm việc bình thường trong lúc sao lưu.",
-  "Khôi phục thay toàn bộ dữ liệu hiện tại (hồ sơ, CV, tài khoản, phiên đăng nhập) bằng dữ liệu lúc sao lưu. Những thay đổi tài khoản sau thời điểm đó (khóa tài khoản, đặt lại mật khẩu, mật khẩu đã tự đổi, tên hiển thị, thêm người dùng) sẽ mất; hãy làm lại sau khi khôi phục. Ứng dụng sẽ đóng, lần mở sau khôi phục rồi mọi người phải đăng nhập lại.",
-  "Mật khẩu cũ (kể cả mật khẩu đã đặt lại hoặc đã tự đổi vì bị lộ) sẽ dùng được trở lại. Ứng dụng không nhắc lại được sau khi khôi phục, nên trước khi khôi phục hãy ghi lại những tài khoản đã đặt lại hoặc tự đổi mật khẩu sau thời điểm sao lưu để đặt lại hoặc đổi lại lần nữa.",
-  "Bản sao lưu cũ vẫn chứa dữ liệu của người đã bị xóa sau thời điểm sao lưu, cùng tin nhắn và thông báo quản trị viên đã xóa sau đó, cho tới khi bạn tự xóa thư mục đó. Khi khôi phục bằng ứng dụng này, những người đó, những tin nhắn và thông báo đó được xóa lại, những lần rút đồng ý và thu hồi chính sách được áp lại trước khi dữ liệu mở ra. Nếu ai đó tự đưa bản sao lưu vào PostgreSQL bằng công cụ khác, bước này không xảy ra. Phần dữ liệu đã xóa có thể còn trên vùng trống của ổ đĩa.",
+  "Bản sao lưu không được mã hóa: ai mở được thư mục là đọc được hồ sơ, CV và mật khẩu đã băm.",
+  "Khôi phục thay toàn bộ dữ liệu hiện tại bằng dữ liệu lúc sao lưu, rồi mọi người phải đăng nhập lại.",
+  RESTORE_ACCOUNT_CHANGES_WARNING,
+  "Bản sao lưu cũ vẫn chứa dữ liệu của người đã bị xóa. Hãy tự xóa bản không cần nữa.",
 ];

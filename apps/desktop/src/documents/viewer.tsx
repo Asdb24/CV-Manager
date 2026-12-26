@@ -444,8 +444,7 @@ export function PdfPane({
               <q>{quote.text}</q>
               {view.marksReady && !view.marks && (
                 <span className="pdf-quote-missing">
-                  Không định vị được đoạn này trên trang; đối chiếu theo nội
-                  dung trích dẫn.
+                  Không định vị được đoạn này trên trang.
                 </span>
               )}
             </p>

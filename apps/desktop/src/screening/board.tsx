@@ -25,6 +25,8 @@ import {
   type BoardNotice,
   type NoticeSubject,
 } from "./board-notice";
+import { canApplyInBatch } from "./apply-proposals";
+import { BoardBulkApply, useBoardSelection } from "./board-selection";
 import { ConfirmedTable, PendingTable } from "./board-tables";
 import {
   getBoard,
@@ -37,6 +39,7 @@ import {
   confirmedRows,
   estimateBand,
   GROUP_PAGE_SIZE,
+  hasPendingBoardProposal,
   nextPollMs,
   nextShownLimit,
   openBands,
@@ -87,6 +90,7 @@ export function ScreeningBoardPage({
   const [asked, setAsked] = useState<AskedRows>(() => new Map());
   const [notice, setNotice] = useState<BoardNotice | null>(null);
   const noticeLine = useRef<HTMLParagraphElement>(null);
+  const pendingHeadingRef = useRef<HTMLHeadingElement>(null);
   const [now, setNow] = useState(() => Date.now());
   const {
     access,
@@ -344,7 +348,15 @@ export function ScreeningBoardPage({
   }
 
   const confirmed = board ? confirmedRows(board.items) : [];
-  const pending = board ? pendingRows(board.items) : [];
+  const pending = useMemo(
+    () => (board ? pendingRows(board.items) : []),
+    [board],
+  );
+  const eligible = useMemo(() => pending.filter(canApplyInBatch), [pending]);
+  const closeReadingCount =
+    pending.filter(hasPendingBoardProposal).length - eligible.length;
+  const selection = useBoardSelection(runId, eligible, board !== null);
+  const canBulkApply = writer && eligible.length > 0;
   const endingPendingCount = pending.filter(
     (row) =>
       !!row.consent_expires_at &&
@@ -410,11 +422,11 @@ export function ScreeningBoardPage({
             >
               {board?.run.title ?? "Lượt sàng lọc"}
             </h1>
-            <p className="m-0 text-sm text-muted-foreground">
-              {board
-                ? `${board.run.position_title} · bộ tiêu chí phiên bản ${String(board.run.rubric_version)} · ${String(board.items.length)} hồ sơ`
-                : "Bảng xếp hạng một lượt sàng lọc CV theo vị trí."}
-            </p>
+            {board && (
+              <p className="m-0 text-sm text-muted-foreground">
+                {`${board.run.position_title} · bộ tiêu chí phiên bản ${String(board.run.rubric_version)} · ${String(board.items.length)} hồ sơ`}
+              </p>
+            )}
             {board?.run.source && (
               <p className="m-0 text-sm text-muted-foreground">
                 Xếp lại từ lượt{" "}
@@ -443,6 +455,7 @@ export function ScreeningBoardPage({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 onClick={() => {
                   onOpenPosition(board.run.company_id, board.run.position_id);
                 }}
@@ -451,7 +464,7 @@ export function ScreeningBoardPage({
                 Về vị trí tuyển dụng
               </Button>
             ) : (
-              <Button variant="outline" asChild>
+              <Button variant="outline" size="sm" asChild>
                 <a href="#positions">
                   <IconArrowLeft className="size-4" aria-hidden="true" />
                   Về vị trí tuyển dụng
@@ -477,6 +490,7 @@ export function ScreeningBoardPage({
             <Button
               type="button"
               variant="outline"
+              size="sm"
               onClick={() => {
                 setAttempt((value) => value + 1);
                 retryAccess();
@@ -492,7 +506,7 @@ export function ScreeningBoardPage({
         <UiStateNotice
           kind="error"
           className="my-0"
-          title="Chưa xác minh được quyền thao tác. Kiểm tra kết nối rồi thử lại để mở các nút thao tác."
+          title="Chưa xác minh được quyền thao tác. Kiểm tra kết nối rồi thử lại."
           action={
             <Button
               type="button"
@@ -543,7 +557,7 @@ export function ScreeningBoardPage({
         <div className="grid min-w-0 gap-5">
           {endingPendingCount > 0 && (
             <p className="m-0 rounded-[var(--radius)] border border-warning/40 bg-warning-soft/50 px-3.5 py-2 text-sm font-medium text-warning">
-              {`${String(endingPendingCount)} hồ sơ chưa chấm sẽ hết hạn đồng ý trong ${String(CONSENT_WARNING_DAYS)} ngày tới. Chấm các hồ sơ này trước.`}
+              {`Chấm trước ${String(endingPendingCount)} hồ sơ chưa chấm sắp hết hạn đồng ý trong ${String(CONSENT_WARNING_DAYS)} ngày.`}
             </p>
           )}
           {confirmed.length > 0 ? (
@@ -592,9 +606,7 @@ export function ScreeningBoardPage({
           ) : (
             board.run.source && (
               <p className="m-0 text-sm text-muted-foreground">
-                Chưa có hồ sơ nào được chấm theo bộ tiêu chí của lượt này. Hồ sơ
-                gắn phiên bản cũ được chấm theo phiên bản đó, nên chỉ có ước
-                tính AI ở đây.
+                Chưa có hồ sơ nào được chấm theo bộ tiêu chí của lượt này.
               </p>
             )
           )}
@@ -602,10 +614,25 @@ export function ScreeningBoardPage({
           <section className="grid min-w-0 gap-2.5" aria-labelledby="pending">
             <h2
               id="pending"
-              className="m-0 text-base font-semibold text-foreground"
+              ref={pendingHeadingRef}
+              tabIndex={-1}
+              className="m-0 text-base font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               Chờ chấm ({String(pending.length)})
             </h2>
+            <BoardBulkApply
+              session={session}
+              runId={runId}
+              canWrite={writer}
+              blocked={blocked}
+              eligibleCount={eligible.length}
+              closeReadingCount={closeReadingCount}
+              selection={selection}
+              pendingHeadingRef={pendingHeadingRef}
+              onReload={() => {
+                setAttempt((value) => value + 1);
+              }}
+            />
             {pending.length === 0 ? (
               <p className="m-0 text-sm text-muted-foreground">
                 {board.items.length === 0
@@ -615,19 +642,24 @@ export function ScreeningBoardPage({
             ) : (
               <PendingTable
                 groups={groups}
-                runVersion={board.run.rubric_version}
-                partialRule={board.partial_rule}
                 working={working}
                 onRerun={rerun}
                 onRead={read}
                 changes={changes}
                 now={now}
-                sourceTitle={board.run.source?.title ?? null}
                 openGroups={effectiveBandOpen}
                 onToggleGroup={toggleBand}
                 bandLimits={bandLimits}
                 onMoreBand={moreBand}
                 runId={runId}
+                selection={
+                  canBulkApply
+                    ? {
+                        selectedIds: selection.selectedIds,
+                        onToggleRow: selection.toggleRow,
+                      }
+                    : undefined
+                }
               />
             )}
           </section>

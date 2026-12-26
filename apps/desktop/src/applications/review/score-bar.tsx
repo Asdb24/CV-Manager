@@ -142,7 +142,6 @@ export function ScoreBar({
             )}
             <Button
               type="button"
-              size="sm"
               className="shrink-0"
               disabled={
                 !editable ||

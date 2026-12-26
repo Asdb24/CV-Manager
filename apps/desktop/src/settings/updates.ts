@@ -1,7 +1,12 @@
 // The update of an installed copy, as the notice and the settings screen word it. The work is
 // done by the desktop shell (src-tauri/src/updates.rs).
 import { byteSize } from "./backup";
-import { listenShell, shellAvailable, shellCaller } from "./shell-bridge";
+import {
+  listenShell,
+  modelsBusyMessage,
+  shellAvailable,
+  shellCaller,
+} from "./shell-bridge";
 
 export type UpdatePhase =
   "none" | "offered" | "downloading" | "ready" | "installing";
@@ -71,16 +76,13 @@ export function updateTitle(state: UpdateState): string {
 export function updateText(state: UpdateState, current: string): string {
   switch (state.phase) {
     case "offered":
-      return `Bạn đang dùng phiên bản ${current}. Dữ liệu được giữ nguyên khi cập nhật.`;
-    case "downloading": {
-      const size =
-        state.done !== null && state.total
-          ? ` ${byteSize(state.done)} trên ${byteSize(state.total)}.`
-          : "";
-      return `Bạn vẫn làm việc bình thường trong lúc tải.${size}`;
-    }
+      return `Bạn đang dùng phiên bản ${current}.`;
+    case "downloading":
+      return state.done !== null && state.total
+        ? `${byteSize(state.done)} trên ${byteSize(state.total)}`
+        : "";
     case "ready":
-      return "Hãy lưu nội dung đang soạn trước. Ứng dụng sẽ đóng, cài phiên bản mới rồi tự mở lại.";
+      return "Lưu nội dung đang soạn trước khi cài, ứng dụng sẽ đóng rồi tự mở lại.";
     case "none":
     case "installing":
       return "";
@@ -93,18 +95,17 @@ const UPDATE_MESSAGES: Readonly<Record<string, string>> = {
   UPDATE_DOWNLOAD_FAILED:
     "Chưa tải được phiên bản mới. Hãy kiểm tra kết nối Internet rồi thử lại.",
   UPDATE_SIGNATURE_INVALID:
-    "Tệp tải về không đúng chữ ký của nhà phát hành nên đã bị bỏ. Ứng dụng không bị thay đổi.",
+    "Tệp tải về không đúng chữ ký nhà phát hành nên đã bị bỏ. Hãy thử tải lại.",
   UPDATE_CANCELLED: "Đã dừng tải.",
   UPDATE_BUSY: "Đang có một lần cập nhật khác. Hãy chờ nó xong.",
   UPDATE_NOT_READY: "Chưa tải xong phiên bản mới. Hãy tải lại.",
   UPDATE_INSTALL_FAILED:
-    "Chưa chạy được bộ cài. Hãy kiểm tra ổ đĩa hệ thống còn chỗ trống và phần mềm diệt virus không chặn, rồi thử lại.",
+    "Chưa chạy được bộ cài. Kiểm tra dung lượng ổ đĩa và phần mềm diệt virus rồi thử lại.",
   UPDATE_PREFERENCE_NOT_SAVED:
     "Chưa lưu được lựa chọn này. Hãy kiểm tra dung lượng ổ đĩa rồi thử lại.",
   UPDATE_UNAVAILABLE: "Bản cài này không tự cập nhật được.",
   BACKUP_BUSY: "Đang sao lưu dữ liệu. Hãy chờ xong rồi cập nhật.",
-  MODELS_BUSY:
-    "Đang tải hoặc nhập mô hình AI. Hãy chờ xong hoặc bấm “Dừng” ở phần Mô hình AI rồi cập nhật.",
+  MODELS_BUSY: modelsBusyMessage("cập nhật"),
 };
 
 export function updateMessage(code: string): string {

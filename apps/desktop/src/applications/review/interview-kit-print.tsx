@@ -224,10 +224,7 @@ function InterviewKitSheet({ kit }: { kit: InterviewKit }) {
             </tbody>
           </table>
         ) : (
-          <p>
-            Tất cả tiêu chí trong bộ tiêu chí đã được nhân viên xác nhận mức
-            điểm.
-          </p>
+          <p>Đã chấm đủ tất cả tiêu chí.</p>
         )}
       </section>
 

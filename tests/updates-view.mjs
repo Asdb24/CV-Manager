@@ -94,7 +94,7 @@ test("each phase says what happens and what the person keeps", () => {
   assert.equal(updatePercent({ ...downloading, total: null }), null);
   assert.match(
     updateText({ ...OFFERED, phase: "ready" }, "0.1.1"),
-    /lưu nội dung đang soạn/u,
+    /Lưu nội dung đang soạn/u,
   );
 });
 
@@ -228,6 +228,13 @@ test("Settings checks on request, says so, and keeps the choice of checking by i
     await view.waitFor(() => view.text().includes("phiên bản mới nhất"));
     const choice = view.find((node) => node.props.role === "checkbox");
     assert.equal(choice.props["aria-checked"], true);
+    const helpId = choice.props["aria-describedby"];
+    assert.ok(helpId);
+    const helpNote = view.find((node) => node.props.id === helpId);
+    assert.equal(
+      helpNote?.text(),
+      "Chỉ hỏi trang phát hành trên GitHub, không gửi dữ liệu của bạn.",
+    );
     choice.props.onClick(CLICK);
     await view.waitFor(
       () =>

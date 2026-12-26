@@ -146,7 +146,7 @@ test("opening FirstRunModels checks status without starting a download or import
     const later = findButton(view, "Dùng ngay, thêm AI sau");
     assert.ok(later);
     assert.equal(later.props["data-variant"], "outline");
-    assert.match(view.text(), /Phần mềm đã sẵn sàng để chấm tay\./u);
+    assert.match(view.text(), /Bạn có thể chấm tay ngay\./u);
     assert.match(view.text(), /Có thể thêm sau ở Cài đặt > Mô hình AI\./u);
   } finally {
     view.unmount();
@@ -203,7 +203,7 @@ test("leaving during download keeps the job running, calls onContinue, and clean
     assert.ok(view.find((n) => n.props.role === "progressbar"));
     const leaveBtn = findButton(view, "Vào phần mềm, tiếp tục chạy nền");
     assert.ok(leaveBtn);
-    assert.match(view.text(), /Giữ ứng dụng mở cho tới khi xong\./u);
+    assert.match(view.text(), /Giữ ứng dụng mở tới khi xong/u);
     leaveBtn.props.onClick();
     view.unmount();
     assert.equal(continued, 1);
@@ -377,7 +377,7 @@ test("scan finding one model keeps Tải AI về primary, offers Dùng bản có
     );
     assert.match(
       view.find((n) => n.props.role === "status").text(),
-      /Tìm thấy 1 trong 2 mô hình còn cần/u,
+      /Tìm thấy 1 trong 2 mô hình/u,
     );
     // Partial coverage: download stays main action; found file is offered beside it.
     const useBtn = findButton(view, "Dùng bản có trên máy");
@@ -590,7 +590,7 @@ test("a damaged model stays damaged when the panel is reopened during an import 
     });
     await view.waitFor(() => findButton(view, "Dùng bản có trên máy") !== null);
     // The scan looks for missing files only: the damaged one still needs a replacement.
-    assert.ok(view.text().includes("Tìm thấy 1 trong 2 mô hình còn cần"));
+    assert.ok(view.text().includes("Tìm thấy 1 trong 2 mô hình"));
     findButton(view, "Dùng bản có trên máy").props.onClick();
     await settle(view);
     view.unmount();
@@ -1061,10 +1061,7 @@ test("N2: FirstRunSetup defaults login to quantri, toggles both passwords, and u
         .text()
         .includes("Dùng để đăng nhập những lần sau. Viết liền, không dấu."),
     );
-    assert.equal(
-      view.text().includes("Từ 1 đến 64 ký tự, bắt đầu bằng chữ thường"),
-      false,
-    );
+    assert.equal(view.text().includes("Tên đăng nhập 1–64 ký tự"), false);
     assert.ok(
       view
         .text()
@@ -1076,7 +1073,7 @@ test("N2: FirstRunSetup defaults login to quantri, toggles both passwords, and u
       view
         .text()
         .includes(
-          "Tôi hiểu đây là bản thử: chỉ nhập dữ liệu giả, không nhập hồ sơ của ứng viên thật.",
+          "Tôi hiểu đây là bản thử: chỉ nhập dữ liệu giả, không nhập ứng viên thật.",
         ),
     );
     assert.ok(view.text().includes("tên công ty dịch vụ của bạn"));
@@ -1132,7 +1129,7 @@ test("N2: FirstRunSetup defaults login to quantri, toggles both passwords, and u
       view
         .text()
         .includes(
-          "Từ 1 đến 64 ký tự, bắt đầu bằng chữ thường không dấu hoặc số",
+          "Tên đăng nhập 1–64 ký tự, chỉ dùng chữ thường không dấu, số, . _ - và bắt đầu bằng chữ hoặc số.",
         ),
     );
     view
@@ -1143,10 +1140,7 @@ test("N2: FirstRunSetup defaults login to quantri, toggles both passwords, and u
       view.findAll((n) => n.type === "input")[1].props.value,
       "lan.admin",
     );
-    assert.equal(
-      view.text().includes("Từ 1 đến 64 ký tự, bắt đầu bằng chữ thường"),
-      false,
-    );
+    assert.equal(view.text().includes("Tên đăng nhập 1–64 ký tự"), false);
   } finally {
     view.unmount();
   }
@@ -1171,14 +1165,14 @@ test("N3 & N5: ModelsPanel keeps details folded, opens on MODEL_NOT_AVAILABLE, a
     const closedText = view.text();
     assert.ok(
       closedText.includes(
-        "AI đọc CV và đề xuất mức điểm. Cần tải một lần, khoảng 5,6 GB; sau đó chạy ngay trên máy, không cần mạng.",
+        "Tải một lần khoảng 5,6 GB, sau đó AI chạy trực tiếp trên máy không cần mạng.",
       ),
     );
     assert.ok(closedText.includes("AI đọc CV"));
     assert.ok(closedText.includes("AI đề xuất điểm"));
     assert.equal(closedText.includes("Qwen3.5 4B"), false);
     assert.equal(closedText.includes("LiquidAI d1 3B"), false);
-    assert.equal(closedText.includes("LM Studio"), false);
+    assert.equal(closedText.includes("CV-Manager-models"), false);
     assert.equal(closedText.includes("Apache-2.0"), false);
     assert.equal(
       findButton(view, "Cách khác và chi tiết")?.props["aria-expanded"],
@@ -1200,7 +1194,7 @@ test("N3 & N5: ModelsPanel keeps details folded, opens on MODEL_NOT_AVAILABLE, a
     const openText = view.text();
     assert.ok(openText.includes("Qwen3.5 4B"));
     assert.ok(openText.includes("LiquidAI d1 3B"));
-    assert.ok(openText.includes("LM Studio"));
+    assert.ok(openText.includes("CV-Manager-models"));
     assert.ok(openText.includes("Apache-2.0"));
     assert.ok(openText.includes("unsloth/Qwen3.5-4B-GGUF"));
 
@@ -1307,9 +1301,8 @@ test("ModelsPanel folder chooser uses aria-disabled while picking, keeps focus o
 
 test("H5: ModelsPanel and FirstRunModels show what the AI runs on", async () => {
   const defaultText =
-    "Phần mềm tự dùng card đồ họa để chạy AI nhanh hơn nếu máy có card phù hợp. Nếu không, AI chạy bằng bộ xử lý của máy.";
-  const cpuText =
-    "Lần chấm CV gần nhất, AI chạy bằng bộ xử lý của máy. Kết quả vẫn dùng bình thường, chỉ chậm hơn.";
+    "AI tự dùng card đồ họa nếu có, không thì chạy bằng bộ xử lý.";
+  const cpuText = "Lần chấm CV gần nhất, AI chạy bằng bộ xử lý nên chậm hơn.";
 
   const firstRunTauri = installTauri({
     status: { ...twoModels(), device: null },

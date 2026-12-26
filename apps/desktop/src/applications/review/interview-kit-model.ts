@@ -14,12 +14,14 @@ import {
 } from "./report-model";
 
 export const INTERVIEW_KIT_NOTES: readonly string[] = [
-  "Phiếu phỏng vấn tổng hợp tiêu chí chưa rõ, tiêu chí bắt buộc, dòng thời gian và gợi ý kiểm tra từ hồ sơ hiện tại. Mức “Chưa rõ” không được tính là 0.",
-  "Các mục gợi ý từ AI (nếu có) chỉ để tham khảo khi hỏi ứng viên, không phải điểm hay kết quả chính thức. Quyết định tuyển dụng hoàn toàn do nhân viên thực hiện.",
+  "Mức “Chưa rõ” không được tính là 0.",
+  "Gợi ý từ AI chỉ để tham khảo, không phải điểm. Nhân viên quyết định.",
 ];
 
 export const INTERVIEW_KIT_BLIND_NOTE =
-  "Phiếu đang ở chế độ ẩn tên khi chấm: tên ứng viên được thay bằng bí danh và ẩn khỏi các dòng chữ trích dẫn.";
+  "Phiếu ẩn danh: tên ứng viên được thay bằng bí danh và ẩn trong trích dẫn.";
+
+const UNSAVED_OMITTED = "không gồm thay đổi chưa lưu.";
 
 export type InterviewKitInput = {
   candidateName: string;
@@ -196,14 +198,10 @@ export function buildInterviewKit(
 
   const missingParts: string[] = [];
   if (timelineReady === null) {
-    missingParts.push(
-      "Chưa có dòng thời gian của CV, nên phiếu không có câu hỏi về mốc thời gian.",
-    );
+    missingParts.push("Chưa có dòng thời gian của CV.");
   }
   if (integrityReady === null) {
-    missingParts.push(
-      "Chưa có kết quả kiểm tra CV, nên phiếu không có mục này.",
-    );
+    missingParts.push("Chưa có kết quả kiểm tra CV.");
   }
 
   const matchedProposal =
@@ -224,10 +222,10 @@ export function buildInterviewKit(
   if (matchedProposal && (aiVerifyItems.length > 0 || aiQuestions.length > 0)) {
     if (matchedProposal.source.state === "replaced") {
       aiSourceNotice =
-        "Gợi ý AI được tạo từ bản CV cũ hơn; hãy đối chiếu lại với bản CV hiện tại.";
+        "Gợi ý AI tạo từ bản CV cũ hơn, cần đối chiếu với CV hiện tại.";
     } else if (matchedProposal.source.state === "unavailable") {
       aiSourceNotice =
-        "Bản CV mà AI đã đọc không còn sẵn có; chỉ xem gợi ý để tham khảo.";
+        "Bản CV AI đã đọc không còn sẵn có, chỉ dùng gợi ý để tham khảo.";
     }
   }
 
@@ -235,8 +233,8 @@ export function buildInterviewKit(
   const position = input.positionTitle.trim();
   const company = input.companyName.trim();
   const savedNote = record
-    ? `Theo bản đánh giá đã lưu lúc ${labels.time(record.created_at)}; mức vừa chọn nhưng chưa lưu không có trong phiếu.`
-    : "Chưa có bản đánh giá nào được lưu; mức vừa chọn nhưng chưa lưu không có trong phiếu.";
+    ? `Theo bản đánh giá lưu lúc ${labels.time(record.created_at)}, ${UNSAVED_OMITTED}`
+    : `Chưa có đánh giá nào được lưu, ${UNSAVED_OMITTED}`;
 
   return {
     candidate: candidate

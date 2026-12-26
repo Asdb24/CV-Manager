@@ -144,7 +144,7 @@ test("what a restore does again is counted in words", () => {
   assert.equal(changesAfterText(undefined), "");
   assert.equal(
     changesAfterText(none),
-    "Sau thời điểm này chưa có lần xóa ứng viên, rút đồng ý, thu hồi chính sách, xóa tin nhắn hay xóa thông báo nào.",
+    "Chưa có lần xóa hay rút đồng ý nào sau thời điểm sao lưu.",
   );
   assert.equal(
     changesAfterText({ ...none, erasure: 4 }),
@@ -197,10 +197,14 @@ test("backups older than 30 days are named for deletion, oldest first", () => {
   );
   assert.deepEqual(staleBackups([], now), []);
   assert.equal(reminderText([]), "");
-  assert.match(reminderText(stale), /^Có 2 bản sao lưu/u);
-  assert.match(reminderText(stale.slice(0, 1)), /^Có 1 bản sao lưu/u);
-  assert.match(reminderText(stale), /chưa mã hóa/u);
-  assert.match(reminderText(stale), /không tự xóa/u);
+  assert.equal(
+    reminderText(stale),
+    "Có 2 bản sao lưu cũ hơn 30 ngày, chưa mã hóa. Hãy tự xóa bản không cần nữa.",
+  );
+  assert.equal(
+    reminderText(stale.slice(0, 1)),
+    "Có 1 bản sao lưu cũ hơn 30 ngày, chưa mã hóa. Hãy tự xóa bản không cần nữa.",
+  );
 });
 
 // The runtime modules a backup, a check or a restore request goes through.
@@ -275,10 +279,7 @@ test("every code a backup, a check or a restore request can report has a Vietnam
     assert.doesNotMatch(backupMessage(code), /!/u, code);
   }
   assert.ok(raised.has("BACKUP_SOURCE_UNREADABLE"));
-  assert.match(
-    backupMessage("BACKUP_SOURCE_UNREADABLE"),
-    /không bị coi là hỏng/u,
-  );
+  assert.match(backupMessage("BACKUP_SOURCE_UNREADABLE"), /ổ đĩa bị rút/u);
   assert.match(backupMessage("BACKUP_SOURCE_INVALID"), /đủ đường dẫn/u);
   assert.match(backupMessage("INTERNAL_ERROR"), /standalone-error\.log/u);
   assert.match(backupMessage("SOMETHING_NEW"), /SOMETHING_NEW/u);
@@ -335,16 +336,16 @@ test("an old backup note distinguishes found, missing on a present drive, and an
   const missingOnPresent = { ...item, present: true, reachable: false };
   assert.equal(
     staleNote(missingOnPresent, "01/09/2026 15:00"),
-    "Tạo lúc 01/09/2026 15:00. Không thấy bản này trên ổ đang dùng tên E:\\. Nếu bạn đã xóa nó thì không cần làm gì; nếu nó nằm trên ổ khác, hãy cắm ổ đó để kiểm tra.",
+    "Tạo lúc 01/09/2026 15:00. Không thấy trên ổ E:\\, bỏ qua nếu đã xóa hoặc cắm ổ chứa bản này.",
   );
   assert.equal(
     staleNote({ ...missingOnPresent, root: "C:\\" }, "01/09/2026 15:00"),
-    "Tạo lúc 01/09/2026 15:00. Không thấy bản này trên ổ đang dùng tên C:\\. Nếu bạn đã xóa nó thì không cần làm gì; nếu nó nằm trên ổ khác, hãy cắm ổ đó để kiểm tra.",
+    "Tạo lúc 01/09/2026 15:00. Không thấy trên ổ C:\\, bỏ qua nếu đã xóa hoặc cắm ổ chứa bản này.",
   );
   const away = { ...item, present: false, reachable: false };
   assert.equal(
     staleNote(away, "01/09/2026 15:00"),
-    "Tạo lúc 01/09/2026 15:00. Chưa truy cập được E:\\: hãy cắm ổ hoặc kết nối lại thư mục chia sẻ đó để kiểm tra hoặc xóa bản này.",
+    "Tạo lúc 01/09/2026 15:00. Chưa truy cập được E:\\, hãy cắm ổ hoặc kết nối lại để kiểm tra.",
   );
   // Both missing-on-present and unplugged backups count for the 30-day reminder.
   assert.equal(
@@ -799,7 +800,7 @@ test("N4 & N5: BackupPanel folds details and restore, prefills source from newes
     const initialText = view.text();
     assert.ok(
       initialText.includes(
-        "Sao lưu giữ một bản toàn bộ dữ liệu và CV. Chỉ khôi phục được trên chính máy và tài khoản Windows này.",
+        "Chỉ khôi phục được trên chính máy và tài khoản Windows này.",
       ),
     );
     assert.ok(
@@ -813,10 +814,7 @@ test("N4 & N5: BackupPanel folds details and restore, prefills source from newes
       buttonNamed(view, "Khôi phục từ bản sao lưu…").props["aria-expanded"],
       false,
     );
-    assert.equal(
-      initialText.includes("mã băm mật khẩu của mọi tài khoản"),
-      false,
-    );
+    assert.equal(initialText.includes("mật khẩu đã băm"), false);
     assert.equal(
       initialText.includes(
         "Khôi phục sẽ thay toàn bộ dữ liệu hiện tại bằng dữ liệu lúc sao lưu.",
@@ -824,18 +822,23 @@ test("N4 & N5: BackupPanel folds details and restore, prefills source from newes
       false,
     );
 
-    // Opening "Chi tiết" reveals the full detailed sentences.
+    // Opening "Chi tiết" reveals the full detailed sentences in order.
     buttonNamed(view, "Chi tiết").props.onClick();
     await view.flush();
     assert.equal(buttonNamed(view, "Chi tiết").props["aria-expanded"], true);
-    assert.ok(view.text().includes("mã băm mật khẩu của mọi tài khoản"));
-    assert.ok(
-      view
-        .text()
-        .includes(
-          "những người đó, những tin nhắn và thông báo đó được xóa lại",
-        ),
-    );
+    const detailsText = view.text();
+    const expectedDetails = [
+      "Bản sao lưu không được mã hóa: ai mở được thư mục là đọc được hồ sơ, CV và mật khẩu đã băm.",
+      "Khôi phục thay toàn bộ dữ liệu hiện tại bằng dữ liệu lúc sao lưu, rồi mọi người phải đăng nhập lại.",
+      "Khóa tài khoản, đổi hay đặt lại mật khẩu sau lúc sao lưu sẽ mất, cần làm lại.",
+      "Bản sao lưu cũ vẫn chứa dữ liệu của người đã bị xóa. Hãy tự xóa bản không cần nữa.",
+    ];
+    let lastPos = -1;
+    for (const line of expectedDetails) {
+      const pos = detailsText.indexOf(line);
+      assert.ok(pos > lastPos, `missing or out-of-order detail: ${line}`);
+      lastPos = pos;
+    }
 
     // Backup "Chọn thư mục…" fills the backup field; null cancel keeps it.
     buttonNamed(view, "Chọn thư mục…").props.onClick();
@@ -866,7 +869,7 @@ test("N4 & N5: BackupPanel folds details and restore, prefills source from newes
       view
         .text()
         .includes(
-          "Mật khẩu cũng trở về như lúc sao lưu: tài khoản nào đã đổi mật khẩu sau đó thì cần đổi lại.",
+          "Khóa tài khoản, đổi hay đặt lại mật khẩu sau lúc sao lưu sẽ mất, cần làm lại.",
         ),
     );
     assert.equal(

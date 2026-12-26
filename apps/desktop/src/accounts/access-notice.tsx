@@ -19,7 +19,7 @@ export function AccessNotice({
       }`}
     >
       {blocked
-        ? "Chưa xác nhận được phiên. Nội dung đang nhập vẫn được giữ; các nút sẽ mở lại khi kết nối ổn định."
+        ? "Chưa xác nhận được phiên, các nút sẽ mở lại khi có kết nối."
         : staleRefreshNotice}
     </p>
   );

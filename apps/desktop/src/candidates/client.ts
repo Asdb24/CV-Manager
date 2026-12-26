@@ -41,8 +41,7 @@ export function candidateFailure(error: unknown): CandidateRequestError {
     ? error
     : new CandidateRequestError(0, {
         code: "CANDIDATE_CONNECTION_LOST",
-        message:
-          "Chưa nhận được kết quả từ dịch vụ. Kiểm tra kết nối rồi thử lại cùng thao tác.",
+        message: "Chưa nhận được kết quả. Kiểm tra kết nối rồi thử lại.",
         field: null,
         action: "retry_same_command",
         errors: [],

@@ -215,10 +215,10 @@ export function ReviewScreen({
           setFailure({
             applicationId,
             message: candidate.archived_at
-              ? "Ứng viên đã được lưu trữ. Khôi phục ứng viên trước khi mở hồ sơ ứng tuyển."
+              ? "Ứng viên đã lưu trữ. Khôi phục ứng viên để mở hồ sơ."
               : candidate.consent_status === "expired"
                 ? CONSENT_EXPIRED_NOTICE
-                : "Chưa thể mở hồ sơ ứng tuyển khi quyền hoặc đồng ý của ứng viên chưa có hiệu lực. Xem trạng thái đồng ý trong hồ sơ ứng viên.",
+                : "Quyền hoặc đồng ý của ứng viên chưa có hiệu lực. Kiểm tra trong hồ sơ ứng viên.",
             candidateId,
             retry: false,
           });
@@ -309,6 +309,7 @@ export function ReviewScreen({
             {currentFailure.retry && (
               <Button
                 type="button"
+                size="sm"
                 onClick={() => {
                   setFailure(null);
                   setLoaded(null);
@@ -319,7 +320,7 @@ export function ReviewScreen({
               </Button>
             )}
             {currentFailure.candidateId ? (
-              <Button variant="outline" asChild>
+              <Button variant="outline" size="sm" asChild>
                 <a
                   href={`#candidates/${encodeURIComponent(currentFailure.candidateId)}`}
                 >
@@ -327,7 +328,7 @@ export function ReviewScreen({
                 </a>
               </Button>
             ) : (
-              <Button variant="outline" asChild>
+              <Button variant="outline" size="sm" asChild>
                 <a
                   href={
                     runId
@@ -360,18 +361,18 @@ export function ReviewScreen({
       record.id === source.document_id;
     const note = !record ? null : readByAi ? (
       <p className="pdf-pane-note">
-        Bản CV mà đề xuất AI gần nhất đã đọc
-        {source.state === "replaced" ? "; ứng viên đã có bản CV mới hơn." : "."}
+        Bản CV AI gần nhất đã đọc.
+        {source.state === "replaced" ? " Đã có bản mới hơn." : ""}
       </p>
     ) : record.id === newest?.id ? (
       <p className="pdf-pane-note">
         {source
-          ? `Bản CV mới nhất của ứng viên; đề xuất AI gần nhất đọc phiên bản ${String(source.version_number)}.`
-          : "Bản CV mới nhất của ứng viên; AI đọc bản này khi chạy đề xuất."}
+          ? `Bản CV mới nhất. AI gần nhất đọc bản ${String(source.version_number)}.`
+          : "Bản CV mới nhất."}
       </p>
     ) : (
       <p className="pdf-pane-note">
-        Phiên bản cũ hơn; bản mới nhất là phiên bản{" "}
+        Bản CV cũ. Mới nhất là bản{" "}
         {newest?.version_number ?? record.version_number}.
       </p>
     );
@@ -452,6 +453,7 @@ export function ReviewScreen({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 onClick={cv.retryDocuments}
               >
                 Thử lại
@@ -463,8 +465,8 @@ export function ReviewScreen({
                 Chưa có CV để xem
               </h2>
               <p className="m-0 text-muted-foreground">
-                Ứng viên chưa có tệp CV PDF mở được. Tải CV trong hồ sơ ứng
-                viên, mục Tài liệu CV; bạn vẫn có thể chấm theo bộ tiêu chí.
+                Tải CV PDF tại mục Tài liệu CV trong hồ sơ ứng viên, hoặc chấm
+                trực tiếp.
               </p>
             </div>
           )}

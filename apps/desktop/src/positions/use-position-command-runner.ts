@@ -577,7 +577,7 @@ export function usePositionCommandRunner({
       map.delete(scopeKey);
       setUncertain(false);
       onSetMessage(
-        "Phiên đã đổi. Đọc lại lịch sử bằng quyền hiện tại trước khi tạo thao tác mới.",
+        "Phiên đã đổi. Tải lại dữ liệu theo quyền hiện tại trước khi thao tác.",
       );
       return;
     }

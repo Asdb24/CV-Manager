@@ -43,18 +43,18 @@ function commandStatusMessage(
   blockedByOtherCommand: boolean,
 ): string {
   if (!sameCandidate) {
-    return "Đang có thao tác ứng tuyển chưa rõ kết quả ở ứng viên khác.";
+    return "Đang có thao tác chưa rõ kết quả ở ứng viên khác.";
   }
   const active = working || command.active;
   if (blockedByOtherCommand) {
     const label = otherOperationLabel(command);
     return active
-      ? `Đang chờ kết quả thao tác ${label} của ứng viên này.`
-      : `Chưa rõ kết quả thao tác ${label} ở hồ sơ khác của ứng viên này. Bấm Kiểm tra lại để xác nhận lần gửi trước.`;
+      ? `Đang chờ kết quả ${label}.`
+      : `Chưa rõ kết quả ${label}. Bấm Kiểm tra lại.`;
   }
   return active
     ? "Đang chờ kết quả chuyển giai đoạn."
-    : "Chưa biết đã chuyển giai đoạn chưa. Bấm Kiểm tra lại để xác nhận lần gửi trước.";
+    : "Chưa rõ đã chuyển giai đoạn chưa. Bấm Kiểm tra lại.";
 }
 
 type CachedConstraints = {
@@ -178,7 +178,7 @@ export function StageControl({
         }
       } else if (operation.kind === "move") {
         setSuccess(
-          `Đã chuyển giai đoạn hồ sơ vị trí ${result.application.position_title} sang ${result.application.stage_label}.`,
+          `Đã chuyển hồ sơ vị trí ${result.application.position_title} sang ${result.application.stage_label}.`,
         );
       } else {
         setSuccess(
@@ -268,7 +268,7 @@ export function StageControl({
       onMoved(fresh);
       cmd.clearFailure();
       const freshChoices = stageChoices(fresh.stage, access.identity.role);
-      const notice = `Đã tải lại hồ sơ, chưa chuyển giai đoạn. Giai đoạn hiện tại: ${fresh.stage_label}.`;
+      const notice = `Đã tải lại, chưa chuyển giai đoạn. Hiện tại: ${fresh.stage_label}.`;
       if (freshChoices.length === 0) {
         setOpen(false);
         setSuccess(notice);

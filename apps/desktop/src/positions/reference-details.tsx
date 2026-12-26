@@ -12,7 +12,6 @@ import {
   IconEdit,
   IconRefresh,
   IconRestore,
-  IconShieldCheck,
 } from "@tabler/icons-react";
 import type {
   JD,
@@ -166,13 +165,14 @@ export function LivePositionDetails({
       title="Chưa thể hiển thị dữ liệu vị trí"
     >
       <p className="m-0 text-sm text-muted-foreground">
-        Kiểm tra kết nối và đăng nhập lại. Nếu vẫn không xem được, liên hệ quản
-        trị viên để kiểm tra quyền truy cập.
+        Kiểm tra kết nối, đăng nhập lại hoặc liên hệ quản trị viên kiểm tra
+        quyền.
       </p>
       <div className="mt-3">
         <Button
           type="button"
           variant="outline"
+          size="sm"
           disabled={disabled || loading}
           onClick={onRefresh}
         >
@@ -224,10 +224,10 @@ export function LivePositionDetails({
       headingRef={currentRubricHeadingRef}
       emptyText={
         rubric
-          ? "Bộ tiêu chí không khớp mô tả công việc hiện tại. Kiểm tra lịch sử bộ tiêu chí bên dưới trước khi sử dụng."
+          ? "Bộ tiêu chí không khớp JD hiện tại. Xem lịch sử bên dưới."
           : current?.readiness.rubric_id
             ? pendingText(
-                "Chưa tải được bộ tiêu chí hiện hành. Xem lịch sử bên dưới để kiểm tra đúng phiên bản.",
+                "Chưa tải được bộ tiêu chí hiện hành. Xem lịch sử bên dưới.",
               )
             : "Vị trí chưa có bộ tiêu chí hiện hành. Chưa có điểm theo vị trí."
       }
@@ -328,12 +328,8 @@ export function LivePositionDetails({
                     className="my-0"
                     title="Vị trí đã lưu trữ"
                   >
-                    <p className="m-0 text-sm text-muted-foreground">
-                      Lịch sử được giữ theo quyền hiện tại. Hồ sơ ứng tuyển liên
-                      quan giữ trạng thái riêng.
-                    </p>
                     {companyArchived && (
-                      <p className="mt-1 mb-0 text-sm text-muted-foreground">
+                      <p className="m-0 text-sm text-muted-foreground">
                         Cần khôi phục công ty trước khi khôi phục vị trí.
                       </p>
                     )}
@@ -462,9 +458,9 @@ export function LivePositionDetails({
                         <p className="m-0 text-sm text-muted-foreground">
                           {current.current_jd_id
                             ? pendingText(
-                                "Chưa tải được mô tả công việc hiện tại. Xem danh sách lịch sử bên dưới để đối chiếu đúng phiên bản.",
+                                "Chưa tải được mô tả công việc hiện tại. Xem lịch sử bên dưới.",
                               )
-                            : "Chưa có mô tả công việc hiện tại. Soạn phiên bản JD mới ngay bên dưới."}
+                            : "Chưa có mô tả công việc. Soạn ở bên dưới."}
                         </p>
                       )}
                     </section>
@@ -517,17 +513,6 @@ export function LivePositionDetails({
                   </TabsContent>
                 </Tabs>
               </CardContent>
-
-              <footer className="flex items-start gap-2.5 border-t border-border bg-muted/30 px-5 py-3.5 text-xs text-muted-foreground">
-                <IconShieldCheck
-                  className="mt-0.5 size-4 shrink-0 text-primary"
-                  aria-hidden="true"
-                />
-                <p className="m-0">
-                  Bộ tiêu chí chưa phải kết quả đánh giá. Chỉ bản đánh giá do
-                  nhân viên lưu mới được tính điểm; đề xuất AI không được tính.
-                </p>
-              </footer>
             </article>
           </Card>
         ) : (
@@ -547,13 +532,13 @@ export function LivePositionDetails({
                     ? "Chưa tải được vị trí đã chọn"
                     : "Chọn vị trí để xem chi tiết"}
               </h2>
-              <p className="m-0 max-w-md text-sm text-muted-foreground">
-                {loading
-                  ? "Đang tải chi tiết cho vị trí bạn đã chọn."
-                  : selected
-                    ? "Chọn lại vị trí trong danh sách để tải chi tiết. Nếu vẫn lỗi, kiểm tra kết nối và đăng nhập lại."
+              {!loading && (
+                <p className="m-0 max-w-md text-sm text-muted-foreground">
+                  {selected
+                    ? "Chọn lại vị trí trong danh sách, hoặc kiểm tra kết nối và đăng nhập lại."
                     : "Chọn một vị trí trong danh sách bên trái, hoặc bấm Tạo vị trí."}
-              </p>
+                </p>
+              )}
             </section>
           </Card>
         )}

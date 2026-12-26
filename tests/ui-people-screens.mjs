@@ -527,7 +527,7 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
   assert.equal((listHtml.match(/Đã gỡ khỏi danh sách/gu) ?? []).length, 1);
   assert.ok(
     listHtml.includes(
-      "Hồ sơ đã hết hạn đồng ý chỉ tìm được khi nhập đúng toàn bộ email hoặc số điện thoại để gia hạn; hồ sơ vẫn ẩn thông tin cho tới khi gia hạn xong.",
+      "Nhập đúng toàn bộ email hoặc số điện thoại để tìm hồ sơ hết hạn đồng ý.",
     ),
   );
   assert.match(listHtml, /aria-describedby="[^"]*-search-hint"/u);
@@ -643,10 +643,9 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
   assert.ok(detailHtml.includes("Thông tin phiên bản"));
   assert.equal(detailHtml.includes("Phiên bản hồ sơ 3"), false);
   assert.ok(
-    detailHtml.includes("Hồ sơ đã có CV nên không sửa trực tiếp được."),
-  );
-  assert.ok(
-    detailHtml.includes("Nếu chỉ cần kéo dài thời hạn, dùng Gia hạn đồng ý."),
+    detailHtml.includes(
+      "Hồ sơ đã có CV nên không sửa được. Nếu sai, gỡ khỏi danh sách rồi nạp lại CV; điểm đã chấm không chuyển theo.",
+    ),
   );
   assert.ok(detailHtml.includes("CV này từ đâu có?"));
   assert.ok(detailHtml.includes("Ghi rõ thêm về nguồn"));
@@ -765,7 +764,10 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
   assert.equal(confirmationMatches("DELETE"), false);
   assert.match(ERASE_WARNING, /Không thể hoàn tác/u);
   assert.match(ERASE_WARNING, /CSV đã xuất/u);
-  assert.match(DUE_INTRO, /không hiện tên/u);
+  assert.equal(
+    DUE_INTRO,
+    "Nội dung các hồ sơ này đang bị khóa. Hồ sơ chỉ hết hạn đồng ý vẫn gia hạn được.",
+  );
 
   const dueId = "6214ce28-8aba-4813-86ba-5eb175340d48";
   const triggerHtml = render(
@@ -1367,6 +1369,31 @@ test("Document screens preserve data-cv-screen, ARIA, and non-monospace Vietname
     }
   } finally {
     factsView.unmount();
+  }
+
+  // Empty facts list shows FACTS_EMPTY_MESSAGE without a meaningless 0/0 progress line or badge.
+  const emptyFactsSession = makeSession().session;
+  emptyFactsSession.client = () => ({
+    GET: async () => ({
+      response: { ok: true, status: 200 },
+      data: { facts: [] },
+    }),
+    POST: async () => ({ response: { ok: true, status: 200 }, data: {} }),
+  });
+  const emptyFactsView = mount(HarnessPdfFacts, {
+    session: emptyFactsSession,
+    target: { candidate_id: "cand-1", revision: 3 },
+    documentId: "doc-empty",
+    canWrite: true,
+    goTo: noop,
+  });
+  try {
+    await emptyFactsView.waitFor(() =>
+      emptyFactsView.text().includes(factsModule.FACTS_EMPTY_MESSAGE),
+    );
+    assert.equal(emptyFactsView.text().includes("0/0"), false);
+  } finally {
+    emptyFactsView.unmount();
   }
 });
 
@@ -2392,6 +2419,10 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
   assert.equal(emptySource.ok, false);
   assert.equal(emptySource.failure?.field, "source_description");
   assert.equal(emptySource.failure?.errors?.[0]?.code, "FIELD_REQUIRED");
+  assert.equal(
+    emptySource.failure?.message,
+    "Ô “Ghi rõ thêm về nguồn” còn trống.",
+  );
 
   const overSource = buildCandidateCommand({
     editor: { kind: "create", base: null },
@@ -2405,6 +2436,10 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
   assert.equal(overSource.ok, false);
   assert.equal(overSource.failure?.field, "source_description");
   assert.equal(overSource.failure?.errors?.[0]?.code, "VALUE_INVALID");
+  assert.equal(
+    overSource.failure?.message,
+    "Ô “Ghi rõ thêm về nguồn” tối đa 16 ký tự.",
+  );
 
   // Edit: normalizes correction_reason and rejects empty or over-limit normalized text.
   const baseCandidate = sampleCandidate();
@@ -3662,7 +3697,9 @@ test("five chosen policies fold into one line", async () => {
     assert.ok(
       view
         .text()
-        .includes("Hết hạn thì hồ sơ tạm khóa cho tới khi gia hạn đồng ý."),
+        .includes(
+          "Theo giờ máy này, tối đa 7 ngày từ hôm nay và không quá hạn chính sách.",
+        ),
     );
     assert.equal(
       view.text().includes("Sau khi hồ sơ có CV thì không gia hạn được"),
@@ -4148,6 +4185,38 @@ test("missing source and ticks produce field errors, mark checkboxes invalid, an
     ],
   );
   assert.equal(onlyTicks.message, "Đánh dấu ô này nếu ứng viên đã đồng ý.");
+
+  const emptyBatchSource = batchCandidateConsent(
+    {
+      ...emptyDraft,
+      source_kind: "candidate_provided",
+      source_description: "   ",
+      consent_confirmed: true,
+      synthetic: true,
+    },
+    metadata,
+    true,
+  );
+  assert.equal(emptyBatchSource.ok, false);
+  assert.equal(emptyBatchSource.message, "Ô “Ghi rõ thêm về nguồn” còn trống.");
+
+  const maxSourceChars = metadata.constraints.source_characters;
+  const longBatchSource = batchCandidateConsent(
+    {
+      ...emptyDraft,
+      source_kind: "candidate_provided",
+      source_description: "a".repeat(maxSourceChars + 1),
+      consent_confirmed: true,
+      synthetic: true,
+    },
+    metadata,
+    true,
+  );
+  assert.equal(longBatchSource.ok, false);
+  assert.equal(
+    longBatchSource.message,
+    `Ô “Ghi rõ thêm về nguồn” tối đa ${String(maxSourceChars)} ký tự.`,
+  );
 
   // Batch consent rejects past expiry, > 7 days, and expiry later than any chosen policy.
   const now = Date.parse("2026-12-25T10:00:00+07:00");
@@ -4906,7 +4975,7 @@ test("N4: optional archive/restore reasons default cleanly, withdraw stays requi
       },
       false,
     ),
-    "Đã đưa lại vào danh sách. Còn 3 vị trí đang lưu trữ, khôi phục riêng nếu cần.",
+    "Đã đưa lại vào danh sách. Còn 3 vị trí vẫn đang lưu trữ.",
   );
   assert.equal(
     harnessDescribeRestore(
@@ -4917,7 +4986,7 @@ test("N4: optional archive/restore reasons default cleanly, withdraw stays requi
       },
       false,
     ),
-    "Đã đưa lại vào danh sách. Còn ít nhất 2 hồ sơ ứng tuyển đang lưu trữ, khôi phục riêng nếu cần.",
+    "Đã đưa lại vào danh sách. Còn ít nhất 2 hồ sơ ứng tuyển vẫn đang lưu trữ.",
   );
   assert.equal(
     harnessDescribeRestore(
@@ -6472,7 +6541,9 @@ test("CandidateWorkspace handles renewal flow, N2 action row, and refresh rules"
         () =>
           view
             .text()
-            .includes("Hồ sơ đã có CV nên không sửa trực tiếp được.") &&
+            .includes(
+              "Hồ sơ đã có CV nên không sửa được. Nếu sai, gỡ khỏi danh sách rồi nạp lại CV; điểm đã chấm không chuyển theo.",
+            ) &&
           view.find(
             (n) =>
               n.type === "button" &&
@@ -6483,11 +6554,6 @@ test("CandidateWorkspace handles renewal flow, N2 action row, and refresh rules"
       assert.equal(
         view.find((n) => n.type === "button" && n.text().includes("Sửa hồ sơ")),
         null,
-      );
-      assert.ok(
-        view
-          .text()
-          .includes("Nếu chỉ cần kéo dài thời hạn, dùng Gia hạn đồng ý."),
       );
 
       const renewBtn = view.find(
@@ -6600,7 +6666,7 @@ test("CandidateWorkspace handles renewal flow, N2 action row, and refresh rules"
         expiredView
           .text()
           .includes(
-            "Nếu ứng viên đồng ý tiếp, bấm Gia hạn đồng ý để mở lại hồ sơ cùng CV, ứng tuyển và điểm chấm.",
+            "Bấm Gia hạn đồng ý để mở lại hồ sơ khi ứng viên đồng ý tiếp.",
           ),
       );
       const renewBtn = expiredView.find(
@@ -7397,9 +7463,8 @@ test("CandidateWorkspace banner recovery after consent expiry explains reopening
     resumeBtn.props.onClick();
     await view.flush();
 
-    const expiredMsg = "Đồng ý đã hết hạn nên lần gia hạn trước chưa được lưu.";
-    const reopenMsg =
-      "Mở lại Gia hạn đồng ý và nhập email hoặc số điện thoại của ứng viên.";
+    const expiredMsg = "Đồng ý đã hết hạn nên chưa lưu.";
+    const reopenMsg = "Mở lại Gia hạn đồng ý và nhập email hoặc số điện thoại.";
     await view.waitFor(
       () =>
         !view.text().includes("Chưa biết đã lưu được chưa") &&
@@ -7652,9 +7717,7 @@ test("CandidateWorkspace keeps open profile B history, duplicates, and in-flight
           !view.text().includes("Chưa biết đã lưu được chưa") &&
           view
             .text()
-            .includes(
-              "Đồng ý của ứng viên trước đó đã hết hạn nên lần gia hạn trước chưa được lưu.",
-            ),
+            .includes("Đồng ý ứng viên trước đã hết hạn nên chưa lưu."),
       );
       const text = view.text();
       assert.equal(text.includes(mismatchMsg), false);
@@ -7798,11 +7861,7 @@ test("CandidateWorkspace keeps open profile B history, duplicates, and in-flight
       await view.flush();
 
       await view.waitFor(() =>
-        view
-          .text()
-          .includes(
-            "Đồng ý của ứng viên trước đó đã hết hạn nên lần gia hạn trước chưa được lưu.",
-          ),
+        view.text().includes("Đồng ý ứng viên trước đã hết hạn nên chưa lưu."),
       );
       assert.equal(getBSignal.aborted, false);
 

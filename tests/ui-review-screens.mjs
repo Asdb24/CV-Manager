@@ -470,7 +470,8 @@ test("ScoreBar and HistoryTab never count Unknown as 0 and never apply font-mono
   );
   assert.ok(historyHtml.includes("Chưa đủ thông tin để tính tổng"));
   assert.equal(historyHtml.includes("Chưa đủ dữ kiện để tính tổng"), false);
-  assert.ok(historyHtml.includes("Chưa rõ, không tính là 0"));
+  assert.ok(historyHtml.includes("Chưa rõ, không có điểm đóng góp"));
+  assert.ok(historyHtml.includes("Chưa có tổng điểm vì còn tiêu chí Chưa rõ."));
   assert.ok(historyHtml.includes("score-unknown-hatch"));
   assert.equal(
     /<span\b[^>]*font-mono[^>]*>Chưa rõ<\/span>/u.test(historyHtml),
@@ -596,7 +597,7 @@ test("AiTab preserves live announcements, proposal disclaimer, probability mark,
   assert.ok(reviewFirstHtml.includes("Cho AI đọc CV này"));
   assert.ok(
     reviewFirstHtml.includes(
-      "Xác nhận thông tin máy đọc từ CV ở tab Chấm điểm trước, rồi bấm “Dùng tất cả đề xuất”.",
+      "Xác nhận thông tin CV ở tab Chấm điểm trước khi dùng đề xuất AI.",
     ),
   );
 
@@ -622,9 +623,27 @@ test("AiTab preserves live announcements, proposal disclaimer, probability mark,
   assert.ok(failedHtml.includes('role="alert"'));
   assert.ok(failedHtml.includes("Chạy đề xuất AI không thành công"));
   assert.ok(failedHtml.includes("Chạy lại"));
+
+  const screeningDoneHtml = renderWithUi(
+    React.createElement(AiTab, {
+      session: aiSession,
+      applicationId: APP_1,
+      canWrite: true,
+      ai: { ...aiState, proposal: null, finished: "screening" },
+      context: ctx,
+      editable: true,
+      reviewFirst: false,
+      mustAttest: false,
+      headingLevel: 3,
+    }),
+  );
+  assert.ok(
+    screeningDoneHtml.includes("Bạn có thể chạy đề xuất AI cho hồ sơ này."),
+  );
+  assert.equal(screeningDoneHtml.includes("Lượt sàng lọc đã chạy xong"), false);
 });
 
-test("TimelineSection and IntegrityTab use UiStateNotice, hide candidate name in blind mode, and avoid monospace on Vietnamese excerpts", () => {
+test("TimelineSection and IntegrityTab hide candidate name in blind mode and avoid monospace on Vietnamese excerpts", () => {
   setBlindScoring(true);
   try {
     const timelineHtml = renderWithUi(
@@ -665,7 +684,6 @@ test("TimelineSection and IntegrityTab use UiStateNotice, hide candidate name in
         }),
       ),
     );
-    assert.ok(timelineHtml.includes('role="status"'));
     assert.ok(timelineHtml.includes("[đã ẩn]"));
     assert.equal(
       timelineHtml.includes("Nguyễn Minh Anh"),
@@ -703,7 +721,6 @@ test("TimelineSection and IntegrityTab use UiStateNotice, hide candidate name in
         }),
       ),
     );
-    assert.ok(integrityHtml.includes('role="status"'));
     assert.ok(integrityHtml.includes("[đã ẩn]"));
     assert.equal(
       integrityHtml.includes("Nguyễn Minh Anh"),
@@ -1130,7 +1147,7 @@ test("JOB_ERROR_MESSAGES covers every MESSAGES_VI code in supervisor.py except r
   }
   assert.equal(
     JOB_ERROR_MESSAGES.AI_DEVICE_UNAVAILABLE,
-    "Không dùng được GPU đã chọn cho AI. Kiểm tra GPU hoặc chọn chạy bằng CPU, rồi bấm “Chạy lại”.",
+    "Không dùng được GPU đã chọn. Kiểm tra GPU hoặc chuyển sang CPU rồi chạy lại.",
   );
 });
 
@@ -1839,22 +1856,10 @@ test("InterviewKitButton handles mid-fetch blind toggle, active portal blind tog
     assert.ok(printedTitles[0].includes(harnessAlias(APP_1)));
     assert.equal(printedTitles[0].includes(REAL_NAME), false);
     assert.ok(printedTexts[0].includes("[đã ẩn]"));
-    assert.ok(printedTexts[0].includes("Theo bản đánh giá đã lưu lúc"));
-    assert.ok(
-      printedTexts[0].includes(
-        "mức vừa chọn nhưng chưa lưu không có trong phiếu.",
-      ),
-    );
-    assert.ok(
-      printedTexts[0].includes(
-        "Chưa có dòng thời gian của CV, nên phiếu không có câu hỏi về mốc thời gian.",
-      ),
-    );
-    assert.ok(
-      printedTexts[0].includes(
-        "Chưa có kết quả kiểm tra CV, nên phiếu không có mục này.",
-      ),
-    );
+    assert.ok(printedTexts[0].includes("Theo bản đánh giá lưu lúc"));
+    assert.ok(printedTexts[0].includes("không gồm thay đổi chưa lưu."));
+    assert.ok(printedTexts[0].includes("Chưa có dòng thời gian của CV."));
+    assert.ok(printedTexts[0].includes("Chưa có kết quả kiểm tra CV."));
     assert.equal(printedTexts[0].includes(REAL_NAME), false);
     assert.equal(globalThis.document.title, "Đánh giá — Hồ sơ tuyển dụng");
 
@@ -2444,7 +2449,7 @@ test("AssessmentPanel clears applied AI proposal, override reasons, revision rea
       view
         .text()
         .includes(
-          "Đánh giá vừa được người khác lưu phiên bản mới. Bảng đang hiện phiên bản đó; nhập lại thay đổi của bạn nếu vẫn cần.",
+          "Người khác vừa lưu bản đánh giá mới và đã tải lên bảng. Nhập lại thay đổi nếu cần.",
         ),
     );
 
@@ -2475,7 +2480,9 @@ test("AssessmentPanel clears applied AI proposal, override reasons, revision rea
       (n) =>
         n.type === "p" &&
         n.props.role === "alert" &&
-        n.text().includes("Đánh giá vừa được người khác lưu phiên bản mới."),
+        n
+          .text()
+          .includes("Người khác vừa lưu bản đánh giá mới và đã tải lên bảng."),
     );
     assert.ok(conflictAlert);
     assert.equal(conflictAlert.props.tabIndex, -1);
@@ -2585,7 +2592,9 @@ test("409 conflict on first save or after an earlier save never shows Đã lưu.
       .find((n) => n.type === "button" && n.text().includes("Lưu đánh giá"))
       .props.onClick();
     await view1.waitFor(() =>
-      view1.text().includes("Đánh giá vừa được người khác lưu phiên bản mới."),
+      view1
+        .text()
+        .includes("Người khác vừa lưu bản đánh giá mới và đã tải lên bảng."),
     );
     assert.equal(view1.text().includes("Đã lưu đánh giá."), false);
     assert.equal(view1.text().includes("Hồ sơ tiếp theo"), false);
@@ -2594,7 +2603,9 @@ test("409 conflict on first save or after an earlier save never shows Đã lưu.
       (n) =>
         n.type === "p" &&
         n.props.role === "alert" &&
-        n.text().includes("Đánh giá vừa được người khác lưu phiên bản mới."),
+        n
+          .text()
+          .includes("Người khác vừa lưu bản đánh giá mới và đã tải lên bảng."),
     );
     assert.ok(conflictAlert);
     assert.equal(conflictAlert.props.tabIndex, -1);
@@ -2700,7 +2711,9 @@ test("409 conflict on first save or after an earlier save never shows Đã lưu.
       .find((n) => n.type === "button" && n.text().includes("Lưu điểm đã sửa"))
       .props.onClick();
     await view2.waitFor(() =>
-      view2.text().includes("Đánh giá vừa được người khác lưu phiên bản mới."),
+      view2
+        .text()
+        .includes("Người khác vừa lưu bản đánh giá mới và đã tải lên bảng."),
     );
     assert.equal(view2.text().includes("Đã lưu đánh giá."), false);
     assert.equal(view2.text().includes("Hồ sơ tiếp theo"), false);
@@ -2709,7 +2722,9 @@ test("409 conflict on first save or after an earlier save never shows Đã lưu.
       (n) =>
         n.type === "p" &&
         n.props.role === "alert" &&
-        n.text().includes("Đánh giá vừa được người khác lưu phiên bản mới."),
+        n
+          .text()
+          .includes("Người khác vừa lưu bản đánh giá mới và đã tải lên bảng."),
     );
     assert.ok(conflictAlert);
     assert.equal(conflictAlert.props.tabIndex, -1);
@@ -2825,14 +2840,14 @@ test("AssessmentPanel tells both save/conflict outcome and reload failure when r
       .find((n) => n.type === "button" && n.text().includes("Lưu đánh giá"))
       .props.onClick();
     await view1.waitFor(() =>
-      view1.text().includes("chưa làm mới đầy đủ từ máy chủ"),
+      view1.text().includes("chưa tải lại được dữ liệu mới"),
     );
     const statusText = view1
       .findAll((n) => n.props.role === "status")
       .map((n) => n.text())
       .join(" ");
     assert.ok(statusText.includes("Đã lưu đánh giá"));
-    assert.ok(statusText.includes("chưa làm mới đầy đủ từ máy chủ"));
+    assert.ok(statusText.includes("chưa tải lại được dữ liệu mới"));
     assert.ok(view1.text().includes("Đã lưu đánh giá."));
   } finally {
     view1.unmount();
@@ -2925,10 +2940,8 @@ test("AssessmentPanel tells both save/conflict outcome and reload failure when r
     view2
       .find((n) => n.type === "button" && n.text().includes("Lưu điểm đã sửa"))
       .props.onClick();
-    await view2.waitFor(() =>
-      view2.text().includes("chưa đọc lại được phiên bản đó"),
-    );
-    assert.equal(view2.text().includes("Bảng đang hiện phiên bản đó"), false);
+    await view2.waitFor(() => view2.text().includes("nhưng chưa tải lại được"));
+    assert.equal(view2.text().includes("đã tải lên bảng"), false);
     assert.equal(view2.find((n) => n.type === "input")?.props.value, "");
   } finally {
     view2.unmount();
@@ -3499,7 +3512,10 @@ test("blind mode shows the CV version the reader opened", async () => {
         String(n.props.className ?? "").includes("blind-quote"),
     );
     assert.equal(quoteMark?.text(), "Kinh nghiệm PHP bản 1");
-    assert.equal(view.text().includes("thuộc một phiên bản CV khác"), false);
+    assert.equal(
+      view.text().includes("Trích dẫn thuộc phiên bản CV khác bản đang xem."),
+      false,
+    );
   } finally {
     view.unmount();
   }
@@ -3811,7 +3827,10 @@ test("blind mode switches to another openable CV on citation click and keeps not
         findMark(view)?.text() === "Kinh nghiệm PHP bản 1",
     );
     assert.equal(blindRequests.at(-1)?.document_id, "doc-1");
-    assert.equal(view.text().includes("thuộc một phiên bản CV khác"), false);
+    assert.equal(
+      view.text().includes("Trích dẫn thuộc phiên bản CV khác bản đang xem."),
+      false,
+    );
 
     // Citation of the newest openable version (doc-2) switches back to doc-2 and marks it.
     findChip(view, "Kinh nghiệm Rust bản 2").props.onClick();
@@ -3822,7 +3841,10 @@ test("blind mode switches to another openable CV on citation click and keeps not
         findMark(view)?.text() === "Kinh nghiệm Rust bản 2",
     );
     assert.equal(blindRequests.at(-1)?.document_id, "doc-2");
-    assert.equal(view.text().includes("thuộc một phiên bản CV khác"), false);
+    assert.equal(
+      view.text().includes("Trích dẫn thuộc phiên bản CV khác bản đang xem."),
+      false,
+    );
 
     // Clicking a citation of the already-shown version does not refetch blind-pages.
     const countBeforeSame = blindRequests.length;
@@ -3831,7 +3853,7 @@ test("blind mode switches to another openable CV on citation click and keeps not
     assert.equal(blindRequests.length, countBeforeSame);
 
     // Citation of an unopenable CV keeps the shown CV and displays the other-version notice.
-    const otherVersion = "Trích dẫn này thuộc một phiên bản CV khác";
+    const otherVersion = "Trích dẫn thuộc phiên bản CV khác bản đang xem.";
     findChip(view, "Trích dẫn bản đã gỡ").props.onClick();
     await view.flush();
     await view.waitFor(() => view.text().includes(otherVersion));
@@ -3881,7 +3903,7 @@ test("BlindPane unavailable state points to tab Thông tin trong CV instead of t
   try {
     await view.waitFor(() => view.text().includes("Chưa có bản chữ của CV"));
     assert.ok(view.text().includes("tab Thông tin trong CV."));
-    assert.ok(view.text().includes("ẩn tên khi chấm"));
+    assert.ok(view.text().includes("Hiện lại tên ứng viên"));
     assert.equal(view.text().includes("chấm ẩn danh"), false);
     assert.equal(view.text().includes("tab Dữ kiện"), false);
   } finally {
@@ -5451,7 +5473,7 @@ test("AssessmentPanel keeps its unsaved draft registered when canWrite turns fal
   );
   try {
     await archivedView.waitFor(() =>
-      archivedView.text().includes("Hồ sơ ứng tuyển đã lưu trữ."),
+      archivedView.text().includes("Hồ sơ đã lưu trữ."),
     );
     assert.equal(archivedGuard.isDirty(), false);
     let archivedLeft = 0;
@@ -7195,9 +7217,8 @@ test("N1 & N2: FactsTab shows Đọc CV when extraction is missing and StageDial
   const { FactsTab: HarnessFactsTab } = loadTsxModule(
     "apps/desktop/src/applications/review/facts-tab.tsx",
   );
-  const { usePdfFacts: useHarnessPdfFacts } = loadTsxModule(
-    "apps/desktop/src/documents/facts.tsx",
-  );
+  const { FACTS_EMPTY_MESSAGE, usePdfFacts: useHarnessPdfFacts } =
+    loadTsxModule("apps/desktop/src/documents/facts.tsx");
   const { StageDialog: HarnessStageDialog } = loadTsxModule(
     "apps/desktop/src/applications/stage-dialog.tsx",
   );
@@ -7268,7 +7289,10 @@ test("N1 & N2: FactsTab shows Đọc CV when extraction is missing and StageDial
     assert.ok(readBtn);
     readBtn.props.onClick();
     await factsView.waitFor(() => extractCalls === 1);
-    await factsView.waitFor(() => factsView.text().includes("Đã xem 0/0."));
+    await factsView.waitFor(() =>
+      factsView.text().includes(FACTS_EMPTY_MESSAGE),
+    );
+    assert.equal(factsView.text().includes("0/0"), false);
   } finally {
     factsView.unmount();
   }
@@ -7334,7 +7358,7 @@ test("Lỗi 7, 9, 14: AI/Assessment instructions name Đọc CV and Xem CV, Repo
   );
   assert.equal(
     JOB_ERROR_MESSAGES.AI_CV_TEXT_INVALID,
-    "Không kiểm chứng được phần chữ đã đọc từ CV; hãy chấm tay.",
+    "Không kiểm chứng được phần chữ đọc từ CV. Hãy chấm tay.",
   );
 
   const { AssessmentPanel: HarnessAssessmentPanel } = loadTsxModule(
@@ -7406,7 +7430,7 @@ test("Lỗi 7, 9, 14: AI/Assessment instructions name Đọc CV and Xem CV, Repo
     assessView.unmount();
   }
 
-  // Lỗi 9: ReportTable caption keeps the rule that "Chưa rõ" is not counted as 0.
+  // Lỗi 9: ReportTable caption states the sort order concisely.
   const tableHtml = renderWithUi(
     React.createElement(ReportTable, {
       rows: [sampleRow()],
@@ -7414,7 +7438,7 @@ test("Lỗi 7, 9, 14: AI/Assessment instructions name Đọc CV and Xem CV, Repo
       label: "Bảng hồ sơ mẫu",
     }),
   );
-  assert.ok(tableHtml.includes("“Chưa rõ” không được tính là 0."));
+  assert.ok(tableHtml.includes("Sắp xếp theo tổng điểm đã chấm."));
 
   // Lỗi 14: ApplicationsWorkspace waiting banner for another candidate names Mở ứng viên của thao tác.
   const { ApplicationsWorkspace: HarnessApplicationsWorkspace } = loadTsxModule(
@@ -7527,9 +7551,7 @@ test("Lỗi 7, 9, 14: AI/Assessment instructions name Đọc CV and Xem CV, Repo
     await wsView.waitFor(() =>
       wsView
         .text()
-        .includes(
-          "Chưa biết lần lưu của một ứng viên khác đã xong chưa. Bấm “Mở ứng viên của thao tác” để kiểm tra.",
-        ),
+        .includes("Chưa biết lần lưu của ứng viên khác đã xong chưa."),
     );
     assert.equal(wsView.text().includes("Bấm Kiểm tra lại"), false);
     const openOtherBtn = wsView.find(
@@ -7551,13 +7573,7 @@ test("Lỗi 7, 9, 14: AI/Assessment instructions name Đọc CV and Xem CV, Repo
       },
     });
     await wsView.flush();
-    assert.ok(
-      wsView
-        .text()
-        .includes(
-          "Chưa biết đã lưu được chưa. Bấm Kiểm tra lại để xác nhận lần gửi trước.",
-        ),
-    );
+    assert.ok(wsView.text().includes("Chưa biết đã lưu được chưa."));
     assert.ok(
       wsView.find(
         (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại",
@@ -9110,7 +9126,7 @@ test("E3 & N4: ReviewHeader warns when active consent ends within 2 days, stays 
   const soonIso = new Date(Date.now() + 30 * 60 * 60 * 1000).toISOString();
   const laterIso = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
   const warningText =
-    "Đồng ý của ứng viên còn 1 ngày. Gia hạn trong hồ sơ ứng viên trước khi hết hạn.";
+    "Đồng ý của ứng viên còn 1 ngày, gia hạn trong hồ sơ ứng viên.";
 
   const renderHeader = ({ consentExpiresAt, blindOn }) =>
     renderWithUi(
@@ -9165,7 +9181,7 @@ test("E3 & N4: ReviewHeader warns when active consent ends within 2 days, stays 
     blindOn: false,
   });
   assert.equal(laterHtml.includes("Đồng ý của ứng viên"), false);
-  assert.equal(laterHtml.includes("Gia hạn trong hồ sơ ứng viên"), false);
+  assert.equal(laterHtml.includes("gia hạn trong hồ sơ ứng viên"), false);
 
   // Active consent ending in 30 hours with blind scoring ON keeps warning, hides real name, and renders "Hiện lại tên ứng viên" in place with BLIND_NOTE in role="status".
   const { BLIND_NOTE } = loadTsxModule(
@@ -10336,7 +10352,7 @@ test("StageControl Tải lại after 409 keeps dialog open with typed reason, dr
       view
         .text()
         .includes(
-          "Đã tải lại hồ sơ, chưa chuyển giai đoạn. Giai đoạn hiện tại: Đang đánh giá.",
+          "Đã tải lại, chưa chuyển giai đoạn. Hiện tại: Đang đánh giá.",
         ),
     );
     assert.ok(view.find((n) => n.props.role === "dialog"));
@@ -10374,9 +10390,7 @@ test("StageControl Tải lại after 409 keeps dialog open with typed reason, dr
         view.find((n) => n.props.role === "dialog") === null &&
         view
           .text()
-          .includes(
-            "Đã tải lại hồ sơ, chưa chuyển giai đoạn. Giai đoạn hiện tại: Đã tuyển.",
-          ),
+          .includes("Đã tải lại, chưa chuyển giai đoạn. Hiện tại: Đã tuyển."),
     );
   } finally {
     applicationCommands.purge(session);
@@ -10492,11 +10506,11 @@ test("StageControl identifies another application's unresolved command in status
       viewA
         .text()
         .includes(
-          "chuyển giai đoạn hồ sơ vị trí Kỹ sư Frontend ở hồ sơ khác của ứng viên này",
+          "Chưa rõ kết quả chuyển giai đoạn hồ sơ vị trí Kỹ sư Frontend. Bấm Kiểm tra lại.",
         ),
     );
     assert.equal(
-      viewA.text().includes("Chưa biết đã chuyển giai đoạn chưa."),
+      viewA.text().includes("Chưa rõ đã chuyển giai đoạn chưa."),
       false,
     );
     viewA
@@ -10505,9 +10519,7 @@ test("StageControl identifies another application's unresolved command in status
     await viewA.waitFor(() =>
       viewA
         .text()
-        .includes(
-          "Đã chuyển giai đoạn hồ sơ vị trí Kỹ sư Frontend sang Phỏng vấn.",
-        ),
+        .includes("Đã chuyển hồ sơ vị trí Kỹ sư Frontend sang Phỏng vấn."),
     );
     assert.equal(movedCount, 0);
   } finally {
@@ -12061,7 +12073,7 @@ test("viewing an older CV with unreviewed items confirms that version and opens 
     await view.waitFor(
       () =>
         activePanel()?.text().includes("CV có 2 thông tin chưa xem.") &&
-        activePanel()?.text().includes("Bạn đang xem CV bản cũ (bản 1).") &&
+        activePanel()?.text().includes("Đây là bản CV cũ.") &&
         activePanel()?.text().includes("CV bản 1") &&
         findInside(
           activePanel(),
@@ -12830,7 +12842,7 @@ test("AI tab button style, technical details, fairness button and optional overr
         view
           .text()
           .includes(
-            "Đánh dấu ô “Tôi đã đọc CV và chấm theo CV này” bên dưới trước khi dùng đề xuất AI.",
+            "Đánh dấu ô xác nhận đã đọc CV bên dưới để dùng đề xuất AI.",
           ),
       );
       applyOneBtn().props.onClick();
@@ -12859,7 +12871,7 @@ test("AI tab button style, technical details, fairness button and optional overr
         aiPanel
           .text()
           .includes(
-            "Đánh dấu ô “Tôi đã đọc CV và chấm theo CV này” ở tab Chấm điểm trước",
+            "Đánh dấu ô xác nhận đã đọc CV ở tab Chấm điểm để dùng đề xuất AI.",
           ),
       );
       assert.ok(
@@ -14169,7 +14181,7 @@ test("cham-10: toggling blind scoring keeps active CV version aligned across pan
       assert.equal(blindRequests.at(-1)?.document_id, "doc-1");
       assert.ok(view.text().includes("Phiên bản 1"));
       assert.equal(
-        view.text().includes("Trích dẫn này thuộc một phiên bản CV khác"),
+        view.text().includes("Trích dẫn thuộc phiên bản CV khác bản đang xem."),
         false,
       );
       assert.equal(factsRequests.includes("doc-2"), false);
@@ -14860,7 +14872,7 @@ test("local CV retry closes ReviewScreen on consent/archive/403/404 loss and ref
     {
       name: "archived",
       patch: { archived_at: "2026-12-20T11:00:00Z" },
-      expected: "Ứng viên đã được lưu trữ.",
+      expected: "Ứng viên đã lưu trữ.",
     },
     {
       name: "expired",
@@ -14870,7 +14882,7 @@ test("local CV retry closes ReviewScreen on consent/archive/403/404 loss and ref
     {
       name: "withdrawn",
       patch: { consent_status: "withdrawn" },
-      expected: "quyền hoặc đồng ý của ứng viên chưa có hiệu lực",
+      expected: "Quyền hoặc đồng ý của ứng viên chưa có hiệu lực.",
     },
   ]) {
     let candidatePatch = {};
@@ -16714,4 +16726,218 @@ test("StageControl and ReviewScreen suppress stale settled stage-move success wh
       session.clear();
     }
   }
+});
+
+test("ReportTable labels open link Xem đề xuất only when AI completed and assessment is absent", async () => {
+  const { ReportTable: HarnessReportTable } = loadTsxModule(
+    "apps/desktop/src/reports/table.tsx",
+  );
+  const { blindAlias: harnessAlias, setBlindScoring: setHarnessBlind } =
+    loadTsxModule("apps/desktop/src/applications/blind.ts");
+  const { reviewHash: harnessReviewHash } = loadTsxModule(
+    "apps/desktop/src/applications/review-route.ts",
+  );
+
+  const rows = [
+    sampleRow({
+      application_id: "rep-scored-ai",
+      candidate_name: "Trần Đã Chấm",
+      ai_job_state: "completed",
+    }),
+    sampleRow({
+      application_id: "rep-unknown-ai",
+      candidate_name: "Lê Chưa Rõ",
+      score_group: "insufficient",
+      assessment: {
+        ...sampleRow().assessment,
+        total: null,
+        exact_total: null,
+        recommendation: "pending",
+        mandatory: "unknown",
+      },
+      ai_job_state: "completed",
+    }),
+    sampleRow({
+      application_id: "rep-ready-ai",
+      candidate_name: "Nguyễn Đề Xuất",
+      score_group: "insufficient",
+      assessment: null,
+      ai_job_state: "completed",
+    }),
+    sampleRow({
+      application_id: "rep-failed-ai",
+      candidate_name: "Phạm AI Lỗi",
+      score_group: "insufficient",
+      assessment: null,
+      ai_job_state: "failed",
+    }),
+    sampleRow({
+      application_id: "rep-running-ai",
+      candidate_name: "Hoàng AI Chạy",
+      score_group: "insufficient",
+      assessment: null,
+      ai_job_state: "running",
+    }),
+    sampleRow({
+      application_id: "rep-queued-ai",
+      candidate_name: "Đỗ AI Chờ",
+      score_group: "insufficient",
+      assessment: null,
+      ai_job_state: "queued",
+    }),
+    sampleRow({
+      application_id: "rep-no-ai",
+      candidate_name: "Vũ Chưa AI",
+      score_group: "insufficient",
+      assessment: null,
+      ai_job_state: null,
+    }),
+  ];
+
+  setHarnessBlind(false);
+  const view = mount(HarnessReportTable, {
+    rows,
+    showPosition: true,
+    label: "Hồ sơ ứng tuyển trong báo cáo",
+  });
+  const linkFor = (id) =>
+    view.find((n) => n.type === "a" && n.props["data-report-open"] === id);
+  try {
+    const cases = [
+      ["rep-ready-ai", "Xem đề xuất", "Nguyễn Đề Xuất"],
+      ["rep-scored-ai", "Chấm điểm", "Trần Đã Chấm"],
+      ["rep-unknown-ai", "Chấm điểm", "Lê Chưa Rõ"],
+      ["rep-failed-ai", "Chấm điểm", "Phạm AI Lỗi"],
+      ["rep-running-ai", "Chấm điểm", "Hoàng AI Chạy"],
+      ["rep-queued-ai", "Chấm điểm", "Đỗ AI Chờ"],
+      ["rep-no-ai", "Chấm điểm", "Vũ Chưa AI"],
+    ];
+    for (const [id, label, name] of cases) {
+      const link = linkFor(id);
+      assert.ok(link, id);
+      assert.equal(link.text().trim(), label, id);
+      assert.equal(
+        link.props["aria-label"],
+        `${label}: mở hồ sơ của ${name}`,
+        id,
+      );
+      assert.equal(link.props.href, `#${harnessReviewHash(id)}`, id);
+    }
+
+    setHarnessBlind(true);
+    await view.flush();
+    assert.equal(linkFor("rep-ready-ai")?.text().trim(), "Xem đề xuất");
+    assert.equal(
+      linkFor("rep-ready-ai")?.props["aria-label"],
+      `Xem đề xuất: mở hồ sơ của ${harnessAlias("rep-ready-ai")}`,
+    );
+    assert.equal(
+      linkFor("rep-scored-ai")?.props["aria-label"],
+      `Chấm điểm: mở hồ sơ của ${harnessAlias("rep-scored-ai")}`,
+    );
+    assert.equal(view.text().includes("Nguyễn Đề Xuất"), false);
+  } finally {
+    view.unmount();
+    setHarnessBlind(false);
+  }
+});
+
+test("ReportTable sizes headers and group rows without wrapping", () => {
+  const rows = [
+    sampleRow({
+      application_id: "rep-hdr-scored",
+      candidate_name: "Trần Đã Chấm",
+    }),
+    sampleRow({
+      application_id: "rep-hdr-unknown",
+      candidate_name: "Lê Chưa Rõ",
+      score_group: "insufficient",
+      assessment: {
+        ...sampleRow().assessment,
+        total: null,
+        exact_total: null,
+        recommendation: "pending",
+        mandatory: "unknown",
+      },
+    }),
+    sampleRow({
+      application_id: "rep-hdr-unassessed",
+      candidate_name: "Nguyễn Chưa Chấm",
+      score_group: "insufficient",
+      assessment: null,
+    }),
+  ];
+  const html = renderWithUi(
+    React.createElement(ReportTable, {
+      rows,
+      showPosition: true,
+      label: "Báo cáo thử tiêu đề",
+      select: {
+        chosen: () => false,
+        block: () => null,
+        toggle: () => {},
+      },
+    }),
+  );
+
+  const thead = /<thead\b[^>]*>([\s\S]*?)<\/thead>/u.exec(html)?.[1];
+  assert.ok(thead, "ReportTable must render <thead>");
+  const colMatches = [...thead.matchAll(/<th\b([^>]*)>([\s\S]*?)<\/th>/gu)];
+  const colHeads = colMatches.map((m) => ({
+    classes: (/\bclass="([^"]*)"/u.exec(m[1])?.[1] ?? "").split(/\s+/u),
+    text: m[2].replace(/<[^>]+>/gu, "").trim(),
+  }));
+  assert.equal(colHeads.length, 8);
+  for (const head of colHeads) {
+    assert.ok(head.classes.includes("text-sm"), head.text);
+    assert.ok(head.classes.includes("whitespace-nowrap"), head.text);
+    assert.equal(head.classes.includes("whitespace-normal"), false, head.text);
+    assert.equal(head.classes.includes("text-xs"), false, head.text);
+  }
+  assert.equal(colHeads[0].text, "So sánh");
+  assert.ok(colHeads[0].classes.includes("w-px"));
+
+  const firstBody = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/u.exec(html)?.[1];
+  assert.ok(firstBody);
+  const firstTd = /<td\b([^>]*)>/u.exec(firstBody)?.[1] ?? "";
+  const firstTdClass = /\bclass="([^"]*)"/u.exec(firstTd)?.[1] ?? "";
+  assert.ok(firstTdClass.split(/\s+/u).includes("w-px"));
+
+  const groupMatches = [
+    ...html.matchAll(/<th\b([^>]*scope="colgroup"[^>]*)>/gu),
+  ];
+  assert.equal(groupMatches.length, 2);
+  for (const match of groupMatches) {
+    const cls = /\bclass="([^"]*)"/u.exec(match[1])?.[1] ?? "";
+    const classes = cls.split(/\s+/u);
+    assert.ok(classes.includes("text-sm"));
+    assert.ok(classes.includes("font-semibold"));
+    assert.ok(classes.includes("whitespace-normal"));
+    assert.equal(classes.includes("text-xs"), false);
+    assert.equal(classes.includes("font-bold"), false);
+  }
+
+  const compareHtml = renderWithUi(
+    React.createElement(CompareTable, {
+      columns: [
+        {
+          context: sampleContext({ application_id: APP_1 }),
+          name: "Ứng viên 1",
+          realName: "Ứng viên 1",
+        },
+        {
+          context: sampleContext({ application_id: APP_2 }),
+          name: "Ứng viên 2",
+          realName: "Ứng viên 2",
+        },
+      ],
+      pdf: { opening: false, open() {}, refuse() {} },
+    }),
+  );
+  const cHead = /<thead\b[^>]*>([\s\S]*?)<\/thead>/u.exec(compareHtml)?.[1];
+  assert.ok(cHead);
+  const cFirstTh = /<th\b([^>]*)>/u.exec(cHead)?.[1] ?? "";
+  const cFirstCls = /\bclass="([^"]*)"/u.exec(cFirstTh)?.[1] ?? "";
+  assert.ok(cFirstCls.split(/\s+/u).includes("whitespace-nowrap"));
+  assert.equal(cFirstCls.split(/\s+/u).includes("whitespace-normal"), false);
 });

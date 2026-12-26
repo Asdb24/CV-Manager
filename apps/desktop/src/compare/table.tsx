@@ -70,8 +70,7 @@ export function RubricMismatch({
   return (
     <div className="compare-mismatch">
       <p role="alert" className="m-0 text-sm font-medium text-foreground">
-        {RUBRIC_MISMATCH}. Các hồ sơ đã chọn được chấm theo những phiên bản khác
-        nhau; chọn một nhóm bên dưới.
+        {RUBRIC_MISMATCH}. Chọn một nhóm bên dưới.
       </p>
       <ul
         className="mt-3 mb-0 grid list-none grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-3 p-0"
@@ -364,7 +363,7 @@ export function CompareTable({
           <tr>
             <th
               scope="col"
-              className="w-[11.5rem] border-b border-border bg-muted/80 px-3 py-3 text-left align-bottom whitespace-normal [overflow-wrap:break-word] lg:w-[13rem]"
+              className="w-[11.5rem] border-b border-border bg-muted/80 px-3 py-3 text-left align-bottom whitespace-nowrap lg:w-[13rem]"
             >
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                 <IconArrowsDiff

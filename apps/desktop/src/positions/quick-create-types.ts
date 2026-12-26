@@ -18,15 +18,19 @@ export const SAVED_COMPANY_UNAVAILABLE_TITLE =
 
 // What to do next depends on the mode: choose again, or go on with the new
 // company (the dialog switches to it when no active company is left).
+const SAVED_COMPANY_UNAVAILABLE_ACTION = {
+  existing: "Chọn công ty khác.",
+  new: "Vị trí sẽ thuộc công ty mới.",
+} as const;
+
 export const SAVED_COMPANY_UNAVAILABLE_HINT = {
-  existing:
-    "Công ty này đã được lưu trữ hoặc không còn truy cập được. Hãy chọn lại công ty khách hàng trước khi tạo vị trí.",
-  new: "Công ty này đã được lưu trữ hoặc không còn truy cập được. Vị trí sẽ thuộc công ty mới bạn nhập bên dưới.",
+  existing: `Công ty đã lưu trữ hoặc hết quyền xem. ${SAVED_COMPANY_UNAVAILABLE_ACTION.existing}`,
+  new: `Công ty đã lưu trữ hoặc hết quyền xem. ${SAVED_COMPANY_UNAVAILABLE_ACTION.new}`,
 } as const;
 
 export const SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT = {
-  existing: `${SAVED_COMPANY_UNAVAILABLE_TITLE}. Hãy chọn lại công ty khách hàng.`,
-  new: `${SAVED_COMPANY_UNAVAILABLE_TITLE}. Vị trí sẽ thuộc công ty mới bạn nhập.`,
+  existing: `${SAVED_COMPANY_UNAVAILABLE_TITLE}. ${SAVED_COMPANY_UNAVAILABLE_ACTION.existing}`,
+  new: `${SAVED_COMPANY_UNAVAILABLE_TITLE}. ${SAVED_COMPANY_UNAVAILABLE_ACTION.new}`,
 } as const;
 
 /** What the status line reads about the company list. A failed list and its retry are

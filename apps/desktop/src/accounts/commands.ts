@@ -6,6 +6,7 @@ import { displayNameDraft } from "./view";
 
 export type StaffAccess = components["schemas"]["StaffAccess"];
 export type StaffRecord = components["schemas"]["StaffRecord"];
+export type StaffListed = components["schemas"]["StaffListed"];
 export type StaffCreate = components["schemas"]["StaffCreate"];
 export type StaffUpdate = components["schemas"]["StaffUpdate"];
 export type StaffPasswordReset = components["schemas"]["StaffPasswordReset"];

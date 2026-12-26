@@ -234,8 +234,7 @@ export function ApplicationDetailSection({
       </div>
       {!choices.length && (
         <p className="m-0 text-[0.8125rem] text-muted-foreground">
-          Chỉ quản trị viên có quyền mở lại hồ sơ đã tuyển hoặc không tiếp tục,
-          kèm lý do.
+          Chỉ quản trị viên mới mở lại được hồ sơ này.
         </p>
       )}
       <h4 className="mt-4 mb-2 text-base font-semibold leading-[1.4] text-foreground">
@@ -267,12 +266,13 @@ export function ApplicationDetailSection({
         </ol>
       )}
       {history && !history.items.length && (
-        <p>Chưa có sự kiện giai đoạn trong phần lịch sử được trả về.</p>
+        <p>Chưa có lịch sử chuyển giai đoạn.</p>
       )}
       {history?.next_after_revision && (
         <Button
           type="button"
           variant="outline"
+          size="sm"
           disabled={loadingHistory}
           onClick={onMoreHistory}
         >

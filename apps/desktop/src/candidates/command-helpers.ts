@@ -18,6 +18,7 @@ import {
 } from "./client";
 import type { CandidateCommand } from "./commands";
 import { renewalEndProblem } from "./consent";
+import { sourceDescriptionError } from "./draft";
 import { candidateBody, missingChoices, type CandidateDraft } from "./form";
 
 /** Recorded when staff archive or restore a candidate without typing a reason. */
@@ -134,12 +135,12 @@ export function expiredRenewalFailure(
 ): CandidateFailure {
   const message =
     target === "other"
-      ? "Đồng ý của ứng viên trước đó đã hết hạn nên lần gia hạn trước chưa được lưu. Mở lại hồ sơ đó, bấm Gia hạn đồng ý và nhập email hoặc số điện thoại của ứng viên."
+      ? "Đồng ý ứng viên trước đã hết hạn nên chưa lưu. Mở hồ sơ đó, gia hạn kèm email hoặc số điện thoại."
       : target === "withdrawn"
-        ? "Đồng ý của hồ sơ này đã được rút lại nên lần gia hạn trước chưa được lưu."
+        ? "Đồng ý đã bị rút lại nên lần gia hạn trước chưa lưu."
         : target === "changed"
-          ? "Lần gia hạn trước chưa được lưu vì trạng thái đồng ý vừa thay đổi. Kiểm tra lại hồ sơ rồi mở Gia hạn đồng ý nếu vẫn cần."
-          : "Đồng ý đã hết hạn nên lần gia hạn trước chưa được lưu. Mở lại Gia hạn đồng ý và nhập email hoặc số điện thoại của ứng viên.";
+          ? "Trạng thái đồng ý vừa đổi nên lần gia hạn trước chưa lưu. Kiểm tra lại hồ sơ rồi thử lại."
+          : "Đồng ý đã hết hạn nên chưa lưu. Mở lại Gia hạn đồng ý và nhập email hoặc số điện thoại.";
   return {
     code: "CANDIDATE_CONSENT_EXPIRED",
     message,
@@ -204,9 +205,11 @@ function refuseParagraphs(
     text: string;
     limit: number;
   }[],
+  leadingErrors: readonly FieldError[] = [],
 ): CandidateFailure | null {
-  const errors = fields.flatMap(
-    ({ field, label, text, limit }): FieldError[] => {
+  const errors = [
+    ...leadingErrors,
+    ...fields.flatMap(({ field, label, text, limit }): FieldError[] => {
       const length = paragraphLength(text);
       if (length === 0)
         return [
@@ -221,8 +224,8 @@ function refuseParagraphs(
           },
         ];
       return [];
-    },
-  );
+    }),
+  ];
   const [first, ...others] = errors;
   if (!first) return null;
   return {
@@ -290,8 +293,7 @@ export function buildCandidateCommand({
         ok: false,
         failure: {
           code: "CANDIDATE_CONFIRMATION_REQUIRED",
-          message:
-            "Chưa lưu được. Đánh dấu ô xác nhận trong khung cảnh báo, hoặc bấm Đóng để giữ nguyên hồ sơ.",
+          message: "Đánh dấu ô xác nhận trong khung cảnh báo trước khi lưu.",
           field: null,
           action: null,
           errors: [],
@@ -300,14 +302,12 @@ export function buildCandidateCommand({
     }
     const body = candidateBody(draft, syntheticAttestation);
     if (!body) return { ok: false, failure: null };
-    const refused = refuseParagraphs([
-      {
-        field: "source_description",
-        label: "Ghi rõ thêm về nguồn",
-        text: draft.source_description,
-        limit: constraints.source_characters,
-      },
-      ...(editor.kind === "edit"
+    const sourceError = sourceDescriptionError(
+      draft.source_description,
+      constraints.source_characters,
+    );
+    const refused = refuseParagraphs(
+      editor.kind === "edit"
         ? [
             {
               field: "correction_reason" as const,
@@ -316,8 +316,9 @@ export function buildCandidateCommand({
               limit: constraints.reason_characters,
             },
           ]
-        : []),
-    ]);
+        : [],
+      sourceError ? [sourceError] : [],
+    );
     if (refused) return { ok: false, failure: refused };
     if (editor.kind === "edit") {
       if (!editor.base) return { ok: false, failure: null };
@@ -461,7 +462,7 @@ export function describeCandidateSuccess(
     case "archive":
       return "Đã gỡ khỏi danh sách.";
     case "renew":
-      return `Đã gia hạn đồng ý đến ${formatTimestamp(result.candidate.consent_expires_at)}. CV, ứng tuyển và điểm chấm được giữ nguyên.`;
+      return `Đã gia hạn đồng ý đến ${formatTimestamp(result.candidate.consent_expires_at)}.`;
     case "withdraw":
       return "Đã rút lại đồng ý.";
   }

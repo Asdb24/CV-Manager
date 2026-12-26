@@ -119,11 +119,10 @@ export function CandidateEditorDialog({
       {conflict && (
         <UiStateNotice kind="conflict" title="Hồ sơ đã thay đổi">
           <p className="m-0">
-            Bản nháp chưa được lưu. Đóng biểu mẫu, tải lại hồ sơ rồi mở hiệu
-            chỉnh từ phiên bản mới.
+            Bản nháp chưa được lưu. Tải lại hồ sơ rồi mở lại từ bản mới.
           </p>
           <div className="mt-3">
-            <Button variant="outline" onClick={onReloadConflict}>
+            <Button variant="outline" size="sm" onClick={onReloadConflict}>
               Tải lại
             </Button>
           </div>
@@ -131,19 +130,22 @@ export function CandidateEditorDialog({
       )}
       {!paused && !conflict && !resuming && editPdfCheck === "loading" && (
         <UiStateNotice kind="loading" title="Đang kiểm tra danh sách CV">
-          Bản nháp vẫn được giữ. Tạm khóa lưu cho tới khi xác nhận hồ sơ chưa có
-          CV.
+          Bản nháp vẫn giữ, tạm khóa lưu trong lúc kiểm tra.
         </UiStateNotice>
       )}
       {!paused && !conflict && !resuming && editPdfCheck === "failed" && (
         <UiStateNotice kind="error" title="Chưa kiểm tra được danh sách CV">
           <p className="m-0">
-            Bản nháp vẫn được giữ, nhưng tạm khóa lưu vì chưa xác nhận được hồ
-            sơ có CV hay không.
+            Bản nháp vẫn giữ, tạm khóa lưu cho tới khi kiểm tra lại được.
           </p>
           {onRetryPdfCheck && (
             <div className="mt-3">
-              <Button type="button" variant="outline" onClick={onRetryPdfCheck}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onRetryPdfCheck}
+              >
                 Thử lại
               </Button>
             </div>
@@ -200,18 +202,14 @@ export function CandidateEditorDialog({
         >
           {editor.kind === "withdraw" ? (
             <UiStateNotice kind="conflict" title="Không thể hoàn tác">
-              Sau khi rút lại đồng ý, liên hệ, CV, hồ sơ ứng tuyển, điểm chấm và
-              đề xuất AI của ứng viên này bị khóa vĩnh viễn và không dùng được
-              cho tuyển dụng nữa. Không thể sửa hồ sơ hay gia hạn đồng ý, và đưa
-              lại vào danh sách cũng không khôi phục đồng ý đã rút.
+              Liên hệ, CV, ứng tuyển và điểm chấm sẽ bị khóa vĩnh viễn, không
+              thể sửa hay gia hạn lại.
             </UiStateNotice>
-          ) : (
+          ) : editor.kind === "archive" ? (
             <p className="m-0 text-sm text-foreground">
-              {editor.kind === "archive"
-                ? "Gỡ khỏi danh sách vẫn giữ lịch sử. Thao tác này không xóa dữ liệu riêng tư."
-                : "Chỉ khôi phục khi đồng ý, chính sách và quyền hiện tại cho phép. Không khôi phục dữ liệu đã bị xóa."}
+              Hồ sơ chỉ bị ẩn khỏi danh sách, không xóa dữ liệu hay lịch sử.
             </p>
-          )}
+          ) : null}
           <div className="flex min-w-0 flex-col gap-1.5">
             <Label htmlFor={reasonTextareaId} className="text-base">
               {reasonRequired ? (

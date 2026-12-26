@@ -119,23 +119,20 @@ function UpdateChoices({
   const { update, current } = status;
   const shown = message || (update.code ? updateMessage(update.code) : "");
   const percent = updatePercent(update);
+  const text = updateText(update, current);
   return (
     <div className="grid min-w-0 gap-3 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-3">
       <div role="status" className="min-w-0 space-y-1">
         <p className="m-0 text-sm font-semibold text-foreground">
           {updateTitle(update)}
         </p>
-        {update.phase !== "downloading" && (
-          <p className="m-0 text-sm text-muted-foreground">
-            {updateText(update, current)}
-          </p>
+        {update.phase !== "downloading" && text && (
+          <p className="m-0 text-sm text-muted-foreground">{text}</p>
         )}
       </div>
       {update.phase === "downloading" && (
         <>
-          <p className="m-0 text-sm text-muted-foreground">
-            {updateText(update, current)}
-          </p>
+          {text && <p className="m-0 text-sm text-muted-foreground">{text}</p>}
           <Progress value={percent ?? 0} aria-label={updateTitle(update)} />
         </>
       )}
@@ -148,6 +145,7 @@ function UpdateChoices({
         {update.phase === "offered" && (
           <Button
             type="button"
+            size="sm"
             disabled={busy}
             onClick={() => void act(updateClient.download)}
           >
@@ -158,6 +156,7 @@ function UpdateChoices({
           <Button
             type="button"
             variant="outline"
+            size="sm"
             disabled={busy}
             onClick={() => void act(updateClient.cancel)}
           >
@@ -167,6 +166,7 @@ function UpdateChoices({
         {update.phase === "ready" && (
           <Button
             type="button"
+            size="sm"
             disabled={busy}
             onClick={() => void act(updateClient.install)}
           >
@@ -175,7 +175,12 @@ function UpdateChoices({
         )}
         {onPostpone &&
           (update.phase === "offered" || update.phase === "ready") && (
-            <Button type="button" variant="ghost" onClick={onPostpone}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onPostpone}
+            >
               Để sau
             </Button>
           )}
@@ -273,26 +278,24 @@ export function UpdatePanel() {
               {checking ? "Đang kiểm tra…" : "Kiểm tra phiên bản mới"}
             </Button>
           )}
-          <div className="flex items-start gap-2.5">
-            <Checkbox
-              id={`${id}-automatic`}
-              checked={status.automatic}
-              aria-describedby={`${id}-automatic-help`}
-              onCheckedChange={(value) => void setAutomatic(value === true)}
-            />
-            <div className="min-w-0 space-y-1">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2.5">
+              <Checkbox
+                id={`${id}-automatic`}
+                checked={status.automatic}
+                aria-describedby={`${id}-automatic-help`}
+                onCheckedChange={(value) => void setAutomatic(value === true)}
+              />
               <Label htmlFor={`${id}-automatic`} className="cursor-pointer">
                 Tự kiểm tra phiên bản mới sau khi đăng nhập
               </Label>
-              <p
-                id={`${id}-automatic-help`}
-                className="m-0 text-sm text-muted-foreground"
-              >
-                Ứng dụng chỉ hỏi trang phát hành trên GitHub xem có phiên bản
-                mới không, không gửi dữ liệu nào của bạn. Không có mạng thì bỏ
-                qua.
-              </p>
             </div>
+            <p
+              id={`${id}-automatic-help`}
+              className="m-0 text-xs text-muted-foreground"
+            >
+              Chỉ hỏi trang phát hành trên GitHub, không gửi dữ liệu của bạn.
+            </p>
           </div>
         </CardContent>
       </Card>

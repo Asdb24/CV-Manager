@@ -832,6 +832,141 @@ test("Button guarantees true >= 44px geometric hit target and 3px focus-visible 
   }
 });
 
+test("Button, SelectTrigger, and ToggleGroupItem size='sm' render visually shorter (min-h-9 = 36px) than default (44px) while keeping >= 44px hit target", () => {
+  const { Button } = loadTsModule("packages/ui/src/components/ui/button.tsx");
+  const { Select, SelectTrigger, SelectValue } = loadTsModule(
+    "packages/ui/src/components/ui/select.tsx",
+  );
+  const { ToggleGroup, ToggleGroupItem } = loadTsModule(
+    "packages/ui/src/components/ui/toggle-group.tsx",
+  );
+
+  const tokensOf = (className) =>
+    String(className).trim().split(/\s+/u).filter(Boolean);
+  const visualHeightPx = (className) =>
+    computeHitTargetPx(
+      tokensOf(className)
+        .filter((token) => !token.startsWith("after:"))
+        .join(" "),
+    ).heightPx;
+
+  const [defaultButton] = findElements(
+    renderToStaticMarkup(React.createElement(Button, null, "Lưu")),
+    "button",
+  );
+  const [smButton] = findElements(
+    renderToStaticMarkup(
+      React.createElement(Button, { size: "sm" }, "Xem từng mục"),
+    ),
+    "button",
+  );
+
+  const [defaultSelect] = findElements(
+    renderToStaticMarkup(
+      React.createElement(
+        Select,
+        null,
+        React.createElement(
+          SelectTrigger,
+          { "aria-label": "Mặc định" },
+          React.createElement(SelectValue, { placeholder: "Chọn" }),
+        ),
+      ),
+    ),
+    "button",
+  );
+  const [smSelect] = findElements(
+    renderToStaticMarkup(
+      React.createElement(
+        Select,
+        null,
+        React.createElement(
+          SelectTrigger,
+          { size: "sm", "aria-label": "Nhỏ" },
+          React.createElement(SelectValue, { placeholder: "Chọn" }),
+        ),
+      ),
+    ),
+    "button",
+  );
+
+  const defaultToggleHtml = renderToStaticMarkup(
+    React.createElement(
+      ToggleGroup,
+      { type: "single", size: "default" },
+      React.createElement(ToggleGroupItem, { value: "a" }, "Mặc định"),
+    ),
+  );
+  const smToggleHtml = renderToStaticMarkup(
+    React.createElement(
+      ToggleGroup,
+      { type: "single", size: "sm" },
+      React.createElement(ToggleGroupItem, { value: "a" }, "Nhỏ"),
+    ),
+  );
+  const [defaultToggle] = findElements(defaultToggleHtml, "button").filter(
+    (el) => el["data-slot"] === "cv-toggle-group-item",
+  );
+  const [smToggle] = findElements(smToggleHtml, "button").filter(
+    (el) => el["data-slot"] === "cv-toggle-group-item",
+  );
+  const [smToggleRoot] = findElements(smToggleHtml, "div").filter(
+    (el) => el["data-slot"] === "cv-toggle-group",
+  );
+
+  const rootTokens = tokensOf(smToggleRoot.class);
+  assert(
+    rootTokens.includes("overflow-visible"),
+    `ToggleGroup root must use overflow-visible so sm ::after is not clipped, got "${smToggleRoot.class}"`,
+  );
+  assert(
+    !rootTokens.includes("overflow-hidden"),
+    `ToggleGroup root must not use overflow-hidden, got "${smToggleRoot.class}"`,
+  );
+
+  for (const [label, defaultEl, smEl] of [
+    ["Button", defaultButton, smButton],
+    ["SelectTrigger", defaultSelect, smSelect],
+    ["ToggleGroupItem", defaultToggle, smToggle],
+  ]) {
+    const smTokens = tokensOf(smEl.class);
+    assert(
+      smTokens.includes("min-h-9"),
+      `${label} size="sm" must use min-h-9 (36px), got "${smEl.class}"`,
+    );
+    assert(
+      smTokens.includes("text-[0.8125rem]"),
+      `${label} size="sm" must use text-[0.8125rem], got "${smEl.class}"`,
+    );
+    assert(
+      !smTokens.includes("min-h-[44px]") && !smTokens.includes("min-h-11"),
+      `${label} size="sm" must not keep 44px visual height, got "${smEl.class}"`,
+    );
+
+    const smVisual = visualHeightPx(smEl.class);
+    const defaultVisual = visualHeightPx(defaultEl.class);
+    assert.equal(
+      smVisual,
+      36,
+      `${label} size="sm" visual box height must be 36px, got ${String(smVisual)}px`,
+    );
+    assert(
+      smVisual < defaultVisual,
+      `${label} size="sm" visual height (${String(smVisual)}px) must be shorter than default (${String(defaultVisual)}px)`,
+    );
+
+    const smHit = computeHitTargetPx(smEl.class);
+    assert(
+      smHit.heightPx >= 44,
+      `${label} size="sm" hit target height (${String(smHit.heightPx)}px) must stay >= 44px`,
+    );
+    assert(
+      smHit.widthPx === null || smHit.widthPx >= 44,
+      `${label} size="sm" hit target width (${String(smHit.widthPx)}px) must stay >= 44px`,
+    );
+  }
+});
+
 test("Checkbox draws a 24x24px box, expands its hit target to 44x44px, and has a 3px focus-visible outline", () => {
   const { Checkbox } = loadTsModule(
     "packages/ui/src/components/ui/checkbox.tsx",
@@ -1226,10 +1361,9 @@ test("ToggleGroupItem props override ToggleGroup context variant and size", () =
     itemABox.heightPx >= 44,
     `Item A with size="sm" geometric heightPx=${String(itemABox.heightPx)} must be >= 44, got "${itemA.class}"`,
   );
-  assert.match(
-    itemA.class,
-    /\btext-xs\b/u,
-    `Item A with size="sm" must carry text-xs, got "${itemA.class}"`,
+  assert(
+    itemA.class.trim().split(/\s+/u).includes("text-[0.8125rem]"),
+    `Item A with size="sm" must carry text-[0.8125rem], got "${itemA.class}"`,
   );
 
   assert.match(
@@ -1802,8 +1936,11 @@ test("Tailwind compile() deterministically compiles reference/index.css and emit
 
   const requiredCandidates = [
     "min-h-[44px]",
+    "min-h-9",
     "after:-inset-[7px]",
     "after:-inset-[5px]",
+    "after:-inset-y-[5px]",
+    "after:-inset-x-[1px]",
     "after:-inset-y-3",
     "after:-inset-x-[2px]",
     "after:-inset-2.5",
@@ -1830,8 +1967,11 @@ test("Tailwind compile() deterministically compiles reference/index.css and emit
 
   for (const candidate of [
     "min-h-[44px]",
+    "min-h-9",
     "after:-inset-[7px]",
     "after:-inset-[5px]",
+    "after:-inset-y-[5px]",
+    "after:-inset-x-[1px]",
     "after:-inset-y-3",
     "after:-inset-x-[2px]",
     "after:-inset-2.5",
@@ -1850,12 +1990,24 @@ test("Tailwind compile() deterministically compiles reference/index.css and emit
   for (const [label, pattern] of [
     ["min-h-[44px]", /\.min-h-\\\[44px\\\]\s*\{[^}]*min-height:\s*44px/u],
     [
+      "min-h-9",
+      /\.min-h-9\s*\{[^}]*min-height:\s*(?:calc\(var\(--spacing\)\s*\*\s*9\)|2\.25rem)/u,
+    ],
+    [
       "after:-inset-[7px]",
       /\.after\\:-inset-\\\[7px\\\][^{]*\{[^}]*inset:\s*(?:-7px|calc\(7px \* -1\))/u,
     ],
     [
       "after:-inset-[5px]",
       /\.after\\:-inset-\\\[5px\\\][^{]*\{[^}]*inset:\s*(?:-5px|calc\(5px \* -1\))/u,
+    ],
+    [
+      "after:-inset-y-[5px]",
+      /\.after\\:-inset-y-\\\[5px\\\][^{]*\{[^}]*inset-block:\s*(?:-5px|calc\(5px \* -1\))/u,
+    ],
+    [
+      "after:-inset-x-[1px]",
+      /\.after\\:-inset-x-\\\[1px\\\][^{]*\{[^}]*inset-inline:\s*(?:-1px|calc\(1px \* -1\))/u,
     ],
     [
       "after:-inset-y-3",
@@ -1958,8 +2110,11 @@ test("built desktop CSS (when dist is present) emits scanned Tailwind component 
 
   for (const expectedRule of [
     "min-h-\\[44px\\]",
+    "min-h-9",
     "after\\:-inset-\\[7px\\]",
     "after\\:-inset-\\[5px\\]",
+    "after\\:-inset-y-\\[5px\\]",
+    "after\\:-inset-x-\\[1px\\]",
     "after\\:-inset-y-3",
     "bg-destructive-soft",
     "text-success",
@@ -6004,4 +6159,43 @@ test("In a browser with real main.tsx CSS load order, .cv-theme wrapper, and com
   } finally {
     await browser.close();
   }
+});
+
+test("TableHead uses text-sm and whitespace-nowrap without text-xs", () => {
+  const { Table, TableHeader, TableRow, TableHead } = loadTsModule(
+    "packages/ui/src/components/ui/table.tsx",
+  );
+
+  const html = renderToStaticMarkup(
+    React.createElement(
+      Table,
+      null,
+      React.createElement(
+        TableHeader,
+        null,
+        React.createElement(
+          TableRow,
+          null,
+          React.createElement(TableHead, null, "Ứng viên"),
+        ),
+      ),
+    ),
+  );
+  const [head] = findElements(html, "th");
+  assert(head, "TableHead must render <th>");
+  assert.equal(head["data-slot"], "cv-table-head");
+  const classes = (head.class ?? "").split(/\s+/u);
+  assert(
+    classes.includes("text-sm"),
+    `TableHead must include text-sm, got "${head.class}"`,
+  );
+  assert(
+    classes.includes("whitespace-nowrap"),
+    `TableHead must include whitespace-nowrap, got "${head.class}"`,
+  );
+  assert.equal(
+    classes.includes("text-xs"),
+    false,
+    `TableHead must not include text-xs, got "${head.class}"`,
+  );
 });

@@ -42,6 +42,8 @@ export function resolveSupportThreadActivityStatus(
 
 export const SUPPORT_BODY_MAX_CHARS = 2000;
 export const SUPPORT_DEFAULT_PAGE = 50;
+const SUPPORT_SEND_RETRY_ERROR =
+  "Chưa gửi được tin nhắn. Nội dung vẫn còn, hãy gửi lại.";
 const FORBIDDEN_UNICODE = /[\p{Cc}\p{Cf}\p{Cs}]/u;
 
 export type TextValidationResult =
@@ -136,8 +138,7 @@ export function validateChatBody(raw: string): TextValidationResult {
   return validateMultilineText(raw, SUPPORT_BODY_MAX_CHARS, {
     empty: "Vui lòng nhập nội dung tin nhắn.",
     tooLong: "Tin nhắn không được vượt quá 2.000 ký tự.",
-    forbidden:
-      "Tin nhắn có ký tự không gửi được (một số emoji ghép hoặc ký tự ẩn).",
+    forbidden: "Tin nhắn có ký tự ẩn hoặc emoji ghép không gửi được.",
   });
 }
 
@@ -477,8 +478,7 @@ export function classifySendError(
       kind: "validation",
       clearIdempotencyKey: true,
       keepDraft: true,
-      message:
-        "Không gửi được tin nhắn (nội dung hoặc cuộc trò chuyện không hợp lệ).",
+      message: "Nội dung hoặc cuộc trò chuyện không hợp lệ.",
     };
   }
   if (status === 429) {
@@ -493,8 +493,7 @@ export function classifySendError(
     kind: "retryable",
     clearIdempotencyKey: false,
     keepDraft: true,
-    message:
-      "Chưa gửi được tin nhắn do mất kết nối tạm thời. Nội dung được giữ nguyên để bạn gửi lại.",
+    message: SUPPORT_SEND_RETRY_ERROR,
   };
 }
 

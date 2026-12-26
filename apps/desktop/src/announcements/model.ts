@@ -19,13 +19,14 @@ export type AnnouncementReceipts =
 export const ANNOUNCEMENT_TITLE_MAX_CHARS = 160;
 export const ANNOUNCEMENT_BODY_MAX_CHARS = 4000;
 export const ANNOUNCEMENT_DEFAULT_PAGE = 50;
+const ANNOUNCEMENT_RETRY_ERROR =
+  "Chưa thực hiện được. Nội dung vẫn còn, hãy thử lại.";
 
 export function validateAnnouncementTitle(raw: string): TextValidationResult {
   return validateSingleLineText(raw, ANNOUNCEMENT_TITLE_MAX_CHARS, {
     empty: "Vui lòng nhập tiêu đề thông báo.",
     tooLong: "Tiêu đề thông báo không được vượt quá 160 ký tự.",
-    forbidden:
-      "Tiêu đề thông báo phải trên một dòng và không chứa ký tự ẩn hoặc emoji ghép.",
+    forbidden: "Tiêu đề phải trên một dòng, không có ký tự ẩn hoặc emoji ghép.",
   });
 }
 
@@ -33,8 +34,7 @@ export function validateAnnouncementBody(raw: string): TextValidationResult {
   return validateMultilineText(raw, ANNOUNCEMENT_BODY_MAX_CHARS, {
     empty: "Vui lòng nhập nội dung thông báo.",
     tooLong: "Nội dung thông báo không được vượt quá 4.000 ký tự.",
-    forbidden:
-      "Nội dung thông báo có ký tự không gửi được (một số emoji ghép hoặc ký tự ẩn).",
+    forbidden: "Nội dung có ký tự ẩn hoặc emoji ghép không gửi được.",
   });
 }
 
@@ -156,8 +156,7 @@ export function classifyAnnouncementError(
     return {
       kind: "deleted_retry",
       clearIdempotencyKey: true,
-      message:
-        "Thông báo này đã bị xóa, bấm Đăng thông báo để gửi lại như thông báo mới.",
+      message: "Thông báo này đã bị xóa. Bấm Đăng thông báo để đăng lại.",
     };
   }
   if (status === 401) {
@@ -179,7 +178,7 @@ export function classifyAnnouncementError(
       kind: "conflict",
       clearIdempotencyKey: true,
       message:
-        "Thông báo vừa được đăng với nội dung khác. Kiểm tra lại rồi bấm Đăng thông báo.",
+        "Thông báo vừa đăng có nội dung khác. Kiểm tra rồi bấm Đăng thông báo.",
     };
   }
   if (status === 404 || status === 422) {
@@ -199,8 +198,7 @@ export function classifyAnnouncementError(
   return {
     kind: "retryable",
     clearIdempotencyKey: false,
-    message:
-      "Chưa thực hiện được do mất kết nối tạm thời. Nội dung được giữ nguyên để thử lại.",
+    message: ANNOUNCEMENT_RETRY_ERROR,
   };
 }
 

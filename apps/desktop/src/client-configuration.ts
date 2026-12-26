@@ -9,7 +9,7 @@ export function clientConfiguration(): ClientConfiguration {
   const value = __CLIENT_CONFIGURATION__ as ClientConfiguration | undefined;
   if (!value || typeof value.api_origin !== "string") {
     document.body.textContent =
-      "Không đọc được cấu hình của ứng dụng. Đóng ứng dụng rồi mở lại; nếu vẫn lỗi, cài lại ứng dụng.";
+      "Không đọc được cấu hình ứng dụng. Mở lại hoặc cài lại ứng dụng.";
     throw new Error("CLIENT_CONFIGURATION_MISSING");
   }
   return value;

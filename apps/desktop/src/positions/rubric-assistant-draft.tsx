@@ -2,7 +2,12 @@ import type { RubricDraftResult } from "@cv/api-client/position";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
-import type { AssistantTurn } from "./assistant-status";
+import {
+  AI_WEIGHTS_NOTICE,
+  ASSISTANT_RUNNING_TEXT,
+  assistantQueueText,
+  type AssistantTurn,
+} from "./assistant-status";
 import { qualityErrors } from "./quality";
 
 export function DraftSummary({
@@ -47,8 +52,7 @@ export function DraftSummary({
         ))}
       </ul>
       <p className="m-0 text-xs font-medium text-warning">
-        Trọng số AI gợi ý, khách hàng chưa xác nhận: sửa trong biểu mẫu nếu
-        khách hàng nêu khác.
+        {AI_WEIGHTS_NOTICE}
       </p>
       {result.notes_vi && (
         <p className="m-0 text-sm text-muted-foreground">
@@ -79,7 +83,7 @@ export function DraftSummary({
         </p>
       )}
       <div>
-        <Button type="button" disabled={disabled} onClick={onApply}>
+        <Button type="button" size="sm" disabled={disabled} onClick={onApply}>
           {applied ? "Đưa lại vào biểu mẫu" : "Đưa vào biểu mẫu"}
         </Button>
       </div>
@@ -123,7 +127,7 @@ export function AssistantTurnItem({
           kind="loading"
           live={false}
           className="mt-2 mb-0"
-          title={`Đang chờ lượt chạy AI (còn ${String(turn.state.queue_ahead)} việc trước).`}
+          title={assistantQueueText(turn.state.queue_ahead)}
         />
       )}
       {turn.state?.state === "running" && (
@@ -131,7 +135,7 @@ export function AssistantTurnItem({
           kind="loading"
           live={false}
           className="mt-2 mb-0"
-          title="AI đang soạn bản nháp; việc này có thể mất vài phút."
+          title={ASSISTANT_RUNNING_TEXT}
         />
       )}
       {(turn.state?.state === "failed" || turn.state?.state === "expired") && (

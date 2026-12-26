@@ -159,6 +159,7 @@ function IntervalAuthor({
         <Button
           type="button"
           variant="outline"
+          size="sm"
           disabled={disabled || !canAdd}
           onClick={() => {
             if (!canAdd) return;

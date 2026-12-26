@@ -22,12 +22,11 @@ type Fact = AssessmentContext["facts"][number];
 const MAX_EVIDENCE_PER_CELL = 2;
 
 export const SHORTLIST_NOTES: readonly string[] = [
-  "Danh sách chỉ gồm mức điểm và bằng chứng nhân viên đã xác nhận. Mức “Chưa rõ” không được tính là 0.",
-  "Đề xuất của AI không xuất hiện như kết quả chính thức; phần mềm không tự tuyển hoặc loại ứng viên.",
+  "Điểm và bằng chứng do nhân viên xác nhận, “Chưa rõ” không tính là 0.",
 ];
 
 export const SHORTLIST_ANONYMOUS_NOTE =
-  "Tên được thay bằng bí danh. Trường học, nơi làm việc hoặc thông tin liên hệ trong bằng chứng vẫn có thể cho biết ứng viên là ai; hãy đọc lại bản in trước khi gửi khách hàng.";
+  "Đọc lại bản in trước khi gửi khách hàng vì bằng chứng vẫn có thể lộ danh tính.";
 
 export type ShortlistCandidateInput = {
   context: AssessmentContext;

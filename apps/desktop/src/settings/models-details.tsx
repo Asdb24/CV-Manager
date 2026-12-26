@@ -62,15 +62,11 @@ export function ModelsDetailsFold({
         {open && (
           <div className="space-y-4 pt-2">
             <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-              Chấm tay dùng được khi chưa có mô hình. Hai tệp mô hình nặng tổng
-              khoảng 5,6 GB: tải từ Hugging Face đúng phiên bản đã kiểm, hoặc
-              nhập từ USB có thư mục{" "}
+              Quét máy để dùng lại tệp có sẵn, hoặc nhập thư mục{" "}
               <code className="rounded-[var(--radius-badge)] bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
                 CV-Manager-models
               </code>{" "}
-              chép từ một máy khác. Đã có sẵn trên máy (ví dụ tải bằng LM
-              Studio) thì bấm quét để dùng lại, khỏi tải. Quét máy chỉ đọc tên
-              và kích thước tệp, không mở nội dung tệp.
+              từ USB.
             </p>
 
             {status && (
@@ -110,6 +106,7 @@ export function ModelsDetailsFold({
                 <Button
                   type="button"
                   variant="outline"
+                  size="sm"
                   disabled={busy || checking}
                   onClick={onToggleScan}
                 >
@@ -119,6 +116,7 @@ export function ModelsDetailsFold({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={busy || checking || scanning || !status}
                 onClick={onCheck}
               >

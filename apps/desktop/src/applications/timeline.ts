@@ -11,25 +11,17 @@ export type SpanKind = TimelineSpan["kind"];
 export type NoteCode = TimelineNote["code"];
 
 export const TIMELINE_TITLE = "Dòng thời gian";
-export const TIMELINE_NOTE =
-  "Dựng từ các mốc thời gian phần mềm đọc được trong CV, để gợi ý câu hỏi khi phỏng vấn. Không đổi điểm, thứ tự hay kết quả của hồ sơ.";
-export const TIMELINE_SOURCE =
-  "Dòng thời gian theo đúng chữ trong CV; sửa hay bỏ thông tin trong CV ở trên không làm đổi nó.";
-export const TIMELINE_UNAVAILABLE =
-  "Chưa có kết quả đọc CV hiện tại để dựng dòng thời gian: chưa có CV, CV đang được đọc hoặc chưa đọc được.";
-export const TIMELINE_EMPTY =
-  "Phần mềm chưa thấy mốc thời gian nào về công việc hay học tập trong CV.";
+export const TIMELINE_UNAVAILABLE = "Chưa có kết quả đọc CV hiện tại.";
+export const TIMELINE_EMPTY = "Chưa thấy mốc thời gian nào trong CV.";
 export const TIMELINE_NO_NOTES = "Không có điểm nào cần hỏi thêm về thời gian.";
 export function omittedText(count: number): string | null {
   return count > 0
-    ? `${String(count)} dòng có mốc thời gian cũ hơn không hiện vì CV có quá nhiều dòng như vậy.`
+    ? `Ẩn ${String(count)} mốc cũ hơn vì CV có quá nhiều dòng.`
     : null;
 }
 
 export function notesOmittedText(count: number): string | null {
-  return count > 0
-    ? `Còn ${String(count)} điểm khác không hiện vì CV có quá nhiều mốc thời gian.`
-    : null;
+  return count > 0 ? `Còn ${String(count)} điểm khác không hiện.` : null;
 }
 
 /** A refresh may keep only a timeline that shows something; "no result yet" is read again. */
@@ -49,8 +41,7 @@ export const SPAN_LABELS: Record<SpanKind, string> = {
 export const SPAN_HINTS: Record<SpanKind, string> = {
   work: "Các vị trí công việc có mốc thời gian.",
   education: "Trường lớp, khóa học có mốc thời gian.",
-  other:
-    "Dự án, thời gian nghỉ việc hay dòng khác có mốc. Không tính vào thời gian đi làm.",
+  other: "Dự án, nghỉ việc hay mốc khác, không tính vào thời gian đi làm.",
 };
 
 export const NOTE_LABELS: Record<NoteCode, string> = {

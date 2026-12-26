@@ -428,8 +428,8 @@ export function ModelsPanel({
 
         <CardContent className="space-y-4">
           <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-            AI đọc CV và đề xuất mức điểm. Cần tải một lần, khoảng 5,6 GB; sau
-            đó chạy ngay trên máy, không cần mạng.
+            Tải một lần khoảng 5,6 GB, sau đó AI chạy trực tiếp trên máy không
+            cần mạng.
           </p>
 
           {status && (

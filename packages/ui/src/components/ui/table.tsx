@@ -233,7 +233,7 @@ export function TableHead({ className, ...props }: React.ComponentProps<"th">) {
       data-slot="cv-table-head"
       scope="col"
       className={cn(
-        "px-4 py-3 text-left text-xs font-semibold text-muted-foreground whitespace-nowrap",
+        "px-4 py-3 text-left text-sm font-semibold text-muted-foreground whitespace-nowrap",
         className,
       )}
       {...props}

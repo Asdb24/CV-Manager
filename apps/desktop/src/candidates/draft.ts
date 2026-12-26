@@ -301,7 +301,30 @@ function consentExpiryProblem(
       field: "consent_expires_at",
       code: "VALUE_INVALID",
       message:
-        "Hạn đồng ý tối đa 7 ngày kể từ hôm nay và không quá hạn của chính sách đã chọn.",
+        "Hạn đồng ý tối đa 7 ngày từ hôm nay và không quá hạn chính sách.",
+    };
+  }
+  return null;
+}
+
+/** Validates the required source-description paragraph used by both single and batch intake. */
+export function sourceDescriptionError(
+  text: string,
+  limit: number,
+): NonNullable<CandidateFailure["errors"]>[number] | null {
+  const length = paragraphLength(text);
+  if (length === 0) {
+    return {
+      field: "source_description",
+      code: "FIELD_REQUIRED",
+      message: "Ô “Ghi rõ thêm về nguồn” còn trống.",
+    };
+  }
+  if (length > limit) {
+    return {
+      field: "source_description",
+      code: "VALUE_INVALID",
+      message: `Ô “Ghi rõ thêm về nguồn” tối đa ${String(limit)} ký tự.`,
     };
   }
   return null;
@@ -315,22 +338,10 @@ export function batchCandidateConsent(
   now = Date.now(),
 ): BatchCandidateConsent {
   const missing = [...missingChoices(draft, syntheticAttestation)];
-  const sourceLength = paragraphLength(draft.source_description);
-  let sourceError: NonNullable<CandidateFailure["errors"]>[number] | null =
-    null;
-  if (sourceLength === 0) {
-    sourceError = {
-      field: "source_description",
-      code: "FIELD_REQUIRED",
-      message: "Ô “Ghi rõ thêm về nguồn” còn trống.",
-    };
-  } else if (sourceLength > metadata.constraints.source_characters) {
-    sourceError = {
-      field: "source_description",
-      code: "VALUE_INVALID",
-      message: `Ô “Ghi rõ thêm về nguồn” chỉ nhận tối đa ${String(metadata.constraints.source_characters)} ký tự.`,
-    };
-  }
+  const sourceError = sourceDescriptionError(
+    draft.source_description,
+    metadata.constraints.source_characters,
+  );
   if (sourceError) {
     const beforeConsent = missing.findIndex(
       (item) =>

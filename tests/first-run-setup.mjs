@@ -304,11 +304,8 @@ test("an administrator signing in later also gets the default policies", async (
 test("setup login validation and INPUT_INVALID enforce rules", () => {
   assert.equal(LOGIN_NAME_MAX_LENGTH, 64);
   assert.equal(LOGIN_NAME_PATTERN.test("quantri"), true);
-  assert.match(SETUP_MESSAGES.INPUT_INVALID, /1 đến 64 ký tự/u);
-  assert.match(
-    SETUP_MESSAGES.INPUT_INVALID,
-    /bắt đầu bằng chữ thường không dấu hoặc số/u,
-  );
+  assert.match(SETUP_MESSAGES.INPUT_INVALID, /1–64 ký tự/u);
+  assert.match(SETUP_MESSAGES.INPUT_INVALID, /chữ thường không dấu/u);
   for (const bad of [
     "",
     "_quantri",

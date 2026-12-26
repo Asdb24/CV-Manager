@@ -139,6 +139,9 @@ const { BackupPanel } =
   await import("../apps/desktop/src/settings/backup-panel.tsx");
 const { StaffAccounts } =
   await import("../apps/desktop/src/accounts/workspace.tsx");
+const { StaffAccountsCard } =
+  await import("../apps/desktop/src/accounts/table-view.tsx");
+const { formatTimestamp } = await import("../apps/desktop/src/format.ts");
 const { PasswordChangeScreen } =
   await import("../apps/desktop/src/accounts/password-change-form.tsx");
 const { SupportWorkspaceView } =
@@ -301,7 +304,7 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
   assert.ok(modelsHtml.includes("Mô hình AI"));
   assert.ok(
     modelsHtml.includes(
-      "AI đọc CV và đề xuất mức điểm. Cần tải một lần, khoảng 5,6 GB; sau đó chạy ngay trên máy, không cần mạng.",
+      "Tải một lần khoảng 5,6 GB, sau đó AI chạy trực tiếp trên máy không cần mạng.",
     ),
   );
   assert.ok(modelsHtml.includes("Cách khác và chi tiết"));
@@ -314,7 +317,7 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
   assert.ok(backupHtml.includes("Sao lưu và khôi phục"));
   assert.ok(
     backupHtml.includes(
-      "Sao lưu giữ một bản toàn bộ dữ liệu và CV. Chỉ khôi phục được trên chính máy và tài khoản Windows này.",
+      "Chỉ khôi phục được trên chính máy và tài khoản Windows này.",
     ),
   );
   assert.ok(backupHtml.includes("Bản sao lưu không được mã hóa:"));
@@ -323,7 +326,7 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
   assert.ok(backupHtml.includes("Khôi phục từ bản sao lưu…"));
   assert.equal(
     backupHtml.includes(
-      "những người đó, những tin nhắn và thông báo đó được xóa lại",
+      "Bản sao lưu cũ vẫn chứa dữ liệu của người đã bị xóa. Hãy tự xóa bản không cần nữa.",
     ),
     false,
   );
@@ -517,6 +520,8 @@ test("Accounts screens and dialogs preserve data-cv-screen, focus/escape rules, 
     assert.ok(dialog);
     assert.equal(dialog.props["data-cv-screen"], "");
     assert.ok(editorView.text().includes("Xác nhận vô hiệu hóa tài khoản này"));
+    assert.ok(editorView.text().includes("Cho phép đăng nhập"));
+    assert.equal(editorView.text().includes("Tài khoản hoạt động"), false);
     assert.ok(
       editorView
         .text()
@@ -545,7 +550,9 @@ test("Accounts screens and dialogs preserve data-cv-screen, focus/escape rules, 
     const dialog = resetView.find((n) => n.props.role === "dialog");
     assert.ok(dialog);
     assert.equal(dialog.props["data-cv-screen"], "");
-    assert.match(resetView.text(), /bắt buộc phải đặt mật khẩu mới/u);
+    assert.match(resetView.text(), /Báo mật khẩu mới cho họ/u);
+    assert.doesNotMatch(resetView.text(), /Ghi lại mật khẩu mới/u);
+    assert.match(resetView.text(), /bắt buộc đổi mật khẩu mới/u);
     assert.match(resetView.text(), /quản trị viên/u);
   } finally {
     resetView.unmount();
@@ -616,10 +623,6 @@ test("Accounts screens and dialogs preserve data-cv-screen, focus/escape rules, 
     assert.ok(dialog);
     assert.equal(dialog.props["data-cv-screen"], "");
     assert.ok(sessionsView.text().includes("Các lần đăng nhập của Nguyễn Lan"));
-    assert.match(
-      sessionsView.text(),
-      /ứng dụng không ghi địa chỉ mạng hay tên máy/u,
-    );
     assert.ok(sessionsView.text().includes("Đăng xuất lần này"));
     const revokeAllBtn = sessionsView.find(
       (n) => n.type === "button" && n.text() === "Đăng xuất khỏi mọi nơi",
@@ -639,6 +642,90 @@ test("Accounts screens and dialogs preserve data-cv-screen, focus/escape rules, 
     sessionServer.closeAllConnections();
     await new Promise((resolve) => sessionServer.close(resolve));
   }
+
+  const signedInAt = "2026-12-20T08:00:00Z";
+  const signedOutAt = "2026-12-19T14:30:00Z";
+  const fourStatusRows = [
+    {
+      user_id: "00000000-0000-4000-8000-000000000013",
+      login_name: "admin.linh",
+      display_name: "Phạm Thùy Linh",
+      role: "admin",
+      active: true,
+      revision: 1,
+      signed_in: true,
+      last_sign_in_at: signedInAt,
+    },
+    {
+      user_id: "00000000-0000-4000-8000-000000000021",
+      login_name: "minh.tran",
+      display_name: "Trần Minh",
+      role: "recruiter",
+      active: true,
+      revision: 2,
+      signed_in: false,
+      last_sign_in_at: signedOutAt,
+    },
+    {
+      user_id: "00000000-0000-4000-8000-000000000022",
+      login_name: "hoa.le",
+      display_name: "Lê Hoa",
+      role: "recruiter",
+      active: true,
+      revision: 1,
+      signed_in: false,
+      last_sign_in_at: null,
+    },
+    {
+      user_id: "00000000-0000-4000-8000-000000000023",
+      login_name: "cuong.pham",
+      display_name: "Phạm Cường",
+      role: "recruiter",
+      active: false,
+      revision: 3,
+      signed_in: false,
+      last_sign_in_at: signedOutAt,
+    },
+  ];
+  const tableHtml = render(
+    h(StaffAccountsCard, {
+      access: sampleAccess,
+      rows: fourStatusRows,
+      ownId: sampleAccess.identity.user_id,
+      more: false,
+      reading: false,
+      locked: false,
+      blocked: false,
+      stale: false,
+      success: "",
+      error: "",
+      pendingCommand: null,
+      onCreate: noop,
+      onEdit: noop,
+      onOpenSessions: noop,
+      onOpenReset: noop,
+      onRetryCommand: noop,
+      onReload: noop,
+      onLoadMore: noop,
+    }),
+  );
+  assert.equal(tableHtml.includes("Đang hoạt động"), false);
+  assert.ok(tableHtml.includes('data-variant="success"'));
+  assert.ok(tableHtml.includes("Đang đăng nhập"));
+  assert.ok(tableHtml.includes(`Từ ${formatTimestamp(signedInAt)}`));
+  assert.ok(tableHtml.includes("Đã đăng xuất"));
+  assert.ok(tableHtml.includes(`Lần gần nhất ${formatTimestamp(signedOutAt)}`));
+  assert.ok(tableHtml.includes("Chưa đăng nhập"));
+  assert.ok(tableHtml.includes("Không có lần nào trong 7 ngày qua"));
+  assert.ok(tableHtml.includes('data-variant="destructive"'));
+  assert.ok(tableHtml.includes("Đã vô hiệu hóa"));
+  assert.equal(
+    tableHtml.match(
+      /<small class="mt-1 block text-xs text-muted-foreground">/gu,
+    )?.length,
+    3,
+  );
+  assertNoVietnameseInFontMono(tableHtml, "StaffAccountsCard");
 });
 
 test("Support and Announcements views and dialogs preserve data-cv-screen, responsive mobile layout, states, and ARIA", () => {
@@ -1053,11 +1140,8 @@ test("FirstRunSetup enforces login format and 64-char limit", async () => {
   const { SETUP_MESSAGES } = loadTsxModule(
     "apps/desktop/src/companies/access.ts",
   );
-  assert.match(SETUP_MESSAGES.INPUT_INVALID, /1 đến 64 ký tự/u);
-  assert.match(
-    SETUP_MESSAGES.INPUT_INVALID,
-    /bắt đầu bằng chữ thường không dấu hoặc số/u,
-  );
+  assert.match(SETUP_MESSAGES.INPUT_INVALID, /1–64 ký tự/u);
+  assert.match(SETUP_MESSAGES.INPUT_INVALID, /chữ thường không dấu/u);
 
   const view = mount(FirstRunSetup, {
     access: { setup: async () => true },
@@ -1077,7 +1161,7 @@ test("FirstRunSetup enforces login format and 64-char limit", async () => {
       view
         .text()
         .includes(
-          "Từ 1 đến 64 ký tự, bắt đầu bằng chữ thường không dấu hoặc số",
+          "Tên đăng nhập 1–64 ký tự, chỉ dùng chữ thường không dấu, số, . _ - và bắt đầu bằng chữ hoặc số.",
         ),
       false,
     );
@@ -1106,7 +1190,7 @@ test("FirstRunSetup enforces login format and 64-char limit", async () => {
       await view.flush();
       assert.match(
         view.text(),
-        /Từ 1 đến 64 ký tự, bắt đầu bằng chữ thường không dấu hoặc số/u,
+        /Tên đăng nhập 1–64 ký tự, chỉ dùng chữ thường không dấu, số, \. _ - và bắt đầu bằng chữ hoặc số\./u,
       );
       assert.equal(
         view.findAll((n) => n.type === "input")[1].props["aria-invalid"],
@@ -1660,10 +1744,6 @@ test("N2: CompanyLogin simplifies standalone mode while keeping workspace block 
     );
     assert.equal(text.includes("Không gian làm việc"), false);
     assert.equal(
-      text.includes("Quyền truy cập được xác nhận khi đăng nhập"),
-      false,
-    );
-    assert.equal(
       standaloneView.find((n) => n.type === "ul"),
       null,
     );
@@ -1689,7 +1769,6 @@ test("N2: CompanyLogin simplifies standalone mode while keeping workspace block 
   try {
     const text = devView.text();
     assert.ok(text.includes("Không gian làm việc"));
-    assert.ok(text.includes("Quyền truy cập được xác nhận khi đăng nhập"));
     assert.ok(devView.find((n) => n.type === "ul"));
     assert.equal(text.includes("Quên mật khẩu?"), false);
     const loginInput = devView.findAll((n) => n.type === "input")[0];

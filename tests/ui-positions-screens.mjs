@@ -532,7 +532,6 @@ test("LivePositionDetails renders unavailable, loading, empty, search-empty, and
   );
   assert.ok(detailHtml.includes("Tiêu chí"));
   assert.ok(detailHtml.includes("Hồ sơ"));
-  assert.ok(detailHtml.includes("Bộ tiêu chí chưa phải kết quả đánh giá."));
 
   // N1: empty JD source and reference_date omit both metadata rows in Mô tả.
   const emptyMetaHtml = render(
@@ -580,7 +579,7 @@ test("LivePositionDetails renders unavailable, loading, empty, search-empty, and
       position: { ...SAMPLE_POSITION, archived_at: "2026-12-01T00:00:00Z" },
     }),
   );
-  assert.ok(archivedHtml.includes("Hồ sơ ứng tuyển liên quan giữ trạng thái"));
+  assert.ok(archivedHtml.includes("Vị trí đã lưu trữ"));
   assert.ok(archivedHtml.includes("Đã lưu trữ"));
   assert.equal(archivedHtml.includes("Còn:"), false);
 
@@ -1231,8 +1230,7 @@ test("PositionWorkspace Hồ sơ tab shows one info notice and makes no screenin
         (n) => n.props?.role === "tab" && n.text() === "Hồ sơ",
       );
       assert.ok(applicantsTab, "Hồ sơ tab trigger must render");
-      const expectedNotice =
-        "Vị trí đã lưu trữ nên không sàng lọc và không xem danh sách hồ sơ được.";
+      const expectedNotice = "Không sàng lọc hay xem hồ sơ được.";
       applicantsTab.props.onClick();
       await view.waitFor(() => view.text().includes(expectedNotice));
 
@@ -1321,7 +1319,7 @@ test("RubricEditorBlock blocks only approval when selected JD or cited source is
   );
   assert.equal(
     jdBlocked,
-    "JD bản 3 còn là bản nháp: duyệt JD ở thẻ Mô tả, hoặc mở “Nâng cao” và chọn JD “đã duyệt, hiện hành”.",
+    "JD bản 3 còn là nháp. Duyệt ở thẻ Mô tả hoặc chọn bản đã duyệt trong “Nâng cao”.",
   );
 
   const srcBlocked = rubricApprovalBlocker(
@@ -1336,7 +1334,7 @@ test("RubricEditorBlock blocks only approval when selected JD or cited source is
   );
   assert.equal(
     srcBlocked,
-    "Nguồn “Tài liệu phỏng vấn” (bản 2) còn là bản nháp: mở từng tiêu chí, mở mục “Nâng cao”, bỏ chọn bản này và chọn bản đã duyệt (chưa có thì duyệt nguồn ở mục “Nâng cao: nguồn tham khảo” ở tab Tiêu chí trước).",
+    "Nguồn “Tài liệu phỏng vấn” bản 2 còn là nháp. Chọn bản đã duyệt ở tiêu chí hoặc duyệt ở mục “Nâng cao: nguồn tham khảo” ở tab Tiêu chí.",
   );
 
   const bothBlocked = rubricApprovalBlocker(
@@ -1384,7 +1382,7 @@ test("RubricEditorBlock blocks only approval when selected JD or cited source is
   // rubric on its current JD: an older approved one is not the way out.
   assert.ok(
     blockedHtml.includes(
-      "JD bản 3 còn là bản nháp: duyệt JD ở thẻ Mô tả, hoặc mở “Nâng cao” và chọn JD “đã duyệt, hiện hành”.",
+      "JD bản 3 còn là nháp. Duyệt ở thẻ Mô tả hoặc chọn bản đã duyệt trong “Nâng cao”.",
     ),
   );
 
@@ -2221,9 +2219,7 @@ test("B3: RubricForm importance mode computes 50/33/17, 38/25/12/25 on 4th crite
     assert.ok(
       view
         .text()
-        .includes(
-          "Khách hàng chưa nêu mức quan trọng; đang chia đều, hãy hỏi lại khách hàng.",
-        ),
+        .includes("Đang chia đều trọng số, hỏi lại khách hàng mức quan trọng."),
     );
 
     // Setting 3rd of three equal criteria to 'Chỉ để tham khảo' gives 50/50/0.
@@ -2247,9 +2243,7 @@ test("B3: RubricForm importance mode computes 50/33/17, 38/25/12/25 on 4th crite
     assert.equal(
       view
         .text()
-        .includes(
-          "Khách hàng chưa nêu mức quan trọng; đang chia đều, hãy hỏi lại khách hàng.",
-        ),
+        .includes("Đang chia đều trọng số, hỏi lại khách hàng mức quan trọng."),
       false,
     );
 
@@ -2465,14 +2459,10 @@ test("B3: single open criterion row keeps typed text across switches, shows Chư
   assert.equal(formHtml.includes("Trọng số chính xác"), false);
   assert.ok(
     formHtml.includes(
-      "Bộ này soạn theo JD bản 1. JD đang dùng là bản 2: kiểm tra lại từng tiêu chí theo JD mới.",
+      "Soạn theo JD bản 1, hiện dùng bản 2. Kiểm tra lại theo JD mới.",
     ),
   );
-  assert.ok(
-    formHtml.includes(
-      "Trọng số AI gợi ý, khách hàng chưa xác nhận: sửa trong biểu mẫu nếu khách hàng nêu khác.",
-    ),
-  );
+  assert.ok(formHtml.includes("Trọng số AI gợi ý, khách hàng chưa xác nhận."));
 
   const historyHtml = render(
     h(RubricHistoryDetails, {
@@ -2805,7 +2795,7 @@ test("RubricForm shows unloaded current or historical JD status instead of Chưa
   assert.equal(unloadedCurrentHtml.includes("Chưa chọn JD."), false);
   assert.ok(
     unloadedCurrentHtml.includes(
-      "Bộ này soạn theo JD bản 1. Vị trí đã có JD mới hơn: kiểm tra lại từng tiêu chí theo JD mới.",
+      "Soạn theo JD bản 1, nay có JD mới hơn. Kiểm tra lại theo JD mới.",
     ),
   );
 
@@ -3129,11 +3119,7 @@ test("usePositionDraft drops stale report when copying fills null policy or engi
     await firstView.flush();
     assert.ok(firstView.text().includes("Bản nháp do AI đề xuất — cần duyệt"));
     assert.ok(
-      firstView
-        .text()
-        .includes(
-          "Trọng số AI gợi ý, khách hàng chưa xác nhận: sửa trong biểu mẫu nếu khách hàng nêu khác.",
-        ),
+      firstView.text().includes("Trọng số AI gợi ý, khách hàng chưa xác nhận."),
     );
   } finally {
     firstView.unmount();
@@ -3147,9 +3133,7 @@ test("usePositionDraft drops stale report when copying fills null policy or engi
     assert.ok(
       remountedView
         .text()
-        .includes(
-          "Trọng số AI gợi ý, khách hàng chưa xác nhận: sửa trong biểu mẫu nếu khách hàng nêu khác.",
-        ),
+        .includes("Trọng số AI gợi ý, khách hàng chưa xác nhận."),
     );
   } finally {
     remountedView.unmount();
@@ -3564,7 +3548,7 @@ test("B4: RubricPolicyEditor handles default sentence, cut-off edits, stored dec
       invalidView
         .text()
         .includes(
-          "Ngưỡng phải là số lớn hơn 1, nhỏ hơn 5, và ngưỡng Tuyển phải cao hơn ngưỡng Xem xét.",
+          "Nhập ngưỡng lớn hơn 1, nhỏ hơn 5 và ngưỡng Tuyển cao hơn Xem xét.",
         ),
     );
   } finally {
@@ -4323,7 +4307,7 @@ test("B6: RubricAssistant has no JD dropdown, sends defaultJdId, warns when curr
       view
         .text()
         .includes(
-          "JD đang dùng đã đổi sang bản 3. Bấm “Bắt đầu cuộc trao đổi mới” để trợ lý đọc bản này.",
+          "Đã đổi sang JD bản 3. Bấm “Bắt đầu cuộc trao đổi mới” để đọc bản này.",
         ),
     );
     view
@@ -4751,11 +4735,7 @@ test("C4 + N1: positionNextStep, usePositionTab, reader/writer/archived headers,
   });
   try {
     await appsView.waitFor(() =>
-      appsView
-        .text()
-        .includes(
-          "Chưa có hồ sơ nào. Bấm Nạp CV ở trên để đưa nhiều tệp PDF vào cùng lúc.",
-        ),
+      appsView.text().includes("Chưa có hồ sơ nào. Bấm Nạp CV ở trên."),
     );
     assert.equal(appsView.text().includes("trang của ứng viên"), false);
   } finally {
@@ -4913,9 +4893,7 @@ test("C5: RubricSourceFromJd gating, validation, submission payload, and attachS
     assert.ok(
       c5View
         .text()
-        .includes(
-          "Kiểm tra bốn ô dưới đây rồi bấm. Sửa quyền sử dụng nếu khách hàng nêu khác.",
-        ),
+        .includes("Kiểm tra rồi sửa quyền sử dụng nếu khách hàng nêu khác."),
     );
     const fieldset = c5View.find(
       (n) =>
@@ -5482,7 +5460,7 @@ test("Fix 2: invalid cut-off text '4,' survives remount in draftStore and asks c
       firstView
         .text()
         .includes(
-          "Ngưỡng phải là số lớn hơn 1, nhỏ hơn 5, và ngưỡng Tuyển phải cao hơn ngưỡng Xem xét.",
+          "Nhập ngưỡng lớn hơn 1, nhỏ hơn 5 và ngưỡng Tuyển cao hơn Xem xét.",
         ),
     );
     assert.equal(
@@ -5536,7 +5514,7 @@ test("Fix 2: invalid cut-off text '4,' survives remount in draftStore and asks c
       remounted
         .text()
         .includes(
-          "Ngưỡng phải là số lớn hơn 1, nhỏ hơn 5, và ngưỡng Tuyển phải cao hơn ngưỡng Xem xét.",
+          "Nhập ngưỡng lớn hơn 1, nhỏ hơn 5 và ngưỡng Tuyển cao hơn Xem xét.",
         ),
     );
     assert.equal(
@@ -7262,13 +7240,7 @@ test("Lỗi 15: RubricAssistant keeps manual wording when onApply returns false 
         ) !== null,
     );
     const status = view.find((n) => n.props?.role === "status");
-    assert.ok(
-      status
-        .text()
-        .includes(
-          "Nhân viên xem lại rồi tự quyết định có đưa vào biểu mẫu hay không.",
-        ),
-    );
+    assert.ok(status.text().includes("Xem lại rồi đưa vào biểu mẫu."));
     assert.ok(
       view
         .text()
@@ -7289,7 +7261,7 @@ test("Lỗi 15: RubricAssistant keeps manual wording when onApply returns false 
         ) !== null,
     );
     assert.ok(
-      status.text().includes("Đã đưa vào biểu mẫu; kiểm tra rồi bấm duyệt."),
+      status.text().includes("Đã đưa vào biểu mẫu, kiểm tra rồi duyệt."),
     );
     assert.ok(view.text().includes("Bổ sung trong biểu mẫu trước khi duyệt:"));
     assert.equal(view.text().includes("Bấm “Đưa vào biểu mẫu”, rồi"), false);
@@ -7400,7 +7372,7 @@ test("Extra A: RubricAssistant keeps turns and conversationJdId across unmount/r
         view2
           .find((n) => n.props?.role === "status")
           .text()
-          .includes("Đã đưa vào biểu mẫu; kiểm tra rồi bấm duyệt."),
+          .includes("Đã đưa vào biểu mẫu, kiểm tra rồi duyệt."),
       );
     } finally {
       view2.unmount();
@@ -7569,7 +7541,7 @@ test("Extra B: AI auto-apply preserves focus when staff are typing in another in
       const status = view.find(
         (n) =>
           n.props?.role === "status" &&
-          n.text().includes("Đã đưa vào biểu mẫu; kiểm tra rồi bấm duyệt."),
+          n.text().includes("Đã đưa vào biểu mẫu, kiểm tra rồi duyệt."),
       );
       assert.ok(status);
 
@@ -9630,7 +9602,7 @@ test("vitri-10: rubricProblems rejects point duration ranges [0; 0], [6; 6.0], a
 
   const expectedError = [
     {
-      text: "Khoảng tháng của “Kinh nghiệm Python” chưa hợp lệ: nhập số không âm và mốc kết thúc lớn hơn mốc bắt đầu.",
+      text: "Khoảng tháng của “Kinh nghiệm Python” chưa hợp lệ. Nhập số từ 0 và mốc cuối lớn hơn mốc đầu.",
       criterion: 0,
     },
   ];
@@ -10985,13 +10957,9 @@ test("2/vitri-7: step-4 422 in QuickPositionDialog keeps accurate step-4 labels,
         .props.onClick();
       await view.flush();
       assert.ok(
-        dialog()
-          .text()
-          .includes(
-            "Vị trí và mô tả công việc đã được lưu nhưng chưa ghi được nguồn.",
-          ),
+        dialog().text().includes("Vị trí và JD đã lưu nhưng chưa ghi nguồn."),
       );
-      assert.equal(dialog().text().includes("mô tả công việc chưa lưu"), false);
+      assert.equal(dialog().text().includes("chưa lưu JD"), false);
 
       dialog()
         .find(
@@ -11005,11 +10973,7 @@ test("2/vitri-7: step-4 422 in QuickPositionDialog keeps accurate step-4 labels,
       );
       assert.ok(view.text().includes("Đang giữ tiến trình tạo vị trí"));
       assert.ok(
-        view
-          .text()
-          .includes(
-            "Vị trí và mô tả công việc đã được lưu nhưng chưa ghi được nguồn.",
-          ),
+        view.text().includes("Vị trí và JD đã lưu nhưng chưa ghi nguồn."),
       );
       assert.ok(
         view.find(

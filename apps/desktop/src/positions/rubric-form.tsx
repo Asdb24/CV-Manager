@@ -20,6 +20,7 @@ import {
 } from "@cv/ui/components/ui/select";
 import { neighbourAfterRemoval } from "../focus";
 import { FoldButton } from "../fold-button";
+import { AI_WEIGHTS_NOTICE } from "./assistant-status";
 import { defaultApprovedSourceIds } from "./jd-source";
 import {
   CriterionAuthor,
@@ -165,12 +166,7 @@ export function RubricForm({
           kind="info"
           className="my-0"
           title="Bản nháp do AI đề xuất — cần duyệt"
-        >
-          <p className="m-0 text-sm text-muted-foreground">
-            Đọc và sửa từng tiêu chí, trọng số, nguồn và chính sách khuyến nghị
-            trước khi lưu hay duyệt. AI không lưu và không duyệt bộ tiêu chí.
-          </p>
-        </UiStateNotice>
+        />
       )}
 
       {copiedFromJd !== null &&
@@ -181,15 +177,13 @@ export function RubricForm({
             kind="info"
             live={false}
             className="my-0"
-            title={
+            title={`Soạn theo ${
+              copiedJd ? `JD bản ${String(copiedJd.version)}` : "JD cũ"
+            }, ${
               currentJd
-                ? copiedJd
-                  ? `Bộ này soạn theo JD bản ${String(copiedJd.version)}. JD đang dùng là bản ${String(currentJd.version)}: kiểm tra lại từng tiêu chí theo JD mới.`
-                  : `Bộ này soạn theo JD cũ hơn. JD đang dùng là bản ${String(currentJd.version)}: kiểm tra lại từng tiêu chí theo JD mới.`
-                : copiedJd
-                  ? `Bộ này soạn theo JD bản ${String(copiedJd.version)}. Vị trí đã có JD mới hơn: kiểm tra lại từng tiêu chí theo JD mới.`
-                  : "Bộ này soạn theo JD cũ hơn. Vị trí đã có JD mới hơn: kiểm tra lại từng tiêu chí theo JD mới."
-            }
+                ? `hiện dùng bản ${String(currentJd.version)}`
+                : "nay có JD mới hơn"
+            }. Kiểm tra lại theo JD mới.`}
           />
         )}
 
@@ -296,8 +290,8 @@ export function RubricForm({
           <div className="min-w-0 flex-[1_1_14rem] space-y-1">
             <p className="m-0 text-sm text-foreground">
               {weightMode === "importance"
-                ? "Chọn mức quan trọng của từng tiêu chí; ứng dụng tự chia trọng số."
-                : "Nhập trọng số của từng tiêu chí; tổng phải đúng 100."}
+                ? "Chọn mức quan trọng từng tiêu chí, ứng dụng tự chia trọng số."
+                : "Nhập trọng số từng tiêu chí, tổng phải đúng 100."}
             </p>
             {total === null && (
               <p className="m-0 text-xs text-muted-foreground">
@@ -309,18 +303,14 @@ export function RubricForm({
             <InfoHint label="Cách tính điểm" align="end">
               <div className="grid gap-2">
                 <p className="m-0">
-                  Mỗi tiêu chí chấm mức 1 đến 5. Thiếu bằng chứng thì để mức
-                  Chưa rõ, không tính là 0. Hệ thống tính tổng điểm từ mức nhân
-                  viên đã chấm.
+                  Chấm mức 1 đến 5, thiếu bằng chứng để Chưa rõ và không tính 0.
                 </p>
                 <p className="m-0">
-                  Chỉ cần một tiêu chí có tính điểm, kể cả “Có thì tốt”, còn
-                  “Chưa rõ” là CV chưa có điểm tổng. Điều chỉ để tham khảo thì
-                  chọn “Chỉ để tham khảo”.
+                  Một tiêu chí có trọng số còn Chưa rõ thì CV chưa có tổng điểm.
                 </p>
                 <p className="m-0">
-                  Điều bắt buộc phải có thì đặt ở “Điều kiện bắt buộc”, không
-                  tăng mức quan trọng.
+                  Điều bắt buộc chọn ở “Điều kiện bắt buộc”, tiêu chí phụ chọn
+                  “Chỉ để tham khảo”.
                 </p>
               </div>
             </InfoHint>
@@ -365,14 +355,12 @@ export function RubricForm({
           <div className="grid gap-1 text-xs">
             {allEqualImportance && (
               <p className="m-0 font-medium text-warning">
-                Khách hàng chưa nêu mức quan trọng; đang chia đều, hãy hỏi lại
-                khách hàng.
+                Đang chia đều trọng số, hỏi lại khách hàng mức quan trọng.
               </p>
             )}
             {showsAiWeights && (
               <p className="m-0 font-medium text-warning">
-                Trọng số AI gợi ý, khách hàng chưa xác nhận: sửa trong biểu mẫu
-                nếu khách hàng nêu khác.
+                {AI_WEIGHTS_NOTICE}
               </p>
             )}
           </div>
@@ -503,6 +491,7 @@ export function RubricForm({
           ref={addCriterionButton}
           type="button"
           variant="outline"
+          size="sm"
           disabled={disabled || value.criteria.length >= bounds.criteria_limit}
           onClick={() => {
             const defaultSources = defaultApprovedSourceIds(

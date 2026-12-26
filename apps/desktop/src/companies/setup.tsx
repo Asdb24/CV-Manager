@@ -11,9 +11,10 @@ import { Card, CardContent } from "@cv/ui/components/ui/card";
 import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
-import { DEFAULT_PASSWORD_LIMITS } from "../accounts/password-change";
 import {
+  DEFAULT_PASSWORD_LIMITS,
   LOGIN_NAME_MAX_LENGTH,
+  loginNameRule,
   validSetupLoginName,
   type AccessSnapshot,
   type DesktopAccess,
@@ -114,9 +115,8 @@ export function FirstRunSetup({
                 Tạo tài khoản quản trị đầu tiên
               </h1>
               <p className="max-w-[44ch] text-sm leading-relaxed text-muted-foreground">
-                Dữ liệu được lưu riêng trên máy và tài khoản Windows này, không
-                gửi lên mạng. Tài khoản tạo ở đây là quản trị viên: thêm nhân
-                viên, quản lý chính sách và xóa dữ liệu theo yêu cầu.
+                Dữ liệu lưu trên máy này, không gửi lên mạng. Tài khoản này là
+                quản trị viên.
               </p>
             </div>
           </div>
@@ -196,7 +196,7 @@ export function FirstRunSetup({
                   }
                 >
                   {loginInvalid
-                    ? `Từ 1 đến ${String(LOGIN_NAME_MAX_LENGTH)} ký tự, bắt đầu bằng chữ thường không dấu hoặc số; phần còn lại chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.`
+                    ? loginNameRule(1, LOGIN_NAME_MAX_LENGTH)
                     : "Dùng để đăng nhập những lần sau. Viết liền, không dấu."}
                 </p>
               </div>
@@ -334,8 +334,8 @@ export function FirstRunSetup({
                   }}
                 />
                 <span>
-                  Tôi hiểu đây là bản thử: chỉ nhập dữ liệu giả, không nhập hồ
-                  sơ của ứng viên thật.
+                  Tôi hiểu đây là bản thử: chỉ nhập dữ liệu giả, không nhập ứng
+                  viên thật.
                 </span>
               </label>
 

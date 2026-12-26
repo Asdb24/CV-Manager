@@ -18,9 +18,11 @@ import { useBlindScoring } from "../applications/review/blind-pane";
 import { MANDATORY_STATE_LABELS } from "../applications/review/report-model";
 import {
   AI_JOB_STATE_LABELS,
+  openReviewLabel,
   RECOMMENDATION_VARIANT,
   recommendationLabel,
 } from "../format";
+import { hasPendingAiProposal } from "./row-filter";
 
 export const SORT_CAPTION = "Sắp xếp theo tổng điểm đã chấm";
 export const UNKNOWN_TOTAL_GROUP = "Đã chấm, còn mục Chưa rõ";
@@ -99,7 +101,7 @@ function SelectCell({ row, select }: { row: ReportRow; select: RowSelection }) {
   const chosen = select.chosen(row);
   const block = chosen ? null : select.block(row);
   return (
-    <TableCell className="w-12 px-3 py-2.5 align-top">
+    <TableCell className="w-px px-3 py-2.5 align-top">
       {/* Not disabled: a blocked box stays focusable, so its name with the reason is read,
           and ticking it puts the reason in the comparison bar. */}
       <Checkbox
@@ -132,6 +134,7 @@ function Rows({
   const blindOn = useBlindScoring();
   return rows.map((row) => {
     const hasNumericTotal = row.assessment?.total != null;
+    const actionLabel = openReviewLabel(hasPendingAiProposal(row));
     return (
       <TableRow key={row.application_id}>
         {select && <SelectCell row={row} select={select} />}
@@ -180,9 +183,9 @@ function Rows({
             <a
               href={`#${reviewHash(row.application_id)}`}
               data-report-open={row.application_id}
-              aria-label={`Chấm điểm: mở hồ sơ của ${candidateName(row, blindOn, "ứng viên")}`}
+              aria-label={`${actionLabel}: mở hồ sơ của ${candidateName(row, blindOn, "ứng viên")}`}
             >
-              Chấm điểm
+              {actionLabel}
               <IconArrowRight className="size-4" aria-hidden="true" />
             </a>
           </Button>
@@ -245,38 +248,33 @@ export function ReportTable({
       containerLabel={`${label}, có thể cuộn ngang`}
     >
       <TableCaption className="text-left text-muted-foreground">
-        {SORT_CAPTION}. Hồ sơ chưa có tổng điểm nằm ở nhóm “
-        {UNKNOWN_TOTAL_GROUP}” và “{UNASSESSED_GROUP}” ở cuối bảng; đề xuất AI
-        không được tính là điểm. “Chưa rõ” không được tính là 0.
+        {SORT_CAPTION}.
       </TableCaption>
       <TableHeader>
         <TableRow>
           {select && (
-            <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+            <TableHead scope="col" className="w-px px-3 py-2.5">
               So sánh
             </TableHead>
           )}
-          <TableHead
-            scope="col"
-            className="min-w-[6.5rem] px-3 py-2.5 whitespace-normal"
-          >
+          <TableHead scope="col" className="min-w-[6.5rem] px-3 py-2.5">
             Ứng viên
           </TableHead>
           {showPosition && (
-            <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+            <TableHead scope="col" className="px-3 py-2.5">
               Vị trí
             </TableHead>
           )}
-          <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+          <TableHead scope="col" className="px-3 py-2.5">
             Giai đoạn
           </TableHead>
-          <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+          <TableHead scope="col" className="px-3 py-2.5">
             Tổng điểm đã chấm
           </TableHead>
-          <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+          <TableHead scope="col" className="px-3 py-2.5">
             Khuyến nghị &amp; bắt buộc
           </TableHead>
-          <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+          <TableHead scope="col" className="px-3 py-2.5">
             AI
           </TableHead>
           <TableHead scope="col" className="px-3 py-2.5">
@@ -293,7 +291,7 @@ export function ReportTable({
             <TableHead
               scope="colgroup"
               colSpan={columns}
-              className="border-t border-border bg-muted/85 px-3 py-2.5 text-left text-xs font-bold whitespace-normal text-muted-foreground"
+              className="border-t border-border bg-muted/85 px-3 py-2.5 text-left text-sm font-semibold whitespace-normal text-muted-foreground"
             >
               {UNKNOWN_TOTAL_GROUP} ({String(unknownTotal.length)})
             </TableHead>
@@ -311,7 +309,7 @@ export function ReportTable({
             <TableHead
               scope="colgroup"
               colSpan={columns}
-              className="border-t border-border bg-muted/85 px-3 py-2.5 text-left text-xs font-bold whitespace-normal text-muted-foreground"
+              className="border-t border-border bg-muted/85 px-3 py-2.5 text-left text-sm font-semibold whitespace-normal text-muted-foreground"
             >
               {UNASSESSED_GROUP} ({String(unassessed.length)})
             </TableHead>

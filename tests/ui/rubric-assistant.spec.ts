@@ -252,7 +252,7 @@ test("a draft is asked for, shown, and only prefills the form for staff to revie
     form.getByText("Bản nháp do AI đề xuất — cần duyệt"),
   ).toBeVisible();
   const aiWeightsLine = form.getByText(
-    "Trọng số AI gợi ý, khách hàng chưa xác nhận: sửa trong biểu mẫu nếu khách hàng nêu khác.",
+    "Trọng số AI gợi ý, khách hàng chưa xác nhận.",
     { exact: true },
   );
   await expect(aiWeightsLine).toBeVisible();
@@ -380,7 +380,7 @@ test("changing one importance removes the AI suggested-weights note on an import
   await panel.getByRole("button", { name: "Để AI soạn" }).click();
   const form = page.getByRole("group", { name: "Bộ tiêu chí đánh giá" });
   const aiWeightsLine = form.getByText(
-    "Trọng số AI gợi ý, khách hàng chưa xác nhận: sửa trong biểu mẫu nếu khách hàng nêu khác.",
+    "Trọng số AI gợi ý, khách hàng chưa xác nhận.",
     { exact: true },
   );
   await expect(aiWeightsLine).toBeVisible();

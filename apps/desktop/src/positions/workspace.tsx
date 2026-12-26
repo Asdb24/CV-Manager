@@ -93,9 +93,11 @@ export function PositionWorkspace({
             >
               {companyHeader.name}
             </h2>
-            <InfoHint label={`Thông tin mục ${companyHeader.name}`}>
-              {companyHeader.hint}
-            </InfoHint>
+            {companyHeader.hint && (
+              <InfoHint label={`Thông tin mục ${companyHeader.name}`}>
+                {companyHeader.hint}
+              </InfoHint>
+            )}
             {companyHeader.readOnly && (
               <Badge variant="secondary" size="sm">
                 <IconEye className="size-3.5" aria-hidden="true" />
@@ -358,6 +360,7 @@ export function PositionWorkspace({
             <Button
               type="button"
               variant="outline"
+              size="sm"
               disabled={ws.busy}
               onClick={ws.retryUncertain}
             >
@@ -379,6 +382,7 @@ export function PositionWorkspace({
             <Button
               type="button"
               variant="outline"
+              size="sm"
               disabled={ws.busy || ws.loading}
               onClick={ws.refresh}
             >
@@ -386,6 +390,7 @@ export function PositionWorkspace({
             </Button>
             <Button
               type="button"
+              size="sm"
               disabled={
                 ws.busy ||
                 ws.loading ||

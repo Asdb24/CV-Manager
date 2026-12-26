@@ -157,8 +157,7 @@ export function ReviewHeader({
           )}
           {left?.ending && (
             <p className="m-0 text-xs font-medium text-warning">
-              Đồng ý của ứng viên {left.text}. Gia hạn trong hồ sơ ứng viên
-              trước khi hết hạn.
+              Đồng ý của ứng viên {left.text}, gia hạn trong hồ sơ ứng viên.
             </p>
           )}
         </div>

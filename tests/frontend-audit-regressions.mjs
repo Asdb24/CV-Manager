@@ -3801,7 +3801,11 @@ test("cham-3: CandidateWorkspace hides Sửa hồ sơ while PDF list is loading 
         null,
       );
       assert.equal(
-        view.text().includes("Hồ sơ đã có CV nên không sửa trực tiếp được."),
+        view
+          .text()
+          .includes(
+            "Hồ sơ đã có CV nên không sửa được. Nếu sai, gỡ khỏi danh sách rồi nạp lại CV; điểm đã chấm không chuyển theo.",
+          ),
         false,
       );
 
@@ -3824,7 +3828,11 @@ test("cham-3: CandidateWorkspace hides Sửa hồ sơ while PDF list is loading 
         false,
       );
       assert.equal(
-        view.text().includes("Hồ sơ đã có CV nên không sửa trực tiếp được."),
+        view
+          .text()
+          .includes(
+            "Hồ sơ đã có CV nên không sửa được. Nếu sai, gỡ khỏi danh sách rồi nạp lại CV; điểm đã chấm không chuyển theo.",
+          ),
         false,
       );
 
@@ -3910,7 +3918,11 @@ test("cham-3: CandidateWorkspace hides Sửa hồ sơ while PDF list is loading 
         .props.onClick();
       await view.flush();
       await view.waitFor(() =>
-        view.text().includes("Hồ sơ đã có CV nên không sửa trực tiếp được."),
+        view
+          .text()
+          .includes(
+            "Hồ sơ đã có CV nên không sửa được. Nếu sai, gỡ khỏi danh sách rồi nạp lại CV; điểm đã chấm không chuyển theo.",
+          ),
       );
       assert.equal(
         view.find((n) => n.type === "button" && n.text().includes("Sửa hồ sơ")),
@@ -4935,9 +4947,7 @@ test("nap-9 (access 503 and 403): IntakePositionDialog offers access retry on 50
         (dialog()?.text() ?? "").includes("Chưa kiểm tra được quyền hiện tại"),
       );
       assert.equal(
-        (dialog()?.text() ?? "").includes(
-          "Hộp thoại mở lại khi kết nối ổn định",
-        ),
+        (dialog()?.text() ?? "").includes("Hộp thoại tự mở lại khi có kết nối"),
         false,
       );
       assert.equal(searchInput()?.props.value, "Backend");
@@ -6031,7 +6041,11 @@ test("CandidateWorkspaceBanners shows a single access-check error (never denied)
       1,
       "accessFailed must render one unified alert notice without a contradictory denied notice",
     );
-    assert.ok(view.text().includes("Chưa nhận được kết quả từ dịch vụ"));
+    assert.ok(
+      view
+        .text()
+        .includes("Chưa nhận được kết quả. Kiểm tra kết nối rồi thử lại."),
+    );
 
     // Retry with 200 -> recovers cleanly to list.
     accessMode = "ok";

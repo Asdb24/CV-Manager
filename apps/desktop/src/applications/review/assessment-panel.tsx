@@ -18,7 +18,11 @@ import { deeper, LevelHeading, type HeadingLevel } from "../../heading-level";
 import { useRegisterUnsavedDraft } from "../../unsaved-guard";
 import { AiTab } from "./ai-tab";
 import { CriterionRow } from "./criterion-row";
-import { citingFacts, unreviewedText } from "./draft";
+import {
+  citingFacts,
+  RUBRIC_UNAVAILABLE_MESSAGES,
+  unreviewedText,
+} from "./draft";
 import { HistoryTab } from "./history-tab";
 import { ScoreBar } from "./score-bar";
 import { useAiProposal, type AiProposalState } from "./use-ai-proposal";
@@ -33,6 +37,8 @@ type CvVersionOption = {
   id: string;
   versionNumber: number;
 };
+
+const CONFIRM_FOR_EVIDENCE = "Xác nhận để chọn làm bằng chứng.";
 
 function factsNoticeText({
   shownUnreviewed,
@@ -52,28 +58,21 @@ function factsNoticeText({
   oldVersionExtra: string;
 }): string {
   if (shownUnreviewed !== null && shownUnreviewed > 0) {
-    return `${unreviewedText(shownUnreviewed)} Xác nhận thông tin máy đọc từ CV, rồi chọn làm bằng chứng khi chấm.${oldVersionExtra}`;
+    return `${unreviewedText(shownUnreviewed)} ${CONFIRM_FOR_EVIDENCE}${oldVersionExtra}`;
   }
   if (allShownRejected) {
-    return `Mọi thông tin máy đọc từ CV đang xem${versionSuffix} đều đã bị bỏ nên chưa có bằng chứng để chấm. Mở danh sách để đổi quyết định nếu cần.${oldVersionExtra}`;
+    return `Mọi thông tin CV${versionSuffix} đều đã bị bỏ. Xem từng mục để đổi lại nếu cần.${oldVersionExtra}`;
   }
   if (shownHasNoFacts) {
     if (missing) {
-      return `Bản CV đang xem${versionSuffix} chưa được đọc; các mục cần xác nhận nằm ở bản CV khác.${oldVersionExtra}`;
+      return `CV${versionSuffix} chưa được đọc, các mục cần xem nằm ở bản CV khác.${oldVersionExtra}`;
     }
     return otherCount > 0
-      ? `Bản CV đang xem${versionSuffix} không có thông tin máy đọc được; các mục cần xác nhận nằm ở bản CV khác.${oldVersionExtra}`
-      : `Bản CV đang xem${versionSuffix} không có thông tin máy đọc được; các mục cần xác nhận thuộc bản CV khác không còn mở được ở đây.${oldVersionExtra}`;
+      ? `CV${versionSuffix} không có thông tin máy đọc được, các mục cần xem nằm ở bản khác.${oldVersionExtra}`
+      : `CV${versionSuffix} không có thông tin máy đọc được, bản CV khác không còn mở được.${oldVersionExtra}`;
   }
-  return `${unreviewedText(null)} Xác nhận thông tin máy đọc từ CV, rồi chọn làm bằng chứng khi chấm.${oldVersionExtra}`;
+  return `${unreviewedText(null)} ${CONFIRM_FOR_EVIDENCE}${oldVersionExtra}`;
 }
-
-const UNAVAILABLE: Record<string, string> = {
-  RUBRIC_NOT_PINNED:
-    "Hồ sơ này chưa gắn bộ tiêu chí. Hồ sơ tạo sau khi vị trí có bộ tiêu chí đã duyệt mới chấm được.",
-  RUBRIC_NOT_APPROVED:
-    "Bộ tiêu chí đã gắn chưa được duyệt. Duyệt bộ tiêu chí của vị trí trước khi chấm.",
-};
 
 /** Using the AI proposal as a whole, and which one the draft is bound to. */
 function ProposalStrip({
@@ -142,8 +141,7 @@ function ProposalStrip({
           className="m-0 flex-[1_1_100%] text-[0.8125rem] text-muted-foreground"
           role="note"
         >
-          Đánh dấu ô “Tôi đã đọc CV và chấm theo CV này” bên dưới trước khi dùng
-          đề xuất AI.
+          Đánh dấu ô xác nhận đã đọc CV bên dưới để dùng đề xuất AI.
         </p>
       )}
       {bound !== null && proposal !== null && bound.id !== proposal.id && (
@@ -151,8 +149,8 @@ function ProposalStrip({
           className="m-0 flex-[1_1_100%] text-[0.8125rem] text-muted-foreground"
           role="note"
         >
-          Đang gắn đề xuất từ lần chạy trước. Chọn “Dùng tất cả đề xuất” để dùng
-          đề xuất đang hiện, hoặc chọn “Lưu không kèm AI”.
+          Đang gắn đề xuất từ lần chạy trước. Chọn đề xuất mới hoặc “Lưu không
+          kèm AI”.
         </p>
       )}
     </div>
@@ -210,7 +208,11 @@ function ScoreTab({
   }, [doneNotice, showFactsNotice]);
 
   if (context.unavailable_reason)
-    return <p role="status">{UNAVAILABLE[context.unavailable_reason]}</p>;
+    return (
+      <p role="status">
+        {RUBRIC_UNAVAILABLE_MESSAGES[context.unavailable_reason]}
+      </p>
+    );
 
   const citing = citingFacts(context);
   const readyFacts =
@@ -242,10 +244,8 @@ function ScoreTab({
     factsState !== null &&
     factsState.unreviewed.some((f) => f.item === editingDraft.item);
   const versionSuffix =
-    factsVersionNumber !== null ? ` (bản ${String(factsVersionNumber)})` : "";
-  const oldVersionExtra = !viewingNewestCv
-    ? ` Bạn đang xem CV bản cũ${versionSuffix}.`
-    : "";
+    factsVersionNumber !== null ? ` bản ${String(factsVersionNumber)}` : "";
+  const oldVersionExtra = !viewingNewestCv ? " Đây là bản CV cũ." : "";
   const hasUnreviewed = shownUnreviewed !== null && shownUnreviewed > 0;
   const noticeText = factsNoticeText({
     shownUnreviewed,
@@ -263,8 +263,7 @@ function ScoreTab({
     <div className="grid min-w-0 grid-cols-1 gap-3">
       {context.archived && (
         <p role="status">
-          Hồ sơ ứng tuyển đã lưu trữ. Bạn vẫn xem được lịch sử đánh giá nhưng
-          không thể chấm thêm.
+          Hồ sơ đã lưu trữ. Chỉ xem được lịch sử, không thể chấm thêm.
         </p>
       )}
       {citing && (
@@ -296,7 +295,7 @@ function ScoreTab({
               {hasUnreviewed && confirmableFacts !== null && (
                 <>
                   {factsVersionNumber !== null && (
-                    <span className="text-xs font-medium text-muted-foreground">
+                    <span className="text-[0.8125rem] font-medium text-muted-foreground">
                       CV bản {factsVersionNumber}
                     </span>
                   )}
@@ -343,7 +342,7 @@ function ScoreTab({
           {editingDraft !== null && (
             <p className="m-0 text-[0.8125rem] text-foreground">
               {editingUnreviewed
-                ? "Đang sửa dở 1 mục trong tab Thông tin trong CV; xác nhận hàng loạt sẽ bỏ qua mục này và giữ nguyên nội dung đang gõ."
+                ? "Đang sửa dở 1 mục trong tab Thông tin trong CV, nút xác nhận sẽ bỏ qua mục này."
                 : "Đang sửa dở 1 mục trong tab Thông tin trong CV."}
             </p>
           )}
@@ -420,9 +419,6 @@ function ScoreTab({
           />
         ))}
       </ol>
-      <p className="m-0 text-[0.8125rem] text-muted-foreground">
-        Khuyến nghị chỉ để tham khảo. Nhân viên quyết định giai đoạn tuyển dụng.
-      </p>
       <ScoreBar
         context={context}
         review={review}
@@ -662,7 +658,9 @@ export function AssessmentPanel({
           )}
           <TabsContent {...panel("history")}>
             {context.unavailable_reason ? (
-              <p role="status">{UNAVAILABLE[context.unavailable_reason]}</p>
+              <p role="status">
+                {RUBRIC_UNAVAILABLE_MESSAGES[context.unavailable_reason]}
+              </p>
             ) : (
               <HistoryTab context={context} headingLevel={inner} />
             )}

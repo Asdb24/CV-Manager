@@ -327,7 +327,7 @@ function VersionSelector(
       vs.kind === "loading"
         ? "Đang tải danh sách phiên bản bộ tiêu chí…"
         : vs.kind === "unselected"
-          ? "Chọn công ty và vị trí ở bộ lọc phía trên để xem sức khỏe bộ tiêu chí theo từng phiên bản."
+          ? "Chọn công ty và vị trí ở trên để xem theo từng phiên bản."
           : "Vị trí này chưa có bộ tiêu chí đã duyệt để tổng hợp số liệu.";
     return (
       <p
@@ -449,28 +449,29 @@ function RubricHealthBody(p: {
           containerLabel={`Sức khỏe bộ tiêu chí phiên bản ${String(report.rubric_version)}, có thể cuộn ngang`}
         >
           <TableCaption className="text-left text-muted-foreground">
-            Tổng số hồ sơ đã chấm được tính: N = {n}. Phân bố chỉ tính mức 1–5;
-            “Chưa rõ” được tách riêng và không bao giờ tính là 0.{" "}
-            {policy.disclaimer}.
+            N = {n} hồ sơ đã chấm. {policy.disclaimer}.
           </TableCaption>
           <TableHeader>
             <TableRow>
-              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+              <TableHead scope="col" className="px-3 py-2.5">
                 Tiêu chí
               </TableHead>
-              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+              <TableHead scope="col" className="px-3 py-2.5">
                 Điểm cần chú ý
               </TableHead>
-              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+              <TableHead scope="col" className="px-3 py-2.5">
                 Số hồ sơ theo mức
               </TableHead>
-              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+              <TableHead scope="col" className="px-3 py-2.5">
                 Chưa rõ
               </TableHead>
-              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+              <TableHead scope="col" className="px-3 py-2.5">
                 Yêu cầu bắt buộc
               </TableHead>
-              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+              <TableHead
+                scope="col"
+                className="min-w-[10rem] px-3 py-2.5 whitespace-normal"
+              >
                 So với đề xuất AI (số đếm)
               </TableHead>
             </TableRow>

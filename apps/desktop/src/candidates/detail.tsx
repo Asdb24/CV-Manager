@@ -183,8 +183,8 @@ export function CandidateDetail({
           }
         >
           {record.consent_status === "expired"
-            ? "Liên hệ, nguồn, lịch sử và gợi ý trùng không được hiển thị trong trạng thái này. Nếu ứng viên đồng ý tiếp, bấm Gia hạn đồng ý để mở lại hồ sơ cùng CV, ứng tuyển và điểm chấm."
-            : "Liên hệ, nguồn, lịch sử và gợi ý trùng không được hiển thị trong trạng thái này."}
+            ? "Bấm Gia hạn đồng ý để mở lại hồ sơ khi ứng viên đồng ý tiếp."
+            : undefined}
         </UiStateNotice>
       )}
 
@@ -273,10 +273,8 @@ export function CandidateDetail({
           </div>
           {record.eligibility.can_edit && pdfPresence === "present" && (
             <p className="m-0 text-sm text-muted-foreground">
-              Hồ sơ đã có CV nên không sửa trực tiếp được. Nếu sai tên hoặc liên
-              hệ: gỡ hồ sơ này khỏi danh sách rồi nạp lại CV với thông tin đúng.
-              Điểm đã chấm không chuyển sang hồ sơ mới. Nếu chỉ cần kéo dài thời
-              hạn, dùng Gia hạn đồng ý.
+              Hồ sơ đã có CV nên không sửa được. Nếu sai, gỡ khỏi danh sách rồi
+              nạp lại CV; điểm đã chấm không chuyển theo.
             </p>
           )}
           {record.eligibility.can_edit && pdfPresence === "loading" && (
@@ -287,8 +285,7 @@ export function CandidateDetail({
           {record.eligibility.can_edit && pdfPresence === "failed" && (
             <div className="flex flex-wrap items-center gap-2.5 text-sm text-muted-foreground">
               <p className="m-0">
-                Chưa kiểm tra được danh sách CV nên tạm khóa sửa hồ sơ. Thử lại
-                hoặc bấm Tải lại ở mục Tài liệu CV.
+                Chưa kiểm tra được danh sách CV nên tạm khóa sửa hồ sơ.
               </p>
               {onRetryPdfCheck && (
                 <Button
@@ -318,47 +315,38 @@ export function CandidateDetail({
               className={moreActionsOpen ? "space-y-3 pt-3" : undefined}
             >
               {moreActionsOpen && (
-                <>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {record.archived_at ? (
-                      <Button
-                        variant="outline"
-                        disabled={disabled || !record.eligibility.can_restore}
-                        onClick={() => {
-                          onAction("restore");
-                        }}
-                      >
-                        Đưa lại vào danh sách
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="outline"
-                        disabled={disabled || !record.eligibility.can_archive}
-                        onClick={() => {
-                          onAction("archive");
-                        }}
-                      >
-                        Gỡ khỏi danh sách
-                      </Button>
-                    )}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {record.archived_at ? (
                     <Button
-                      variant="destructive"
-                      disabled={disabled || !record.eligibility.can_withdraw}
+                      variant="outline"
+                      disabled={disabled || !record.eligibility.can_restore}
                       onClick={() => {
-                        onAction("withdraw");
+                        onAction("restore");
                       }}
                     >
-                      Ứng viên rút lại đồng ý…
+                      Đưa lại vào danh sách
                     </Button>
-                  </div>
-                  <p className="m-0 text-sm text-muted-foreground">
-                    Gỡ khỏi danh sách vẫn giữ lịch sử. Đưa lại vào danh sách cần
-                    đồng ý và chính sách còn hiệu lực.{" "}
-                    {record.eligibility.can_request_erasure
-                      ? "Quản trị viên có thể xóa vĩnh viễn dữ liệu của hồ sơ này; thao tác không hoàn tác được."
-                      : "Chỉ quản trị viên được xóa vĩnh viễn dữ liệu, và chỉ khi chính sách xóa của hồ sơ cho phép."}
-                  </p>
-                </>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      disabled={disabled || !record.eligibility.can_archive}
+                      onClick={() => {
+                        onAction("archive");
+                      }}
+                    >
+                      Gỡ khỏi danh sách
+                    </Button>
+                  )}
+                  <Button
+                    variant="destructive"
+                    disabled={disabled || !record.eligibility.can_withdraw}
+                    onClick={() => {
+                      onAction("withdraw");
+                    }}
+                  >
+                    Ứng viên rút lại đồng ý…
+                  </Button>
+                </div>
               )}
             </div>
           </div>
@@ -386,10 +374,6 @@ export function CandidateDetail({
           </summary>
           <section aria-label="Nguồn và chính sách đã ghi nhận">
             <CardContent className="space-y-3 pt-1">
-              <p className="m-0 text-sm text-muted-foreground">
-                Nhân viên ghi nhận và chịu trách nhiệm về hiệu chỉnh. Nội dung
-                chưa được xác minh độc lập.
-              </p>
               <dl className="candidate-facts m-0 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [&_dd]:mt-1 [&_dd]:ml-0 [&_dd]:whitespace-pre-wrap [&_dd]:[overflow-wrap:anywhere]">
                 {record.policy_pins.map((pin) => {
                   const pinExpiryText = formatTimestamp(pin.expires_at);
@@ -525,6 +509,7 @@ export function CandidateDetail({
                 {history.next_after_revision !== null && (
                   <Button
                     variant="outline"
+                    size="sm"
                     onClick={onHistoryMore}
                     disabled={disabled}
                   >
