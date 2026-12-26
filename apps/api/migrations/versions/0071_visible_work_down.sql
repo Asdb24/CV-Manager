@@ -680,6 +680,63 @@ BEGIN
  RETURN p;
 END $$;
 
+CREATE OR REPLACE FUNCTION cv.ai_job_create_v2(target uuid,run uuid,key uuid,runner uuid,secret_digest cv.digest)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE actor jsonb; t uuid; u uuid; a cv.application; r cv.screening_run; rd cv.rubric_definition;
+ j cv.ai_assessment_job; fingerprint cv.digest; prior uuid; f cv.file_intent; upload_version integer;
+BEGIN
+ actor:=cv.staff_require_v2('candidate.write');t:=(actor->>'tenant_id')::uuid;u:=(actor->>'user_id')::uuid;
+ IF target IS NULL OR run IS NULL OR key IS NULL OR runner IS NULL OR secret_digest IS NULL THEN
+  RAISE EXCEPTION 'AI_INPUT_INVALID' USING ERRCODE='P1705';
+ END IF;
+ SELECT * INTO a FROM cv.application WHERE (tenant_id,id)=(t,target);
+ IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_NOT_FOUND' USING ERRCODE='P1208'; END IF;
+ fingerprint:=cv.canonical_digest_v1(jsonb_build_array(a.scope_id,target,run));
+ prior:=cv.phase12_command_begin_v1('evaluation.ai_job_run',key,fingerprint);
+ PERFORM cv.lock_scope_v2(a.scope_id);
+ -- Serialize job creation per application, like assessment writes.
+ SELECT * INTO a FROM cv.application WHERE (tenant_id,id)=(t,target) FOR UPDATE;
+ IF NOT cv.application_candidate_v1(a) THEN
+  RAISE EXCEPTION 'APPLICATION_ACCESS_DENIED' USING ERRCODE='P1202';
+ END IF;
+ IF prior IS NOT NULL THEN
+  SELECT * INTO j FROM cv.ai_assessment_job WHERE (tenant_id,scope_id,id)=(t,a.scope_id,prior);
+  IF NOT FOUND THEN RAISE EXCEPTION 'ROLE_COMMAND_RECONCILIATION_REQUIRED' USING ERRCODE='PR003'; END IF;
+  RETURN jsonb_build_object('job',cv.ai_job_record_v1(j),'replayed',true);
+ END IF;
+ IF NOT cv.application_visible_v1(a) THEN
+  RAISE EXCEPTION 'APPLICATION_LIFECYCLE_CONFLICT' USING ERRCODE='P1209';
+ END IF;
+ SELECT * INTO r FROM cv.screening_run WHERE (tenant_id,id)=(t,run);
+ IF NOT FOUND THEN RAISE EXCEPTION 'SCREENING_NOT_FOUND' USING ERRCODE='P1902'; END IF;
+ PERFORM cv.screening_position_v1(t,r.position_id);
+ IF NOT EXISTS(SELECT 1 FROM cv.screening_item i
+  WHERE (i.tenant_id,i.scope_id,i.run_id,i.application_id)=(t,a.scope_id,run,target)) THEN
+  RAISE EXCEPTION 'SCREENING_ITEM_NOT_FOUND' USING ERRCODE='P1907';
+ END IF;
+ SELECT * INTO rd FROM cv.rubric_definition
+ WHERE (tenant_id,position_id,id)=(t,r.position_id,r.rubric_definition_id);
+ IF rd.id IS NULL OR rd.status<>'approved' THEN
+  RAISE EXCEPTION 'ASSESSMENT_RUBRIC_REQUIRED' USING ERRCODE='P1502';
+ END IF;
+ IF EXISTS (SELECT 1 FROM cv.ai_assessment_job WHERE (tenant_id,application_id)=(t,target)
+  AND state IN ('queued','running')) THEN
+  RAISE EXCEPTION 'AI_BUSY' USING ERRCODE='P1701';
+ END IF;
+ -- Chosen under the scope lock and read back by ai_assessment_source_v1 through the job.
+ f:=cv.ai_source_upload_v1(t,a.scope_id,NULL);
+ SELECT p.version_number INTO upload_version FROM cv.staff_pdf_upload p
+ WHERE (p.tenant_id,p.scope_id,p.intent_id)=(t,a.scope_id,f.id);
+ INSERT INTO cv.ai_assessment_job(tenant_id,scope_id,id,application_id,position_id,
+  rubric_definition_id,source_document_id,source_version,state,runner_id,runner_digest,created_by,
+  screening_run_id)
+ VALUES(t,a.scope_id,gen_random_uuid(),target,r.position_id,r.rubric_definition_id,
+  f.storage_document_id,upload_version,'queued',runner,secret_digest,u,run)
+ RETURNING * INTO j;
+ PERFORM cv.command_finish_v2('evaluation.ai_job_run',key,fingerprint,a.scope_id,j.id);
+ RETURN jsonb_build_object('job',cv.ai_job_record_v1(j),'replayed',false);
+END $$;
+
 GRANT EXECUTE ON FUNCTION cv.fairness_source_live_v1(uuid,uuid),
  cv.screening_consent_v1(uuid) TO cv_runtime;
 DROP FUNCTION cv.integrity_source_v2(uuid,cv.digest,uuid);

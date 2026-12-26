@@ -1,6 +1,6 @@
 {
   "base_manifest": "contracts/migration-state-40-ai-pace.json",
-  "base_sha256": "c4b20449e590deb671c650fac742eba288e6ab9224ede4a94f1e07da5c63ea63",
+  "base_sha256": "7c0f10c29a249814ccca8a2566c0716d59ea2496cbfaa2c43b4a9f669761e631",
   "expected_revisions": [
     "0001_core",
     "0002_commands",
@@ -270,7 +270,7 @@
     "apps/api/migrations/versions/0067_consent_renewal.sql": "17d771b890ae0ababe3154e1e94e1248f5709728f68675de968a5f436b537903",
     "apps/api/migrations/versions/0067_consent_renewal_down.sql": "8e9d23d2f8de3471221dac486e4471ff1a1229538e024608b7aeffd86d9c5f26",
     "apps/api/migrations/versions/0068_screening_no_cap.py": "7b2f44b7af2cb704a4adc407133ad65bd876bf6bada751939614dceb63335953",
-    "apps/api/migrations/versions/0068_screening_no_cap.sql": "89322b9e7c68d698f327221b5a795be4b86265d2b18f2241b7943bb31873f731",
+    "apps/api/migrations/versions/0068_screening_no_cap.sql": "6560ced62bb45b3166bbf1a3215dacfa02bdbdc8e0db6f6555bf251f102611d3",
     "apps/api/migrations/versions/0068_screening_no_cap_down.sql": "c8c40ff8525fd264be8218c24702e0324323c0f0eee4d81892076aa6cefd3121",
     "apps/api/migrations/versions/0069_company_purge.py": "32d4f266c1af12a1762de19ea9178ae2ac0645db7c4fe39840a0dc6ed1460d7a",
     "apps/api/migrations/versions/0069_company_purge.sql": "ee4eeb834c0a0858a9743ebc23d7b87bc392d779323d1a6a1fc0b12ce1f4de44",
@@ -279,8 +279,8 @@
     "apps/api/migrations/versions/0070_ai_pace.sql": "24a116610379f42226d337a8c2441d45ca215ab3f2e1ab7bc4e3431bef598a15",
     "apps/api/migrations/versions/0070_ai_pace_down.sql": "e88d1fc04c46781476c4e0f98f95816d414f1a17afd84d87c27564387d8f56e7",
     "apps/api/migrations/versions/0071_visible_work.py": "0a2fc8d3e58388468b6d4a7c17fddb2e85fb8c66935827126e16cc291b084dc4",
-    "apps/api/migrations/versions/0071_visible_work.sql": "cc0e65de415fb83682492cb7a61c1e5b3ec3dc7127793fae00de801c9b0f9103",
-    "apps/api/migrations/versions/0071_visible_work_down.sql": "8e5ced6c5b62bed08c957deecceaf7a4ad65220298a9dff6d77246af142ea25d"
+    "apps/api/migrations/versions/0071_visible_work.sql": "6cbdc77feb06941c12e8af898f6847ca922d3e7fb0473b686e70166347328d43",
+    "apps/api/migrations/versions/0071_visible_work_down.sql": "07ab8f2cd4d3a4316a56e2fcdbd57dc0017baacf87a8a53976569d4f43b2e271"
   },
   "head": "0071_visible_work",
   "owner_phase": "M6-visible-work",
