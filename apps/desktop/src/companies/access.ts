@@ -3,6 +3,7 @@ import {
   MemorySessionState,
   type SessionIdentity,
   type SessionPersistence,
+  type SessionTicket,
 } from "@cv/api-client/session";
 import type { ClientConfiguration } from "@cv/api-client/configuration";
 import type { PasswordLimits } from "../accounts/view";
@@ -91,6 +92,14 @@ const SIGN_IN_PROFILES = ["development", "test", "standalone"];
 /** Matches backend `LoginName` contract (`auth_contracts.py`). */
 export const LOGIN_NAME_MAX_LENGTH = 64;
 export const LOGIN_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/u;
+/** The `login_pattern` sent by `/staff/v1/access` for `LoginName` (`auth_contracts.py`). */
+export const STAFF_LOGIN_PATTERN = "^[a-z0-9][a-z0-9._\\-]*$";
+
+export function isKnownLoginPattern(pattern: string): boolean {
+  return (
+    pattern === STAFF_LOGIN_PATTERN || pattern === LOGIN_NAME_PATTERN.source
+  );
+}
 
 export function validSetupLoginName(value: string): boolean {
   return LOGIN_NAME_PATTERN.test(value);
@@ -100,7 +109,7 @@ export const SETUP_MESSAGES: Readonly<Record<string, string>> = {
   PASSWORD_POLICY:
     "Mật khẩu chưa đạt yêu cầu: dài từ 15 đến 128 ký tự và không chứa ký tự điều khiển.",
   INPUT_INVALID:
-    "Thông tin chưa hợp lệ. Tên đăng nhập dài từ 1 đến 64 ký tự, bắt đầu bằng chữ thường không dấu hoặc số, phần còn lại chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang; tên cơ quan từ 1 đến 200 ký tự.",
+    "Thông tin chưa hợp lệ. Tên đăng nhập dài từ 1 đến 64 ký tự, bắt đầu bằng chữ thường không dấu hoặc số, phần còn lại chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang; tên công ty dịch vụ từ 1 đến 200 ký tự.",
   BOOTSTRAP_DENIED:
     "Không tạo được quản trị viên: mã thiết lập đã hết hạn hoặc không còn hiệu lực. Bấm tạo lại để thử với mã mới.",
   BOOTSTRAP_CLOSED: "Bản cài này đã có quản trị viên. Hãy đăng nhập.",
@@ -139,7 +148,14 @@ export class DesktopAccess {
   #listeners = new Set<() => void>();
   #request: AbortController | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
-  #rechecking = false;
+  #recheck:
+    | {
+        session: MemorySessionState;
+        ticket: SessionTicket;
+        sessionId: string;
+        promise: Promise<boolean>;
+      }
+    | undefined;
   #loggingOut = false;
   #unsub: (() => void) | undefined;
 
@@ -487,12 +503,38 @@ export class DesktopAccess {
       Math.max(0, delay),
     );
   }
-  async recheck(): Promise<boolean> {
+  recheck(): Promise<boolean> {
     const session = this.session;
-    if (!session?.identity()) return false;
-    if (this.#rechecking) return false;
-    this.#rechecking = true;
+    const identity = session?.identity();
+    if (!session || !identity) return Promise.resolve(false);
     const ticket = session.ticket();
+    const pending = this.#recheck;
+    if (
+      pending &&
+      pending.session === session &&
+      session.isCurrent(pending.ticket) &&
+      pending.sessionId === identity.session_id
+    ) {
+      return pending.promise;
+    }
+    const promise = this.#runRecheck(session, ticket).finally(() => {
+      if (this.#recheck?.promise === promise) this.#recheck = undefined;
+      if (this.session === session && session.isCurrent(ticket)) {
+        this.#schedule();
+      }
+    });
+    this.#recheck = {
+      session,
+      ticket,
+      sessionId: identity.session_id,
+      promise,
+    };
+    return promise;
+  }
+  async #runRecheck(
+    session: MemorySessionState,
+    ticket: SessionTicket,
+  ): Promise<boolean> {
     const beforeIdentity = this.#snapshot.identity;
     try {
       const result = await session.client().GET("/auth/v1/session");
@@ -546,9 +588,6 @@ export class DesktopAccess {
           pending: false,
         });
       return false;
-    } finally {
-      this.#rechecking = false;
-      this.#schedule();
     }
   }
   async logout(): Promise<void> {

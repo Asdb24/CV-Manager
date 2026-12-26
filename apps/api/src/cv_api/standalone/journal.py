@@ -386,11 +386,11 @@ def reconcile(
     with locked(layout):
         journal = read(layout)
         with cluster.connect(port, cluster.SUPERUSER, password, database) as connection:
-            if not fenced(connection):
-                # A database below 0059 (only a test payload older than this code): no replay
-                # can have run on it, and its outbox belongs to the API's maintenance.
-                return outcome
             try:
+                if not fenced(connection):
+                    # A database below 0059 (only a test payload older than this code): no replay
+                    # can have run on it, and its outbox belongs to the API's maintenance.
+                    return outcome
                 rows = stored(connection, layout)
                 if full:
                     needed = missing(journal.records, rows)

@@ -11,12 +11,15 @@ import { outcomeUnknown, RetryKey } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import {
   applyProposal,
+  citingFacts,
   draftChanged,
   draftFrom,
   EMPTY_ENTRY,
+  hasUnbasedLevel,
+  isAttested,
   keepDraft,
   ratingsFor,
-  withEvidence,
+  withAllEvidence,
   withFacts,
   type Draft,
 } from "./draft";
@@ -49,13 +52,20 @@ export function useAssessmentDraft(
     [session],
   );
   const lifetimeRef = useRef<AbortController | null>(null);
+  const reloadRef = useRef<AbortController | null>(null);
   const savingRef = useRef(false);
   const scopeRef = useRef({ repository, applicationId });
   const [context, setContext] = useState<AssessmentContext | null>(null);
+  const contextRef = useRef<AssessmentContext | null>(null);
+  contextRef.current = context;
   const [draft, setDraft] = useState<Draft>({});
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [conflictCount, setConflictCount] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
+  const [savedHere, setSavedHere] = useState(false);
   const [appliedProposal, setAppliedProposal] = useState<AiProposal | null>(
     null,
   );
@@ -65,22 +75,25 @@ export function useAssessmentDraft(
   const [overrideReasons, setOverrideReasons] = useState<
     Record<string, string>
   >({});
-  const [overrideError, setOverrideError] = useState<string | null>(null);
   const [hints, setHints] = useState<Record<string, string>>({});
   // Reused after a lost response so a retry cannot create a second revision.
   const pendingKey = useRef(new RetryKey());
 
   const load = useCallback(
     async (signal?: AbortSignal): Promise<boolean> => {
+      reloadRef.current?.abort();
+      reloadRef.current = null;
       try {
         const value = await repository.context(applicationId, signal);
         if (signal?.aborted) return false;
         setContext(value);
         setDraft(draftFrom(value));
         setMessage(null);
+        setConflict(false);
         return true;
       } catch (error) {
         if (signal?.aborted) return false;
+        setConflict(false);
         setMessage(
           error instanceof AssessmentRequestError
             ? error.detail
@@ -107,16 +120,21 @@ export function useAssessmentDraft(
       setDraft({});
       setReason("");
       setMessage(null);
+      setConflict(false);
+      setConflictCount(0);
+      setSavedCount(0);
+      setSavedHere(false);
       setAppliedProposal(null);
       setAppliedCriteria(new Set());
       setOverrideReasons({});
-      setOverrideError(null);
       setHints({});
     }
     void load(controller.signal);
     return () => {
       controller.abort();
       if (lifetimeRef.current === controller) lifetimeRef.current = null;
+      reloadRef.current?.abort();
+      reloadRef.current = null;
       savingRef.current = false;
     };
   }, [load, repository, applicationId]);
@@ -124,13 +142,29 @@ export function useAssessmentDraft(
   /** Reads the facts that can be cited now but keeps the unsaved draft, without what is gone. */
   const reloadFacts = useCallback(
     async (signal?: AbortSignal) => {
+      reloadRef.current?.abort();
+      const controller = new AbortController();
+      reloadRef.current = controller;
+      const activeSignal = signal
+        ? AbortSignal.any([signal, controller.signal])
+        : controller.signal;
       try {
-        const value = await repository.context(applicationId, signal);
-        if (signal?.aborted) return;
-        setContext(value);
+        const value = await repository.context(applicationId, activeSignal);
+        if (activeSignal.aborted) return;
+        setContext((previous) =>
+          previous
+            ? {
+                ...value,
+                current_revision: previous.current_revision,
+                history: previous.history,
+              }
+            : value,
+        );
         setDraft((previous) => keepDraft(value, previous));
       } catch {
         // The panel keeps what it shows; saving or opening it again reads the facts anew.
+      } finally {
+        if (reloadRef.current === controller) reloadRef.current = null;
       }
     },
     [repository, applicationId],
@@ -141,17 +175,16 @@ export function useAssessmentDraft(
   useEffect(() => {
     if (refreshedFor.current === refreshKey) return;
     refreshedFor.current = refreshKey;
-    const controller = new AbortController();
-    void reloadFacts(controller.signal);
+    void reloadFacts(lifetimeRef.current?.signal);
     return () => {
-      controller.abort();
+      reloadRef.current?.abort();
     };
   }, [refreshKey, reloadFacts]);
 
-  /** Every manual change of a criterion drops its AI hint and the override error. */
+  /** Every manual change of a criterion drops its AI hint. */
   function change(key: string, next: (entry: Draft[string]) => Draft[string]) {
+    setSavedHere(false);
     setHints((prev) => without(prev, key));
-    setOverrideError(null);
     setDraft((prev) => ({ ...prev, [key]: next(prev[key] ?? EMPTY_ENTRY) }));
   }
 
@@ -164,19 +197,29 @@ export function useAssessmentDraft(
     change(key, (entry) => withFacts(context, entry, facts));
   }
 
-  function setEvidence(key: string, evidence: boolean) {
-    change(key, (entry) => withEvidence(entry, evidence));
+  function setAllEvidence(evidence: boolean) {
+    if (!context) return;
+    setSavedHere(false);
+    setHints({});
+    setDraft((prev) => withAllEvidence(context, prev, evidence));
+  }
+
+  function updateReason(text: string) {
+    setSavedHere(false);
+    setReason(text);
   }
 
   function setOverrideReason(key: string, text: string) {
+    setSavedHere(false);
     setOverrideReasons((prev) => ({ ...prev, [key]: text }));
-    setOverrideError(null);
   }
 
   function applyItems(proposal: AiProposal, items: AiCriterionProposal[]) {
     if (!context) return;
+    if (!citingFacts(context) && !isAttested(draft)) return;
     const switching =
       appliedProposal !== null && appliedProposal.id !== proposal.id;
+    setSavedHere(false);
     setAppliedProposal(proposal);
     setAppliedCriteria((prev) => {
       const next = switching ? new Set<string>() : new Set(prev);
@@ -184,29 +227,39 @@ export function useAssessmentDraft(
       return next;
     });
     if (switching) setOverrideReasons({});
-    setOverrideError(null);
     setMessage(null);
+    setConflict(false);
     const applied = applyProposal(
       context,
       draft,
       switching ? {} : hints,
       items,
+      proposal.source.document_id,
     );
     setDraft(applied.draft);
     setHints(applied.hints);
   }
 
   function clearApplied() {
+    setSavedHere(false);
     setAppliedProposal(null);
     setAppliedCriteria(new Set());
     setOverrideReasons({});
-    setOverrideError(null);
     setHints({});
   }
 
   async function save() {
     const signal = lifetimeRef.current?.signal;
-    if (!context || saving || savingRef.current || signal?.aborted) return;
+    if (
+      !context ||
+      saving ||
+      savingRef.current ||
+      signal?.aborted ||
+      hasUnbasedLevel(context, draft)
+    )
+      return;
+    reloadRef.current?.abort();
+    reloadRef.current = null;
     const revising = context.current_revision > 0;
     const body: AssessmentWrite = {
       expected_revision: context.current_revision,
@@ -221,21 +274,39 @@ export function useAssessmentDraft(
       reason: revising ? reason.trim() || null : null,
     };
     savingRef.current = true;
-    setOverrideError(null);
     setSaving(true);
+    setSavedHere(false);
     setMessage(null);
+    setConflict(false);
     try {
-      await repository.write(applicationId, pendingKey.current.for(body), body);
+      const { assessment } = await repository.write(
+        applicationId,
+        pendingKey.current.for(body),
+        body,
+      );
       if (signal?.aborted) return;
+      const base = contextRef.current ?? context;
+      const nextContext: AssessmentContext = {
+        ...base,
+        current_revision: Math.max(base.current_revision, assessment.revision),
+        history: [
+          assessment,
+          ...base.history.filter((item) => item.id !== assessment.id),
+        ].sort((a, b) => b.revision - a.revision),
+      };
+      setContext(nextContext);
+      setDraft(draftFrom(nextContext));
+      setSavedCount((count) => count + 1);
       pendingKey.current.settle();
       setReason("");
       clearApplied();
       const loaded = await load(signal);
       if (signal?.aborted) return;
+      setSavedHere(true);
       setMessage(
         loaded
-          ? "Đã lưu đánh giá."
-          : "Đã lưu đánh giá, nhưng chưa đọc lại được phiên bản mới từ máy chủ. Hãy tải lại màn hình trước khi sửa tiếp.",
+          ? null
+          : "Đã lưu đánh giá, nhưng chưa làm mới đầy đủ từ máy chủ. Nếu có thay đổi khác, hãy tải lại màn hình.",
       );
     } catch (error) {
       if (signal?.aborted) return;
@@ -250,14 +321,12 @@ export function useAssessmentDraft(
         // load() replaces the draft and clears the message, so explain afterwards.
         const loaded = await load(signal);
         if (signal?.aborted) return;
+        setConflict(true);
+        setConflictCount((count) => count + 1);
         setMessage(
           loaded
             ? "Đánh giá vừa được người khác lưu phiên bản mới. Bảng đang hiện phiên bản đó; nhập lại thay đổi của bạn nếu vẫn cần."
             : "Đánh giá vừa được người khác lưu phiên bản mới, nhưng chưa đọc lại được phiên bản đó. Hãy tải lại màn hình trước khi lưu lại.",
-        );
-      } else if (failure?.code === "ASSESSMENT_OVERRIDE_REASON_REQUIRED") {
-        setOverrideError(
-          "Nhập lý do cho mọi tiêu chí có mức khác đề xuất AI trước khi lưu.",
         );
       } else if (failure?.code === "ASSESSMENT_PROPOSAL_INVALID") {
         // Saving again with the same proposal would fail the same way: unbind it
@@ -280,6 +349,8 @@ export function useAssessmentDraft(
       }
     }
   }
+
+  const attested = isAttested(draft);
 
   const dirty =
     context !== null &&
@@ -304,23 +375,29 @@ export function useAssessmentDraft(
     repository,
     context,
     draft,
+    attested,
     reason,
-    setReason,
+    setReason: updateReason,
     message,
+    conflict,
+    conflictCount,
     saving,
+    savedCount,
+    savedHere,
     appliedProposal,
     appliedCriteria,
     overrideReasons,
-    overrideError,
     hints,
     dirty,
     retry: () => {
+      setSavedHere(false);
       setMessage(null);
+      setConflict(false);
       void load(lifetimeRef.current?.signal);
     },
     setLevel,
     setFacts,
-    setEvidence,
+    setAllEvidence,
     setOverrideReason,
     applyItems,
     clearApplied,

@@ -162,6 +162,7 @@ const SUMMARY: ReportSummary = {
     position_title: null,
   },
   applications: 4,
+  locked_by_consent: 0,
   stages: {
     received: 2,
     evaluating: 1,
@@ -356,18 +357,20 @@ test.describe.serial("Reports", () => {
       page.getByRole("heading", { level: 1, name: "Báo cáo" }),
     ).toBeVisible();
     const stages = page.getByRole("region", { name: "Giai đoạn" });
-    await expect(stages).toContainText("4 hồ sơ trong phạm vi");
+    await expect(stages).toContainText("4 hồ sơ");
+    await expect(stages).not.toContainText("trong phạm vi");
     await expect(stages).toContainText("Phỏng vấn1");
     const assessed = page.getByRole("region", { name: "Đánh giá đã chấm" });
     await expect(assessed).toContainText("2 / 4 hồ sơ có tổng điểm");
-    await expect(assessed).toContainText("Đã chấm, tổng điểm chưa xác định1");
+    await expect(assessed).toContainText("Đã chấm nhưng còn mục Chưa rõ1");
     await expect(assessed).toContainText("Chưa đánh giá1");
     const recommendations = page.getByRole("region", { name: "Khuyến nghị" });
     await expect(recommendations).toContainText("Trên 3 hồ sơ đã chấm");
     await expect(recommendations).toContainText("Tuyển1");
     const ai = page.getByRole("region", { name: "Đề xuất AI" });
     await expect(ai).toContainText("1 / 3 bản chấm có tham khảo AI");
-    await expect(page.getByText(/^Số liệu lúc /u)).toContainText(
+    await expect(page.getByText(/^Số liệu lúc /u)).toBeVisible();
+    await expect(page.getByText(/^Số liệu lúc /u)).not.toContainText(
       "Bộ tiêu chí phiên bản 2",
     );
     await page.screenshot({
@@ -397,21 +400,27 @@ test.describe.serial("Reports", () => {
     expect(seen.rows.length).toBeGreaterThanOrEqual(2);
     expect(seen.rows.at(-1)?.searchParams.get("after_id")).toBe(IDS.low);
     expect(seen.rows.at(-1)?.searchParams.get("after_total")).toBe("2");
-    await expect(table.locator('th[scope="colgroup"]')).toHaveText(
-      "Chưa đủ dữ liệu (2)",
-    );
+    await expect(table.locator('th[scope="colgroup"]')).toHaveText([
+      "Đã chấm, còn mục Chưa rõ (1)",
+      "Chưa chấm (1)",
+    ]);
     const unknown = table.getByRole("row", { name: /Lê Văn Chưa Rõ/u });
-    // A missing total is "Chưa xác định", never 0.
-    await expect(unknown.getByRole("cell").nth(3)).toHaveText("Chưa xác định");
+    // A missing total is "Chưa có tổng" or "Chưa chấm", never 0.
+    await expect(unknown.getByRole("cell").nth(3)).toHaveText("Chưa có tổng");
     await expect(unknown).not.toContainText("0,00");
     await expect(unknown).toContainText("AI lỗi");
+    const fresh = table.getByRole("row", { name: /Phạm Thị Mới/u });
+    await expect(fresh.getByRole("cell").nth(3)).toHaveText("Chưa chấm");
+    await expect(fresh).not.toContainText("0,00");
+    await expect(table).not.toContainText("Chưa đủ dữ liệu");
+    await expect(table).not.toContainText("Chưa xác định");
     const high = table.getByRole("row", { name: /Nguyễn Văn Cao/u });
     await expect(high.getByRole("cell").nth(3)).toHaveText("4,25");
     await expect(high).toContainText("Tuyển");
     await expect(high).toContainText("Có đề xuất AI");
     await expect(high).toContainText("Điểm đã chấm có tham khảo đề xuất AI");
     await expect(page.getByText("xếp hạng tự động")).toHaveCount(0);
-    await high.getByRole("link", { name: /Mở màn hình đánh giá/u }).click();
+    await high.getByRole("link", { name: /^Chấm điểm: mở hồ sơ của/u }).click();
     await expect(page).toHaveURL(new RegExp(`#review/${IDS.high}$`));
   });
 
@@ -434,7 +443,7 @@ test.describe.serial("Reports", () => {
       .poll(() => seen.rows.at(-1)?.searchParams.get("position_id"))
       .toBe(POSITION_ID);
     const downloading = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Tải CSV" }).click();
+    await page.getByRole("button", { name: "Tải bảng Excel (.csv)" }).click();
     const download = await downloading;
     expect(download.suggestedFilename()).toBe(
       "bao-cao-ho-so-20261201-030000.csv",
@@ -447,7 +456,7 @@ test.describe.serial("Reports", () => {
     expect(bytes.toString("utf8")).toContain("'=1+1 Mẫu (hư cấu)");
     expect(seen.csv.at(-1)?.searchParams.get("position_id")).toBe(POSITION_ID);
     await expect(
-      page.getByRole("status").filter({ hasText: "Đã tạo tệp" }),
+      page.getByRole("status").filter({ hasText: "Đã lưu" }),
     ).toBeVisible();
   });
 
@@ -491,7 +500,7 @@ test.describe.serial("Reports", () => {
     await expect(detail.getByRole("heading", { level: 2 })).toBeVisible();
     await detail.getByRole("tab", { name: "Hồ sơ", exact: true }).click();
     const table = detail.getByRole("table");
-    await expect(table.locator("tbody tr:has(td) td:nth-child(2)")).toHaveText([
+    await expect(table.locator("tbody tr:has(td) td:nth-child(1)")).toHaveText([
       "Nguyễn Văn Cao (hư cấu)",
       "Trần Thị Thấp (hư cấu)",
       "Lê Văn Chưa Rõ (hư cấu)",
@@ -500,14 +509,15 @@ test.describe.serial("Reports", () => {
     await expect(table.locator("caption")).toContainText(
       "Sắp xếp theo tổng điểm đã chấm",
     );
-    await expect(table.locator('th[scope="colgroup"]')).toHaveText(
-      "Chưa đủ dữ liệu (2)",
-    );
+    await expect(table.locator('th[scope="colgroup"]')).toHaveText([
+      "Đã chấm, còn mục Chưa rõ (1)",
+      "Chưa chấm (1)",
+    ]);
     // The tab reads only the selected position.
     expect(seen.rows.at(-1)?.searchParams.get("position_id")).toBeTruthy();
     expect(seen.rows.at(-1)?.searchParams.get("company_id")).toBeNull();
     await expect(
-      table.getByRole("link", { name: /Mở màn hình đánh giá/u }),
+      table.getByRole("link", { name: /^Chấm điểm: mở hồ sơ của/u }),
     ).toHaveCount(4);
     await page.screenshot({
       path: path.join(shotsDir, "position-applications.png"),

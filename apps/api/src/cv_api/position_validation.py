@@ -28,6 +28,7 @@ INPUT_MODELS: dict[str, tuple[str, type[ClosedModel]]] = {
     "archivePosition": ("body", PositionGuard),
     "restorePosition": ("body", PositionGuard),
     "createJDVersion": ("body", JDCreate),
+    "listAllPositions": ("query", PositionQuery),
     "listPositions": ("query", PositionQuery),
     "getPosition": ("query", PositionRead),
     "listJDVersions": ("query", JDPageQuery),

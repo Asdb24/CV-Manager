@@ -10,13 +10,19 @@ lists an integrated GPU, the fastest wins.
 
 from __future__ import annotations
 
+import logging
+import os
 import re
+import threading
 from collections.abc import Mapping
 from decimal import Decimal
+from pathlib import Path
 from typing import Literal
 
 from cv_foundation.settings import ClosedModel
-from pydantic import Field
+from pydantic import Field, model_validator
+
+logger = logging.getLogger(__name__)
 
 Backend = Literal["cpu", "cuda", "vulkan"]
 GpuKind = Literal["cuda", "vulkan"]
@@ -26,6 +32,8 @@ GPU_ORDER: tuple[GpuKind, ...] = ("cuda", "vulkan")
 GPU_LAYERS = "99"
 # d1's decision endpoint, which also answers the device probe.
 SYSTEMONE_PATH = "/v1/systemone"
+# Written beside the model logs so the settings screen can say what the last CV batch ran on.
+DEVICE_FILE = "device.json"
 
 _DEVICE_LINE = re.compile(
     r"^\s*(?P<id>[A-Za-z]+[0-9]+): (?P<name>.+) "
@@ -90,3 +98,41 @@ class Provenance(ClosedModel):
     manifest_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     backend: Backend
     device: str | None
+
+
+class DeviceInUse(ClosedModel):
+    """What the last CV batch ran on, for the settings screen."""
+
+    backend: Backend
+    name: str | None = None
+
+    @model_validator(mode="after")
+    def name_for_gpu(self) -> DeviceInUse:
+        if self.backend == "cpu" and self.name is not None:
+            raise ValueError("DEVICE_NAME_FOR_CPU")
+        if self.backend != "cpu" and not (self.name and self.name.strip()):
+            raise ValueError("DEVICE_NAME_REQUIRED")
+        return self
+
+
+def write_device_in_use(path: Path, used: DeviceInUse) -> None:
+    """Write `used` atomically; an OSError is logged and never stops the AI."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(used.model_dump_json() + "\n", encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError:
+        logger.warning("AI_DEVICE_FILE_UNWRITABLE")
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def read_device_in_use(path: Path) -> DeviceInUse | None:
+    """Read the last recorded device; None when missing, unreadable or invalid."""
+    try:
+        return DeviceInUse.model_validate_json(path.read_bytes())
+    except (OSError, ValueError):
+        return None

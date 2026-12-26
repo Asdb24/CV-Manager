@@ -2,7 +2,6 @@ import { useId, useState } from "react";
 import {
   IconArrowRight,
   IconCheck,
-  IconDeviceDesktop,
   IconEye,
   IconEyeOff,
   IconLoader2,
@@ -30,7 +29,6 @@ export function CompanyLogin({
   const [visible, setVisible] = useState(false);
   const id = useId();
   const standalone = access.configuration.execution_mode === "standalone";
-  const RealmIcon = standalone ? IconDeviceDesktop : IconServer;
 
   return (
     <div
@@ -65,45 +63,50 @@ export function CompanyLogin({
                 Truy cập hồ sơ tuyển dụng.
               </h1>
               <p className="max-w-[44ch] text-sm leading-relaxed text-muted-foreground">
-                Quản lý hồ sơ của công ty dịch vụ tuyển dụng. Tài khoản và dữ
-                liệu trên máy này tách biệt với dữ liệu trên máy chủ.
+                {standalone
+                  ? "Hồ sơ được lưu trên máy này."
+                  : "Quản lý hồ sơ của công ty dịch vụ tuyển dụng. Tài khoản và dữ liệu trên máy này tách biệt với dữ liệu trên máy chủ."}
               </p>
             </div>
 
-            <ul className="m-0 list-none space-y-2 p-0 text-sm font-medium text-foreground">
-              <li className="flex items-start gap-2.5">
-                <IconCheck
-                  className="mt-0.5 size-4 shrink-0 text-[var(--brand-text)]"
-                  aria-hidden="true"
-                />
-                <span>Quản lý công ty và vị trí tuyển dụng</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <IconCheck
-                  className="mt-0.5 size-4 shrink-0 text-[var(--brand-text)]"
-                  aria-hidden="true"
-                />
-                <span>Ghi nhận nguồn và đồng ý của ứng viên</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <IconCheck
-                  className="mt-0.5 size-4 shrink-0 text-[var(--brand-text)]"
-                  aria-hidden="true"
-                />
-                <span>Theo dõi lịch sử và lý do hiệu chỉnh</span>
-              </li>
-            </ul>
+            {!standalone && (
+              <>
+                <ul className="m-0 list-none space-y-2 p-0 text-sm font-medium text-foreground">
+                  <li className="flex items-start gap-2.5">
+                    <IconCheck
+                      className="mt-0.5 size-4 shrink-0 text-[var(--brand-text)]"
+                      aria-hidden="true"
+                    />
+                    <span>Quản lý công ty và vị trí tuyển dụng</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <IconCheck
+                      className="mt-0.5 size-4 shrink-0 text-[var(--brand-text)]"
+                      aria-hidden="true"
+                    />
+                    <span>Ghi nhận nguồn và đồng ý của ứng viên</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <IconCheck
+                      className="mt-0.5 size-4 shrink-0 text-[var(--brand-text)]"
+                      aria-hidden="true"
+                    />
+                    <span>Theo dõi lịch sử và lý do hiệu chỉnh</span>
+                  </li>
+                </ul>
 
-            <div className="flex items-start gap-3 rounded-[var(--radius)] border border-border bg-muted/60 p-3.5 text-xs leading-relaxed text-muted-foreground">
-              <IconShieldCheck
-                className="mt-0.5 size-5 shrink-0 text-[var(--brand-text)]"
-                aria-hidden="true"
-              />
-              <span>
-                Quyền truy cập được xác nhận khi đăng nhập. Chỉ xem và xử lý hồ
-                sơ được cấp quyền.
-              </span>
-            </div>
+                <div className="flex items-start gap-3 rounded-[var(--radius)] border border-border bg-muted/60 p-3.5 text-xs leading-relaxed text-muted-foreground">
+                  <IconShieldCheck
+                    className="mt-0.5 size-5 shrink-0 text-[var(--brand-text)]"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Quyền truy cập được xác nhận khi đăng nhập. Chỉ xem và xử lý
+                    hồ sơ được cấp quyền.
+                  </span>
+                </div>
+              </>
+            )}
           </div>
         </section>
 
@@ -135,47 +138,50 @@ export function CompanyLogin({
                   Đăng nhập phần mềm
                 </h2>
                 <p className="mt-1 mb-0 text-sm text-muted-foreground">
-                  Nhập tài khoản nhân viên để tiếp tục.
+                  {standalone
+                    ? "Nhập tên đăng nhập và mật khẩu của bạn."
+                    : "Nhập tài khoản nhân viên để tiếp tục."}
                 </p>
               </div>
 
-              <div
-                className="space-y-1.5"
-                role="group"
-                aria-labelledby={`${id}-realm`}
-              >
-                <span
-                  id={`${id}-realm`}
-                  className="block text-sm font-semibold text-foreground"
+              {!standalone && (
+                <div
+                  className="space-y-1.5"
+                  role="group"
+                  aria-labelledby={`${id}-realm`}
                 >
-                  Không gian làm việc
-                </span>
-                <div className="flex items-center gap-3 rounded-[var(--radius)] border border-[var(--brand-mark)]/30 bg-accent p-3 text-accent-foreground">
-                  <RealmIcon className="size-5 shrink-0" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-foreground">
-                      {standalone ? "Cục bộ" : "Máy chủ"}
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {standalone
-                        ? "Dữ liệu độc lập trên máy này"
-                        : "Kết nối với đơn vị"}
-                    </span>
+                  <span
+                    id={`${id}-realm`}
+                    className="block text-sm font-semibold text-foreground"
+                  >
+                    Không gian làm việc
                   </span>
-                  <IconCheck
-                    className="size-4 shrink-0 text-[var(--brand-text)]"
-                    aria-hidden="true"
-                  />
+                  <div className="flex items-center gap-3 rounded-[var(--radius)] border border-[var(--brand-mark)]/30 bg-accent p-3 text-accent-foreground">
+                    <IconServer
+                      className="size-5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-foreground">
+                        Máy chủ
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        Kết nối với đơn vị
+                      </span>
+                    </span>
+                    <IconCheck
+                      className="size-4 shrink-0 text-[var(--brand-text)]"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <p
+                    id={`${id}-realm-help`}
+                    className="m-0 text-xs text-muted-foreground"
+                  >
+                    Dùng tài khoản do quản trị viên cấp trên máy chủ đã kết nối.
+                  </p>
                 </div>
-                <p
-                  id={`${id}-realm-help`}
-                  className="m-0 text-xs text-muted-foreground"
-                >
-                  {standalone
-                    ? "Dùng tài khoản được tạo trên máy này."
-                    : "Dùng tài khoản do quản trị viên cấp trên máy chủ đã kết nối."}
-                </p>
-              </div>
+              )}
 
               {snapshot.state === "connecting" ? (
                 <p
@@ -218,7 +224,9 @@ export function CompanyLogin({
                       autoComplete="username"
                       autoCapitalize="none"
                       spellCheck={false}
-                      aria-describedby={`${id}-realm-help`}
+                      aria-describedby={
+                        standalone ? undefined : `${id}-realm-help`
+                      }
                       required
                       disabled={snapshot.pending}
                       onChange={(event) => {
@@ -323,6 +331,14 @@ export function CompanyLogin({
                       )}
                     </Button>
                   </div>
+
+                  {standalone && (
+                    <p className="m-0 text-xs leading-relaxed text-muted-foreground">
+                      {
+                        "Quên mật khẩu? Nhờ quản trị viên đặt lại trong Cài đặt > Tài khoản nhân viên."
+                      }
+                    </p>
+                  )}
                 </>
               )}
             </form>

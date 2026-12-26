@@ -292,9 +292,9 @@ pub fn run_pending(paths: &Paths) -> Result<Value, String> {
 
 /// The first sentence of the box after a restore at this open that did not complete, by what
 /// state it left: the data replaced but not finished, a stop half-way that the start undoes, a
-/// request not run yet (kept for the next open), or a refusal or an undo that left the data
-/// as it was.
-pub fn restore_failure_lead(code: &str) -> &'static str {
+/// request still on disk (kept for the next open, so the application closes), or a refusal or
+/// an undo that left the data as it was.
+pub fn restore_failure_lead(code: &str, kept: bool) -> &'static str {
     match code {
         "RESTORE_UNFINISHED" => {
             "Dữ liệu đã được thay bằng bản sao lưu nhưng khôi phục chưa hoàn tất."
@@ -302,12 +302,8 @@ pub fn restore_failure_lead(code: &str) -> &'static str {
         "RESTORE_ROLLBACK_FAILED" => {
             "Khôi phục dừng giữa chừng. Ứng dụng sẽ thử đưa dữ liệu cũ về khi mở."
         }
-        "ALREADY_RUNNING"
-        | "API_ALREADY_RUNNING"
-        | "BACKUP_BUSY"
-        | "BACKUP_IN_PROGRESS"
-        | "RUNTIME_START_FAILED" => {
-            "Chưa chạy khôi phục. Yêu cầu khôi phục được giữ lại và sẽ chạy ở lần mở sau."
+        _ if kept => {
+            "Chưa chạy khôi phục. Yêu cầu khôi phục được giữ lại và sẽ chạy ở lần mở sau. Ứng dụng sẽ đóng lại."
         }
         _ => "Chưa khôi phục được từ bản sao lưu. Ứng dụng sẽ mở tiếp với dữ liệu hiện tại.",
     }
@@ -408,19 +404,18 @@ pub fn request_restore(
     request()
 }
 
-/// Runs `action` on the main thread (where the shell's message boxes belong) and waits.
-fn on_main<T: Send + 'static>(
+/// Runs `action` on the main thread (where native dialogs belong) and waits.
+pub(crate) fn on_main<T: Send + 'static>(
     app: &AppHandle,
+    unavailable: &str,
     action: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, String> {
     let (sender, receiver) = channel();
     app.run_on_main_thread(move || {
         let _ = sender.send(action());
     })
-    .map_err(|_| "BACKUP_UNAVAILABLE".to_string())?;
-    receiver
-        .recv()
-        .map_err(|_| "BACKUP_UNAVAILABLE".to_string())
+    .map_err(|_| unavailable.to_string())?;
+    receiver.recv().map_err(|_| unavailable.to_string())
 }
 
 /// Whether a backup runs and how far it is, how the last one ended, the backups made here
@@ -524,7 +519,11 @@ pub async fn backup_restore(
         request_restore(
             backup_busy,
             models_busy,
-            || on_main(&asking, move || native::confirm_box(owner, TITLE, &text)),
+            || {
+                on_main(&asking, "BACKUP_UNAVAILABLE", move || {
+                    native::confirm_box(owner, TITLE, &text)
+                })
+            },
             || {
                 jobs::ask(
                     jobs::command(&paths, &request_arguments(&folder)),

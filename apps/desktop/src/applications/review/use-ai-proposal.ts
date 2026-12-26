@@ -3,20 +3,13 @@ import {
   AssessmentRequestError,
   type AiJob,
   type AiProposal,
-  type AiProposalSource,
   type AssessmentContext,
   type AssessmentRepository,
 } from "@cv/api-client/assessment";
 import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
-import type { PdfRecord, PdfTarget } from "../../documents/client";
 import { CvAiSource, CvPageTarget } from "../../documents/page-target";
-import { focusedControl } from "../../focus";
-import {
-  findApplicationPdf,
-  missingSourceText,
-  type QuoteViewer,
-} from "./quote-pdf";
+import { missingSourceText } from "./quote-pdf";
 
 const POLL_INTERVAL_MS = 3500;
 
@@ -24,7 +17,9 @@ const POLL_INTERVAL_MS = 3500;
 // it starts. The others need someone to fix the installation and restart the API.
 const TRANSIENT_REASONS: ReadonlySet<string> = new Set(["LOCAL_AI_CHECKING"]);
 
-function readinessReason(context: AssessmentContext): string | null {
+function readinessReason(
+  context: Pick<AssessmentContext, "ai" | "ai_reason">,
+): string | null {
   return context.ai === "unavailable"
     ? (context.ai_reason ?? "AI_DISABLED")
     : null;
@@ -77,17 +72,11 @@ export function useAiProposal({
     job: null,
     busy: false,
   });
-  const [openingPdf, setOpeningPdf] = useState(false);
-  const [viewer, setViewer] = useState<QuoteViewer | null>(null);
 
   // Reused when an AI start request outcome is unknown.
   const pendingKey = useRef<string | null>(null);
   const runAbortRef = useRef<AbortController | null>(null);
   const requestingRef = useRef(false);
-  const pdfCache = useRef<{ target: PdfTarget; record: PdfRecord } | null>(
-    null,
-  );
-  const pdfAbort = useRef<AbortController | null>(null);
   const scopeRef = useRef({ session, repository, applicationId });
   // Set when the screen shows the CV beside the panel: quotes turn that view.
   const showCvPage = useContext(CvPageTarget);
@@ -104,9 +93,6 @@ export function useAiProposal({
     runAbortRef.current = null;
     requestingRef.current = false;
     setRequesting(false);
-    pdfAbort.current?.abort();
-    pdfAbort.current = null;
-    pdfCache.current = null;
     if (
       scopeRef.current.session !== session ||
       scopeRef.current.repository !== repository ||
@@ -114,8 +100,6 @@ export function useAiProposal({
     ) {
       scopeRef.current = { session, repository, applicationId };
       watched.current = { job: null, busy: false };
-      setOpeningPdf(false);
-      setViewer(null);
       setQuoteNotice(null);
       setNotice(null);
       setReadinessNote(null);
@@ -131,18 +115,31 @@ export function useAiProposal({
       runAbortRef.current?.abort();
       runAbortRef.current = null;
       requestingRef.current = false;
-      pdfAbort.current?.abort();
-      pdfAbort.current = null;
     };
   }, [session, repository, applicationId]);
 
-  // Sync baseline state whenever assessment context refreshes from the server.
+  const contextAi = context?.ai;
+  const contextAiReason = context?.ai_reason ?? null;
+  const contextJob = context?.job ?? null;
+  const contextProposal = context?.proposal ?? null;
+  // Sync baseline state whenever server AI fields change, ignoring optimistic
+  // revision/history saves that keep the same AI references.
   useEffect(() => {
-    if (!context) return;
-    setUnavailableReason(readinessReason(context));
-    if (context.job !== null) setJob(context.job);
-    if (context.proposal !== null) setProposal(context.proposal);
-  }, [context]);
+    if (contextAi === undefined) return;
+    setUnavailableReason(
+      readinessReason({ ai: contextAi, ai_reason: contextAiReason }),
+    );
+    if (contextJob !== null) setJob(contextJob);
+    if (contextProposal !== null) setProposal(contextProposal);
+  }, [
+    session,
+    repository,
+    applicationId,
+    contextAi,
+    contextAiReason,
+    contextJob,
+    contextProposal,
+  ]);
 
   // Once the context is read, fetch the latest AI job and proposal so existing proposals or
   // failed jobs appear at once. Waiting for the context keeps its older proposal from
@@ -370,62 +367,14 @@ export function useAiProposal({
     }
   }
 
-  // Opens the upload the proposal was made from: quote pages and offsets belong to it, so
-  // a newer or another upload is never opened in its place.
-  async function openInDialog(source: AiProposalSource, page: number) {
-    const missing = missingSourceText(source);
-    if (source.state === "unavailable") {
-      setQuoteNotice(missing);
-      return;
-    }
-    const opener = focusedControl();
-    const cached = pdfCache.current;
-    if (cached?.record.id === source.document_id) {
-      setViewer({ ...cached, page, opener });
-      return;
-    }
-    pdfAbort.current?.abort();
-    const controller = new AbortController();
-    const aborted = () => controller.signal.aborted;
-    pdfAbort.current = controller;
-    setOpeningPdf(true);
-    try {
-      const found = await findApplicationPdf(
-        session,
-        applicationId,
-        source.document_id,
-        missing,
-        controller.signal,
-      );
-      if (aborted()) return;
-      if (!found.found) {
-        setQuoteNotice(found.message);
-        return;
-      }
-      pdfCache.current = { target: found.target, record: found.record };
-      setViewer({ target: found.target, record: found.record, page, opener });
-    } catch {
-      if (!aborted()) {
-        setQuoteNotice("Chưa mở được tài liệu PDF. Hãy thử lại.");
-      }
-    } finally {
-      if (pdfAbort.current === controller) {
-        pdfAbort.current = null;
-        if (!aborted()) setOpeningPdf(false);
-      }
-    }
-  }
-
-  /** Turns the CV shown beside the panel to a quote, or opens it in a dialog. */
+  /** Turns the CV shown beside the panel to a quote. */
   function openQuote(page: number, text: string) {
     if (!proposal) return;
     setQuoteNotice(null);
-    if (!showCvPage) {
-      void openInDialog(proposal.source, page);
-    } else if (proposal.source.state === "unavailable") {
+    if (proposal.source.state === "unavailable") {
       setQuoteNotice(missingSourceText(proposal.source));
     } else {
-      showCvPage({
+      showCvPage?.({
         documentId: proposal.source.document_id,
         page,
         quote: text,
@@ -460,14 +409,8 @@ export function useAiProposal({
     stale: proposal !== null && job !== null && proposal.job_id !== job.id,
     run,
     quotes: {
-      inline: showCvPage !== null,
-      opening: openingPdf,
-      notice: quoteNotice,
       open: openQuote,
-      viewer,
-      close: () => {
-        setViewer(null);
-      },
+      notice: quoteNotice,
     },
   };
 }

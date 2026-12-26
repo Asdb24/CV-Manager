@@ -240,10 +240,10 @@ async function choose(
 
 async function createDialog(page: Page, position: Position): Promise<Locator> {
   await area(page)
-    .getByRole("button", { name: "Tạo hồ sơ ứng tuyển", exact: true })
+    .getByRole("button", { name: "Đưa vào vị trí tuyển dụng", exact: true })
     .click();
   const dialog = page.getByRole("dialog", {
-    name: "Tạo hồ sơ ứng tuyển",
+    name: "Đưa ứng viên vào vị trí",
     exact: true,
   });
   await choose(page, dialog, "Công ty", position.company_name);
@@ -254,7 +254,9 @@ async function createDialog(page: Page, position: Position): Promise<Locator> {
 async function applicationFocusReturned(page: Page): Promise<void> {
   await expect
     .poll(() => page.evaluate(() => document.activeElement?.textContent.trim()))
-    .toMatch(/^(Ứng tuyển|Tạo hồ sơ ứng tuyển|Chuyển giai đoạn)$/);
+    .toMatch(
+      /^(Vị trí đang ứng tuyển|Đưa vào vị trí tuyển dụng|Chuyển giai đoạn)$/,
+    );
 }
 
 async function createApplication(
@@ -267,7 +269,9 @@ async function createApplication(
       response.url() === fixture.api_origin + "/staff/v1/applications" &&
       response.request().method() === "POST",
   );
-  await dialog.getByRole("button", { name: "Tạo hồ sơ", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Đưa vào vị trí", exact: true })
+    .click();
   const response = await saved;
   expect(response.status()).toBe(201);
   const value = (await response.json()) as { application: Application };
@@ -286,7 +290,7 @@ async function selectApplication(
   position: Position,
 ): Promise<void> {
   const button = area(page).getByRole("button", {
-    name: `Xem ứng tuyển ${position.title}`,
+    name: `Chi tiết và lịch sử — ${position.title}`,
     exact: true,
   });
   await button.click();
@@ -304,7 +308,9 @@ async function stageDialog(page: Page, target: string): Promise<Locator> {
     name: "Chuyển giai đoạn",
     exact: true,
   });
-  await choose(page, dialog, "Giai đoạn mới", target);
+  const choice = dialog.getByRole("radio", { name: target, exact: true });
+  await choice.click();
+  await expect(choice).toHaveAttribute("aria-checked", "true");
   return dialog;
 }
 
@@ -344,9 +350,12 @@ test("fixture readiness uses real current backend and UI login", async ({
   expect(fixture.positions).toHaveLength(2);
   await expect(area(page)).toBeVisible();
   await expect(
-    area(page).getByText("Chưa có hồ sơ ứng tuyển cho ứng viên này.", {
-      exact: true,
-    }),
+    area(page).getByText(
+      "Ứng viên chưa được đưa vào vị trí nào nên chưa chấm điểm được.",
+      {
+        exact: true,
+      },
+    ),
   ).toBeVisible();
   const before = await operator<Readback>("readback");
   expect(before.applications).toEqual([]);
@@ -488,7 +497,7 @@ test("response-only loss retries original key body once and blocks duplicate cli
   );
   const dialog = await createDialog(page, fixture.positions[0]);
   await dialog
-    .getByRole("button", { name: "Tạo hồ sơ", exact: true })
+    .getByRole("button", { name: "Đưa vào vị trí", exact: true })
     .dblclick();
   await committed;
   await page.keyboard.press("Escape");
@@ -519,10 +528,10 @@ test("response-only loss retries original key body once and blocks duplicate cli
     page.getByRole("article", { name: "Chi tiết ứng viên", exact: true }),
   ).toContainText(person.display_name);
   await area(page)
-    .getByRole("button", { name: "Thử lại thao tác", exact: true })
+    .getByRole("button", { name: "Kiểm tra lại", exact: true })
     .click();
   await expect(
-    area(page).getByRole("button", { name: "Thử lại thao tác", exact: true }),
+    area(page).getByRole("button", { name: "Kiểm tra lại", exact: true }),
   ).toHaveCount(0);
   expect(calls).toHaveLength(2);
   expect(calls[1]).toEqual(calls[0]);
@@ -567,9 +576,7 @@ test("real competing stage command produces conflict and explicit reload", async
     .click();
   expect((await conflict).status()).toBe(409);
   await expect(dialog.getByRole("alert")).toBeVisible();
-  await dialog
-    .getByRole("button", { name: "Đọc lại phiên bản hiện tại", exact: true })
-    .click();
+  await dialog.getByRole("button", { name: "Tải lại", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const readback = await operator<Readback>("readback");
   expect(
@@ -613,7 +620,7 @@ test("late real GET and mutation responses preserve newer selection", async ({
   );
   await area(page)
     .getByRole("button", {
-      name: `Xem ứng tuyển ${fixture.positions[0].title}`,
+      name: `Chi tiết và lịch sử — ${fixture.positions[0].title}`,
       exact: true,
     })
     .click();
@@ -658,7 +665,7 @@ test("late real GET and mutation responses preserve newer selection", async ({
   releaseMutation();
   await expect(
     area(page).getByRole("button", {
-      name: `Xem ứng tuyển ${fixture.positions[0].title}`,
+      name: `Chi tiết và lịch sử — ${fixture.positions[0].title}`,
       exact: true,
     }),
   ).toHaveCount(0);
@@ -710,9 +717,12 @@ test("real binding refusal is safe and owned API outage recovers without writes"
   await login(page, person.id);
   const position = fixture.positions[0];
   const saved = await createApplication(page, position);
-  const success = area(page).getByText("Đã xác nhận thao tác ứng tuyển.", {
-    exact: true,
-  });
+  const success = area(page).getByText(
+    `Đã đưa vào vị trí ${position.title}. Bấm Chấm điểm để bắt đầu.`,
+    {
+      exact: true,
+    },
+  );
   await expect(success).toBeVisible();
   const before = await operator<Readback>("readback");
   const applications = before.applications.filter(
@@ -736,10 +746,10 @@ test("real binding refusal is safe and owned API outage recovers without writes"
   expect(receipts).toHaveLength(1);
   // A position without an approved rubric cannot be chosen, so nothing is sent.
   await area(page)
-    .getByRole("button", { name: "Tạo hồ sơ ứng tuyển", exact: true })
+    .getByRole("button", { name: "Đưa vào vị trí tuyển dụng", exact: true })
     .click();
   const dialog = page.getByRole("dialog", {
-    name: "Tạo hồ sơ ứng tuyển",
+    name: "Đưa ứng viên vào vị trí",
     exact: true,
   });
   await choose(page, dialog, "Công ty", fixture.unbound_position.company_name);
@@ -754,7 +764,7 @@ test("real binding refusal is safe and owned API outage recovers without writes"
   ).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(
-    dialog.getByRole("button", { name: "Tạo hồ sơ", exact: true }),
+    dialog.getByRole("button", { name: "Đưa vào vị trí", exact: true }),
   ).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -774,7 +784,7 @@ test("real binding refusal is safe and owned API outage recovers without writes"
   // The normal access recheck reloads the protected workspace after recovery.
   await expect(
     area(page).getByRole("button", {
-      name: `Xem ứng tuyển ${position.title}`,
+      name: `Chi tiết và lịch sử — ${position.title}`,
       exact: true,
     }),
   ).toBeVisible();
@@ -855,7 +865,7 @@ test("company position and candidate restore use actual persisted lifecycle and 
     .getByRole("button", { name: "Đưa lại vào danh sách", exact: true })
     .click();
   await page
-    .getByLabel("Lý do thao tác", { exact: true })
+    .getByLabel("Lý do (không bắt buộc)", { exact: true })
     .fill("SYNTHETIC khôi phục được xác nhận");
   const candidateBefore = await operator<Readback>("readback");
   privateRecord("candidate-restore-before.json", candidateBefore);
@@ -865,7 +875,10 @@ test("company position and candidate restore use actual persisted lifecycle and 
         `${fixture.api_origin}/staff/v1/candidates/${fixture.archived_candidate.id}/restore` &&
       response.request().method() === "POST",
   );
-  await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Đưa lại vào danh sách", exact: true })
+    .click();
   const candidateHttp = await candidateSaved;
   expect(candidateHttp.status()).toBe(200);
   const candidateResponse =
@@ -876,7 +889,7 @@ test("company position and candidate restore use actual persisted lifecycle and 
   expect(candidateResponse.candidate.archived_at).toBeNull();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(
-    page.getByText(/Đã ghi nhận khôi phục ở phiên bản 3\./).first(),
+    page.getByText(/Đã đưa lại vào danh sách\./).first(),
   ).toBeVisible();
   const final = await operator<Readback>("readback");
   privateRecord("candidate-restore-after.json", final);

@@ -1,7 +1,7 @@
 # Trạng thái dự án
 
-Cập nhật 24/12/2026 (đối chiếu với `main` tại commit `2a6a7d49`, cộng bản 0.1.1; head schema:
-`0066_company_delete`). Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
+Cập nhật 25/12/2026 (đối chiếu với `main` tại commit `ccfdedb2`, cộng bản 0.1.2
+đang làm; head schema: `0074_settled_work`, 74 migration `0001`–`0074`). Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
 local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Sau buổi demo giữa kỳ (03/12/2026)
 dự án thêm kế hoạch nâng cấp 9 đợt theo góp ý của giáo viên; cả 9 đợt đã vào `main`. Đọc file
 này trước khi làm tiếp.
@@ -40,24 +40,56 @@ Quyết định của chủ dự án còn hiệu lực:
   dừng giao lô CV cho nhân viên (`FEAT-004`) và thư mục `apps/web`.
   Ngoại lệ duyệt ngày 22/12/2026: màn thêm AI ở lần mở đầu và giao diện mới cho mọi màn hình (xem
   [DEFERRED_SCOPE.md](../product/DEFERRED_SCOPE.md#feature-freeze-2026-12-20)).
+- Bản 0.1.2 (24/12/2026): sửa mọi chỗ bất tiện đã rà soát, thêm gia hạn đồng ý, dùng lại bộ tiêu chí,
+  xóa hàng loạt, và AI trên card đồ họa cho mọi máy. Mỗi lần gia hạn tối đa 7 ngày, không gia hạn cả
+  lô; đồng ý đã rút thì không gia hạn được. Quản trị viên xóa được mọi công ty; ứng viên còn ứng tuyển
+  công ty khác thì không bị xóa theo.
 
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 24/12/2026 (`main` tại commit `2a6a7d49`; bản 0.1.1 ở nhánh
-`claude/v0.1.1-release`).
+đâu. Cập nhật lần cuối: 26/12/2026 (`main` tại commit `ccfdedb2`; bản 0.1.2 ở nhánh
+`claude/ban-0-1-2`).
 
-- **Bản 0.1.1 (24/12/2026), đang làm:** gom các lỗi và chỗ bất tiện tìm thấy sau khi phát hành 0.1.0.
-  - Từ chối sớm và nói rõ lý do: vị trí đã lưu trữ hiện một thông báo thay cho yêu cầu bị lỗi; nút
-    **Sàng lọc lô** và **Duyệt bộ tiêu chí mới** bị khóa kèm lý do; đồng ý đã hết hạn không còn bị
-    báo là thiếu quyền; trợ lý tiêu chí nói rõ cần điền gì, ở đâu, mỗi việc một dòng.
-  - Xóa vĩnh viễn công ty chưa từng có vị trí nào (migration `0066_company_delete`).
-  - Cập nhật trong ứng dụng: báo có phiên bản mới, người dùng tự bấm cập nhật hoặc để sau; bộ cài
-    được ký bằng khóa của chủ dự án. `release.yml` có bài thử nâng cấp từ 0.1.0 và bài thử tự cập
-    nhật.
-  - Khóa ký: khóa công khai ở `tauri.release.conf.json`, khóa riêng và mật khẩu ở secret của GitHub;
-    bản gốc do chủ dự án giữ.
-  - Còn lại: CI; Codex; merge; chạy `release.yml` trên `main` rồi đăng bản phát hành.
+- **Bản 0.1.2 (26/12/2026), đang làm ở nhánh `claude/ban-0-1-2`, PR #89:** bỏ các chỗ bất tiện tìm thấy khi dùng
+  0.1.0 và 0.1.1. Head schema `0074_settled_work`.
+  - Tạo vị trí: một hộp với tên và mô tả công việc; AI soạn bộ tiêu chí ngay sau đó; nhân viên đọc,
+    đánh dấu một ô rồi duyệt. Mã cấu hình, mã tiêu chí và ngưỡng do ứng dụng điền. Trọng số chọn bằng
+    mức quan trọng (3:2:1, hoặc chỉ để tham khảo).
+  - Nạp CV: không giới hạn số CV mỗi lần (migration `0068_screening_no_cap`); dòng đã đủ thông tin tự
+    gập; tiến độ chỉ mở CV đang chạy và CV lỗi.
+  - Chấm điểm: một màn cho cả chấm, thông tin trong CV và chuyển giai đoạn; sang hồ sơ tiếp theo.
+  - Gia hạn đồng ý theo từng người (migration `0067_consent_renewal`); dùng lại bộ tiêu chí của vị trí
+    khác thành bản nháp.
+  - Xóa vĩnh viễn công ty đã có vị trí và dữ liệu (migration `0069_company_purge`), xóa ứng viên, chọn
+    nhiều và xóa hàng loạt, không giới hạn số mục chọn.
+  - Thời gian còn lại trên bảng sàng lọc tính theo tốc độ thật của AI khi đọc nhiều CV cùng lúc
+    (migration `0070_ai_pace`).
+  - Vòng thử khắc nghiệt trước khi đăng: một nhóm Gemini tìm lỗi, nhóm khác cố bác bỏ, chỉ sửa lỗi đứng
+    vững và mỗi lỗi có bài thử. Vòng 1: 94 lỗi có thật, 6 bị bác bỏ. Migration `0071_visible_work` gom
+    phần cơ sở dữ liệu: AI dừng khi hồ sơ không còn được mở, chỉ duyệt tiêu chí trên JD hiện hành, xóa
+    công ty lớn không còn quét cả bảng. Vòng 2 rà lại bản sửa và cả hành trình sử dụng: phần sửa giao
+    diện, máy chủ và cơ sở dữ liệu đã gộp; một lỗi khóa chéo do Codex tìm thấy (nạp CV cùng lúc xóa công
+    ty) đã sửa ở `0068` và `0071`.
+  - Lần rà cuối (26/12/2026): ba phiên Gemini rà độc lập, các phiên khác sửa cả lỗi hiếm. Migration
+    `0072_contact_match`: số điện thoại chỉ so theo chữ số, dù viết kiểu nào. `0073_final_checks`: AI
+    không ghi đề xuất khi ứng viên vừa rút đồng ý; danh sách không báo từ chối nhầm; xóa công ty chỉ xóa
+    kèm ứng viên đã xem trước; phiên hết hạn báo đúng là hết phiên. `0074_settled_work`: đọc CV hỏng thì
+    trả chỗ ngay; chấm lại bỏ qua người vừa mất quyền xem thay vì hỏng cả lượt; giới hạn danh sách theo
+    chính sách đang có hiệu lực. Thư mục dữ liệu dùng được với đường dẫn quá 260 ký tự.
+  - Để bản sau: PDF giấu chữ bằng màu trùng nền. Trước khi đổi bộ đọc PDF lần tới phải xử lý xác nhận
+    thông tin của bộ đọc cũ (`fact_review_usable_v1`).
+  - AI chạy trên card đồ họa NVIDIA, AMD hoặc Intel bằng bản Vulkan có sẵn trong bộ cài; không chạy
+    được thì tự về bộ xử lý.
+  - `release.yml` thử nâng cấp từ cả 0.1.0 và 0.1.1.
+  - Số đo AI trên card đồ họa: `docs/design/GPU_DEVICE.md`. Còn lại: CI, Codex, merge, chạy `release.yml` rồi đăng (chủ dự án đã
+    đồng ý đăng khi mọi kiểm tra đạt).
+
+- **Bản 0.1.1 (24/12/2026), đã đăng:** [v0.1.1](https://github.com/Asdb24/CV-Manager/releases/tag/v0.1.1)
+  (PR #87). Từ chối sớm và nói rõ lý do; xóa công ty chưa từng có vị trí (migration
+  `0066_company_delete`); cập nhật ngay trong ứng dụng với bộ cài ký bằng khóa của chủ dự án (khóa công
+  khai ở `tauri.release.conf.json`, khóa riêng và mật khẩu ở secret của GitHub, bản gốc do chủ dự án
+  giữ). PR #88 (25/12/2026) là ba nâng cấp nhỏ do Gemini làm.
 
 - **Bản phát hành đầu tiên (24/12/2026):** [v0.1.0](https://github.com/Asdb24/CV-Manager/releases/tag/v0.1.0),
   bộ cài khoảng 70 MB do [lượt chạy tay của `release.yml`](https://github.com/Asdb24/CV-Manager/actions/runs/51477971377)
@@ -230,8 +262,9 @@ migration, `tests/python`, test client, `tests/database`, `tests/auth`); CI th�
 
 ### Các PR đã merge sau 13/12/2026 (PR #60–#78 và #80–#85; 14/12–24/12/2026)
 
-PR #63 và PR #79 đã đóng, không merge. Head schema hiện tại: `0066_company_delete`
-(xóa vĩnh viễn công ty chưa từng có vị trí tuyển dụng, không thêm bảng).
+PR #63 và PR #79 đã đóng, không merge. Head schema cuối đợt này: `0066_company_delete`
+(xóa vĩnh viễn công ty chưa từng có vị trí tuyển dụng, không thêm bảng); head schema hiện tại là
+`0074_settled_work` (74 migration `0001`–`0074`).
 
 - PR #60 (`f53ca037`, 14/12): log không chứa chữ CV hay bí mật (`cv_foundation/safe_logging.py`,
   `standalone/tool_log.py`); `pg_dump`/`pg_restore` chạy bằng tiếng Anh và chỉ giữ dòng của chính
@@ -351,13 +384,13 @@ Rà soát toàn bộ phạm vi ngày 08/12/2026, đối chiếu với mã trên 
   - #43 bộ cài NSIS cho từng người dùng: `release.yml` build bộ cài, cài im lặng vào thư mục tên
     tiếng Việt, chạy thiết lập lần đầu qua UI Automation, đóng ứng dụng, gỡ cài đặt.
 - Gói mô hình AI (PR #45): tải trong ứng dụng hoặc nhập từ USB (mục "Mô hình AI" trong Cài đặt).
-  Runtime GPU chưa cài được trong ứng dụng; vẫn cài tay bằng `scripts.gpu_backend`.
+  Runtime Vulkan nằm sẵn trong bộ cài từ bản 0.1.2; bản CUDA vẫn cài tay bằng `scripts.gpu_backend`.
 - Danh mục văn bản giấy phép (xong, PR #44): `scripts/release_licenses.py` gom giấy phép của mọi
   thành phần vào `payload\licenses` kèm `README.txt`, thiếu văn bản thì dừng build; `release.yml`
   kiểm các file đó sau khi cài.
 - Sao lưu và khôi phục (kèm lệnh `recover-secrets`) đã xong ở mục 3.
 - Còn lại:
-  - Bộ cài đầu tiên đã có ở [Releases](https://github.com/Asdb24/CV-Manager/releases/tag/v0.1.0).
+  - Các bộ cài đã đăng ở [Releases](https://github.com/Asdb24/CV-Manager/releases).
     `release.yml` không tự đăng: chạy tay để lấy artifact (giữ 14 ngày), đối chiếu mã băm rồi đăng
     bằng `gh release create`. Mỗi lần đăng là phân phối công khai; hỏi chủ dự án trước.
   - Bản portable và các câu hỏi ở mục 15 của PACKAGING.md chờ chủ dự án. `release.yml` hiện chỉ
@@ -376,9 +409,10 @@ Rà soát toàn bộ phạm vi ngày 08/12/2026, đối chiếu với mã trên 
   ứng viên bị xóa sau lúc sao lưu (kiểm lúc khởi động, mỗi phút khi đang mở, và lúc đóng). Chi tiết
   ở `docs/architecture/PACKAGING.md` mục 11.
 - Lệnh lùi về bản sao lưu này: `restore --pre-upgrade` (PR #56, hướng dẫn vận hành mục 8).
-- Còn lại: thử nâng cấp giữa hai bộ cài thật. Việc này chờ có bản phát hành thứ hai: hiện chỉ có
-  phiên bản 0.1.0 (mục 6). Test hiện tại giả lập "bản cũ" bằng
-  payload bỏ migration cuối (`tests/standalone/test_upgrade_backup.py`), không cài đè bộ cài thật.
+- Nâng cấp giữa các bộ cài thật: `release.yml` chạy `tests/installer-upgrade.ps1` từ từng bản đã đăng
+  (0.1.0 và 0.1.1), so lại dữ liệu và tệp CV, rồi thử cập nhật ngay trong ứng dụng.
+  `tests/standalone/test_upgrade_backup.py` thử thêm phần bản sao trước nâng cấp.
+- Còn lại: thử nâng cấp trên máy của người dùng thật.
 
 ### 8. Bảo mật, kiểm thử và bàn giao (phase 33, 41, 43, 45)
 
@@ -413,13 +447,13 @@ Rà soát toàn bộ phạm vi ngày 08/12/2026, đối chiếu với mã trên 
 
 ## Cách làm tiếp
 
-Từ 20/12/2026 đã chốt tính năng: chỉ sửa lỗi, kiểm thử, đóng gói và tài liệu. Làm tiếp phần còn
+Từ 20/12/2026 đã chốt tính năng: sau bản 0.1.2 chỉ sửa lỗi, kiểm thử, đóng gói và tài liệu. Làm tiếp phần còn
 thiếu của mục 6–8 ở "Còn lại"; mã hóa bản sao lưu (mục 3) để sau đợt chốt này. Mỗi việc là một
 nhánh và một PR:
 
 1. Tạo nhánh mới từ `origin/main`, ví dụ `claude/<tên-việc>`.
-2. Viết mã kèm test. Migration mới đánh số tiếp sau migration mới nhất (hiện là `0066`,
-   `0066_company_delete`); mỗi migration cần file `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước
+2. Viết mã kèm test. Migration mới đánh số tiếp sau migration mới nhất (hiện là `0074`,
+   `0074_settled_work`, gồm 74 migration `0001`–`0074`); mỗi migration cần file `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước
    trong `contracts/migration-chain.json` và `SCHEMA_REVISION` trong
    `packages/foundation/src/cv_foundation/database.py` (file này xuống dòng kiểu CRLF). Không
    sửa migration đã merge, kể cả `0052_ai_proposal_down.sql`: migration lùi luôn chạy qua
@@ -466,7 +500,7 @@ cáo; dữ liệu mẫu chỉ là dữ liệu tổng hợp.
 - Chốt giữ hay bỏ bản portable và trả lời các câu ở mục 15 của
   [PACKAGING.md](../architecture/PACKAGING.md) (portable, quên mật khẩu quản trị viên, giấy phép, máy
   sạch); tài liệu đang mâu thuẫn về portable (xem mục 6 phần "Còn lại").
-- Chuẩn bị một máy hoặc máy ảo Windows 11 sạch để thử bộ cài v0.1.0, gồm cả màn thêm AI và
+- Chuẩn bị một máy hoặc máy ảo Windows 11 sạch để thử bộ cài mới nhất, gồm cả màn thêm AI và
   quét máy.
 - Giấy phép: bộ cài hiện chỉ kèm runtime CPU, còn mô hình được tải hoặc nhập riêng, nên câu hỏi
   phân phối lại mô hình LiquidAI d1-3B và DLL CUDA không còn chặn bộ cài. Còn cần chủ dự án đọc và

@@ -36,6 +36,7 @@ export class MemorySessionState {
   #value: LoginResult | undefined;
   #abort = new AbortController();
   #listeners = new Set<() => void>();
+  #expiryQueued = false;
   #forbiddenCheck:
     | { ticket: SessionTicket; value: LoginResult; completion: Promise<void> }
     | undefined;
@@ -170,12 +171,30 @@ export class MemorySessionState {
     };
   }
 
+  #isExpired(): boolean {
+    if (!this.#value) return false;
+    const expires = Date.parse(this.#value.identity.expires_at);
+    return !Number.isFinite(expires) || expires <= Date.now();
+  }
+
+  #clearIfExpired(): void {
+    if (this.#isExpired()) this.clear();
+  }
+
+  #scheduleExpiryClear(): void {
+    if (this.#expiryQueued) return;
+    this.#expiryQueued = true;
+    queueMicrotask(() => {
+      this.#expiryQueued = false;
+      this.#clearIfExpired();
+    });
+  }
+
   identity(): SessionIdentity | undefined {
-    if (
-      this.#value &&
-      Date.parse(this.#value.identity.expires_at) <= Date.now()
-    )
-      this.clear();
+    if (this.#isExpired()) {
+      this.#scheduleExpiryClear();
+      return undefined;
+    }
     return this.#value ? structuredClone(this.#value.identity) : undefined;
   }
 
@@ -326,7 +345,7 @@ export class MemorySessionState {
       fetch: async (request: Request) => {
         if (new URL(request.url).origin !== this.context.origin)
           throw new Error("REALM_MISMATCH");
-        this.identity();
+        this.#clearIfExpired();
         const ticket = this.ticket();
         const value = this.#value;
         const headers = new Headers(request.headers);

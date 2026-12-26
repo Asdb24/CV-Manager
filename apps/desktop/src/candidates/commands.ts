@@ -1,5 +1,6 @@
 import type { SessionTicket } from "@cv/api-client/session";
 import type {
+  CandidateConsentRenew,
   CandidateCreate,
   CandidateEdit,
   CandidateGuard,
@@ -26,6 +27,7 @@ export type CandidateCommand = {
       id: string;
       body: CandidateGuard;
     }
+  | { kind: "renew"; id: string; body: CandidateConsentRenew }
 );
 
 export const candidateCommands = new CandidateCommandVault<CandidateCommand>();

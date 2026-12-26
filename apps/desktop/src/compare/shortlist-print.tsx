@@ -88,7 +88,9 @@ export function ShortlistPrintControls({
               : "cursor-pointer text-xs font-medium text-muted-foreground"
           }
         >
-          {blindOn ? "Ẩn tên ứng viên (đang chấm ẩn danh)" : "Ẩn tên ứng viên"}
+          {blindOn
+            ? "Ẩn tên ứng viên (đang ẩn tên khi chấm)"
+            : "Ẩn tên ứng viên"}
         </Label>
       </div>
       <Button
@@ -187,7 +189,7 @@ function ShortlistSheet({ dossier }: { dossier: ShortlistDossier }) {
                     )}
                     {cell.omittedEvidenceCount > 0 && (
                       <small>
-                        +{cell.omittedEvidenceCount} căn cứ khác trong hồ sơ
+                        +{cell.omittedEvidenceCount} bằng chứng khác trong hồ sơ
                       </small>
                     )}
                   </td>

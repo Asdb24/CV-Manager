@@ -130,6 +130,14 @@ machines, live updates, an AI worker, batch assignment and recruiter-only views.
 collected after 0.1.0: deleting a company that never had a position, and an update offered inside the
 installed application, which the person starts or leaves for later.
 
+**Exception (2026-12-24 and 2026-12-25), version 0.1.2.** After using 0.1.0 and 0.1.1 the owner asked
+for every inconvenience found to be removed, so that a person who has read no guide can use the
+application, and for these additions: renewing a consent, reusing the criteria of another position,
+deleting any company and any candidate, one by one or many at once, no limit on how many CVs are
+loaded, and the AI on the graphics card of any computer. Left out on purpose: reading a job description
+from a PDF or Word file, moving many applications to another stage at once, and renewing many consents
+at once.
+
 **Left for later from the account work (PR #72, #80):** asking for the administrator's password again
 before resetting another administrator, listing the accounts whose passwords changed after a backup
 when restoring it, and showing display names in messages, history and the company owner field.

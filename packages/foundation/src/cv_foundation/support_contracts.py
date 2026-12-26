@@ -68,19 +68,19 @@ def line_text(value: str, limit: int, code: str) -> str:
 
 MessageBody = Annotated[
     StrictStr,
-    Field(min_length=1, max_length=MESSAGE_CHARACTERS),
+    Field(json_schema_extra={"minLength": 1, "maxLength": MESSAGE_CHARACTERS}),
     AfterValidator(lambda v: multiline_text(v, MESSAGE_CHARACTERS, "SUPPORT_INPUT_INVALID")),
 ]
 AnnouncementTitle = Annotated[
     StrictStr,
-    Field(min_length=1, max_length=ANNOUNCEMENT_TITLE_CHARACTERS),
+    Field(json_schema_extra={"minLength": 1, "maxLength": ANNOUNCEMENT_TITLE_CHARACTERS}),
     AfterValidator(
         lambda v: line_text(v, ANNOUNCEMENT_TITLE_CHARACTERS, "ANNOUNCEMENT_INPUT_INVALID")
     ),
 ]
 AnnouncementBody = Annotated[
     StrictStr,
-    Field(min_length=1, max_length=ANNOUNCEMENT_BODY_CHARACTERS),
+    Field(json_schema_extra={"minLength": 1, "maxLength": ANNOUNCEMENT_BODY_CHARACTERS}),
     AfterValidator(
         lambda v: multiline_text(v, ANNOUNCEMENT_BODY_CHARACTERS, "ANNOUNCEMENT_INPUT_INVALID")
     ),

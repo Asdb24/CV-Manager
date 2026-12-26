@@ -13,6 +13,8 @@ import json
 import threading
 import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -20,9 +22,13 @@ from uuid import uuid4
 import psycopg
 import pytest
 from cv_api.assessments import ai_state
+from cv_api.time_limits import LARGE_OPERATION_TIMEOUT_MS
 from cv_foundation.ai_proposal_contracts import AiAssessmentLatest
+from cv_foundation.candidate_contracts import candidate_constraints
+from cv_foundation.database import Transaction
 from network_fixture import network_workspace
 from psycopg import sql
+from psycopg.types.json import Jsonb
 from test_ai_assessments import AiCase, store_extraction
 from test_ai_assessments import ai as ai  # noqa: F401 - a pytest fixture
 from test_ai_proposal_sql import (
@@ -56,7 +62,7 @@ from test_screening import (
     row_of,
 )
 
-HEAD = "0066_company_delete"
+HEAD = "0074_settled_work"
 PREDECESSOR = "0055_integrity_signals"
 NEW_TITLE = "Kinh nghiệm thực hành theo bộ tiêu chí mới"
 WAIT_S = 30
@@ -135,6 +141,41 @@ def assessments(r: Recruitment) -> int:
         row = db.execute("SELECT count(*) FROM cv.assessment").fetchone()
     assert row is not None
     return int(row[0])
+
+
+def test_reading_or_copying_a_whole_run_gets_the_long_time_limit(
+    recruitment: Recruitment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = recruitment
+    run = checked(open_run(r), 201)["run"]["id"]
+    approve_next_rubric(r)
+    limits: dict[str, int] = {}
+    execute = Transaction.execute
+
+    def watched(tx: Transaction, statement: str, parameters: Any = None) -> Any:
+        for name in ("screening_board_v4", "screening_run_rescore_v2", "screening_run_list"):
+            if name in statement:
+                row = execute(
+                    tx, "SELECT setting::integer FROM pg_settings WHERE name='statement_timeout'"
+                ).fetchone()
+                assert row is not None
+                limits[name] = int(row[0])
+        return execute(tx, statement, parameters)
+
+    monkeypatch.setattr(Transaction, "execute", watched)
+    board(r, run)
+    checked(rescore(r, run), 201)
+    checked(
+        r.workspace.client.get(
+            RUNS,
+            headers=r.recruiter.headers(),
+            params={"position_id": str(r.position["position_id"])},
+        )
+    )
+    assert limits["screening_board_v4"] == LARGE_OPERATION_TIMEOUT_MS
+    assert limits["screening_run_rescore_v2"] == LARGE_OPERATION_TIMEOUT_MS
+    # The next transaction on the same pool is back at the ordinary limit.
+    assert limits["screening_run_list"] < LARGE_OPERATION_TIMEOUT_MS
 
 
 def test_a_run_is_rescored_once_on_the_newer_rubric_with_its_visible_applications(
@@ -531,7 +572,7 @@ def test_two_requests_at_once_rescore_a_run_once(recruitment: Recruitment) -> No
     source = checked(open_run(r), 201)["run"]["id"]
     checked(add(r, source, apply(r, "Dư Thị Cùng Lúc (hư cấu)")))
     approve_next_rubric(r)
-    statement = "SELECT cv.screening_run_rescore_v1(%s,%s,%s,50)"
+    statement = "SELECT cv.screening_run_rescore_v2(%s,%s,%s)"
     second: list[Any] = []
     # The first request holds its transaction open while the second one arrives.
     with runtime(r, r.recruiter.token) as db:
@@ -559,12 +600,53 @@ def test_two_requests_at_once_rescore_a_run_once(recruitment: Recruitment) -> No
         ).fetchone() == (1,)
 
 
+def test_an_application_added_while_a_run_is_rescored_is_not_copied(
+    recruitment: Recruitment,
+) -> None:
+    """Its candidate was not locked, and locking it later could deadlock with an erasure."""
+    r = recruitment
+    source = checked(open_run(r), 201)["run"]["id"]
+    kept = apply(r, "Dư Thị Có Sẵn (hư cấu)")
+    checked(add(r, source, kept))
+    late = apply(r, "Dư Thị Đến Sau (hư cấu)")
+    approve_next_rubric(r)
+    done: list[Any] = []
+    with r.workspace.connect() as db:
+        # The rescore waits for this candidate, after it has listed the applications.
+        db.execute(
+            "SELECT 1 FROM cv.candidate WHERE id=(SELECT candidate_id FROM cv.application"
+            " WHERE id=%s) FOR UPDATE",
+            (app_id(kept),),
+        )
+        rescoring = threading.Thread(
+            target=lambda: done.append(
+                staff_call(
+                    r,
+                    "SELECT cv.screening_run_rescore_v2(%s,%s,%s)",
+                    (source, "Chấm lại lúc đang nạp (hư cấu)", uuid4()),
+                )
+            )
+        )
+        rescoring.start()
+        time.sleep(0.5)
+        assert done == []
+        checked(add(r, source, late))
+    rescoring.join(WAIT_S)
+    [result] = done
+    assert result["created"] is True
+    assert [row["application_id"] for row in board(r, result["run"]["id"])["items"]] == [
+        app_id(kept)
+    ]
+
+
 def test_the_runtime_reads_only_the_versions_0056_added(recruitment: Recruitment) -> None:
-    # 0060 replaced the board of 0056 with screening_board_v3 and the intake's item read.
+    # 0060 added the intake's item read; 0070's screening_board_v4 is the board since then;
+    # 0068 replaced screening_item_add_v1 and screening_run_rescore_v1 with capless v2.
     granted = (
         "screening_run_list_v2(uuid,integer)",
-        "screening_run_rescore_v1(uuid,text,uuid,integer)",
-        "screening_board_v3(uuid,cv.digest)",
+        "screening_item_add_v2(uuid,uuid,uuid)",
+        "screening_run_rescore_v2(uuid,text,uuid)",
+        "screening_board_v4(uuid,cv.digest)",
         "screening_item_state_v1(uuid,uuid)",
         "ai_job_create_v2(uuid,uuid,uuid,uuid,cv.digest)",
         "ai_job_replay_v2(uuid,uuid,uuid)",
@@ -574,9 +656,13 @@ def test_the_runtime_reads_only_the_versions_0056_added(recruitment: Recruitment
     )
     withheld = (
         "screening_run_list_v1(uuid,integer)",
+        "screening_item_add_v1(uuid,uuid,uuid,integer)",
+        "screening_run_rescore_v1(uuid,text,uuid,integer)",
         "screening_board_v1(uuid,cv.digest)",
         "screening_board_v2(uuid,cv.digest)",
+        "screening_board_v3(uuid,cv.digest)",
         "screening_board_rows_v1(uuid,cv.screening_run,cv.digest)",
+        "screening_consent_v1(uuid)",
         "screening_document_v2(uuid,uuid,cv.digest,cv.file_intent)",
         "ai_assessment_latest_v1(uuid)",
         "report_summary_v1(uuid,uuid)",
@@ -651,3 +737,164 @@ def test_a_populated_0055_upgrade_keeps_runs_and_jobs_as_they_were(
         row = row_of(board(r, run), application)
         assert row["ai_job"]["id"] == job["id"] and row["ai_estimate"]["total"] == "4.00"
         assert row["rubric_matches_run"] is True
+
+
+@pytest.mark.parametrize("kind", ["withdraw", "edit", "erase", "direct_scope_revoke"])
+def test_rescore_skips_candidate_changed_concurrently_without_failing_run(
+    recruitment: Recruitment, kind: str
+) -> None:
+    """When one candidate concurrently withdraws consent, edits contact, or is erased while a
+    rescore runs, only that candidate is skipped; the rescore still succeeds with HTTP 201."""
+    r = recruitment
+    source = checked(open_run(r), 201)["run"]["id"]
+    kept = apply(r, "Nguyễn Văn Giữ Lại (hư cấu)")
+    leaving = apply(r, "Trần Thị Rút Cùng Lúc (hư cấu)")
+    for application in (kept, leaving):
+        checked(add(r, source, application))
+    approve_next_rubric(r)
+
+    leaving_cid = str(leaving["application"]["candidate_id"])
+    leaving_scope = str(leaving["application"]["scope_id"])
+    bounds = candidate_constraints(r.workspace.settings.resources).model_dump()
+
+    if kind == "direct_scope_revoke":
+        blocker = r.workspace.connect()
+        blocker.execute("SET LOCAL session_replication_role=replica")
+        blocker.execute(
+            "UPDATE cv.privacy_scope SET revoked_at=clock_timestamp() WHERE id=%s",
+            (leaving_scope,),
+        )
+    elif kind == "erase":
+        blocker = runtime(r, r.admin.token)
+        blocker.execute("SELECT cv.candidate_erase_v2(%s,%s)", (leaving_cid, 1))
+    else:
+        blocker = runtime(r, r.admin.token)
+        payload: dict[str, Any] = (
+            {"reason": "Ứng viên rút đồng ý giữa lúc chấm lại (hư cấu)"}
+            if kind == "withdraw"
+            else {
+                **r.business.body,
+                "email": f"edited-race-{uuid4().hex[:8]}@example.invalid",
+                "correction_reason": "Sửa liên hệ giữa lúc chấm lại (hư cấu)",
+                "display_name": "Trần Thị Đã Sửa Cùng Lúc (hư cấu)",
+            }
+        )
+        blocker.execute(
+            "SELECT cv.candidate_write_v2(%s,%s,%s,%s,%s,%s)",
+            (kind, leaving_cid, 1, uuid4(), Jsonb(payload), Jsonb(bounds)),
+        )
+
+    blocker_pid_row = blocker.execute("SELECT pg_backend_pid()").fetchone()
+    assert blocker_pid_row is not None
+    blocker_pid = int(blocker_pid_row[0])
+
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(rescore, r, source, title=f"Chấm lại đồng thời {kind} (hư cấu)")
+            deadline = time.monotonic() + 10.0
+            while time.monotonic() < deadline:
+                assert not pending.done(), pending.result().text
+                with r.workspace.connect() as probe:
+                    waiting = probe.execute(
+                        "SELECT count(*) FROM pg_stat_activity "
+                        "WHERE datname=current_database() AND usename='cv_runtime' "
+                        "AND pid<>%s AND wait_event_type='Lock'",
+                        (blocker_pid,),
+                    ).fetchone()
+                if waiting is not None and waiting[0] > 0:
+                    break
+                time.sleep(0.01)
+            else:
+                raise AssertionError(f"rescore did not block on concurrent {kind}")
+            if kind != "direct_scope_revoke":
+                blocker.execute("SET CONSTRAINTS ALL IMMEDIATE")
+                blocker.execute("SELECT cv.auth_validate_transaction()")
+            blocker.commit()
+            response = pending.result(timeout=WAIT_S)
+    finally:
+        blocker.rollback()
+        blocker.close()
+
+    result = checked(response, 201)
+    assert result["created"] is True and result["replayed"] is False
+    expected_skipped = 0 if kind == "erase" else 1
+    assert (result["items"], result["skipped"]) == (1, expected_skipped)
+    assert [row["application_id"] for row in board(r, result["run"]["id"])["items"]] == [
+        app_id(kept)
+    ]
+
+
+@pytest.mark.parametrize("state", ["archived_candidate", "removed_application", "edited_candidate"])
+def test_rescore_skips_non_visible_items_without_registering_scope_obligation(
+    recruitment: Recruitment, state: str
+) -> None:
+    """Skipped items must never register a commit-time scope obligation: even if a skipped
+    candidate's consent expires before commit, the rescore still commits cleanly."""
+    r = recruitment
+    source = checked(open_run(r), 201)["run"]["id"]
+    kept = apply(r, "Phạm Văn Hợp Lệ (hư cấu)")
+    skipped = apply(r, "Lê Thị Bỏ Qua (hư cấu)")
+    for application in (kept, skipped):
+        checked(add(r, source, application))
+    approve_next_rubric(r)
+
+    skipped_cid = str(skipped["application"]["candidate_id"])
+    expiring_scope = str(skipped["application"]["scope_id"])
+    if state == "archived_candidate":
+        checked(
+            r.workspace.client.post(
+                f"/staff/v1/candidates/{skipped_cid}/archive",
+                headers=r.recruiter.headers(),
+                json={"expected_revision": 1, "reason": "Lưu trữ trước chấm lại (hư cấu)."},
+            )
+        )
+    elif state == "removed_application":
+        with r.workspace.connect() as db:
+            db.execute(
+                "UPDATE cv.application SET removed_at=clock_timestamp() WHERE id=%s",
+                (app_id(skipped),),
+            )
+    else:
+        edited = checked(
+            r.workspace.client.post(
+                f"/staff/v1/candidates/{skipped_cid}",
+                headers=r.recruiter.headers(),
+                json={
+                    **r.business.body,
+                    "email": f"edited-skip-{uuid4().hex[:8]}@example.invalid",
+                    "expected_revision": 1,
+                    "correction_reason": "Đổi phạm vi trước chấm lại (hư cấu)",
+                    "display_name": "Lê Thị Đã Đổi Phạm Vi (hư cấu)",
+                },
+            )
+        )
+        # Old scope is revoked while the new current_scope_id is still live during rescore.
+        expiring_scope = str(edited["candidate"]["scope_id"])
+
+    with r.workspace.connect() as db:
+        db.execute("SET LOCAL session_replication_role=replica")
+        row = db.execute(
+            "UPDATE cv.privacy_scope SET consent_expires_at=clock_timestamp()+interval '2 seconds' "
+            "WHERE id=%s RETURNING consent_expires_at",
+            (expiring_scope,),
+        ).fetchone()
+    assert row is not None
+    expiry = row[0]
+
+    with runtime(r, r.recruiter.token) as db:
+        res = db.execute(
+            "SELECT cv.screening_run_rescore_v2(%s,%s,%s)",
+            (source, f"Chấm lại không đăng ký nghĩa vụ {state} (hư cấu)", uuid4()),
+        ).fetchone()
+        assert res is not None
+        payload = res[0]
+        assert db.execute("SELECT clock_timestamp()<%s", (expiry,)).fetchone() == (True,)
+        db.execute("SELECT pg_sleep_until(%s)", (expiry + timedelta(milliseconds=50),))
+        assert db.execute("SELECT clock_timestamp()>=%s", (expiry,)).fetchone() == (True,)
+        db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        db.execute("SELECT cv.auth_validate_transaction()")
+
+    assert payload["created"] is True and (payload["items"], payload["skipped"]) == (1, 1)
+    assert [row["application_id"] for row in board(r, payload["run"]["id"])["items"]] == [
+        app_id(kept)
+    ]

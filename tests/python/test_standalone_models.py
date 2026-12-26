@@ -21,9 +21,11 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from cv_api.ai_assessments import LOG_FOLDER
 from cv_api.standalone import cli, models
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
+from cv_worker.local_ai.devices import DEVICE_FILE, DeviceInUse, write_device_in_use
 
 from scripts.standalone_payload import write_app
 
@@ -116,6 +118,32 @@ def test_nothing_is_there_at_first(layout: Layout) -> None:
     result = models.state(layout)
     assert {item["state"] for item in result["models"]} == {"missing"}
     assert {item["license"] for item in result["models"]} == {"Apache-2.0", "lfm1.0"}
+    assert result["device"] is None
+
+
+def test_models_status_reports_last_device_or_null(layout: Layout) -> None:
+    device_file = layout.ai_inputs / LOG_FOLDER / DEVICE_FILE
+    assert models.state(layout)["device"] is None
+
+    device_file.parent.mkdir(parents=True, exist_ok=True)
+    device_file.write_text("{broken", encoding="utf-8")
+    assert models.state(layout)["device"] is None
+
+    # A GPU entry without a card name is invalid and treated as absent.
+    device_file.write_text('{"backend":"vulkan","name":null}\n', encoding="utf-8")
+    assert models.state(layout)["device"] is None
+
+    write_device_in_use(
+        device_file,
+        DeviceInUse(backend="vulkan", name="NVIDIA GeForce RTX 4060 Laptop GPU"),
+    )
+    assert models.state(layout)["device"] == {
+        "backend": "vulkan",
+        "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    }
+
+    write_device_in_use(device_file, DeviceInUse(backend="cpu", name=None))
+    assert models.state(layout)["device"] == {"backend": "cpu", "name": None}
 
 
 def test_wrong_size_model_files_are_reported_damaged(layout: Layout) -> None:
@@ -707,6 +735,32 @@ def test_scan_skips_installed_models_and_walks_nothing_when_all_ready(
     assert models.scan(layout, roots=[drive], home=home) == {"found": [], "folders": 0}
 
 
+def test_scan_skips_damaged_models_and_walks_nothing_when_none_missing(
+    layout: Layout, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    drive = tmp_path / "drive"
+    drive.mkdir()
+    (drive / "copy-ai1.bin").write_bytes(FILES["ai1"][1])
+    second = drive / "copy-ai2.bin"
+    second.write_bytes(FILES["ai2"][1])
+
+    # ai1 is damaged (wrong size), ai2 is missing: scan looks only for ai2.
+    (layout.models / FILES["ai1"][0]).write_bytes(FILES["ai1"][1][:-1])
+    result = models.scan(layout, roots=[drive], home=home)
+    assert result["found"] == [{"role": "ai2", "path": str(second)}]
+
+    # ai1 is still damaged while ai2 is ready: no missing model left, so nothing is walked.
+    (layout.models / FILES["ai2"][0]).write_bytes(FILES["ai2"][1])
+
+    def fail_scandir(*_: Any, **__: Any) -> Any:
+        raise AssertionError("scan must not walk any folder when no model is missing")
+
+    monkeypatch.setattr(os, "scandir", fail_scandir)
+    assert models.scan(layout, roots=[drive], home=home) == {"found": [], "folders": 0}
+
+
 def test_scan_progress_reports_only_drive_name(
     layout: Layout,
     tmp_path: Path,
@@ -842,3 +896,111 @@ def test_cli_models_import_files_and_scan(
     assert cli.main(["models-scan", *common]) == 0
     scanned = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert scanned == {"found": [{"role": "ai2", "path": str(src)}], "folders": 3}
+
+
+def test_locked_partial_cleanup_does_not_abort_importing_the_second_model(
+    layout: Layout, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    usb = usb_with_every_model(tmp_path)
+    locked_part = layout.models / (FILES["ai1"][0] + ".part")
+    locked_part.write_bytes(FILES["ai1"][1][:1024])
+    real_unlink = Path.unlink
+
+    def refuse_part(path: Path, *args: Any, **kwargs: Any) -> None:
+        if path == locked_part:
+            raise PermissionError("held by antivirus")
+        real_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", refuse_part)
+    models.import_from(layout, usb)
+    assert states(layout) == {"ai1": "ready", "ai2": "ready"}
+
+
+def test_locked_or_vanished_model_during_digest_is_reported_cleanly(
+    layout: Layout,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    first_name, first_body = FILES["ai1"]
+    target = layout.models / first_name
+    target.write_bytes(first_body)
+    first_model = models.manifest(layout)[0]
+
+    def locked_digest(*_: Any, **__: Any) -> str:
+        raise PermissionError("locked")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(models, "digest", locked_digest)
+        with pytest.raises(StandaloneError, match="^MODEL_FILE_IN_USE$"):
+            models.state(layout, verify=True)
+        with pytest.raises(StandaloneError, match="^MODEL_FILE_IN_USE$"):
+            models.intact(layout, first_model)
+        pending = layout.models / (first_name + ".import")
+        pending.write_bytes(first_body)
+        with pytest.raises(StandaloneError, match="^MODEL_FILE_IN_USE$"):
+            models._finish(first_model, pending, target)
+        pending.unlink()
+        common = ["--payload", str(layout.payload), "--data", str(layout.data)]
+        assert cli.main(["models-status", "--verify", *common]) == cli.REFUSED
+        assert capsys.readouterr().err.strip() == "MODEL_FILE_IN_USE"
+
+    def vanished_digest(*_: Any, **__: Any) -> str:
+        raise FileNotFoundError("removed mid-check")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(models, "digest", vanished_digest)
+        verified = {
+            item["role"]: (item["state"], item["modified_ns"])
+            for item in models.state(layout, verify=True)["models"]
+        }
+        assert verified["ai1"] == ("missing", None)
+        assert models.intact(layout, first_model) is False
+
+
+def test_locked_stale_import_does_not_block_download_or_mask_import_errors(
+    layout: Layout,
+    tmp_path: Path,
+    hub: tuple[str, Hub],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    locked_import = layout.models / (FILES["ai1"][0] + ".import")
+    locked_import.write_bytes(b"stale")
+    real_unlink = Path.unlink
+
+    def refuse_import(path: Path, *args: Any, **kwargs: Any) -> None:
+        if path == locked_import:
+            raise PermissionError("held by antivirus")
+        real_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", refuse_import)
+
+    # Download ignores the locked .import leftover and completes both models.
+    models.download(layout, hub[0])
+    assert states(layout) == {"ai1": "ready", "ai2": "ready"}
+
+    # During import_from, a locked .import cleanup must not mask MODEL_DISK_FULL from _store.
+    for name, _ in FILES.values():
+        (layout.models / name).unlink()
+    usb = usb_with_every_model(tmp_path)
+
+    def fail_disk_full(*_: Any, **__: Any) -> int:
+        raise StandaloneError("MODEL_DISK_FULL")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(models, "_store", fail_disk_full)
+        with pytest.raises(StandaloneError, match="^MODEL_DISK_FULL$"):
+            models.import_from(layout, usb)
+
+    # If opening the locked .import file for writing fails with PermissionError,
+    # _store maps it to MODEL_FILE_IN_USE rather than MODEL_WRITE_FAILED.
+    real_open = Path.open
+
+    def refuse_open(path: Path, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
+        if path == locked_import and mode in {"wb", "ab"}:
+            raise PermissionError("held by antivirus")
+        return real_open(path, mode, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "open", refuse_open)
+        with pytest.raises(StandaloneError, match="^MODEL_FILE_IN_USE$"):
+            models.import_from(layout, usb)

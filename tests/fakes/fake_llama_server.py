@@ -44,10 +44,17 @@ model answer; FAKE_LLAMA_CRASH_TEXT makes the process exit on a model request th
 
 Per device, for a process started with -dev (supervisor's GPU backends), each a list such as
 `CUDA0,Vulkan1`: FAKE_LLAMA_DEVICE_FAIL exits with status 1 before listening, as a server whose
-device cannot be used does; FAKE_LLAMA_DEVICE_SLOW delays every model answer by
-FAKE_LLAMA_SLOW_MS (default 1500), as an integrated GPU answers; FAKE_LLAMA_DEVICE_SKEW moves 0.05
-of systemone probability from the top label to the one below it; FAKE_LLAMA_DEVICE_JITTER moves
-0.001 of it on every second systemone answer, so two answers in a row are never the same.
+device cannot be used does; FAKE_LLAMA_DEVICE_CRASH exits on a model request on that device;
+FAKE_LLAMA_DEVICE_SLOW_START keeps /health at 503 forever on that device;
+FAKE_LLAMA_DEVICE_SLOW delays every model answer by FAKE_LLAMA_SLOW_MS (default 1500), as an
+integrated GPU answers; FAKE_LLAMA_DEVICE_SKEW moves 0.05 of systemone probability from the top
+label to the one below it; FAKE_LLAMA_DEVICE_JITTER moves 0.001 of it on every second systemone
+answer, so two answers in a row are never the same; FAKE_LLAMA_DEVICE_CHAT_HTTP_ERROR answers
+HTTP 500 to /v1/chat/completions; FAKE_LLAMA_DEVICE_CHAT_MALFORMED answers invalid JSON to
+/v1/chat/completions; FAKE_LLAMA_DEVICE_CHAT_SLOW delays /v1/chat/completions by
+FAKE_LLAMA_CHAT_DELAY_MS; FAKE_LLAMA_DEVICE_CHAT_HOG triggers memory_hog on /v1/chat/completions;
+FAKE_LLAMA_GPU_CRASH_TEXT exits on a model request containing that text only when started with
+-dev.
 """
 
 from __future__ import annotations
@@ -264,6 +271,16 @@ class Server(ThreadingHTTPServer):
         if self.device is not None and self.device in _devices("FAKE_LLAMA_DEVICE_SLOW"):
             self.reply_delay_s += _env_int("FAKE_LLAMA_SLOW_MS", 1500) / 1000
         named = set() if self.device is None else {self.device}
+        self.device_crash = bool(named & _devices("FAKE_LLAMA_DEVICE_CRASH"))
+        self.device_slow_start = bool(named & _devices("FAKE_LLAMA_DEVICE_SLOW_START"))
+        self.device_chat_http_error = bool(named & _devices("FAKE_LLAMA_DEVICE_CHAT_HTTP_ERROR"))
+        self.device_chat_malformed = bool(named & _devices("FAKE_LLAMA_DEVICE_CHAT_MALFORMED"))
+        self.device_chat_delay_s = (
+            _env_int("FAKE_LLAMA_CHAT_DELAY_MS", 0) / 1000
+            if named & _devices("FAKE_LLAMA_DEVICE_CHAT_SLOW")
+            else 0.0
+        )
+        self.device_chat_hog = bool(named & _devices("FAKE_LLAMA_DEVICE_CHAT_HOG"))
         self.skewed = bool(named & _devices("FAKE_LLAMA_DEVICE_SKEW"))
         self.jitter = bool(named & _devices("FAKE_LLAMA_DEVICE_JITTER"))
         self.answered = 0
@@ -295,8 +312,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def loading(self) -> bool:
         server = self.server
-        return server.scenario == "slow_start" or (
-            time.monotonic() - server.started < server.load_s
+        return (
+            server.scenario == "slow_start"
+            or server.device_slow_start
+            or (time.monotonic() - server.started < server.load_s)
         )
 
     def body(self) -> dict[str, Any] | None:
@@ -315,18 +334,27 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.reply(200, {"status": "ok"})
 
-    def model_request(self, body: dict[str, Any]) -> None:
+    def model_request(self, body: dict[str, Any], *, chat: bool = False) -> None:
         scenario = self.server.scenario
+        serialized = json.dumps(body, ensure_ascii=False)
         trigger = os.environ.get("FAKE_LLAMA_CRASH_TEXT")
-        if scenario == "crash" or (trigger and trigger in json.dumps(body, ensure_ascii=False)):
+        gpu_trigger = os.environ.get("FAKE_LLAMA_GPU_CRASH_TEXT")
+        if (
+            scenario == "crash"
+            or self.server.device_crash
+            or (trigger and trigger in serialized)
+            or (self.server.device is not None and gpu_trigger and gpu_trigger in serialized)
+        ):
             os._exit(3)
-        if scenario == "memory_hog":
+        if scenario == "memory_hog" or (chat and self.server.device_chat_hog):
             with self.server.hog_lock:
                 if not _hoard:
                     # Written, not just reserved, so the pages count in the working set.
                     _hoard.append(b"\x01" * self.server.hog_bytes)
             time.sleep(60)
-        time.sleep(self.server.reply_delay_s)
+        delay = self.server.reply_delay_s + (self.server.device_chat_delay_s if chat else 0.0)
+        if delay > 0:
+            time.sleep(delay)
 
     def do_POST(self) -> None:
         if not self.authorized():
@@ -361,8 +389,13 @@ class Handler(BaseHTTPRequestHandler):
             here = text[:last_user]
             self.server.last_prompt = text
             self.server.checkpoints = [*(point for point in kept if point != here), here]
-            self.model_request(body)
-            scenario = self.server.scenario
+            self.model_request(body, chat=True)
+            if self.server.device_chat_http_error:
+                self.error(500, "Device request failed", "server_error")
+                return
+            scenario = (
+                "malformed_json" if self.server.device_chat_malformed else self.server.scenario
+            )
             content, finish = cut_off(body, chat_content(body, scenario), scenario)
             generated = tokens_of(content) + 1
             read = tokens - cached

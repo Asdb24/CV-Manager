@@ -61,7 +61,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expect(
           page.getByText(
             kind === "desktop"
-              ? "AI chưa qua kiểm định độc lập"
+              ? "AI chưa kiểm định độc lập"
               : "Chưa tiếp nhận hồ sơ",
           ),
         ).toBeVisible();

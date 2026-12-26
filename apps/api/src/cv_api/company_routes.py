@@ -7,6 +7,9 @@ from cv_foundation.company_contracts import (
     CompanyArchive,
     CompanyCommandResult,
     CompanyCreate,
+    CompanyDelete,
+    CompanyDeletePreview,
+    CompanyDeletePreviewRequest,
     CompanyDeleteResult,
     CompanyErrorRecord,
     CompanyOwnerPage,
@@ -48,6 +51,16 @@ def router(companies: Companies) -> APIRouter:
     def create(body: CompanyCreate, token: StaffProof, key: OperationKey) -> CompanyCommandResult:
         return companies.command("create", token, key, body)
 
+    @routes.post(
+        "/delete-preview",
+        response_model=CompanyDeletePreview,
+        operation_id="previewCompanyDelete",
+    )
+    def delete_preview(
+        body: CompanyDeletePreviewRequest, token: StaffProof
+    ) -> CompanyDeletePreview:
+        return companies.delete_preview(token, body)
+
     @routes.get("/{company_id}", response_model=CompanyRecord, operation_id="getCompany")
     def get(
         company_id: UUID, token: StaffProof, query: Annotated[CompanyReadQuery, Query()]
@@ -80,7 +93,7 @@ def router(companies: Companies) -> APIRouter:
         "/{company_id}/delete", response_model=CompanyDeleteResult, operation_id="deleteCompany"
     )
     def delete(
-        company_id: UUID, body: CompanyArchive, token: StaffProof, key: OperationKey
+        company_id: UUID, body: CompanyDelete, token: StaffProof, key: OperationKey
     ) -> CompanyDeleteResult:
         return companies.delete(token, key, company_id, body)
 

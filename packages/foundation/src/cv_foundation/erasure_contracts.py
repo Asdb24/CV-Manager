@@ -12,11 +12,23 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, StrictBool, StrictInt, StrictStr
+from pydantic import Field, StrictBool, StrictInt, StrictStr, model_validator
 
+from cv_foundation.position_contracts import Revision
 from cv_foundation.settings import ClosedModel
 
 ErasureStatus = Literal["requested", "database_purged", "files_pending", "verified"]
+
+
+class CandidateErase(ClosedModel):
+    """Required revision guard for permanent erasure so a stale list or page cannot erase
+    a candidate whose consent was renewed or whose record changed.
+
+    `only_in_companies` is given when the candidate leaves with companies being deleted: the
+    erasure is refused when the candidate also applied to any other company."""
+
+    expected_revision: Revision
+    only_in_companies: Annotated[list[UUID], Field(min_length=1)] | None = None
 
 
 class ErasureDueItem(ClosedModel):
@@ -27,6 +39,7 @@ class ErasureDueItem(ClosedModel):
     those close with the record."""
 
     candidate_id: UUID
+    revision: Revision
     consent_status: Literal["expired", "withdrawn", "policy_ended", "policy_not_started"]
     consent_ended_at: datetime | None
     applications: Annotated[StrictInt, Field(ge=0)]
@@ -39,8 +52,16 @@ class ErasureDueItem(ClosedModel):
 
 class ErasureDue(ClosedModel):
     items: list[ErasureDueItem]
+    # Uncapped count of candidates due for erasure; may exceed len(items) at DUE_LIMIT.
+    total: Annotated[StrictInt, Field(ge=0)]
     # Erasures whose files are still being deleted (finished on the next maintenance pass).
     files_pending: Annotated[StrictInt, Field(ge=0)]
+
+    @model_validator(mode="after")
+    def total_covers_items(self) -> ErasureDue:
+        if self.total < len(self.items):
+            raise ValueError("ERASURE_TOTAL_INCONSISTENT")
+        return self
 
 
 class ErasureRequestState(ClosedModel):

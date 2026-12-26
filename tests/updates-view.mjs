@@ -159,6 +159,8 @@ test("a refusal and a failed download are told", async () => {
       await view.waitFor(() => view.text().includes("Đang sao lưu dữ liệu"));
       shell.tell({ ...OFFERED, code: "UPDATE_SIGNATURE_INVALID" });
       await view.waitFor(() => button(view, "Cập nhật ngay"));
+      assert.match(view.text(), /không đúng chữ ký/u);
+      assert.doesNotMatch(view.text(), /Đang sao lưu dữ liệu/u);
     },
   );
   await withShell(
@@ -247,6 +249,151 @@ test("Settings checks on request, says so, and keeps the choice of checking by i
       button(view, "Kiểm tra phiên bản mới").props.onClick();
       await view.waitFor(() => view.text().includes("kết nối Internet"));
       assert.doesNotMatch(view.text(), /phiên bản mới nhất/u);
+    },
+  );
+});
+
+test("2/may-3: double-clicking Cập nhật ngay locks buttons and phase transitions clear stale UPDATE_BUSY alert", async () => {
+  let resolveDownload;
+  let calls = 0;
+  await withShell(
+    UpdatePanel,
+    {
+      update: OFFERED,
+      answers: {
+        update_download: () => {
+          calls += 1;
+          if (calls === 1) {
+            return new Promise((resolve) => {
+              resolveDownload = resolve;
+            });
+          }
+          return Promise.reject("UPDATE_BUSY");
+        },
+      },
+    },
+    async (shell, view) => {
+      const btn = button(view, "Cập nhật ngay");
+      assert.ok(btn);
+      btn.props.onClick();
+      await view.flush();
+      assert.equal(button(view, "Cập nhật ngay")?.props.disabled, true);
+
+      // A second click while the first command is in flight is ignored instead of sending UPDATE_BUSY.
+      button(view, "Cập nhật ngay")?.props.onClick();
+      await view.flush();
+      assert.deepEqual(shell.asked(), [["update_download"]]);
+
+      resolveDownload(null);
+      await view.flush();
+      shell.tell({ ...OFFERED, phase: "downloading", done: 1, total: 4 });
+      await view.waitFor(() => button(view, "Dừng tải"));
+      shell.tell({ ...OFFERED, phase: "ready" });
+      await view.waitFor(() => button(view, "Cài và mở lại"));
+      assert.equal(
+        view.find((node) => node.props.role === "alert"),
+        null,
+      );
+      assert.doesNotMatch(view.text(), /Đang có một lần cập nhật khác/u);
+    },
+  );
+});
+
+test("2/may-3: same-phase shell error code clears stale refusal alert on UpdatePanel without blocking automatic checkbox during check", async () => {
+  await withShell(
+    UpdatePanel,
+    {
+      update: { ...OFFERED, phase: "ready" },
+      answers: {
+        update_install: () => Promise.reject("UPDATE_UNAVAILABLE"),
+      },
+    },
+    async (shell, view) => {
+      button(view, "Cài và mở lại").props.onClick();
+      await view.waitFor(() =>
+        view.text().includes("Bản cài này không tự cập nhật được."),
+      );
+      // Same phase ("ready") with a fresh shell code must replace the stale refusal alert.
+      shell.tell({
+        ...OFFERED,
+        phase: "ready",
+        code: "UPDATE_INSTALL_FAILED",
+      });
+      await view.waitFor(() => view.text().includes("Chưa chạy được bộ cài"));
+      assert.doesNotMatch(view.text(), /Bản cài này không tự cập nhật được/u);
+    },
+  );
+
+  let resolveCheck;
+  await withShell(
+    UpdatePanel,
+    {
+      answers: {
+        update_check: () =>
+          new Promise((resolve) => {
+            resolveCheck = resolve;
+          }),
+      },
+    },
+    async (shell, view) => {
+      button(view, "Kiểm tra phiên bản mới").props.onClick();
+      await view.flush();
+      assert.equal(button(view, "Đang kiểm tra…")?.props.disabled, true);
+      const choice = view.find((node) => node.props.role === "checkbox");
+      choice.props.onClick(CLICK);
+      await view.waitFor(
+        () =>
+          view.find((node) => node.props.role === "checkbox")?.props[
+            "aria-checked"
+          ] === false,
+      );
+      assert.deepEqual(shell.asked(), [
+        ["update_check"],
+        ["update_automatic", { automatic: false }],
+      ]);
+      resolveCheck(null);
+      await view.flush();
+    },
+  );
+});
+
+test("toggling automatic checks while a check is pending does not silence UPDATE_CHECK_FAILED", async () => {
+  let rejectCheck;
+  await withShell(
+    UpdatePanel,
+    {
+      answers: {
+        update_check: () =>
+          new Promise((_, reject) => {
+            rejectCheck = reject;
+          }),
+      },
+    },
+    async (shell, view) => {
+      button(view, "Kiểm tra phiên bản mới").props.onClick();
+      await view.flush();
+      assert.equal(button(view, "Đang kiểm tra…")?.props.disabled, true);
+
+      const choice = view.find((node) => node.props.role === "checkbox");
+      choice.props.onClick(CLICK);
+      await view.waitFor(
+        () =>
+          view.find((node) => node.props.role === "checkbox")?.props[
+            "aria-checked"
+          ] === false,
+      );
+
+      rejectCheck("UPDATE_CHECK_FAILED");
+      await view.waitFor(
+        () =>
+          view.text().includes("Chưa kiểm tra được phiên bản mới") &&
+          button(view, "Kiểm tra phiên bản mới") !== null,
+      );
+      assert.doesNotMatch(view.text(), /phiên bản mới nhất/u);
+      assert.deepEqual(shell.asked(), [
+        ["update_check"],
+        ["update_automatic", { automatic: false }],
+      ]);
     },
   );
 });

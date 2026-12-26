@@ -415,33 +415,38 @@ class Authentication:
     def write_staff(
         self, proof: str, key: UUID, body: StaffCreate | StaffUpdate, user_id: UUID | None = None
     ) -> StaffRecord:
+        created: tuple[str, str] | None = None
+        if isinstance(body, StaffCreate):
+            # Check administrator authority with a shared lock only so a refused caller
+            # cannot spend Argon2id slots, then release the transaction before hashing.
+            with self.staff(proof) as tx:
+                row = tx.execute("SELECT cv.auth_current()").fetchone()
+                if row is None or row[0]["role"] != "admin":
+                    raise AuthenticationError("ACCESS_DENIED")
+            password = body.password.get_secret_value()
+            self.passwords.validate(password)
+            # Hashed with no transaction open, so the installation write lock is not held
+            # during Argon2 or semaphore waits.
+            created = (password, self.passwords.hash(password))
         with self.staff(proof, administration=True) as tx:
             row = tx.execute("SELECT cv.auth_current()").fetchone()
             if row is None or row[0]["role"] != "admin":
                 raise AuthenticationError("ACCESS_DENIED")
-            # A keyed digest makes password-containing retry payloads non-dictionary-searchable.
-            secret = self.configuration(tx)
             payload = body.model_dump(mode="json")
             # A request without a display name keeps the command identity it had before 0062,
             # and an update without one keeps the stored name.
             if "display_name" not in body.model_fields_set:
                 payload.pop("display_name")
-            if isinstance(body, StaffCreate):
-                value = body.password.get_secret_value()
-                self.passwords.validate(value)
-                payload["password"] = value
+            if created is not None:
+                payload["password"] = created[0]
                 operation = "staff-create"
             else:
                 payload["user_id"] = str(user_id)
                 operation = "staff-update"
-            fingerprint = hmac.new(
-                secret,
-                json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8"),
-                hashlib.sha256,
-            ).hexdigest()
-            if isinstance(body, StaffCreate):
+            fingerprint = self._fingerprint(tx, payload)
+            if created is not None:
                 payload.pop("password")
-                payload["credential_hash"] = self.passwords.hash(value)
+                payload["credential_hash"] = created[1]
             row = tx.execute(
                 "SELECT cv.auth_staff_write(%s,%s,%s,%s)",
                 (operation, key, fingerprint, Jsonb(payload)),

@@ -209,6 +209,9 @@ class BoardSourceRow(ClosedModel):
     # For the API's review-hint cache only; never copied to a BoardRow. Null without a ready
     # extraction of the current CV.
     integrity_key: IntegrityKey | None = None
+    # When the candidate's current privacy scope's consent ends (cv.screening_board_v4);
+    # null when absent or not read.
+    consent_expires_at: datetime | None = None
 
 
 class BoardRubric(ClosedModel):
@@ -227,12 +230,12 @@ class NewerRubric(ClosedModel):
 
 
 class ScreeningBoardSource(ClosedModel):
-    """What `cv.screening_board_v3` returns; the API turns it into `ScreeningBoard`."""
+    """What `cv.screening_board_v4` returns; the API turns it into `ScreeningBoard`."""
 
     run: ScreeningRun
     rubric: BoardRubric
     items: list[BoardSourceRow]
-    ai_median_ms: StrictInt | None
+    ai_ms_per_cv: StrictInt | None
     as_of: datetime
     newer_rubric: NewerRubric | None
 
@@ -346,6 +349,8 @@ class BoardRow(ClosedModel):
     # For an application pinned to another rubric: its newest AI job on that rubric, whose
     # proposal staff score with on the review screen. Never an estimate on this board.
     pinned_job: ScreeningAiJob | None = None
+    # When the candidate's current privacy scope's consent ends; null when absent or not read.
+    consent_expires_at: datetime | None = None
 
 
 class PartialEstimateRule(ClosedModel):
@@ -372,8 +377,8 @@ def partial_rule() -> PartialEstimateRule:
 class ScreeningBoard(ClosedModel):
     run: ScreeningRun
     items: list[BoardRow]
-    # Median run time of recent finished AI jobs, for the ETA; null before the first one.
-    ai_median_ms: StrictInt | None
+    # The AI's recent pace, for the time left; null before the first finished CV.
+    ai_ms_per_cv: StrictInt | None
     as_of: datetime
     # The thresholds of `BoardRow.ai_partial_estimate`; the same on every board.
     partial_rule: PartialEstimateRule
@@ -510,7 +515,8 @@ _READ = frozenset({"complete", "partial", "unreadable"})
 
 
 def board(
-    source: ScreeningBoardSource, summaries: Mapping[UUID, IntegritySummary] | None = None
+    source: ScreeningBoardSource,
+    summaries: Mapping[UUID, IntegritySummary] | None = None,
 ) -> ScreeningBoard:
     """Separate a staff-confirmed score from an AI estimate; never both on one row. A row
     has at most one of the full and the partial AI estimate.
@@ -582,12 +588,13 @@ def board(
                 integrity=summary,
                 confirmed_elsewhere=None if matches else assessed,
                 pinned_job=None if matches else item.pinned_job,
+                consent_expires_at=item.consent_expires_at,
             )
         )
     return ScreeningBoard(
         run=source.run,
         items=rows,
-        ai_median_ms=source.ai_median_ms,
+        ai_ms_per_cv=source.ai_ms_per_cv,
         as_of=source.as_of,
         partial_rule=partial_rule(),
         newer_rubric=source.newer_rubric,

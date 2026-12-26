@@ -127,7 +127,13 @@ def test_first_run_bootstrap_shutdown_and_second_run(installation: Installation)
     # And an earlier version left the data folder as the shell made it for its web view, with
     # the list of the folder above, and everything in it inherited that.
     data = installation.data
-    kept = [data, data / "pg" / "PG_VERSION", data / "config" / "api.json", data / "logs"]
+    kept = [
+        data,
+        data / "pg" / "PG_VERSION",
+        data / "config" / "api.json",
+        data / "logs",
+        data / "erasure-journal.jsonl",
+    ]
     kept += [data / "documents", *(data / "secrets").iterdir()]
     inherit_again(data)
     assert all(len(allowed(path)) > 1 for path in kept)

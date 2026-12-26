@@ -1,0 +1,89 @@
+{
+  "default_policy": {
+    "intervals": [
+      {
+        "lower": "1",
+        "upper": "2.5",
+        "lower_closed": true,
+        "upper_closed": false,
+        "recommendation": "loai"
+      },
+      {
+        "lower": "2.5",
+        "upper": "3.75",
+        "lower_closed": true,
+        "upper_closed": false,
+        "recommendation": "xem_xet"
+      },
+      {
+        "lower": "3.75",
+        "upper": "5",
+        "lower_closed": true,
+        "upper_closed": true,
+        "recommendation": "tot"
+      }
+    ],
+    "mandatory_fail": "xem_xet",
+    "mandatory_unknown": "pending",
+    "weighted_unknown": "pending",
+    "missing_policy": "pending",
+    "precedence": "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval"
+  },
+  "default_engine": {
+    "profile_reference": "Nhân viên chấm; AI chỉ đề xuất, chưa kiểm định",
+    "rating_contract": "ordinal-1-5-unknown-v1",
+    "execution_state": "unqualified"
+  },
+  "exact_weights": [
+    {
+      "ratios": [2, 2, 2],
+      "weights": [34, 33, 33]
+    },
+    {
+      "ratios": [3, 2, 1],
+      "weights": [50, 33, 17]
+    },
+    {
+      "ratios": [2, 2, 1, 1],
+      "weights": [33, 33, 17, 17]
+    },
+    {
+      "ratios": [3, 1],
+      "weights": [75, 25]
+    },
+    {
+      "ratios": [2],
+      "weights": [100]
+    },
+    {
+      "ratios": [3, 3, 2, 2, 1],
+      "weights": [28, 27, 18, 18, 9]
+    },
+    {
+      "ratios": [1, 1, 1, 1, 1, 1, 1],
+      "weights": [15, 15, 14, 14, 14, 14, 14]
+    },
+    {
+      "ratios": [1, 60, 60, 60, 60, 60, 60, 60],
+      "weights": [1, 15, 14, 14, 14, 14, 14, 14]
+    }
+  ],
+  "criterion_keys": [
+    {
+      "titles": [
+        "Kinh nghiệm Đội nhóm",
+        "SQL",
+        "SQL",
+        "3 năm kinh nghiệm",
+        "???"
+      ],
+      "keys": [
+        "kinh_nghiem_doi_nhom",
+        "sql",
+        "sql_2",
+        "tieu_chi_3_nam_kinh_nghiem",
+        "tieu_chi"
+      ]
+    }
+  ]
+}

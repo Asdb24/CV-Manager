@@ -287,7 +287,7 @@ def migration_lock_preconditions(w: AuthWorkspace) -> dict[str, Any]:
     return {"migration_identity": identity, "guard_identity": guard, "table_privileges": rows}
 
 
-def upgrade(w: AuthWorkspace) -> None:
+def upgrade(w: AuthWorkspace, revision: str = HEAD) -> None:
     # Explicit owned-fixture migration connection, bounded by its installed timeouts.
     engine = create_engine(
         URL.create(
@@ -309,7 +309,7 @@ def upgrade(w: AuthWorkspace) -> None:
         with engine.begin() as connection:
             config = Config("apps/api/alembic.ini")
             config.attributes.update(connection=connection, direction="upgrade")
-            command.upgrade(config, HEAD)
+            command.upgrade(config, revision)
     finally:
         engine.dispose()
 

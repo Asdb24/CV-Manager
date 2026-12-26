@@ -33,7 +33,7 @@ function NewVersionNotice({
         Công ty đã có phiên bản mới. Đọc lại trạng thái trước khi xác nhận.
       </p>
       <Button variant="outline" disabled={pending} onClick={onReload}>
-        Đọc bản mới
+        Tải lại
       </Button>
     </div>
   );
@@ -41,7 +41,7 @@ function NewVersionNotice({
 
 export function CompanyEditorDialogs({
   editor,
-  page,
+  constraints,
   owners,
   ownerAfter,
   draft,
@@ -59,7 +59,7 @@ export function CompanyEditorDialogs({
   onMoreOwners,
 }: {
   editor: CompanyEditor;
-  page: CompanyPage;
+  constraints: CompanyPage["constraints"];
   owners: CompanyOwner[];
   ownerAfter: string | null;
   draft: CompanyDraft;
@@ -196,7 +196,7 @@ export function CompanyEditorDialogs({
           <CompanyForm
             draft={draft}
             setDraft={setDraft}
-            constraints={page.constraints}
+            constraints={constraints}
             owners={owners}
             pending={pending}
             uncertain={uncertain}
@@ -212,9 +212,7 @@ export function CompanyEditorDialogs({
             <Button
               variant="outline"
               size="sm"
-              disabled={
-                pending || owners.length >= page.constraints.max_page_size
-              }
+              disabled={pending || owners.length >= constraints.max_page_size}
               onClick={onMoreOwners}
             >
               Thêm nhân viên

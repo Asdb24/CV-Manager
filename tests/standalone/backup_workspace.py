@@ -169,8 +169,11 @@ class Admin:
         )
         return UUID(str(created["candidate"]["id"]))
 
-    def erase(self, candidate: UUID) -> None:
-        self.post(f"/staff/v1/candidates/{candidate}/erasure", {})
+    def erase(self, candidate: UUID, expected_revision: int = 1) -> None:
+        self.post(
+            f"/staff/v1/candidates/{candidate}/erasure",
+            {"expected_revision": expected_revision},
+        )
 
     def withdraw(self, candidate: UUID) -> None:
         self.post(

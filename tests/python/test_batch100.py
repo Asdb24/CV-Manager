@@ -132,19 +132,21 @@ def test_board_summary_by_rows_and_failures() -> None:
 # --------------------------------------------------------------------------- config and rubric
 
 
-def test_patch_config_sets_the_device_and_never_lowers_the_cap() -> None:
+def test_patch_config_sets_the_device() -> None:
     raw = json.loads((ROOT / "infra/config/standalone.json").read_text(encoding="utf-8"))
-    patched = batch100.patch_config(raw, "cuda", 120)
+    patched = batch100.patch_config(raw, "cuda")
     assert patched["local_ai"]["device"] == "cuda"
-    assert patched["screening"]["max_files_per_batch"] == 120
-    # The input is not changed, and a config that already allows more keeps it.
+    assert "max_files_per_batch" not in patched["screening"]
+    # The input is not changed.
     assert raw["local_ai"]["device"] == "auto"
-    raw["screening"]["max_files_per_batch"] = 150
-    assert batch100.patch_config(raw, "cpu", 100)["screening"]["max_files_per_batch"] == 150
-    with pytest.raises(ValueError, match="BATCH100_CVS_INVALID"):
-        batch100.patch_config(raw, "cpu", 201)
     with pytest.raises(ValueError, match="BATCH100_DEVICE_INVALID"):
-        batch100.patch_config(raw, "vulkan", 10)
+        batch100.patch_config(raw, "vulkan")
+    parsed = batch100.arguments(
+        ["--pdfs", "p", "--fixture", "f", "--label", "run-1", "--cvs", "250"]
+    )
+    assert parsed.cvs == 250
+    with pytest.raises(SystemExit):
+        batch100.arguments(["--pdfs", "p", "--fixture", "f", "--label", "run-1", "--cvs", "0"])
 
 
 def test_patched_config_is_valid_settings(tmp_path: Path) -> None:
@@ -152,12 +154,13 @@ def test_patched_config_is_valid_settings(tmp_path: Path) -> None:
     from cv_foundation.settings import Settings
 
     raw = json.loads((ROOT / "infra/config/standalone.json").read_text(encoding="utf-8"))
-    patched = batch100.patch_config(raw, "cpu", 200)
+    patched = batch100.patch_config(raw, "cpu")
     # What cv_api.standalone.runtime.write fills in for one machine.
     patched["dependencies"]["database_secret_env"] = DATABASE_SECRET_ENV
     patched["dependencies"]["document_root"] = str(tmp_path)
     settings = Settings.model_validate(patched)
-    assert settings.screening.max_files_per_batch == 200
+    assert settings.local_ai.device == "cpu"
+    assert not hasattr(settings.screening, "max_files_per_batch")
 
 
 @pytest.mark.parametrize("count", [1, 3, 4, 7])
@@ -343,6 +346,10 @@ def test_pdf_choice_and_intake_job_follow_the_desktop() -> None:
     assert batch100.intake_job(row) == run_job
     assert batch100.intake_job({**row, "rubric_matches_run": False}) == pinned
     assert batch100.intake_job(None) is None
+    for state in ("queued", "running", "completed"):
+        assert batch100.ai_job_active_or_done({"state": state}) is True
+    assert batch100.ai_job_active_or_done({"state": "failed"}) is False
+    assert batch100.ai_job_active_or_done(None) is False
 
 
 # --------------------------------------------------------------------------- the intake steps
@@ -464,6 +471,42 @@ def test_an_older_ai_job_parks_the_row_and_a_refusal_fails_it() -> None:
     intake.run_row(current, lambda: None)
     assert current.failure == {"code": "AI_UNAVAILABLE", "status": 409, "refused": True}
     assert current.finished_at is not None
+
+
+def test_ai_busy_with_prior_failed_job_on_same_cv_parks_the_row() -> None:
+    failed = {"id": "old-failed", "state": "failed", "source_document_id": "doc"}
+    pinned_board = {
+        "run_id": "run",
+        "item": {
+            "application_id": "app",
+            "rubric_matches_run": False,
+            "ai_job": {"id": "other-running", "state": "running", "source_document_id": "doc"},
+            "pinned_job": failed,
+        },
+        "as_of": "2026-12-13T00:00:00+00:00",
+    }
+    for item_board in (board(failed), pinned_board):
+        api = FakeApi(answers([busy("AI_BUSY", 409)], [item_board]))
+        intake, _ = intake_with(api)
+        current = row()
+        intake.run_row(current, lambda: None)
+        assert current.step == "ai" and current.failure is None
+        assert current.ai_busy_count == 1 and current.parked_until is not None
+
+    for state in ("queued", "running", "completed"):
+        active = {"id": f"job-{state}", "state": state, "source_document_id": "doc"}
+        api = FakeApi(answers([busy("AI_BUSY", 409)], [board(active)]))
+        intake, _ = intake_with(api)
+        current = row()
+        intake.run_row(current, lambda: None)
+        assert current.step == "done" and current.failure is None
+
+    # After HTTP 202 (not AI_BUSY), a failed job on this row's CV still counts as read.
+    api = FakeApi(answers([{"id": "job"}], [board(None), board(failed)]))
+    intake, _ = intake_with(api)
+    current = row()
+    intake.run_row(current, lambda: None)
+    assert current.step == "done" and current.failure is None
 
 
 # --------------------------------------------------------------------------- the probe

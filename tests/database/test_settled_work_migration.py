@@ -1,0 +1,322 @@
+"""Migration 0074_settled_work: upgrade, downgrade and re-upgrade on empty and populated DBs."""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+import psycopg
+import pytest
+from cv_foundation.settings import DatabaseTestSettings
+
+from .test_password_change_migration import (
+    FAKE_HASH,
+    _acl_snapshot,
+    _connect,
+    _exec_sql_as_migrator,
+    _function_defs,
+    _migrate,
+    _revision,
+    _scratch_database,
+)
+
+PREDECESSOR = "0073_final_checks"
+HEAD = "0074_settled_work"
+MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "apps/api/migrations/versions"
+UP_SQL = MIGRATIONS_DIR / "0074_settled_work.sql"
+DOWN_SQL = MIGRATIONS_DIR / "0074_settled_work_down.sql"
+
+REPLACED_FUNCTIONS = (
+    "ai_job_create_v1(uuid,uuid,uuid,cv.digest)",
+    "ai_job_create_v2(uuid,uuid,uuid,uuid,cv.digest)",
+    "assessment_write_v1(uuid,integer,uuid,jsonb,integer)",
+    "candidate_read_cap_v2(uuid,integer,text)",
+    "screening_item_add_v2(uuid,uuid,uuid)",
+    "screening_run_rescore_v2(uuid,text,uuid)",
+    "staff_pdf_parse_claim_v1(text,uuid,integer,uuid,cv.digest,integer,integer)",
+)
+# The new functions, and whether the API role may execute them directly.
+NEW_FUNCTIONS = {
+    "application_write_lock_v1(cv.application,boolean)": False,
+    "candidate_effective_limits_v1(uuid)": False,
+    "staff_candidate_limits_v1()": True,
+    "staff_pdf_parse_release_v1(uuid,bytea,text)": True,
+}
+
+
+def _attempt_rows(db: psycopg.Connection[Any]) -> list[tuple[Any, ...]]:
+    return db.execute(
+        "SELECT tenant_id, scope_id, instance_id, id, document_id, document_revision, "
+        "actor_id, session_id, definition_digest, deadline, state, error_code, closed_at "
+        "FROM cv.staff_pdf_parse_attempt ORDER BY id"
+    ).fetchall()
+
+
+def owned(db: psycopg.Connection[Any], function: str) -> tuple[Any, ...] | None:
+    """Owner, definer, search path, then who may call it: everyone, the API, the two others."""
+    return db.execute(
+        "SELECT pg_get_userbyid(p.proowner),p.prosecdef,p.proconfig,"
+        "has_function_privilege('public',p.oid,'EXECUTE'),"
+        "has_function_privilege('cv_runtime',p.oid,'EXECUTE'),"
+        "has_function_privilege('cv_public',p.oid,'EXECUTE'),"
+        "has_function_privilege('cv_probe',p.oid,'EXECUTE') "
+        "FROM pg_proc p WHERE p.oid=to_regprocedure(%s)",
+        (f"cv.{function}",),
+    ).fetchone()
+
+
+def guard_owned(*, runtime: bool) -> tuple[Any, ...]:
+    return ("cv_guard", True, ["search_path=pg_catalog, cv"], False, runtime, False, False)
+
+
+def attempt_columns(db: psycopg.Connection[Any]) -> list[tuple[str, str, bool]]:
+    rows = db.execute(
+        "SELECT a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull "
+        "FROM pg_attribute a "
+        "WHERE a.attrelid='cv.staff_pdf_parse_attempt'::regclass "
+        "AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum"
+    ).fetchall()
+    return [(str(name), str(kind), bool(not_null)) for name, kind, not_null in rows]
+
+
+def test_0074_upgrade_downgrade_and_reupgrade(
+    db_config: DatabaseTestSettings, passwords: dict[str, str]
+) -> None:
+    with _scratch_database(db_config, passwords) as dbname:
+        _migrate(db_config, passwords, dbname, "upgrade", PREDECESSOR)
+        with _connect(db_config, passwords, dbname) as db:
+            assert _revision(db) == PREDECESSOR
+            old_definitions = _function_defs(db, REPLACED_FUNCTIONS)
+            old_owners = [owned(db, function) for function in REPLACED_FUNCTIONS]
+            old_acl = _acl_snapshot(db)
+            old_columns = attempt_columns(db)
+            assert "release_digest" not in {name for name, _, _ in old_columns}
+            for function in NEW_FUNCTIONS:
+                assert owned(db, function) is None, function
+
+        _migrate(db_config, passwords, dbname, "upgrade", HEAD)
+        with _connect(db_config, passwords, dbname) as db:
+            assert _revision(db) == HEAD
+            new_definitions = _function_defs(db, REPLACED_FUNCTIONS)
+            assert all(
+                new != old for new, old in zip(new_definitions, old_definitions, strict=True)
+            )
+            assert [owned(db, function) for function in REPLACED_FUNCTIONS] == old_owners
+            for function, runtime in NEW_FUNCTIONS.items():
+                assert owned(db, function) == guard_owned(runtime=runtime), function
+            new_columns = attempt_columns(db)
+            by_name = {name: (kind, not_null) for name, kind, not_null in new_columns}
+            assert by_name["release_digest"] == (by_name["definition_digest"][0], False)
+            assert db.execute(
+                "SELECT has_schema_privilege('cv_guard','cv','CREATE')"
+            ).fetchone() == (False,)
+            new_acl = _acl_snapshot(db)
+
+        _migrate(db_config, passwords, dbname, "downgrade", PREDECESSOR)
+        with _connect(db_config, passwords, dbname) as db:
+            assert _revision(db) == PREDECESSOR
+            assert _function_defs(db, REPLACED_FUNCTIONS) == old_definitions
+            assert _acl_snapshot(db) == old_acl
+            assert attempt_columns(db) == old_columns
+            for function in NEW_FUNCTIONS:
+                assert owned(db, function) is None, function
+            assert db.execute(
+                "SELECT has_schema_privilege('cv_guard','cv','CREATE')"
+            ).fetchone() == (False,)
+
+        _migrate(db_config, passwords, dbname, "upgrade", HEAD)
+        with _connect(db_config, passwords, dbname) as db:
+            assert _revision(db) == HEAD
+            assert _function_defs(db, REPLACED_FUNCTIONS) == new_definitions
+            assert _acl_snapshot(db) == new_acl
+            assert attempt_columns(db) == new_columns
+            assert db.execute(
+                "SELECT has_schema_privilege('cv_guard','cv','CREATE')"
+            ).fetchone() == (False,)
+
+
+def test_0074_populated_upgrade_downgrade_and_reupgrade(
+    db_config: DatabaseTestSettings, passwords: dict[str, str]
+) -> None:
+    """Exercise upgrade, direct SQL downgrade and re-upgrade on populated parse attempts."""
+    agency_id = uuid4()
+    admin_id = uuid4()
+    session_id = uuid4()
+    candidate_id = uuid4()
+    scope_id = uuid4()
+    intent_id = uuid4()
+    document_id = uuid4()
+    ready_attempt_id = uuid4()
+    running_attempt_id = uuid4()
+    leased_attempt_id = uuid4()
+    policies = {kind: uuid4() for kind in ("source", "consent", "retention", "erasure", "resource")}
+    content_digest = "a" * 64
+    session_digest = hashlib.sha256(b"synthetic-0074-session").hexdigest()
+    lease_digest = hashlib.sha256(b"x" * 32).hexdigest()
+
+    with _scratch_database(db_config, passwords) as dbname:
+        _migrate(db_config, passwords, dbname, "upgrade", PREDECESSOR)
+        with _connect(db_config, passwords, dbname) as db:
+            db.execute(
+                "INSERT INTO cv.agency(id, realm_key, name) VALUES(%s, %s, %s)",
+                (agency_id, "synthetic-0074-pop", "SYNTHETIC 0074 populated agency"),
+            )
+            db.execute(
+                "INSERT INTO cv.staff_user(tenant_id, id, login_name, credential_hash, active) "
+                "VALUES(%s, %s, %s, %s, true)",
+                (agency_id, admin_id, "synthetic-0074-admin", FAKE_HASH),
+            )
+            db.execute(
+                "INSERT INTO cv.membership(tenant_id, user_id, role, active, revision) "
+                "VALUES(%s, %s, 'admin', true, 1)",
+                (agency_id, admin_id),
+            )
+            db.execute(
+                "INSERT INTO cv.staff_session(tenant_id, id, user_id, token_digest, expires_at) "
+                "VALUES(%s, %s, %s, %s, clock_timestamp() + interval '1 hour')",
+                (agency_id, session_id, admin_id, session_digest),
+            )
+            inst_row = db.execute(
+                "UPDATE cv.auth_installation SET state='initialized', tenant_id=%s, "
+                "realm='local', realm_key='synthetic-0074-pop' WHERE singleton "
+                "RETURNING instance_id",
+                (agency_id,),
+            ).fetchone()
+            assert inst_row is not None
+            instance_id = inst_row[0]
+            for kind, policy_id in policies.items():
+                db.execute(
+                    "INSERT INTO cv.policy_version("
+                    "tenant_id, id, kind, version, owner_user_id, owner_role, synthetic_only, "
+                    "activated_at, expires_at, definition) "
+                    "VALUES(%s, %s, %s, 'v1', %s, 'agency-admin', true, "
+                    "clock_timestamp() - interval '1 hour', clock_timestamp() + interval '1 day', "
+                    "'{}'::jsonb)",
+                    (agency_id, policy_id, kind, admin_id),
+                )
+            db.execute(
+                "INSERT INTO cv.candidate(tenant_id, id, revision, removed_at) "
+                "VALUES(%s, %s, 1, NULL)",
+                (agency_id, candidate_id),
+            )
+            db.execute(
+                "INSERT INTO cv.privacy_scope("
+                "tenant_id, id, candidate_id, purpose_id, privacy_epoch, "
+                "source_policy_id, consent_policy_id, retention_policy_id, "
+                "erasure_policy_id, resource_policy_id, consent_at, consent_expires_at, "
+                "revoked_at, synthetic) "
+                "VALUES(%s, %s, %s, NULL, %s, %s, %s, %s, %s, %s, "
+                "clock_timestamp() - interval '1 minute', "
+                "clock_timestamp() + interval '1 hour', NULL, true)",
+                (
+                    agency_id,
+                    scope_id,
+                    candidate_id,
+                    uuid4(),
+                    policies["source"],
+                    policies["consent"],
+                    policies["retention"],
+                    policies["erasure"],
+                    policies["resource"],
+                ),
+            )
+            db.execute(
+                "INSERT INTO cv.file_intent("
+                "tenant_id, scope_id, id, object_key, purpose, state, byte_count, "
+                "content_digest, expires_at, revision) "
+                "VALUES(%s, %s, %s, %s, 'resume', 'finalized', 128, %s, "
+                "clock_timestamp() + interval '1 hour', 1)",
+                (agency_id, scope_id, intent_id, uuid4(), content_digest),
+            )
+            db.execute(
+                "INSERT INTO cv.document_version("
+                "tenant_id, scope_id, id, intent_id, version, content_digest, media_type, "
+                "byte_count, source_at, integrity_verified_at, security_state, parser_state) "
+                "VALUES(%s, %s, %s, %s, 1, %s, 'application/pdf', 128, "
+                "clock_timestamp(), clock_timestamp(), 'not_required', 'pending')",
+                (agency_id, scope_id, document_id, intent_id, content_digest),
+            )
+            db.execute(
+                "INSERT INTO cv.staff_pdf_parse_attempt("
+                "tenant_id, scope_id, instance_id, id, document_id, document_revision, "
+                "actor_id, session_id, definition_digest, deadline, state, error_code, closed_at) "
+                "VALUES "
+                "(%s, %s, %s, %s, %s, 1, %s, %s, %s, clock_timestamp() + interval '1 minute', "
+                "'ready', NULL, clock_timestamp()), "
+                "(%s, %s, %s, %s, %s, 1, %s, %s, %s, clock_timestamp() + interval '1 minute', "
+                "'running', NULL, NULL)",
+                (
+                    agency_id,
+                    scope_id,
+                    instance_id,
+                    ready_attempt_id,
+                    document_id,
+                    admin_id,
+                    session_id,
+                    "a" * 64,
+                    agency_id,
+                    scope_id,
+                    instance_id,
+                    running_attempt_id,
+                    document_id,
+                    admin_id,
+                    session_id,
+                    "b" * 64,
+                ),
+            )
+            before_upgrade = _attempt_rows(db)
+            db.commit()
+
+        _migrate(db_config, passwords, dbname, "upgrade", HEAD)
+        with _connect(db_config, passwords, dbname) as db:
+            assert _revision(db) == HEAD
+            assert _attempt_rows(db) == before_upgrade
+            assert db.execute(
+                "SELECT release_digest FROM cv.staff_pdf_parse_attempt ORDER BY id"
+            ).fetchall() == [(None,), (None,)]
+
+            db.execute(
+                "INSERT INTO cv.staff_pdf_parse_attempt("
+                "tenant_id, scope_id, instance_id, id, document_id, document_revision, "
+                "actor_id, session_id, definition_digest, deadline, state, error_code, "
+                "closed_at, release_digest) "
+                "VALUES(%s, %s, %s, %s, %s, 1, %s, %s, %s, "
+                "clock_timestamp() + interval '1 minute', 'running', NULL, NULL, %s)",
+                (
+                    agency_id,
+                    scope_id,
+                    instance_id,
+                    leased_attempt_id,
+                    document_id,
+                    admin_id,
+                    session_id,
+                    "c" * 64,
+                    lease_digest,
+                ),
+            )
+            all_rows = _attempt_rows(db)
+            db.commit()
+
+        with pytest.raises(RuntimeError, match="POPULATED_DOWNGRADE_FORBIDDEN"):
+            _migrate(db_config, passwords, dbname, "downgrade", PREDECESSOR)
+
+        _exec_sql_as_migrator(db_config, passwords, dbname, DOWN_SQL)
+        with _connect(db_config, passwords, dbname) as db:
+            assert "release_digest" not in {name for name, _, _ in attempt_columns(db)}
+            assert _attempt_rows(db) == all_rows
+            assert db.execute(
+                "SELECT has_schema_privilege('cv_guard','cv','CREATE')"
+            ).fetchone() == (False,)
+
+        _exec_sql_as_migrator(db_config, passwords, dbname, UP_SQL)
+        with _connect(db_config, passwords, dbname) as db:
+            assert "release_digest" in {name for name, _, _ in attempt_columns(db)}
+            assert _attempt_rows(db) == all_rows
+            assert db.execute(
+                "SELECT has_schema_privilege('cv_guard','cv','CREATE')"
+            ).fetchone() == (False,)
+
+    with _connect(db_config, passwords, db_config.database) as legacy:
+        assert _revision(legacy) == "0017_used_definition_seals"

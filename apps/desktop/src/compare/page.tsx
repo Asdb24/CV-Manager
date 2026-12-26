@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   AssessmentRepository,
   AssessmentRequestError,
@@ -7,6 +14,14 @@ import {
 import type { ReportRow } from "@cv/api-client/report";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
+import { Label } from "@cv/ui/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@cv/ui/components/ui/select";
 import { candidateName } from "../applications/blind";
 import { QuotePdfDialog } from "../applications/review/ai-tab";
 import { useBlindScoring } from "../applications/review/blind-pane";
@@ -16,10 +31,11 @@ import {
 } from "../applications/review/quote-pdf";
 import type { CvPageRequest } from "../documents/page-target";
 import { focusedControl } from "../focus";
-import { ReportTable } from "../reports/table";
+import { ReportList } from "../reports/list";
+import { isPendingRow } from "../reports/row-filter";
 import { useReportRows, type ReportRows } from "../reports/use-rows";
+import { rememberScreen, useScreenMemory } from "../screen-memory";
 import { compareHash, MAX_COMPARED, MIN_COMPARED, sameRubric } from "./model";
-import { CompareBar, useCompareSelection } from "./selection";
 import { ShortlistPrintControls } from "./shortlist-print";
 import { CompareTable, RubricMismatch, type Column } from "./table";
 
@@ -47,10 +63,12 @@ export function ComparePage({
   session,
   positionId,
   applicationIds,
+  onGoReview,
 }: {
   session: MemorySessionState;
   positionId: string | null;
   applicationIds: string[];
+  onGoReview: () => void;
 }) {
   return applicationIds.length >= MIN_COMPARED ? (
     <Comparison
@@ -59,7 +77,69 @@ export function ComparePage({
       applicationIds={applicationIds}
     />
   ) : (
-    <CompareStart session={session} positionId={positionId} />
+    <CompareStart
+      session={session}
+      positionId={positionId}
+      onGoReview={onGoReview}
+    />
+  );
+}
+
+type PositionOption = {
+  id: string;
+  title: string;
+  company: string;
+  scored: number;
+  total: number;
+};
+
+function positionOptions(rows: readonly ReportRow[]): PositionOption[] {
+  const map = new Map<string, PositionOption>();
+  for (const row of rows) {
+    const existing = map.get(row.position_id);
+    const scored = row.assessment !== null ? 1 : 0;
+    if (existing) {
+      existing.scored += scored;
+      existing.total += 1;
+    } else {
+      map.set(row.position_id, {
+        id: row.position_id,
+        title: row.position_title,
+        company: row.company_name,
+        scored,
+        total: 1,
+      });
+    }
+  }
+  return Array.from(map.values());
+}
+
+function pickDefaultPosition(
+  positions: readonly PositionOption[],
+): string | null {
+  let best: PositionOption | null = null;
+  for (const pos of positions) {
+    if (
+      !best ||
+      pos.scored > best.scored ||
+      (pos.scored === best.scored && pos.total > best.total)
+    ) {
+      best = pos;
+    }
+  }
+  return best?.id ?? null;
+}
+
+function TooFewScored({ onGoReview }: { onGoReview: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-4">
+      <p className="m-0 text-sm text-muted-foreground">
+        Vị trí này chưa đủ 2 hồ sơ đã chấm.
+      </p>
+      <Button type="button" variant="outline" size="sm" onClick={onGoReview}>
+        Đi chấm điểm
+      </Button>
+    </div>
   );
 }
 
@@ -81,13 +161,56 @@ function Failure({ message, retry }: { message: string; retry: () => void }) {
 function CompareStart({
   session,
   positionId,
+  onGoReview,
 }: {
   session: MemorySessionState;
   positionId: string | null;
+  onGoReview: () => void;
 }) {
+  const posSelectId = useId();
   const { state, retry } = useReportRows(session, positionId);
   const rows = state.kind === "ready" ? state.rows : [];
-  const { chosen, select, refused, clear } = useCompareSelection(rows);
+  const [chosenPosition, setChosenPosition] = useScreenMemory<string | null>(
+    session,
+    "compare.position",
+    null,
+  );
+  const positions = useMemo(
+    () => (positionId === null ? positionOptions(rows) : []),
+    [positionId, rows],
+  );
+  const defaultPositionId = useMemo(
+    () => pickDefaultPosition(positions),
+    [positions],
+  );
+  const activePositionId =
+    chosenPosition !== null &&
+    positions.some((pos) => pos.id === chosenPosition)
+      ? chosenPosition
+      : defaultPositionId;
+  const effectivePositionId = positionId ?? activePositionId;
+  const compareMemoryKey = `compare.chosen:${effectivePositionId ?? "all"}`;
+  const listedRows = useMemo(
+    () =>
+      positionId !== null
+        ? rows
+        : activePositionId
+          ? rows.filter((row) => row.position_id === activePositionId)
+          : [],
+    [positionId, activePositionId, rows],
+  );
+  const scoredCount = useMemo(
+    () => listedRows.filter((row) => row.assessment !== null).length,
+    [listedRows],
+  );
+  const totalCount = useMemo(
+    () => listedRows.filter((row) => !isPendingRow(row)).length,
+    [listedRows],
+  );
+  const initialFilter =
+    positionId === null && totalCount >= MIN_COMPARED ? "scored" : "all";
+  const firstRow = positionId !== null ? rows[0] : undefined;
+
   return (
     <section
       data-cv-screen=""
@@ -99,9 +222,8 @@ function CompareStart({
           Chọn hồ sơ để so sánh
         </h2>
         <p className="m-0 text-sm text-muted-foreground">
-          Đánh dấu {MIN_COMPARED}–{MAX_COMPARED} hồ sơ ứng tuyển cùng vị trí và
-          cùng phiên bản bộ tiêu chí. Bảng so sánh đặt mức đã chấm của từng tiêu
-          chí cạnh nhau.
+          Chọn {MIN_COMPARED}–{MAX_COMPARED} người cùng vị trí để xem điểm từng
+          tiêu chí cạnh nhau.
         </p>
       </div>
       {state.kind === "loading" && (
@@ -112,26 +234,83 @@ function CompareStart({
       {state.kind === "failed" && (
         <Failure message={state.message} retry={retry} />
       )}
-      {state.kind === "ready" &&
-        (rows.length < MIN_COMPARED ? (
-          <p className="m-0 text-sm text-muted-foreground">
-            Cần ít nhất {MIN_COMPARED} hồ sơ ứng tuyển cùng vị trí để so sánh.
-          </p>
-        ) : (
-          <>
-            <CompareBar chosen={chosen} clear={clear} refused={refused} />
-            <ReportTable
-              rows={rows}
-              showPosition={positionId === null}
-              label="Hồ sơ ứng tuyển có thể so sánh"
-              select={select}
-            />
-          </>
-        ))}
-      <p className="m-0 text-[0.8125rem] leading-relaxed text-muted-foreground">
-        So sánh chỉ dùng các bản đánh giá nhân viên đã lưu. Mức “Chưa rõ” không
-        được tính là 0. Phần mềm không tự tuyển hoặc loại ứng viên.
-      </p>
+      {state.kind === "ready" && (
+        <>
+          {positionId === null ? (
+            positions.length > 0 &&
+            activePositionId !== null && (
+              <div className="flex max-w-md min-w-0 flex-col gap-1.5">
+                <Label htmlFor={posSelectId}>Vị trí</Label>
+                <Select
+                  value={activePositionId}
+                  onValueChange={(value) => {
+                    setChosenPosition(value);
+                  }}
+                >
+                  <SelectTrigger id={posSelectId}>
+                    <SelectValue placeholder="Chọn vị trí" />
+                  </SelectTrigger>
+                  <SelectContent data-cv-screen="" position="popper">
+                    {positions.map((pos) => (
+                      <SelectItem key={pos.id} value={pos.id}>
+                        {pos.title} · {pos.company}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-border bg-muted/45 px-3.5 py-2.5">
+              <p className="m-0 text-sm text-foreground">
+                <span className="font-semibold text-muted-foreground">
+                  Vị trí:{" "}
+                </span>
+                {firstRow ? (
+                  <span className="font-semibold">
+                    {firstRow.position_title} · {firstRow.company_name}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">
+                    Chưa có hồ sơ cho vị trí này
+                  </span>
+                )}
+              </p>
+              <Button variant="outline" size="sm" asChild>
+                <a
+                  href="#compare"
+                  onClick={() => {
+                    rememberScreen(session, "compare.position", positionId);
+                  }}
+                >
+                  Đổi vị trí
+                </a>
+              </Button>
+            </div>
+          )}
+          {listedRows.length < MIN_COMPARED ? (
+            <TooFewScored onGoReview={onGoReview} />
+          ) : (
+            <>
+              {scoredCount < MIN_COMPARED && (
+                <TooFewScored onGoReview={onGoReview} />
+              )}
+              <ReportList
+                key={`compare.list:${effectivePositionId ?? "all"}`}
+                session={session}
+                memoryKey={`compare.list:${effectivePositionId ?? "all"}`}
+                compareMemoryKey={compareMemoryKey}
+                rows={listedRows}
+                showPosition={false}
+                label="Hồ sơ ứng tuyển có thể so sánh"
+                initialFilter={initialFilter}
+                comparable
+                compareOpenByDefault
+              />
+            </>
+          )}
+        </>
+      )}
     </section>
   );
 }
@@ -244,7 +423,7 @@ function usePdfDialog(session: MemorySessionState, blindOn: boolean) {
       if (blindOn) {
         // The PDF shows who the candidate is; the review screen shows the text the AI read.
         setNotice(
-          "Đang chấm ẩn danh nên màn so sánh không mở tệp CV. Mở màn hình đánh giá của hồ sơ để xem bản chữ AI đọc.",
+          "Đang ẩn tên khi chấm nên màn So sánh không mở tệp CV. Mở màn Chấm điểm của hồ sơ để xem bản chữ AI đọc.",
         );
         return;
       }
@@ -353,7 +532,21 @@ function Comparison({
             />
           )}
           <Button variant="outline" size="sm" asChild>
-            <a href={again}>Chọn lại hồ sơ</a>
+            <a
+              href={again}
+              onClick={() => {
+                if (positionId) {
+                  rememberScreen(session, "compare.position", positionId);
+                  rememberScreen(
+                    session,
+                    `compare.chosen:${positionId}`,
+                    applicationIds,
+                  );
+                }
+              }}
+            >
+              Chọn lại hồ sơ
+            </a>
           </Button>
         </div>
       </div>
@@ -407,9 +600,7 @@ function Comparison({
         </p>
       )}
       <p className="m-0 text-[0.8125rem] leading-relaxed text-muted-foreground">
-        Mức lớn trong mỗi ô là mức nhân viên đã xác nhận; “Chưa rõ” không được
-        tính là 0. Nhãn “AI đề xuất” chỉ để tham khảo, không phải điểm. Phần mềm
-        không tự tuyển hoặc loại ứng viên.
+        Điểm là mức nhân viên đã chấm. “AI đề xuất” chỉ để tham khảo.
       </p>
       <QuotePdfDialog
         viewer={pdf.viewer}

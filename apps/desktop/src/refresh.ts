@@ -45,3 +45,5 @@ export function authorityLost(error: unknown): boolean {
 
 export const staleRefreshNotice =
   "Chưa làm mới được dữ liệu. Đang hiển thị lần tải gần nhất, bản nháp vẫn được giữ. Ứng dụng sẽ thử lại tự động.";
+
+export const accessCheckFailedNotice = "Chưa kiểm tra được quyền hiện tại";

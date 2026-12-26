@@ -12,7 +12,7 @@ import { midSentence } from "../format";
 export const MIN_COMPARED = 2;
 export const MAX_COMPARED = 4;
 export const RUBRIC_MISMATCH =
-  "Chỉ so sánh được hồ sơ cùng phiên bản bộ tiêu chí";
+  "Hồ sơ này chấm theo bộ tiêu chí khác nên không so sánh chung được";
 export const UNSCORED_LABEL = "Chưa đánh giá";
 
 /** What `#compare/<positionId>/<a,b,c>` asks for; ids are deduplicated, at most four. */
@@ -64,7 +64,8 @@ export function selectionBlock(
 ): string | null {
   if (chosen.some((item) => item.application_id === row.application_id))
     return null;
-  if (row.rubric_version === null) return "Hồ sơ chưa gắn bộ tiêu chí";
+  if (row.rubric_version === null)
+    return "Hồ sơ chưa có bộ tiêu chí để so sánh";
   const first = chosen[0];
   if (!first) return null;
   if (first.position_id !== row.position_id)

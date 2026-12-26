@@ -162,7 +162,7 @@ def test_page_texts_follow_the_ai_rule() -> None:
 
 class FakeTx:
     """Answers integrity_source_v1 from fixed rows and counts the calls. The keys are the
-    board's (cv.screening_board_v3 returns them with its rows); nothing reads them again."""
+    board's (cv.screening_board_v4 returns them with its rows); nothing reads them again."""
 
     def __init__(
         self,
@@ -406,7 +406,7 @@ def board_source(rows: list[tuple[UUID, UUID, str]]) -> ScreeningBoardSource:
                 }
                 for application, document, state in rows
             ],
-            "ai_median_ms": None,
+            "ai_ms_per_cv": None,
             "as_of": AT,
             "newer_rubric": None,
         }

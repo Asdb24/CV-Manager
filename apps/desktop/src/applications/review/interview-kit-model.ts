@@ -19,7 +19,7 @@ export const INTERVIEW_KIT_NOTES: readonly string[] = [
 ];
 
 export const INTERVIEW_KIT_BLIND_NOTE =
-  "Phiếu đang ở chế độ chấm ẩn danh: tên ứng viên được thay bằng bí danh và ẩn khỏi các dòng chữ trích dẫn.";
+  "Phiếu đang ở chế độ ẩn tên khi chấm: tên ứng viên được thay bằng bí danh và ẩn khỏi các dòng chữ trích dẫn.";
 
 export type InterviewKitInput = {
   candidateName: string;

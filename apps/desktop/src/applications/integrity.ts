@@ -15,7 +15,7 @@ export const INTEGRITY_LABELS: Record<IntegrityCode, string> = {
   KEYWORD_STUFFING: "Kỹ năng liệt kê hoặc lặp nhiều",
 };
 
-export const INTEGRITY_BADGE = "Cần xem lại CV";
+export const INTEGRITY_BADGE = "Nên đọc kỹ CV";
 export const INTEGRITY_TAB = "Kiểm tra CV";
 export const INTEGRITY_NOTE =
   "Đây là gợi ý để nhân viên xem lại. Tín hiệu không đổi điểm, thứ tự hay kết quả của hồ sơ.";
@@ -37,14 +37,24 @@ export function integrityLabel(code: IntegrityCode): string {
   return INTEGRITY_LABELS[code];
 }
 
-/** "Cần xem lại CV (2)". */
-export function integrityBadgeText(count: number): string {
-  return `${INTEGRITY_BADGE} (${String(count)})`;
+/** The distinct hint labels joined for display, title, or screen readers. */
+export function integrityReasons(codes: readonly IntegrityCode[]): string {
+  return codes.map(integrityLabel).join("; ");
+}
+
+/** "Nên đọc kỹ: {lý do}" for one kind, "Nên đọc kỹ CV ({n} chỗ)" for several. */
+export function integrityBadgeText(
+  count: number,
+  codes: readonly IntegrityCode[],
+): string {
+  const single = codes.length === 1 ? codes[0] : undefined;
+  if (single !== undefined) return `Nên đọc kỹ: ${integrityLabel(single)}`;
+  return `${INTEGRITY_BADGE} (${String(count)} chỗ)`;
 }
 
 /** The kinds, for a badge's title and accessible name. */
 export function integrityTitle(codes: readonly IntegrityCode[]): string {
-  return `${INTEGRITY_BADGE}: ${codes.map(integrityLabel).join("; ")}`;
+  return `${INTEGRITY_BADGE}: ${integrityReasons(codes)}`;
 }
 
 /** A badge only when there is something to look at: never "0" and never "CV sạch". */

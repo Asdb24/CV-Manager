@@ -77,11 +77,11 @@ ngoài đó:
   payload\
     release.json            {manifest_version, release_kind: "installed", owner: "native-release"}
     payload-manifest.json   đường dẫn, số byte, SHA-256 của mọi tệp trong payload (kế hoạch)
-    python\  pgsql\  llama-cpu\  licenses\
+    python\  pgsql\  llama-cpu\  llama-vulkan\  licenses\
     app\  alembic.ini, migrations\, contracts\, config\standalone.json, config\authentication-standalone.json
 
 %LOCALAPPDATA%\org.coursework.agencycv\      (app_local_data_dir của Tauri; ACL chỉ người dùng này)
-  state.json  serve.lock  run.lock  secrets\  pg\  documents\  models\  runtime-cuda\  runtime-vulkan\
+  state.json  serve.lock  run.lock  secrets\  pg\  documents\  models\  runtime-cuda\
   config\api.json  tmp\  logs\
   erasure-journal.jsonl  erasure-journal.lock         (nhật ký hàng rào riêng tư; mục 11)
   backups\before-upgrade.dump, before-upgrade.json   (chỉ có sau một lần nâng cấp; mục 11)
@@ -254,6 +254,7 @@ Công thức `scripts/release_payload.py` tải, kiểm băm, chỉ lấy đúng
 | Thư viện Python      | `uv export --frozen --no-dev` có băm                                         | Wheel của dự án cài `--no-deps`                                                                                                                                                                |
 | PostgreSQL 18.6-1    | zip EDB, URL và SHA đã ghim trong `ci.yml`                                   | Giữ `bin`, `lib`, `share` (cả `pg_trgm`); bỏ pgAdmin, StackBuilder, tài liệu, header                                                                                                           |
 | llama.cpp b11681 CPU | zip chính thức                                                               | Đúng 23 tệp có băm trong `contracts/model-manifest.json`                                                                                                                                       |
+| llama.cpp b11681 Vulkan | zip chính thức                                                            | Đúng 24 tệp có băm trong `contracts/model-manifest-vulkan.json` (`payload\llama-vulkan\`); giấy phép gom riêng thành `llama.cpp (Vulkan)`; `vulkan-1.dll` lấy từ driver (`driver_provided`)    |
 | VC++ runtime         | Thư mục redist của Visual Studio                                             | Danh sách DLL cho từng thư mục lấy từ bước quét bảng import, chỉ chép DLL thư mục đó còn thiếu, không đè DLL có sẵn của Python; vỏ Tauri đã link tĩnh CRT                                      |
 | WebView2             | Không đóng kèm; dùng bản Evergreen có sẵn của Windows 11                     | Xem mục 9                                                                                                                                                                                      |
 
@@ -335,7 +336,11 @@ sự kiện (`src-tauri/src/models.rs`, quyền nghe sự kiện cấp riêng ch
   bản có sẵn, tải, nhập hoặc để sau. Rời màn thì dừng quét, không dừng tải hay nhập.
 - Giao diện: mục "Mô hình AI" cho quản trị viên với trạng thái, dung lượng cần, giấy phép từng mô
   hình, nút tải, nhập, hủy. API kiểm lại manifest ở mỗi lần gọi `/ready`, nên nhập xong là dùng được.
-- Runtime GPU (CUDA, Vulkan) làm sau theo cùng cách, dùng các ghim trong `scripts/gpu_backend.py`.
+- Bản Vulkan đi kèm sẵn trong bộ cài (`payload\llama-vulkan\`, ghim trong
+  `contracts/release-payload.json`), ứng dụng tự chọn khi chạy AI và hiện thiết bị lần chấm gần
+  nhất trong mục "Mô hình AI" (qua `models-status`, đọc `device.json`). Bản CUDA cho card NVIDIA
+  không phân phối kèm và chỉ đặt tay ở `runtime-cuda\` (ghim trong `scripts/gpu_backend.py`, cần
+  chép thêm ba DLL Microsoft C++ từ `payload\llama-cpu\` khi máy chưa cài sẵn).
 
 ## 11. Nâng cấp, sao lưu và khôi phục
 
@@ -354,7 +359,7 @@ Hai PR riêng.
   phải chạy bộ cài mới một lần.
 - Trước khi chạy bộ cài, vỏ dừng quét mô hình, tắt runtime theo thứ tự và bỏ giới hạn
   `KILL_ON_JOB_CLOSE` của Job Object, để bộ cài sống tiếp khi vỏ thoát.
-- `tests/installer-upgrade.ps1` chạy trên runner: nâng cấp từ bộ cài 0.1.0 đã phát hành, rồi cho một
+- `tests/installer-upgrade.ps1` chạy trên runner: nâng cấp từ từng bộ cài đã phát hành (0.1.0 và 0.1.1), rồi cho một
   vỏ cũ hơn tự cập nhật qua một `latest.json` ở máy cục bộ, ký bằng khóa thử.
 
 **Nâng cấp** (STATUS mục 7):

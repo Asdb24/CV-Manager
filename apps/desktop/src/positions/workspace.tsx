@@ -1,4 +1,3 @@
-import { useId } from "react";
 import { IconArrowLeft, IconEye } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { Definition } from "@cv/api-client/position";
@@ -6,18 +5,18 @@ import type { StaffAccess } from "@cv/api-client/company";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
-import { Card, CardContent } from "@cv/ui/components/ui/card";
 import { InfoHint } from "@cv/ui/components/ui/info-hint";
-import { Input } from "@cv/ui/components/ui/input";
-import { Label } from "@cv/ui/components/ui/label";
 import { PositionApplications } from "../reports/position-applications";
-import { ScreeningEntry } from "../screening/entry";
-import { PositionAuthoringView } from "./authoring-view";
+import { ScreeningEntry, type IntakeTarget } from "../screening/entry";
+import { withoutRenamedKeys } from "./criterion-key";
 import { JdComposerFieldset, JdHistoryDetails } from "./jd-editor";
+import { canUseJdAsSource } from "./jd-source";
+import { reportAfterEdit } from "./quality";
 import { QuickPositionDialog } from "./quick-create";
+import { readyForApplications } from "./readiness";
 import { LivePositionDetails } from "./reference-details";
-import { RubricAssistant } from "./rubric-assistant";
-import { RubricEditorBlock, RubricHistoryDetails } from "./rubric-panel";
+import { rubricSourceBlocksApproval } from "./rubric-panel";
+import { RubricTab } from "./rubric-tab";
 import { SourcesDetails } from "./sources-panel";
 import { usePositionWorkspace } from "./use-position-workspace";
 import { PositionWorkspaceDialogs } from "./workspace-dialogs";
@@ -26,10 +25,13 @@ import {
   PositionConflictNotice,
   PositionDeferredQuickNotice,
   PositionQuickProgressNotice,
+  PositionSourceRetryNotice,
+  statusNoticeKind,
 } from "./workspace-notices";
-import type {
-  PositionCompanyHeader,
-  PositionOpenRequest,
+import {
+  equalContent,
+  type PositionCompanyHeader,
+  type PositionOpenRequest,
 } from "./workspace-store";
 
 export {
@@ -49,34 +51,38 @@ export function PositionWorkspace({
   access,
   companyId,
   archived,
-  appearance = "authoring",
   companyHeader,
   openRequest = null,
   onOpenRequestTaken,
+  onOpenPosition,
+  onOpenCompany,
+  onOpenIntake,
 }: {
   session: MemorySessionState;
   access: StaffAccess;
   companyId: string;
   archived: boolean;
-  appearance?: "authoring" | "reference";
   companyHeader?: PositionCompanyHeader | undefined;
   openRequest?: PositionOpenRequest | null | undefined;
   onOpenRequestTaken?: (() => void) | undefined;
+  onOpenPosition?:
+    ((companyId: string, positionId: string) => void) | undefined;
+  onOpenCompany?: ((companyId: string) => void) | undefined;
+  onOpenIntake: (target: IntakeTarget) => void;
 }) {
-  const idPrefix = useId();
   const ws = usePositionWorkspace({
     session,
     access,
     companyId,
     archived,
-    appearance,
     openRequest,
     onOpenRequestTaken,
+    onOpenPosition,
+    onOpenCompany,
   });
 
   const companyHeaderRow =
-    appearance === "reference" &&
-    (companyHeader !== undefined || (ws.canRead && ws.canQuickCreate)) ? (
+    companyHeader !== undefined || (ws.canRead && ws.canQuickCreate) ? (
       <section className="flex flex-wrap items-center justify-between gap-3">
         {companyHeader ? (
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -108,7 +114,7 @@ export function PositionWorkspace({
               onClick={companyHeader.onChangeCompany}
             >
               <IconArrowLeft className="size-4" aria-hidden="true" />
-              Đổi công ty
+              Tất cả vị trí
             </Button>
           )}
           {ws.canRead && ws.canQuickCreate && (
@@ -121,7 +127,7 @@ export function PositionWorkspace({
                 }
                 onClick={ws.openQuickCreate}
               >
-                Tạo vị trí nhanh
+                Tạo vị trí
               </Button>
             </div>
           )}
@@ -131,7 +137,12 @@ export function PositionWorkspace({
 
   if (!ws.canRead) {
     return (
-      <div data-cv-screen="" className="grid min-w-0 gap-4">
+      <div
+        role="region"
+        aria-label="Vị trí và tiêu chí đánh giá"
+        data-cv-screen=""
+        className="grid min-w-0 gap-4"
+      >
         {companyHeaderRow}
         <UiStateNotice
           kind="denied"
@@ -229,174 +240,42 @@ export function PositionWorkspace({
     />
   );
 
+  const approvedKeys = new Set(
+    ws.rubrics
+      .filter((rubric) => rubric.status === "approved")
+      .flatMap((rubric) => rubric.definition.criteria.map(({ key }) => key)),
+  );
   const handleDefinitionChange = (next: Definition) => {
-    ws.setDefinition(next);
-    ws.setReviewed([]);
+    const before = ws.definition;
+    // Criteria reused within the same client keep the keys they are compared by.
+    const criteria =
+      ws.reused?.companyName === null
+        ? next.criteria
+        : withoutRenamedKeys(before.criteria, next.criteria, approvedKeys);
+    const updated: Definition = { ...next, criteria };
+    ws.setDefinition(updated);
+    const nextReport = reportAfterEdit(ws.report, before, updated);
+    if (nextReport !== ws.report) {
+      ws.setReport(nextReport);
+    }
+    if (!equalContent(before.criteria, criteria)) {
+      ws.setReviewed([]);
+    }
   };
-  const handleToggleReviewed = (issueId: string, checked: boolean) => {
-    ws.setReviewed((old) =>
-      checked ? [...old, issueId] : old.filter((id) => id !== issueId),
-    );
+  const handleToggleReviewed = (
+    issueIds: readonly string[],
+    checked: boolean,
+  ) => {
+    ws.setReviewed((old) => {
+      if (checked) {
+        const next = new Set(old);
+        for (const id of issueIds) next.add(id);
+        return [...next];
+      }
+      const remove = new Set(issueIds);
+      return old.filter((id) => !remove.has(id));
+    });
   };
-
-  if (appearance === "authoring") {
-    return (
-      <div
-        ref={ws.workspaceRootRef}
-        data-cv-screen=""
-        className="grid min-w-0 gap-4"
-      >
-        <PositionAuthoringView
-          session={session}
-          companyId={companyId}
-          archived={archived}
-          canRead={ws.canRead}
-          canQuickCreate={ws.canQuickCreate}
-          canWrite={ws.canWrite}
-          selected={ws.selected}
-          page={ws.page}
-          position={ws.position}
-          jds={ws.jds}
-          jdAfter={ws.jdAfter}
-          sources={ws.sources}
-          sourceAfter={ws.sourceAfter}
-          rubrics={ws.rubrics}
-          rubricAfter={ws.rubricAfter}
-          bounds={ws.bounds}
-          after={ws.after}
-          search={ws.search}
-          includeArchived={ws.includeArchived}
-          loading={ws.loading}
-          busy={ws.busy}
-          uncertain={ws.uncertain}
-          disabled={ws.disabled}
-          dirty={ws.dirty}
-          conflict={ws.conflict}
-          restoreConflict={ws.restoreConflict}
-          message={ws.message}
-          successMessage={ws.successMessage}
-          title={ws.title}
-          jdContent={ws.jdContent}
-          jdSource={ws.jdSource}
-          referenceDate={ws.referenceDate}
-          sourceDraft={ws.sourceDraft}
-          sourceBase={ws.sourceBase}
-          definition={ws.definition}
-          report={ws.report}
-          reviewed={ws.reviewed}
-          rubricEditor={ws.rubricEditor}
-          aiDraft={ws.aiDraft}
-          archiveAsked={ws.archiveAsked}
-          quickRunPending={ws.quickRunPending}
-          deferredQuickNoticeView={deferredQuickNoticeView}
-          quickProgressNotice={quickProgressNotice}
-          quickTriggerRef={ws.quickTriggerRef}
-          creationFormRef={ws.creationFormRef}
-          authoringPositionHeadingRef={ws.authoringPositionHeadingRef}
-          onOpenQuickCreate={ws.openQuickCreate}
-          onRetryUncertain={ws.retryUncertain}
-          onRefresh={ws.refresh}
-          onReapplyConflict={ws.reapplyConflict}
-          onTitleChange={ws.setTitle}
-          onSubmitCreate={ws.submitCreate}
-          onSearchChange={ws.setSearch}
-          onSearchSubmit={() => {
-            ws.setAfter(null);
-            ws.setQuery(ws.search);
-          }}
-          onIncludeArchivedChange={(checked) => {
-            ws.setIncludeArchived(checked);
-            ws.setAfter(null);
-          }}
-          onChoose={(id) => {
-            ws.choose(id);
-          }}
-          onFirstPage={() => {
-            ws.setAfter(null);
-          }}
-          onNextPage={(nextAfter) => {
-            ws.setAfter(nextAfter);
-          }}
-          onSubmitRename={ws.submitRename}
-          onAskRestore={() => {
-            ws.setRestoreAsked(true);
-          }}
-          onSetArchiveAsked={ws.setArchiveAsked}
-          onSubmitArchive={ws.submitArchive}
-          onUseJd={ws.useJd}
-          onMore={(kind) => {
-            void ws.more(kind);
-          }}
-          onJdContentChange={ws.setJdContent}
-          onJdSourceChange={ws.setJdSource}
-          onReferenceDateChange={ws.setReferenceDate}
-          onRequestSaveJd={ws.requestSaveJd}
-          onUseSource={ws.useSource}
-          onSourceDraftChange={(patch) => {
-            ws.setSourceDraft((old) => ({ ...old, ...patch }));
-          }}
-          onSubmitSource={ws.submitSource}
-          onUseRubric={ws.useRubric}
-          onStartBlankRubric={ws.startBlankRubric}
-          onApplyAiDraft={ws.applyAiDraft}
-          onDefinitionChange={handleDefinitionChange}
-          onToggleReviewed={handleToggleReviewed}
-          onSubmitRubric={ws.submitRubric}
-        />
-        {dialogs}
-        {quickCreateDialog}
-      </div>
-    );
-  }
-
-  const manualCreatePanel =
-    ws.page && ws.canWrite && !archived ? (
-      <Card>
-        <CardContent className="pt-4 pb-4">
-          <form
-            ref={ws.creationFormRef}
-            className="flex flex-wrap items-end gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              ws.submitCreate();
-            }}
-          >
-            <div className="flex flex-[1_1_14rem] flex-col gap-1.5">
-              <Label htmlFor={`${idPrefix}-manual-title`}>Tên vị trí mới</Label>
-              <Input
-                id={`${idPrefix}-manual-title`}
-                required
-                value={ws.title}
-                disabled={ws.disabled}
-                maxLength={ws.page.constraints.title_characters}
-                placeholder="Nhập tên vị trí tuyển dụng..."
-                onChange={(event) => {
-                  ws.setTitle(event.target.value);
-                }}
-              />
-            </div>
-            <Button type="submit" disabled={ws.disabled}>
-              Tạo vị trí
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={ws.busy}
-              onClick={() => {
-                ws.setManualCreateOpen(false);
-              }}
-            >
-              Đóng
-            </Button>
-          </form>
-          {ws.dirty && (
-            <Badge variant="warning" className="mt-3">
-              Có nội dung chưa lưu.
-            </Badge>
-          )}
-        </CardContent>
-      </Card>
-    ) : null;
 
   const conflictBanner =
     ws.conflict && !ws.restoreConflict ? (
@@ -404,7 +283,6 @@ export function PositionWorkspace({
         restoreConflict={false}
         busy={ws.busy}
         loading={ws.loading}
-        reapplyBlocked={ws.rubricEditor && ws.rubricAfter !== null}
         onRefresh={ws.refresh}
         onReapply={ws.reapplyConflict}
       />
@@ -412,10 +290,28 @@ export function PositionWorkspace({
 
   const activePosition =
     ws.position && ws.position.id === ws.selected ? ws.position : null;
+  const currentJd = activePosition?.current_jd_id
+    ? (ws.jds.find(
+        (jd) =>
+          jd.id === activePosition.current_jd_id &&
+          jd.position_id === activePosition.id,
+      ) ?? null)
+    : null;
+  const jdSourceAvailable = canUseJdAsSource({
+    currentJd,
+    sources: ws.sources,
+    hasSourceRetry: ws.sourceRetry !== null,
+  });
+  const sourceBlocksApproval =
+    ws.rubricEditor &&
+    !jdSourceAvailable &&
+    rubricSourceBlocksApproval(ws.definition, ws.sources, ws.report);
 
   return (
     <div
       ref={ws.workspaceRootRef}
+      role="region"
+      aria-label="Vị trí và tiêu chí đánh giá"
       data-cv-screen=""
       className="grid min-w-0 gap-4"
     >
@@ -436,13 +332,19 @@ export function PositionWorkspace({
       )}
       {ws.successMessage && (
         <UiStateNotice
-          kind="success"
+          kind={statusNoticeKind(ws.successMessage)}
           className="my-0"
           title={ws.successMessage}
         />
       )}
       {deferredQuickNoticeView}
       {quickProgressNotice}
+      <PositionSourceRetryNotice
+        retry={ws.sourceRetry}
+        busy={ws.busy}
+        disabled={ws.disabled || !ws.detailLoaded || activePosition === null}
+        onRetry={ws.retryQuickSource}
+      />
       {ws.uncertain && (
         <UiStateNotice
           kind="info"
@@ -471,7 +373,7 @@ export function PositionWorkspace({
           title="Vị trí đã thay đổi"
         >
           <p className="m-0 text-sm text-muted-foreground">
-            Đọc lại và kiểm tra trạng thái trước khi xác nhận khôi phục.
+            Tải lại và kiểm tra trạng thái trước khi xác nhận khôi phục.
           </p>
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <Button
@@ -480,7 +382,7 @@ export function PositionWorkspace({
               disabled={ws.busy || ws.loading}
               onClick={ws.refresh}
             >
-              Đọc bản mới
+              Tải lại
             </Button>
             <Button
               type="button"
@@ -515,11 +417,19 @@ export function PositionWorkspace({
         unavailable={ws.readFailed}
         disabled={ws.busy || ws.uncertain}
         canWrite={ws.canWrite}
+        canIntake={ws.canIntake}
+        onIntake={() => {
+          if (activePosition) {
+            onOpenIntake({
+              positionId: activePosition.id,
+              positionTitle: activePosition.title,
+            });
+          }
+        }}
         companyArchived={archived}
-        canCreate={ws.canWrite && !archived}
-        manualCreateOpen={ws.manualCreateOpen}
-        manualCreatePanel={manualCreatePanel}
         dirty={ws.dirty}
+        requestedTab={ws.requestedTab}
+        sourceBlocksApproval={sourceBlocksApproval}
         onSearch={(value) => {
           ws.setSearch(value);
           ws.setAfter(null);
@@ -540,8 +450,14 @@ export function PositionWorkspace({
           ws.setIncludeArchived(value);
           ws.setAfter(null);
         }}
-        onCreate={ws.openManualCreate}
         onRefresh={ws.refresh}
+        onOpenJd={() => {
+          if (!ws.jdContent && !ws.jdSource && !ws.referenceDate && currentJd) {
+            ws.useJd(currentJd);
+          } else {
+            ws.openJdEditor();
+          }
+        }}
         onRename={() => {
           if (!activePosition) return;
           // A name typed before a conflict or a closed dialog is still the draft.
@@ -558,11 +474,23 @@ export function PositionWorkspace({
           activePosition ? (
             <>
               <JdComposerFieldset
+                key={activePosition.id}
                 disabled={ws.disabled}
                 jdContent={ws.jdContent}
                 jdSource={ws.jdSource}
                 referenceDate={ws.referenceDate}
                 constraints={ws.page?.constraints}
+                currentJd={currentJd}
+                currentJdUnapproved={
+                  activePosition.current_jd_id !== null &&
+                  activePosition.readiness.authored_requirements !== "approved"
+                }
+                hasCurrentJd={activePosition.current_jd_id !== null}
+                hasUnsaved={ws.jdDirty}
+                saveSerial={ws.jdSaveSerial}
+                openSerial={ws.jdOpenSerial}
+                onUseCurrentJd={ws.loadJd}
+                onClearJdDraft={ws.clearJdDraft}
                 onJdContentChange={ws.setJdContent}
                 onJdSourceChange={ws.setJdSource}
                 onReferenceDateChange={ws.setReferenceDate}
@@ -571,12 +499,8 @@ export function PositionWorkspace({
               <JdHistoryDetails
                 position={activePosition}
                 jds={ws.jds}
-                jdAfter={ws.jdAfter}
                 disabled={ws.disabled}
                 onUseJd={ws.useJd}
-                onMore={() => {
-                  void ws.more("jd");
-                }}
               />
             </>
           ) : null
@@ -584,17 +508,12 @@ export function PositionWorkspace({
         sourcesPanel={
           activePosition ? (
             <SourcesDetails
-              collapsible={false}
               sources={ws.sources}
-              sourceAfter={ws.sourceAfter}
               sourceDraft={ws.sourceDraft}
               sourceBase={ws.sourceBase}
               bounds={ws.bounds}
               disabled={ws.disabled}
               onUseSource={ws.useSource}
-              onMore={() => {
-                void ws.more("source");
-              }}
               onDraftChange={(patch) => {
                 ws.setSourceDraft((old) => ({ ...old, ...patch }));
               }}
@@ -602,63 +521,49 @@ export function PositionWorkspace({
             />
           ) : null
         }
+        currentRubricHeadingRef={ws.currentRubricHeadingRef}
         rubricPanel={
           activePosition ? (
-            <>
-              <div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={ws.disabled || ws.rubricAfter !== null}
-                  onClick={ws.startBlankRubric}
-                >
-                  Soạn bộ tiêu chí mới
-                </Button>
-              </div>
-              {ws.canWrite && !activePosition.archived_at && (
-                <RubricAssistant
-                  key={activePosition.id}
-                  session={session}
-                  companyId={companyId}
-                  positionId={activePosition.id}
-                  jds={ws.jds}
-                  sources={ws.sources}
-                  defaultJdId={
-                    activePosition.current_jd_id ?? ws.jds.at(-1)?.id ?? ""
-                  }
-                  disabled={ws.disabled || ws.rubricAfter !== null}
-                  onApply={ws.applyAiDraft}
-                />
-              )}
-              {ws.rubricEditor && ws.bounds && (
-                <RubricEditorBlock
-                  aiDraft={ws.aiDraft}
-                  definition={ws.definition}
-                  jds={ws.jds}
-                  sources={ws.sources}
-                  currentJdId={activePosition.current_jd_id}
-                  bounds={ws.bounds}
-                  disabled={ws.disabled}
-                  conflict={ws.conflict}
-                  report={ws.report}
-                  reviewed={ws.reviewed}
-                  onDefinitionChange={handleDefinitionChange}
-                  onToggleReviewed={handleToggleReviewed}
-                  onSave={ws.submitRubric}
-                />
-              )}
-              <RubricHistoryDetails
-                rubrics={ws.rubrics}
-                rubricAfter={ws.rubricAfter}
-                jds={ws.jds}
-                sources={ws.sources}
-                disabled={ws.disabled}
-                onUseRubric={ws.useRubric}
-                onMore={() => {
-                  void ws.more("rubric");
-                }}
-              />
-            </>
+            <RubricTab
+              key={activePosition.id}
+              session={session}
+              companyId={companyId}
+              position={activePosition}
+              canWrite={ws.canWrite}
+              archived={archived || activePosition.archived_at !== null}
+              currentJdId={activePosition.current_jd_id}
+              jds={ws.jds}
+              sources={ws.sources}
+              sourceRetry={ws.sourceRetry}
+              rubrics={ws.rubrics}
+              bounds={ws.bounds}
+              detailLoaded={ws.detailLoaded}
+              disabled={ws.disabled}
+              conflict={ws.conflict}
+              rubricEditor={ws.rubricEditor}
+              rubricFormSerial={ws.rubricFormSerial}
+              rubricDirty={ws.rubricDirty}
+              aiDraft={ws.aiDraft}
+              reused={ws.reused}
+              definition={ws.definition}
+              cutoffs={ws.cutoffs}
+              copiedFromJd={ws.copiedFromJd}
+              report={ws.report}
+              reviewed={ws.reviewed}
+              lastResult={ws.rubricResult}
+              checksHeadingRef={ws.rubricChecksHeadingRef}
+              onStartBlank={ws.startBlankRubric}
+              onApplyAiDraft={ws.applyAiDraft}
+              onReuseRubric={ws.reuseRubric}
+              onDefinitionChange={handleDefinitionChange}
+              onCutoffsChange={ws.setCutoffs}
+              onToggleReviewed={handleToggleReviewed}
+              onSaveRubric={ws.submitRubric}
+              onUseRubric={ws.useRubric}
+              jdSourceDraft={ws.jdSourceDraft}
+              onJdSourceDraftChange={ws.setJdSourceDraft}
+              onSubmitJdSource={ws.submitJdSource}
+            />
           ) : null
         }
         applicants={
@@ -677,12 +582,16 @@ export function PositionWorkspace({
                   positionTitle={activePosition.title}
                   canIntake={ws.canIntake}
                   readiness={activePosition.readiness}
+                  onOpenIntake={onOpenIntake}
                 />
                 <PositionApplications
                   key={activePosition.id}
                   session={session}
                   positionId={activePosition.id}
                   positionTitle={activePosition.title}
+                  canIntake={
+                    ws.canIntake && readyForApplications(activePosition)
+                  }
                 />
               </>
             )

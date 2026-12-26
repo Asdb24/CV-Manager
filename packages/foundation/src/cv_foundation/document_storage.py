@@ -16,6 +16,7 @@ from typing import Protocol
 from uuid import UUID
 
 from cv_foundation.document_storage_fs import Directory, StorageError, StorageFS, storage_errors
+from cv_foundation.windows_privacy import win32_path
 
 __all__ = ["FileProbe", "FileStorage", "LocalFileStorage", "ServerFileStorage", "StorageError"]
 
@@ -140,7 +141,10 @@ class _ProtectedFileStorage:
     def made_at(cls, root: Path, realm_key: str) -> bool:
         """Whether the store of this realm was made under `root`. Opening one makes it."""
         namespace = cls._namespace_of(realm_key.encode("utf-8"))
-        return (root / namespace / _ROOT_MARKER).is_file()
+        marker = root / namespace / _ROOT_MARKER
+        if sys.platform == "win32":
+            return os.path.isfile(win32_path(marker))
+        return marker.is_file()
 
     @contextmanager
     def _open_directories(self, *, initialize: bool = False) -> Iterator[_Directories]:
@@ -526,17 +530,28 @@ class _ProtectedFileStorage:
         with self._operation(mutate=True) as dirs:
             return self._cleanup(dirs.objects, (name,))
 
-    def keys(self) -> frozenset[UUID]:
-        """Every key with an entry here, staged, partial or published, read under the
-        namespace lock. Names that are not a key are skipped: they are not this store's."""
-        with self._operation(mutate=True) as dirs:
-            names = [*self._fs.names(dirs.stage), *self._fs.names(dirs.objects)]
-        found = set()
+    @staticmethod
+    def _parse_keys(names: Iterable[str]) -> frozenset[UUID]:
+        found: set[UUID] = set()
         for name in names:
             match = re.fullmatch(r"([0-9a-f]{32})(?:\.part)?", name)
             if match is not None:
                 found.add(UUID(hex=match[1]))
         return frozenset(found)
+
+    def keys(self) -> frozenset[UUID]:
+        """Every key with an entry here, staged, partial or published, read under the
+        namespace lock. Names that are not a key are skipped: they are not this store's."""
+        with self._operation(mutate=True) as dirs:
+            names = [*self._fs.names(dirs.stage), *self._fs.names(dirs.objects)]
+        return self._parse_keys(names)
+
+    def staged_keys(self) -> frozenset[UUID]:
+        """Every key with an entry in staging, complete or partial, read under the
+        namespace lock. Names that are not a key are skipped: they are not this store's."""
+        with self._operation(mutate=True) as dirs:
+            names = self._fs.names(dirs.stage)
+        return self._parse_keys(names)
 
     def assert_absent(self, key: UUID) -> None:
         """Verify exact-key absence after cleanup under the owning DB lock."""

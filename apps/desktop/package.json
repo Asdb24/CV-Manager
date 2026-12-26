@@ -1,11 +1,11 @@
 {
   "name": "@cv/desktop",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@cv/api-client": "0.1.1",
-    "@cv/ui": "0.1.1",
+    "@cv/api-client": "0.1.2",
+    "@cv/ui": "0.1.2",
     "pdfjs-dist": "6.5.438",
     "react": "19.3.0",
     "react-dom": "19.3.0"

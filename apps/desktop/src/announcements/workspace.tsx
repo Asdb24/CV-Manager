@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { UiStateNotice } from "@cv/ui";
+import { focusLost } from "../focus";
 import { SupportApiError } from "../support/client";
 import type { StaffAccess } from "../support/model";
 import {
@@ -199,6 +200,7 @@ export function AnnouncementsWorkspace({
       },
       onFocusAnnouncement: (announcementId) => {
         requestAnimationFrame(() => {
+          if (!focusLost(document.activeElement, document.body)) return;
           focusAnnouncementTarget(
             listRef.current,
             listHeadingRef.current,

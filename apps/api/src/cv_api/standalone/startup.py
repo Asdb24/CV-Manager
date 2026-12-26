@@ -121,10 +121,11 @@ def cluster_up(layout: Layout) -> tuple[int, OwnerPasswords]:
     if not exists:
         cluster.initialize(layout, owner.cluster_admin)
     cluster.require_supported(layout)
-    port = cluster.running_port(layout)
-    if port is None:
-        port = ports.choose(read_ports(layout).postgres)
-        cluster.start(layout, port)
+    port, _ = cluster.ensure_ready(
+        layout,
+        lambda: ports.choose(read_ports(layout).postgres),
+        patient=False,
+    )
     return port, owner
 
 

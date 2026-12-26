@@ -81,7 +81,7 @@ test("selection keeps one position, one rubric version and at most four rows", (
   assert.equal(selectionBlock([], row("a")), null);
   assert.equal(
     selectionBlock([], row("a", "p1", null)),
-    "Hồ sơ chưa gắn bộ tiêu chí",
+    "Hồ sơ chưa có bộ tiêu chí để so sánh",
   );
   assert.equal(
     selectionBlock([row("a")], row("b", "p2")),

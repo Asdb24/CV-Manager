@@ -46,10 +46,10 @@ assert.equal(previewAllowed("test"), true);
 for (const value of ["server", "standalone", "connected", undefined, "", 1])
   assert.equal(previewAllowed(value), false);
 
-// Consent expiry date input round-trips to an offset ISO timestamp.
+// The consent expiry input shows minutes; what it sends is an offset ISO timestamp.
 const wire = zonedTimestampOf("2027-03-04T05:06:07");
 assert.match(wire, /^2027-03-04T05:06:07[+-]\d{2}:\d{2}$/u);
-assert.equal(localDateTimeOf(wire), "2027-03-04T05:06:07");
+assert.equal(localDateTimeOf(wire), "2027-03-04T05:06");
 assert.equal(new Date(wire).getFullYear(), 2027);
 assert.match(zonedTimestampOf("2027-03-04T05:06"), /T05:06:00[+-]/u);
 for (const invalid of ["", "2027-02-30T10:00", "2027-03-04", "nonsense"])

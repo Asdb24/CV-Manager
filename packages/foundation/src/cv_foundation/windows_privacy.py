@@ -1,6 +1,9 @@
-"""Keep a directory for the current Windows account alone, through the native access-list calls."""
+"""Keep directories and files for the current Windows account alone, via native access lists."""
 
 import ctypes
+import ntpath
+import os
+import sys
 from ctypes import wintypes
 from pathlib import Path
 from typing import Any
@@ -18,6 +21,22 @@ _ACCESS_ALLOWED = 0
 # An entry starts with its type, flags and size, then the rights; the account follows.
 _ENTRY_ACCOUNT_OFFSET = 8
 _PROGRESS_NEVER = 1
+_ERROR_FILE_NOT_FOUND = 2
+_ERROR_PATH_NOT_FOUND = 3
+_NOT_FOUND = frozenset({_ERROR_FILE_NOT_FOUND, _ERROR_PATH_NOT_FOUND})
+
+
+def win32_path(path: Path | str) -> str:
+    """Return the Win32 extended-length path (`\\\\?\\...` or `\\\\?\\UNC\\...`)."""
+    raw = os.fspath(path)
+    if raw.startswith(("\\\\?\\", "\\\\.\\")):
+        return raw
+    full = os.path.abspath(raw) if sys.platform == "win32" else ntpath.normpath(raw)
+    if full.startswith(("\\\\?\\", "\\\\.\\")):
+        return full
+    if full.startswith("\\\\"):
+        return "\\\\?\\UNC\\" + full[2:]
+    return "\\\\?\\" + full
 
 
 class SidAndAttributes(ctypes.Structure):
@@ -117,11 +136,8 @@ def _sid(account: ctypes.Array[ctypes.c_char]) -> int | None:
     return sid
 
 
-def protect_directory(directory: Path, *, contents: bool = False) -> None:
-    """Give the directory an access list that names this Windows account and no other, and
-    that nothing above it adds to. What is made inside afterwards inherits it. With `contents`,
-    what is already inside gets it too: entries of their own and a blocked inheritance go."""
-    advapi, kernel = _libraries()
+def _descriptor(advapi: Any, kernel: Any, *, inherit: bool) -> ctypes.c_void_p:
+    """A protected security descriptor naming this Windows account and no other."""
     account = _account(advapi, kernel)
     sid_text = ctypes.c_wchar_p()
     descriptor = ctypes.c_void_p()
@@ -131,11 +147,44 @@ def protect_directory(directory: Path, *, contents: bool = False) -> None:
             or not sid_text.value
         ):
             raise OSError("WINDOWS_IDENTITY_UNAVAILABLE")
-        sddl = f"D:P(A;OICI;FA;;;{sid_text.value})"
+        flags = "OICI" if inherit else ""
+        sddl = f"D:P(A;{flags};FA;;;{sid_text.value})"
         if not advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(
             sddl, _SDDL_REVISION, ctypes.byref(descriptor), None
         ):
             raise OSError("WINDOWS_SECURITY_DESCRIPTOR_INVALID")
+        return descriptor
+    except BaseException:
+        if descriptor:
+            kernel.LocalFree(descriptor)
+        raise
+    finally:
+        if sid_text:
+            kernel.LocalFree(ctypes.cast(sid_text, ctypes.c_void_p))
+
+
+def protect_file(path: Path) -> None:
+    """Give the file an access list that names this Windows account and no other, and that
+    nothing above it adds to."""
+    advapi, kernel = _libraries()
+    descriptor = _descriptor(advapi, kernel, inherit=False)
+    try:
+        if not advapi.SetFileSecurityW(win32_path(path), _DACL | _PROTECTED_DACL, descriptor):
+            if ctypes.get_last_error() in _NOT_FOUND:
+                raise FileNotFoundError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")
+            raise OSError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")
+    finally:
+        kernel.LocalFree(descriptor)
+
+
+def protect_directory(directory: Path, *, contents: bool = False) -> None:
+    """Give the directory an access list that names this Windows account and no other, and
+    that nothing above it adds to. What is made inside afterwards inherits it. With `contents`,
+    what is already inside gets it too: entries of their own and a blocked inheritance go."""
+    advapi, kernel = _libraries()
+    descriptor = _descriptor(advapi, kernel, inherit=True)
+    target = win32_path(directory)
+    try:
         if contents:
             present, defaulted, entries = wintypes.BOOL(), wintypes.BOOL(), ctypes.c_void_p()
             # An object inside that this account may not change keeps its list and the reset
@@ -149,28 +198,31 @@ def protect_directory(directory: Path, *, contents: bool = False) -> None:
                     ctypes.byref(defaulted),
                 )
                 or not entries
-                or advapi.TreeResetNamedSecurityInfoW(
-                    str(directory),
-                    _FILE_OBJECT,
-                    _DACL | _PROTECTED_DACL,
-                    None,
-                    None,
-                    entries,
-                    None,
-                    False,  # Entries of their own do not stay.
-                    None,
-                    _PROGRESS_NEVER,
-                    None,
-                )
             ):
                 raise OSError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")
-        elif not advapi.SetFileSecurityW(str(directory), _DACL | _PROTECTED_DACL, descriptor):
+            status = advapi.TreeResetNamedSecurityInfoW(
+                target,
+                _FILE_OBJECT,
+                _DACL | _PROTECTED_DACL,
+                None,
+                None,
+                entries,
+                None,
+                False,  # Entries of their own do not stay.
+                None,
+                _PROGRESS_NEVER,
+                None,
+            )
+            if status in _NOT_FOUND:
+                raise FileNotFoundError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")
+            if status:
+                raise OSError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")
+        elif not advapi.SetFileSecurityW(target, _DACL | _PROTECTED_DACL, descriptor):
+            if ctypes.get_last_error() in _NOT_FOUND:
+                raise FileNotFoundError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")
             raise OSError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")
     finally:
-        if descriptor:
-            kernel.LocalFree(descriptor)
-        if sid_text:
-            kernel.LocalFree(ctypes.cast(sid_text, ctypes.c_void_p))
+        kernel.LocalFree(descriptor)
 
 
 def private(directory: Path) -> bool:
@@ -178,8 +230,8 @@ def private(directory: Path) -> bool:
     advapi, kernel = _libraries()
     account = _account(advapi, kernel)
     entries, descriptor = ctypes.c_void_p(), ctypes.c_void_p()
-    if advapi.GetNamedSecurityInfoW(
-        str(directory),
+    status = advapi.GetNamedSecurityInfoW(
+        win32_path(directory),
         _FILE_OBJECT,
         _DACL,
         None,
@@ -187,7 +239,10 @@ def private(directory: Path) -> bool:
         ctypes.byref(entries),
         None,
         ctypes.byref(descriptor),
-    ):
+    )
+    if status in _NOT_FOUND:
+        raise FileNotFoundError("WINDOWS_ACCESS_LIST_UNREADABLE")
+    if status:
         raise OSError("WINDOWS_ACCESS_LIST_UNREADABLE")
     try:
         size = _AclSize()

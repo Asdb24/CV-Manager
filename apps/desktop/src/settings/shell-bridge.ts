@@ -73,3 +73,19 @@ export async function listenJob(
     });
   };
 }
+
+const callFolder = shellCaller({
+  unavailable: "FOLDER_UNAVAILABLE",
+  failed: "FOLDER_FAILED",
+});
+
+export const FOLDER_PICK_ERROR =
+  "Chưa mở được cửa sổ chọn thư mục. Bạn có thể gõ đường dẫn trực tiếp.";
+
+/** Opens the Windows folder chooser on the main window; returns null when cancelled. */
+export async function pickShellFolder(title: string): Promise<string | null> {
+  const picked = await callFolder<string | null>("pick_folder", { title });
+  if (typeof picked !== "string") return null;
+  const trimmed = picked.trim();
+  return trimmed === "" ? null : trimmed;
+}

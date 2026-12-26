@@ -1,10 +1,11 @@
 """Admin erasure of a candidate, and the list of candidates due for it.
 
-An erasure runs cv.candidate_erase_v1 (every privacy scope of the candidate through
-cv.erase_scope) in one transaction, then storage maintenance (Documents.reconcile) until it has
-nothing left, which deletes the erased PDFs from disk and marks each request verified. Reading
-the due list also finishes any maintenance an earlier erasure left (the API stopped between the
-two, say). Maintenance needs a staff session, so it runs only inside these admin requests.
+An erasure runs cv.candidate_erase_v2 (every privacy scope of the candidate through
+cv.erase_scope, after checking the expected profile revision) in one transaction, then storage
+maintenance (Documents.reconcile) until it has nothing left, which deletes the erased PDFs from
+disk and marks each request verified. Reading the due list also finishes any maintenance an
+earlier erasure left (the API stopped between the two, say). Maintenance needs a staff session,
+so it runs only inside these admin requests.
 
 Once the first transaction has committed, the data is gone and nothing can undo it, so
 whatever happens next the request answers with a receipt: maintenance stops after a time
@@ -16,7 +17,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from typing import Any
 from uuid import UUID
@@ -26,12 +27,19 @@ from cv_foundation.erasure_contracts import ErasureDue, ErasureReceipt, ErasureR
 
 from cv_api.authentication import Authentication
 from cv_api.documents import DocumentError, Documents
-from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+from cv_api.errors import (
+    DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
+    STATUS_MESSAGES,
+    classify,
+    session_lost,
+)
 from cv_api.integrity import IntegrityError
 
 logger = logging.getLogger(__name__)
 
 DUE_LIMIT = 200
+# Maximum ids accepted per cv.erasure_status_v1 call (0058_candidate_erasure.sql).
+STATUS_BATCH = 100
 # Final request states: files deleted and checked (verified), or none to delete
 # (database_purged).
 DONE = frozenset({"verified", "database_purged"})
@@ -45,6 +53,14 @@ ERRORS: dict[str, tuple[int, str]] = {
     "CANDIDATE_NOT_FOUND": (
         404,
         "Không tìm thấy ứng viên, hoặc dữ liệu của ứng viên đã được xóa.",
+    ),
+    "CANDIDATE_REVISION_CONFLICT": (
+        409,
+        "Hồ sơ này vừa được thay đổi. Tải lại rồi xem lại trước khi xóa.",
+    ),
+    "CANDIDATE_APPLIED_ELSEWHERE": (
+        409,
+        "Người này không còn chỉ ứng tuyển vào công ty đang xóa nên được giữ lại.",
     ),
     "STAFF_ACCESS_DENIED": (403, "Chỉ quản trị viên được xóa dữ liệu ứng viên."),
     "ERASURE_POLICY_REQUIRED": (
@@ -73,7 +89,7 @@ class Erasure:
                     raise IntegrityError(
                         "DATABASE_MIGRATIONS_REQUIRED",
                         503,
-                        "Cần hoàn tất migration trước khi dùng API.",
+                        DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
                     )
                 yield tx
         except PersistenceError as error:
@@ -120,18 +136,35 @@ class Erasure:
             due = self.value(tx, "SELECT cv.erasure_due_v1(%s)", (DUE_LIMIT,))
         return ErasureDue.model_validate(due)
 
-    def erase(self, proof: str, candidate: UUID) -> ErasureReceipt:
+    def erase(
+        self,
+        proof: str,
+        candidate: UUID,
+        expected_revision: int,
+        only_in_companies: Sequence[UUID] | None = None,
+    ) -> ErasureReceipt:
         with self.transaction(proof) as tx:
-            erased = self.value(tx, "SELECT cv.candidate_erase_v1(%s)", (candidate,))
+            if only_in_companies is not None:
+                self.value(
+                    tx,
+                    "SELECT cv.candidate_only_in_companies_v1(%s,%s)",
+                    (candidate, list(only_in_companies)),
+                )
+            erased = self.value(
+                tx, "SELECT cv.candidate_erase_v2(%s,%s)", (candidate, expected_revision)
+            )
         requests = [UUID(str(request)) for request in erased["requests"]]
         # Committed: from here on the answer is a receipt, whatever fails.
         try:
             self.maintain(proof)
+            states: list[ErasureRequestState] = []
             with self.transaction(proof) as tx:
-                states = [
-                    ErasureRequestState.model_validate(state)
-                    for state in self.value(tx, "SELECT cv.erasure_status_v1(%s)", (requests,))
-                ]
+                for start in range(0, len(requests), STATUS_BATCH):
+                    batch = requests[start : start + STATUS_BATCH]
+                    states.extend(
+                        ErasureRequestState.model_validate(state)
+                        for state in self.value(tx, "SELECT cv.erasure_status_v1(%s)", (batch,))
+                    )
         except Exception as error:
             # Also a lost session or a database that went away: the erasure itself stands.
             logger.warning("ERASURE_STATUS_UNREAD error=%s", type(error).__name__)

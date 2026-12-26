@@ -136,7 +136,7 @@
       },
       "ScreeningSettings": {
         "additionalProperties": false,
-        "description": "Batch screening: how many CVs one drop accepts (also the size cap of one run), how\noften the board rereads while files and AI jobs are still in progress, and the order in\nwhich waiting AI jobs run (every job runs either way; the board order does not change).",
+        "description": "Batch screening: how often the board rereads while files and AI jobs are still in\nprogress, and the order in which waiting AI jobs run (every job runs either way; the\nboard order does not change).",
         "properties": {
           "ai_queue_order": {
             "enum": [
@@ -151,16 +151,9 @@
             "minimum": 1000.0,
             "title": "Board Poll Ms",
             "type": "integer"
-          },
-          "max_files_per_batch": {
-            "maximum": 200.0,
-            "minimum": 1.0,
-            "title": "Max Files Per Batch",
-            "type": "integer"
           }
         },
         "required": [
-          "max_files_per_batch",
           "board_poll_ms",
           "ai_queue_order"
         ],
@@ -171,7 +164,7 @@
   },
   "info": {
     "title": "Agency CV API",
-    "version": "0.1.1"
+    "version": "0.1.2"
   },
   "openapi": "3.1.0",
   "paths": {

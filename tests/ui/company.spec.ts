@@ -124,6 +124,23 @@ for (const [width, height] of [
     const name = `SYNTHETIC UI ${randomUUID()}`;
     try {
       await login(page);
+      const firstRowLink = page.locator(".company-table tbody tr a").first();
+      await expect(firstRowLink).toBeVisible();
+      const firstCompanyName = (
+        (await firstRowLink.textContent()) ?? ""
+      ).trim();
+      const previousPage = page.getByRole("button", {
+        name: "Trang trước",
+        exact: true,
+      });
+      await expect(previousPage).toBeDisabled();
+      await page
+        .getByRole("button", { name: "Trang tiếp", exact: true })
+        .click();
+      await expect(previousPage).toBeEnabled();
+      await previousPage.click();
+      await expect(firstRowLink).toHaveText(firstCompanyName);
+      await expect(previousPage).toBeDisabled();
       await page
         .getByRole("button", { name: "Trang tiếp", exact: true })
         .click();

@@ -62,11 +62,25 @@ const metadata: StaffAccess = {
   },
 };
 // Fetch stays in this isolated document; no API or database exists for this test.
-window.fetch = (input: RequestInfo | URL) => {
-  const url = new URL(input instanceof Request ? input.url : String(input));
-  if (url.pathname !== "/staff/v1/access")
-    return Promise.reject(new Error("UNEXPECTED_COMPONENT_HTTP_REQUEST"));
-  return Promise.resolve(Response.json(metadata));
+window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+  const request = input instanceof Request ? input : null;
+  const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
+  const url = new URL(input instanceof Request ? input.url : input);
+  if (method === "GET" && url.pathname === "/staff/v1/access")
+    return Promise.resolve(Response.json(metadata));
+  if (
+    method === "GET" &&
+    /^\/staff\/v1\/candidates\/[^/]+\/pdfs$/u.test(url.pathname)
+  )
+    return Promise.resolve(Response.json({ items: [], next_after: null }));
+  if (
+    method === "GET" &&
+    /^\/staff\/v1\/candidates\/[^/]+\/pdfs\/limits$/u.test(url.pathname)
+  )
+    return Promise.resolve(
+      Response.json({ max_bytes: 10_000_000, queue_size: 10 }),
+    );
+  return Promise.reject(new Error("UNEXPECTED_COMPONENT_HTTP_REQUEST"));
 };
 const access = new DesktopAccess({
   profile: "test",
@@ -87,7 +101,6 @@ const access = new DesktopAccess({
     session_recheck_ms: 3_600_000,
   },
   screening: {
-    max_files_per_batch: 50,
     board_poll_ms: 5_000,
     ai_queue_order: "arrival",
   },
@@ -124,6 +137,7 @@ function person(id: string, name: string): Candidate {
       can_archive: true,
       can_restore: false,
       can_withdraw: true,
+      can_renew: false,
       can_request_erasure: false,
       actual_erasure: "later_owner_required",
     },
@@ -201,7 +215,11 @@ const client: CandidateClient = {
             display_name: null,
             email: null,
             source_description: null,
-            eligibility: { ...record.eligibility, can_edit: false },
+            eligibility: {
+              ...record.eligibility,
+              can_edit: false,
+              can_renew: false,
+            },
           }
         : structuredClone(record),
     );
@@ -232,6 +250,7 @@ const client: CandidateClient = {
   archive: unavailable,
   restore: unavailable,
   withdraw: unavailable,
+  renew: unavailable,
 };
 function Harness() {
   const [selected, setSelected] = useState(stable.id);
@@ -252,6 +271,7 @@ function Harness() {
           onSelect={(id) => {
             setSelected(id ?? stable.id);
           }}
+          onOpenPositions={() => undefined}
           blocked={false}
         />
       </PdfUploads>

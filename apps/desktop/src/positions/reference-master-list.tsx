@@ -4,6 +4,8 @@ import { cn } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card } from "@cv/ui/components/ui/card";
+import { PositionListSearch } from "./list-search";
+import { positionStatusBadge } from "./readiness";
 
 export function PositionMasterList({
   headingId,
@@ -13,8 +15,11 @@ export function PositionMasterList({
   loading,
   disabled,
   hasPreviousPage,
+  includeArchived,
   onSelect,
-  onClearSearch,
+  onSearch,
+  onArchived,
+  onRefresh,
   onFirstPage,
   onNextPage,
 }: {
@@ -25,8 +30,11 @@ export function PositionMasterList({
   loading: boolean;
   disabled: boolean;
   hasPreviousPage: boolean;
+  includeArchived: boolean;
   onSelect: (id: string | null) => void;
-  onClearSearch: () => void;
+  onSearch: (value: string) => void;
+  onArchived: (value: boolean) => void;
+  onRefresh: () => void;
   onFirstPage: () => void;
   onNextPage: () => void;
 }) {
@@ -45,9 +53,20 @@ export function PositionMasterList({
               <span className="font-mono tabular-nums">
                 {page.items.length}
               </span>
+              <span className="sr-only"> vị trí trong trang hiện tại</span>
             </Badge>
           )}
         </div>
+        <PositionListSearch
+          search={search}
+          maxLength={page?.constraints.search_characters}
+          loading={loading}
+          disabled={disabled}
+          includeArchived={includeArchived}
+          onSearch={onSearch}
+          onArchived={onArchived}
+          onRefresh={onRefresh}
+        />
 
         {loading ? (
           <div
@@ -91,24 +110,14 @@ export function PositionMasterList({
             <p className="m-0 text-xs text-muted-foreground">
               {search
                 ? "Thử tên vị trí khác hoặc xóa từ khóa."
-                : "Chọn “Tạo vị trí nhanh” hoặc “Tạo vị trí mới”, hoặc kiểm tra bộ lọc lưu trữ."}
+                : "Bấm “Tạo vị trí”, hoặc kiểm tra bộ lọc lưu trữ."}
             </p>
-            {search && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={disabled}
-                onClick={onClearSearch}
-              >
-                Xóa từ khóa vị trí
-              </Button>
-            )}
           </div>
         ) : (
           <div className="grid min-w-0 gap-2">
             {page.items.map((item) => {
               const isSelected = selected === item.id;
+              const statusBadge = positionStatusBadge(item);
               return (
                 <button
                   key={item.id}
@@ -127,11 +136,8 @@ export function PositionMasterList({
                   )}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <Badge
-                      variant={item.archived_at ? "secondary" : "success"}
-                      size="sm"
-                    >
-                      {item.archived_at ? "Đã lưu trữ" : "Đang hoạt động"}
+                    <Badge variant={statusBadge.variant} size="sm">
+                      {statusBadge.label}
                     </Badge>
                     {isSelected && (
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
@@ -143,46 +149,37 @@ export function PositionMasterList({
                   <strong className="text-sm font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">
                     {item.title}
                   </strong>
-                  <span className="text-xs text-muted-foreground">
-                    {item.readiness.rubric_id
-                      ? "Đã có bộ tiêu chí hiện hành"
-                      : "Chưa có bộ tiêu chí hiện hành"}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    Phiên bản{" "}
-                    <span className="font-mono tabular-nums">
-                      {item.revision}
-                    </span>
-                  </span>
                 </button>
               );
             })}
           </div>
         )}
 
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"
-          aria-label="Phân trang vị trí"
-        >
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={disabled || loading || !hasPreviousPage}
-            onClick={onFirstPage}
+        {(hasPreviousPage || page?.next_after) && (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"
+            aria-label="Phân trang vị trí"
           >
-            Trang đầu
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={disabled || loading || !page?.next_after}
-            onClick={onNextPage}
-          >
-            Trang tiếp
-          </Button>
-        </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={disabled || loading || !hasPreviousPage}
+              onClick={onFirstPage}
+            >
+              Trang đầu
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={disabled || loading || !page?.next_after}
+              onClick={onNextPage}
+            >
+              Trang tiếp
+            </Button>
+          </div>
+        )}
       </section>
     </Card>
   );

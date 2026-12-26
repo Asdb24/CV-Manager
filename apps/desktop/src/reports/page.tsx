@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { IconDownload, IconInfoCircle } from "@tabler/icons-react";
+import { IconDownload } from "@tabler/icons-react";
 import {
   ReportRepository,
   ReportRequestError,
@@ -19,12 +19,15 @@ import {
 } from "@cv/ui/components/ui/select";
 import { stageLabels } from "../applications/commands";
 import { useBlindScoring } from "../applications/review/blind-pane";
+import { focusLost } from "../focus";
+import { FoldButton } from "../fold-button";
 import { formatTimestamp } from "../format";
+import { pageMaxLimit, readAllPages } from "../read-all-pages";
+import { useScreenMemory } from "../screen-memory";
+import { ReportList } from "./list";
 import { RubricHealthPanel } from "./rubric-health";
-import { ReportTable } from "./table";
 
 const ALL = "all";
-const PAGES = 20;
 
 type Choice = { id: string; label: string };
 
@@ -34,25 +37,11 @@ type Loaded =
   | { kind: "failed"; message: string };
 
 function message(error: unknown, fallback: string): string {
-  return error instanceof ReportRequestError ? error.detail : fallback;
-}
-
-/** Up to PAGES pages of one list endpoint, as plain choices. */
-async function choices(
-  read: (after: string | null) => Promise<{
-    items: Choice[];
-    next: string | null;
-  }>,
-): Promise<Choice[]> {
-  const items: Choice[] = [];
-  let after: string | null = null;
-  for (let page = 0; page < PAGES; page += 1) {
-    const result = await read(after);
-    items.push(...result.items);
-    after = result.next;
-    if (!after) break;
-  }
-  return items;
+  return error instanceof ReportRequestError &&
+    error.status !== 0 &&
+    error.code !== "REPORT_REQUEST_FAILED"
+    ? error.detail
+    : fallback;
 }
 
 function percent(part: number, whole: number): string {
@@ -102,7 +91,7 @@ function SummaryCards({ summary }: { summary: ReportSummary }) {
       >
         <h3 id="report-stage-title">Giai đoạn</h3>
         <p className={REPORT_CARD_TOTAL_CLASS}>
-          <strong>{total}</strong> hồ sơ trong phạm vi
+          <strong>{total}</strong> hồ sơ
         </p>
         <dl>
           {(Object.keys(stageLabels) as (keyof typeof stageLabels)[]).map(
@@ -128,12 +117,7 @@ function SummaryCards({ summary }: { summary: ReportSummary }) {
         </p>
         <dl>
           <Count
-            label="Có tổng điểm"
-            value={summary.assessments.scored}
-            of={total}
-          />
-          <Count
-            label="Đã chấm, tổng điểm chưa xác định"
+            label="Đã chấm nhưng còn mục Chưa rõ"
             value={summary.assessments.total_unknown}
             of={total}
           />
@@ -209,27 +193,53 @@ export function ReportsPage({
   const blindOn = useBlindScoring();
   const repository = useMemo(() => new ReportRepository(session), [session]);
   const [companies, setCompanies] = useState<Choice[]>([]);
+  const [companiesFailed, setCompaniesFailed] = useState(false);
+  const [companiesAttempt, setCompaniesAttempt] = useState(0);
   const [positions, setPositions] = useState<Choice[]>([]);
-  const [scope, setScope] = useState<ReportScope>({
-    companyId: null,
-    positionId: null,
-  });
+  const [positionsFailed, setPositionsFailed] = useState(false);
+  const [positionsAttempt, setPositionsAttempt] = useState(0);
+  const [scope, setScope] = useScreenMemory<ReportScope>(
+    session,
+    "reports.scope",
+    {
+      companyId: null,
+      positionId: null,
+    },
+  );
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
+  const [scopeResetNote, setScopeResetNote] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [download, setDownload] = useState<
     | { kind: "idle" }
     | { kind: "busy" }
     | { kind: "done" | "failed"; text: string }
   >({ kind: "idle" });
+  const [healthOpen, setHealthOpen] = useState(false);
   const csvRequest = useRef<AbortController | null>(null);
+  const companyFilterRef = useRef<HTMLButtonElement>(null);
+  const wasFilterAlertVisible = useRef(false);
+
+  useEffect(() => {
+    setScopeResetNote(null);
+    setCompaniesFailed(false);
+  }, [session]);
 
   useEffect(() => {
     const controller = new AbortController();
     const client = session.client();
-    choices(async (after) => {
+    const readPage = async (
+      after: string | null,
+      limit: number | undefined,
+      signal: AbortSignal,
+    ) => {
       const result = await client.GET("/staff/v1/companies", {
-        params: { query: after ? { after } : {} },
-        signal: controller.signal,
+        params: {
+          query: {
+            ...(after === null ? {} : { after }),
+            ...(limit === undefined ? {} : { limit }),
+          },
+        },
+        signal,
       });
       if (!result.response.ok || !result.data) throw new Error("COMPANIES");
       return {
@@ -238,35 +248,54 @@ export function ReportsPage({
           label: item.name,
         })),
         next: result.data.next_after,
+        maxPageSize: pageMaxLimit(result.data.constraints),
       };
-    }).then(
+    };
+    readAllPages(readPage, controller.signal).then(
       (items) => {
-        if (!controller.signal.aborted) setCompanies(items);
+        if (!controller.signal.aborted) {
+          setCompanies(items);
+          setCompaniesFailed(false);
+        }
       },
       () => {
-        if (!controller.signal.aborted) setCompanies([]);
+        if (!controller.signal.aborted) {
+          setCompanies([]);
+          setCompaniesFailed(true);
+        }
       },
     );
     return () => {
       controller.abort();
     };
-  }, [session]);
+  }, [session, companiesAttempt]);
+
+  useEffect(() => {
+    setPositions([]);
+    setPositionsFailed(false);
+  }, [session, scope.companyId]);
 
   useEffect(() => {
     const companyId = scope.companyId;
-    setPositions([]);
     if (!companyId) return;
     const controller = new AbortController();
     const client = session.client();
-    choices(async (after) => {
+    const readPage = async (
+      after: string | null,
+      limit: number | undefined,
+      signal: AbortSignal,
+    ) => {
       const result = await client.GET(
         "/staff/v1/companies/{company_id}/positions",
         {
           params: {
             path: { company_id: companyId },
-            query: after ? { after } : {},
+            query: {
+              ...(after === null ? {} : { after }),
+              ...(limit === undefined ? {} : { limit }),
+            },
           },
-          signal: controller.signal,
+          signal,
         },
       );
       if (!result.response.ok || !result.data) throw new Error("POSITIONS");
@@ -276,19 +305,27 @@ export function ReportsPage({
           label: item.title,
         })),
         next: result.data.next_after,
+        maxPageSize: pageMaxLimit(result.data.constraints),
       };
-    }).then(
+    };
+    readAllPages(readPage, controller.signal).then(
       (items) => {
-        if (!controller.signal.aborted) setPositions(items);
+        if (!controller.signal.aborted) {
+          setPositions(items);
+          setPositionsFailed(false);
+        }
       },
       () => {
-        if (!controller.signal.aborted) setPositions([]);
+        if (!controller.signal.aborted) {
+          setPositions([]);
+          setPositionsFailed(true);
+        }
       },
     );
     return () => {
       controller.abort();
     };
-  }, [session, scope.companyId]);
+  }, [session, scope.companyId, positionsAttempt]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -303,6 +340,18 @@ export function ReportsPage({
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
+        if (
+          error instanceof ReportRequestError &&
+          error.code === "REPORT_FILTER_NOT_FOUND" &&
+          (scope.companyId !== null || scope.positionId !== null)
+        ) {
+          setScopeResetNote(
+            "Công ty hoặc vị trí đang lọc không còn; đang hiện tất cả.",
+          );
+          setScope({ companyId: null, positionId: null });
+          return;
+        }
+        setScopeResetNote(null);
         setLoaded({
           kind: "failed",
           message: message(
@@ -315,7 +364,7 @@ export function ReportsPage({
     return () => {
       controller.abort();
     };
-  }, [repository, scope, attempt]);
+  }, [repository, scope, attempt, setScope]);
 
   useEffect(() => {
     csvRequest.current?.abort();
@@ -352,14 +401,14 @@ export function ReportsPage({
       }, 0);
       setDownload({
         kind: "done",
-        text: `Đã tạo tệp ${fileName} trong thư mục Tải xuống của máy. Mở tệp bằng Excel để xem.`,
+        text: `Đã lưu ${fileName} vào thư mục Tải xuống. Mở bằng Excel để xem.`,
       });
     } catch (error) {
       if (controller.signal.aborted || csvRequest.current !== controller)
         return;
       setDownload({
         kind: "failed",
-        text: message(error, "Chưa tạo được tệp CSV. Thử lại sau."),
+        text: message(error, "Chưa tạo được tệp. Bấm lại để thử."),
       });
     } finally {
       if (csvRequest.current === controller) csvRequest.current = null;
@@ -367,6 +416,48 @@ export function ReportsPage({
   }
 
   const summary = loaded.kind === "ready" ? loaded.summary : null;
+  const filtersFailed = companiesFailed || positionsFailed;
+  const showFilterAlert = loaded.kind === "ready" && filtersFailed;
+  useEffect(() => {
+    if (
+      wasFilterAlertVisible.current &&
+      !showFilterAlert &&
+      focusLost(document.activeElement, document.body)
+    ) {
+      companyFilterRef.current?.focus();
+    }
+    wasFilterAlertVisible.current = showFilterAlert;
+  }, [showFilterAlert]);
+  const retryFilters = () => {
+    if (companiesFailed) setCompaniesAttempt((value) => value + 1);
+    if (positionsFailed) setPositionsAttempt((value) => value + 1);
+  };
+  const companyOptions = useMemo(() => {
+    if (
+      !scope.companyId ||
+      companies.some((company) => company.id === scope.companyId)
+    )
+      return companies;
+    const label =
+      summary?.filter.company_id === scope.companyId &&
+      summary.filter.company_name
+        ? summary.filter.company_name
+        : "Công ty đang lọc";
+    return [{ id: scope.companyId, label }, ...companies];
+  }, [companies, scope.companyId, summary]);
+  const positionOptions = useMemo(() => {
+    if (
+      !scope.positionId ||
+      positions.some((position) => position.id === scope.positionId)
+    )
+      return positions;
+    const label =
+      summary?.filter.position_id === scope.positionId &&
+      summary.filter.position_title
+        ? summary.filter.position_title
+        : "Vị trí đang lọc";
+    return [{ id: scope.positionId, label }, ...positions];
+  }, [positions, scope.positionId, summary]);
   return (
     <div
       data-cv-screen=""
@@ -381,18 +472,19 @@ export function ReportsPage({
           <Select
             value={scope.companyId ?? ALL}
             onValueChange={(value) => {
+              setScopeResetNote(null);
               setScope({
                 companyId: value === ALL ? null : value,
                 positionId: null,
               });
             }}
           >
-            <SelectTrigger id={`${id}-company`}>
+            <SelectTrigger id={`${id}-company`} ref={companyFilterRef}>
               <SelectValue placeholder="Tất cả công ty" />
             </SelectTrigger>
             <SelectContent data-cv-screen="" position="popper">
               <SelectItem value={ALL}>Tất cả công ty</SelectItem>
-              {companies.map((company) => (
+              {companyOptions.map((company) => (
                 <SelectItem key={company.id} value={company.id}>
                   {company.label}
                 </SelectItem>
@@ -406,6 +498,7 @@ export function ReportsPage({
             value={scope.positionId ?? ALL}
             disabled={!scope.companyId}
             onValueChange={(value) => {
+              setScopeResetNote(null);
               setScope({
                 companyId: scope.companyId,
                 positionId: value === ALL ? null : value,
@@ -422,7 +515,7 @@ export function ReportsPage({
             </SelectTrigger>
             <SelectContent data-cv-screen="" position="popper">
               <SelectItem value={ALL}>Tất cả vị trí</SelectItem>
-              {positions.map((position) => (
+              {positionOptions.map((position) => (
                 <SelectItem key={position.id} value={position.id}>
                   {position.label}
                 </SelectItem>
@@ -456,7 +549,9 @@ export function ReportsPage({
               }
             >
               <IconDownload className="size-4" aria-hidden="true" />
-              {download.kind === "busy" ? "Đang tạo tệp…" : "Tải CSV"}
+              {download.kind === "busy"
+                ? "Đang tạo tệp…"
+                : "Tải bảng Excel (.csv)"}
             </Button>
           </div>
           {blindOn && (
@@ -464,7 +559,8 @@ export function ReportsPage({
               id={`${id}-csv-names`}
               className="m-0 text-xs text-muted-foreground md:text-right"
             >
-              Đang chấm ẩn danh, nhưng tệp CSV vẫn ghi tên thật của ứng viên.
+              Đang ẩn tên khi chấm, nhưng tệp tải về vẫn ghi tên thật của ứng
+              viên.
             </p>
           )}
           {(download.kind === "done" || download.kind === "failed") && (
@@ -480,8 +576,26 @@ export function ReportsPage({
             </p>
           )}
         </div>
+        {showFilterAlert && (
+          <div
+            role="alert"
+            className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-2.5 text-destructive-soft-fg md:col-span-3"
+          >
+            <p className="m-0 text-sm font-medium">
+              Chưa tải được danh sách bộ lọc. Kiểm tra kết nối rồi thử lại.
+            </p>
+            <Button variant="outline" size="sm" onClick={retryFilters}>
+              Thử lại
+            </Button>
+          </div>
+        )}
       </section>
 
+      {scopeResetNote && loaded.kind !== "failed" && (
+        <p role="status" className="m-0 text-sm text-muted-foreground">
+          {scopeResetNote}
+        </p>
+      )}
       {loaded.kind === "loading" && (
         <p role="status" className="text-sm text-muted-foreground">
           Đang tổng hợp báo cáo…
@@ -497,6 +611,7 @@ export function ReportsPage({
             variant="outline"
             onClick={() => {
               setAttempt((value) => value + 1);
+              retryFilters();
             }}
           >
             Thử lại
@@ -507,8 +622,6 @@ export function ReportsPage({
         <>
           <p className="m-0 text-[0.8125rem] text-muted-foreground tabular-nums">
             Số liệu lúc {formatTimestamp(summary.as_of)}
-            {summary.rubric_versions.length > 0 &&
-              ` · Bộ tiêu chí phiên bản ${summary.rubric_versions.join(", ")}`}
           </p>
           <SummaryCards summary={summary} />
           <section
@@ -526,32 +639,39 @@ export function ReportsPage({
                 Chưa có hồ sơ ứng tuyển trong phạm vi đã chọn.
               </p>
             ) : (
-              <ReportTable
+              <ReportList
+                session={session}
+                memoryKey="reports.list"
                 rows={loaded.rows}
                 showPosition
                 label="Hồ sơ ứng tuyển trong báo cáo"
+                initialFilter="all"
+                comparable={false}
               />
             )}
           </section>
         </>
       )}
-      <RubricHealthPanel
-        session={session}
-        companyId={scope.companyId}
-        positionId={scope.positionId}
-      />
-      <div className="flex items-start gap-2 rounded-[var(--radius)] border border-border bg-muted/60 px-3.5 py-3 text-[0.8125rem] leading-relaxed text-muted-foreground">
-        <IconInfoCircle
-          size={18}
-          stroke={1.75}
-          className="mt-0.5 shrink-0"
-          aria-hidden="true"
-        />
-        <p className="m-0">
-          Chỉ bản đánh giá do nhân viên lưu mới được tính điểm. Mức “Chưa rõ”
-          không được tính là 0, và báo cáo không tự chuyển giai đoạn hay tự
-          tuyển, loại ứng viên.
-        </p>
+      <div className="flex min-w-0 flex-col gap-3">
+        <FoldButton
+          open={healthOpen}
+          onToggle={() => {
+            setHealthOpen((open) => !open);
+          }}
+          controls={`${id}-rubric-health`}
+          className="self-start"
+        >
+          Nâng cao: kiểm tra bộ tiêu chí
+        </FoldButton>
+        <div id={`${id}-rubric-health`} hidden={!healthOpen}>
+          {healthOpen && (
+            <RubricHealthPanel
+              session={session}
+              companyId={scope.companyId}
+              positionId={scope.positionId}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

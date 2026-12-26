@@ -10,6 +10,8 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -19,12 +21,12 @@ from uuid import UUID, uuid4
 
 import psycopg
 import pytest
-from cv_api.standalone import backup, cluster, journal, restore, runtime, startup
+from cv_api.standalone import backup, cli, cluster, journal, restore, runtime, secrets, startup
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.recovery import statement, verifier
 from cv_api.standalone.secrets import OwnerPasswords
-from cv_foundation.document_storage import FileProbe
+from cv_foundation.document_storage import FileProbe, StorageError
 from psycopg import pq
 
 from scripts.standalone_payload import write_app
@@ -240,6 +242,107 @@ def test_only_marked_partial_folders_are_swept(tmp_path: Path) -> None:
     backup._sweep(tmp_path)
     assert not marked.exists() and not ours.exists()
     assert foreign.exists() and finished.exists()
+
+
+def test_locked_partial_keeps_marker_until_unlocked_and_swept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    partial = make_backup(tmp_path / "cv-backup-20261209-10.partial", {uuid4().hex: b"%PDF"})
+    (partial / backup.MARKER).write_bytes(b"")
+    final = tmp_path / "cv-backup-20261209-10"
+    locked_dump = partial / backup.DUMP
+    real_unlink = Path.unlink
+    sleeps: list[float] = []
+
+    def fail_replace(src: str | os.PathLike[str], dst: str | os.PathLike[str]) -> None:
+        raise PermissionError(errno.EACCES, "locked by scanner")
+
+    def locked_unlink(self: Path, missing_ok: bool = False) -> None:
+        if self == locked_dump:
+            raise PermissionError(errno.EACCES, "locked by scanner")
+        real_unlink(self, missing_ok=missing_ok)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", fail_replace)
+        patch.setattr(Path, "unlink", locked_unlink)
+        patch.setattr(backup, "REPLACE_RETRY_DELAYS", (0.01, 0.01))
+        patch.setattr(time, "sleep", sleeps.append)
+        with pytest.raises(StandaloneError) as caught:
+            backup._finalize_partial(partial, final)
+        assert code(caught) == "BACKUP_DESTINATION_INVALID"
+        assert sleeps == [0.01, 0.01]
+        backup._discard_partial(partial)
+        assert locked_dump.is_file()
+        assert (partial / backup.MARKER).is_file()
+        # Sweeping while still locked keeps the marker intact.
+        backup._sweep(tmp_path)
+        assert (partial / backup.MARKER).is_file()
+
+    # Once the external handle closes, the next sweep cleans the folder completely.
+    backup._sweep(tmp_path)
+    assert not partial.exists()
+
+    # If folder.rmdir() fails (Windows delete-pending), the marker is restored for the next sweep.
+    delete_pending = make_backup(tmp_path / "cv-backup-20261209-11.partial")
+    real_rmdir = Path.rmdir
+    blocked = True
+
+    def pending_rmdir(self: Path) -> None:
+        nonlocal blocked
+        if self == delete_pending and blocked:
+            blocked = False
+            raise PermissionError(errno.EACCES, "delete pending")
+        real_rmdir(self)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "rmdir", pending_rmdir)
+        backup._sweep(tmp_path)
+        assert delete_pending.is_dir()
+        assert (delete_pending / backup.MARKER).is_file()
+    backup._sweep(tmp_path)
+    assert not delete_pending.exists()
+
+
+def test_finalize_partial_retries_transient_permission_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    partial = make_backup(tmp_path / "cv-backup-20261209-12.partial")
+    (partial / backup.MARKER).write_bytes(b"")
+    final = tmp_path / "cv-backup-20261209-12"
+    real_replace = os.replace
+    failures: list[OSError] = [
+        PermissionError(errno.EACCES, "locked"),
+        OSError(None, "sharing violation", None, 32),
+    ]
+    sleeps: list[float] = []
+
+    def flaky_replace(src: str | os.PathLike[str], dst: str | os.PathLike[str]) -> None:
+        if failures:
+            raise failures.pop(0)
+        real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", flaky_replace)
+    monkeypatch.setattr(backup, "REPLACE_RETRY_DELAYS", (0.05, 0.1, 0.2))
+    monkeypatch.setattr(time, "sleep", sleeps.append)
+    backup._finalize_partial(partial, final)
+    assert sleeps == [0.05, 0.1]
+    assert final.is_dir() and not partial.exists()
+    assert not (final / backup.MARKER).exists()
+
+    # Non-PermissionError OSError fails immediately without retrying and restores the marker.
+    no_space = make_backup(tmp_path / "cv-backup-20261209-13.partial")
+    (no_space / backup.MARKER).write_bytes(b"")
+    sleeps.clear()
+
+    def fail_no_space(src: str | os.PathLike[str], dst: str | os.PathLike[str]) -> None:
+        raise OSError(errno.ENOSPC, "disk full")
+
+    monkeypatch.setattr(os, "replace", fail_no_space)
+    with pytest.raises(StandaloneError) as caught:
+        backup._finalize_partial(no_space, tmp_path / "cv-backup-20261209-13")
+    assert code(caught) == "BACKUP_NO_ROOM"
+    assert sleeps == []
+    assert (no_space / backup.MARKER).is_file()
 
 
 def test_the_restore_phase_file_round_trips_and_refuses_damage(tmp_path: Path) -> None:
@@ -807,3 +910,677 @@ def test_errors_after_confirmation_during_restore_report_unfinished_while_finish
     assert swap_log[-1]["event"] == "failed"
     assert swap_log[-1]["stage"] == "finish"
     assert swap_log[-1]["error"] == "ERASURE_JOURNAL_UNWRITABLE"
+
+
+def test_publish_does_not_delete_or_quarantine_on_busy_or_io_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place = layout(tmp_path)
+    place.ensure()
+    content = b"%PDF-1.4 healthy"
+    document = backup.Document(uuid4(), len(content), hashlib.sha256(content).hexdigest())
+    state = restore.State("confirmed", "", restore.PRE_UPGRADE, "0059_privacy_fence")
+
+    class SpyStore:
+        def __init__(self, outcomes: list[FileProbe | StorageError]) -> None:
+            self.outcomes = outcomes
+            self.cleaned_objects: list[UUID] = []
+
+        def probe_final(self, key: UUID, size: int, digest: str) -> FileProbe:
+            result = self.outcomes.pop(0) if len(self.outcomes) > 1 else self.outcomes[0]
+            if isinstance(result, StorageError):
+                raise result
+            return result
+
+        def cleanup_object(self, key: UUID) -> bool:
+            self.cleaned_objects.append(key)
+            return True
+
+    # Transient STORAGE_BUSY recovers on retry without deleting or quarantining.
+    quarantined: list[UUID] = []
+    sleeps: list[float] = []
+    monkeypatch.setattr(backup, "STORE_WAIT_SECONDS", 1.0)
+    monkeypatch.setattr(time, "sleep", sleeps.append)
+    transient = SpyStore([StorageError("STORAGE_BUSY"), FileProbe.VALID])
+    restore._publish(
+        place,
+        transient,  # type: ignore[arg-type]
+        [document],
+        state,
+        quarantined.append,
+    )
+    assert sleeps == [0.2]
+    assert transient.cleaned_objects == []
+    assert quarantined == []
+
+    # Persistent STORAGE_BUSY past timeout raises without deleting or quarantining.
+    clock = [0.0]
+    waited: list[float] = []
+
+    def advance(delay: float) -> None:
+        waited.append(delay)
+        clock[0] += delay
+
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(time, "sleep", advance)
+    monkeypatch.setattr(backup, "STORE_WAIT_SECONDS", 0.5)
+    stuck = SpyStore([StorageError("STORAGE_BUSY")])
+    with pytest.raises(StorageError) as caught:
+        restore._publish(
+            place,
+            stuck,  # type: ignore[arg-type]
+            [document],
+            state,
+            quarantined.append,
+        )
+    assert caught.value.code == "STORAGE_BUSY"
+    assert waited == pytest.approx([0.2, 0.3])
+    assert stuck.cleaned_objects == []
+    assert quarantined == []
+
+    # Non-integrity errors fail immediately without deleting or quarantining.
+    for error_code in ("STORAGE_IO_FAILED", "STORAGE_ACCESS_DENIED", "STORAGE_LIMIT_EXCEEDED"):
+        waited.clear()
+        failing = SpyStore([StorageError(error_code)])
+        with pytest.raises(StorageError) as caught:
+            restore._publish(
+                place,
+                failing,  # type: ignore[arg-type]
+                [document],
+                state,
+                quarantined.append,
+            )
+        assert caught.value.code == error_code
+        assert waited == []
+        assert failing.cleaned_objects == []
+        assert quarantined == []
+
+    # Confirmed content corruption cleans the bad object and quarantines it for pre-upgrade.
+    corrupt = SpyStore([StorageError("STORAGE_INTEGRITY_FAILED")])
+    restore._publish(
+        place,
+        corrupt,  # type: ignore[arg-type]
+        [document],
+        state,
+        quarantined.append,
+    )
+    assert corrupt.cleaned_objects == [document.key]
+    assert quarantined == [document.key]
+
+
+def test_finish_preserves_healthy_file_when_busy_past_timeout_and_resumes_on_reopen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place = layout(tmp_path)
+    place.ensure()
+    settings = runtime.write(place, 18080)
+    store = runtime.check_documents(settings)
+    key = uuid4()
+    content = b"%PDF-1.4 healthy synthetic"
+    digest = hashlib.sha256(content).hexdigest()
+    store.stage(key, [content], len(content), digest)
+    store.publish(key, len(content), digest)
+
+    owner = OwnerPasswords("a" * 43, "b" * 43)
+    state = restore.State(
+        "confirmed", "2026-12-09T08:00:00+00:00", restore.PRE_UPGRADE, "0059_privacy_fence"
+    )
+    restore.write_state(place, state)
+
+    quarantined: list[UUID] = []
+    dropped: list[str] = []
+
+    class FakeCursor:
+        def __init__(self, rows: list[tuple[object, ...]]) -> None:
+            self._rows = rows
+
+        def fetchall(self) -> list[tuple[object, ...]]:
+            return self._rows
+
+    class FakeConnection:
+        def execute(self, query: object, params: object = None) -> FakeCursor:
+            text = str(query)
+            if "FROM cv.file_intent" in text:
+                return FakeCursor([(key, len(content), digest)])
+            if "UPDATE cv.file_intent" in text and isinstance(params, tuple) and params:
+                if isinstance(params[0], UUID):
+                    quarantined.append(params[0])
+                return FakeCursor([])
+            if "DROP DATABASE" in text:
+                dropped.append(text)
+            return FakeCursor([])
+
+    @contextmanager
+    def fake_connect(*_args: object, **_kwargs: object) -> Iterator[FakeConnection]:
+        yield FakeConnection()
+
+    monkeypatch.setattr(journal, "reconcile", lambda *_, **__: journal.Outcome())
+    monkeypatch.setattr(cluster, "connect", fake_connect)
+    monkeypatch.setattr(restore, "_admin", fake_connect)
+
+    clock = [0.0]
+    waited: list[float] = []
+
+    def advance(delay: float) -> None:
+        waited.append(delay)
+        clock[0] += delay
+
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(time, "sleep", advance)
+    monkeypatch.setattr(backup, "STORE_WAIT_SECONDS", 0.5)
+
+    def always_busy(_key: UUID, _size: int, _digest: str) -> FileProbe:
+        raise StorageError("STORAGE_BUSY")
+
+    with monkeypatch.context() as busy:
+        busy.setattr(store, "probe_final", always_busy)
+        with pytest.raises(StandaloneError) as caught:
+            restore.finish(place, 1, owner, store)
+    assert code(caught) == "RESTORE_UNFINISHED"
+    assert waited == pytest.approx([0.2, 0.3])
+    saved = restore.read_state(place)
+    assert saved is not None and saved.phase == "confirmed"
+    assert quarantined == [] and dropped == []
+    assert store.read_verified(key, len(content), digest) == content
+
+    # Once the external lock clears, reopening completes the restore with the file intact.
+    restore.finish(place, 1, owner, store)
+    assert restore.read_state(place) is None
+    assert quarantined == [] and len(dropped) == 2
+    assert store.read_verified(key, len(content), digest) == content
+
+
+def test_gather_propagates_busy_and_io_errors_instead_of_incomplete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place = layout(tmp_path)
+    place.ensure()
+    place.restore_work.mkdir()
+    content = b"%PDF-1.4 pre-upgrade"
+    document = backup.Document(uuid4(), len(content), hashlib.sha256(content).hexdigest())
+    source = restore.Source(
+        label=restore.PRE_UPGRADE,
+        created="2026-12-09T08:30:12+00:00",
+        schema="0059_privacy_fence",
+        postgresql_major="18",
+        dump=tmp_path / "database.dump",
+        dump_bytes=1,
+        dump_sha256="0" * 64,
+        database_bytes=1,
+        documents_folder=None,
+    )
+    work = restore._Run(
+        place,
+        source,
+        1,
+        OwnerPasswords("a" * 43, "b" * 43),
+        restore.State("swapped", "", source.label, source.schema),
+    )
+
+    class ProbeStore:
+        def __init__(self, outcomes: list[FileProbe | StorageError]) -> None:
+            self.outcomes = outcomes
+
+        def probe_final(self, key: UUID, size: int, digest: str) -> FileProbe:
+            result = self.outcomes.pop(0) if len(self.outcomes) > 1 else self.outcomes[0]
+            if isinstance(result, StorageError):
+                raise result
+            return result
+
+    clock = [0.0]
+    waited: list[float] = []
+
+    def advance(delay: float) -> None:
+        waited.append(delay)
+        clock[0] += delay
+
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(time, "sleep", advance)
+    monkeypatch.setattr(backup, "STORE_WAIT_SECONDS", 1.0)
+
+    # Transient STORAGE_BUSY recovers and skips copying.
+    gathered = restore._gather(
+        work,
+        ProbeStore([StorageError("STORAGE_BUSY"), FileProbe.VALID]),  # type: ignore[arg-type]
+        [document],
+    )
+    assert gathered == []
+    assert waited == [0.2]
+
+    # Persistent STORAGE_BUSY raises StorageError rather than RESTORE_DOCUMENTS_INCOMPLETE.
+    clock[0] = 0.0
+    waited.clear()
+    monkeypatch.setattr(backup, "STORE_WAIT_SECONDS", 0.5)
+    with pytest.raises(StorageError) as busy_error:
+        restore._gather(
+            work,
+            ProbeStore([StorageError("STORAGE_BUSY")]),  # type: ignore[arg-type]
+            [document],
+        )
+    assert busy_error.value.code == "STORAGE_BUSY"
+    assert waited == pytest.approx([0.2, 0.3])
+
+    # STORAGE_IO_FAILED propagates directly.
+    clock[0] = 0.0
+    waited.clear()
+    with pytest.raises(StorageError) as io_error:
+        restore._gather(
+            work,
+            ProbeStore([StorageError("STORAGE_IO_FAILED")]),  # type: ignore[arg-type]
+            [document],
+        )
+    assert io_error.value.code == "STORAGE_IO_FAILED"
+    assert waited == []
+
+    # Confirmed integrity failure reports incomplete when no backup copy exists.
+    with pytest.raises(StandaloneError) as incomplete:
+        restore._gather(
+            work,
+            ProbeStore([StorageError("STORAGE_INTEGRITY_FAILED")]),  # type: ignore[arg-type]
+            [document],
+        )
+    assert code(incomplete) == "RESTORE_DOCUMENTS_INCOMPLETE"
+
+
+def test_copy_documents_retries_busy_and_separates_unavailable_from_damaged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place = layout(tmp_path)
+    place.ensure()
+    content = b"%PDF-1.4 copied"
+    document = backup.Document(uuid4(), len(content), hashlib.sha256(content).hexdigest())
+
+    class ReadStore:
+        def __init__(self, outcomes: list[bytes | StorageError]) -> None:
+            self.outcomes = outcomes
+
+        def read_verified(self, key: UUID, size: int, digest: str) -> bytes:
+            result = self.outcomes.pop(0) if len(self.outcomes) > 1 else self.outcomes[0]
+            if isinstance(result, StorageError):
+                raise result
+            return result
+
+    clock = [0.0]
+    waited: list[float] = []
+
+    def advance(delay: float) -> None:
+        waited.append(delay)
+        clock[0] += delay
+
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(time, "sleep", advance)
+    monkeypatch.setattr(backup, "STORE_WAIT_SECONDS", 1.0)
+
+    # Transient STORAGE_BUSY retries and copies the document cleanly.
+    out_ok = tmp_path / "docs-ok"
+    failed = backup._copy_documents(
+        place,
+        ReadStore([StorageError("STORAGE_BUSY"), content]),  # type: ignore[arg-type]
+        (document,),
+        out_ok,
+    )
+    assert failed == []
+    assert waited == [0.2]
+    assert (out_ok / document.key.hex).read_bytes() == content
+
+    # Persistent STORAGE_BUSY past deadline raises BACKUP_STORAGE_BUSY, not damaged.
+    clock[0] = 0.0
+    waited.clear()
+    monkeypatch.setattr(backup, "STORE_WAIT_SECONDS", 0.5)
+    with pytest.raises(StandaloneError) as busy_caught:
+        backup._copy_documents(
+            place,
+            ReadStore([StorageError("STORAGE_BUSY")]),  # type: ignore[arg-type]
+            (document,),
+            tmp_path / "docs-busy",
+        )
+    assert code(busy_caught) == "BACKUP_STORAGE_BUSY"
+    assert waited == pytest.approx([0.2, 0.3])
+
+    # Missing vs damaged are recorded in failed; non-integrity errors report root unavailable.
+    missing = backup._copy_documents(
+        place,
+        ReadStore([StorageError("STORAGE_MISSING")]),  # type: ignore[arg-type]
+        (document,),
+        tmp_path / "docs-missing",
+    )
+    assert missing == [(document, "missing")]
+    damaged = backup._copy_documents(
+        place,
+        ReadStore([StorageError("STORAGE_INTEGRITY_FAILED")]),  # type: ignore[arg-type]
+        (document,),
+        tmp_path / "docs-damaged",
+    )
+    assert damaged == [(document, "damaged")]
+    for error_code in ("STORAGE_IO_FAILED", "STORAGE_ACCESS_DENIED", "STORAGE_LIMIT_EXCEEDED"):
+        clock[0] = 0.0
+        waited.clear()
+        with pytest.raises(StandaloneError) as unavailable:
+            backup._copy_documents(
+                place,
+                ReadStore([StorageError(error_code)]),  # type: ignore[arg-type]
+                (document,),
+                tmp_path / f"docs-{error_code}",
+            )
+        assert code(unavailable) == "DOCUMENT_STORAGE_ROOT_UNAVAILABLE"
+        assert waited == []
+
+
+def test_restore_readable_waits_for_starting_cluster_instead_of_treating_it_as_damaged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place = layout(tmp_path)
+    place.ensure()
+    place.cluster.mkdir()
+    (place.cluster / "PG_VERSION").write_text(f"{cluster.MAJOR}\n", encoding="ascii")
+    secrets.establish(place.secrets, cluster_exists=False)
+    pid_file = place.cluster / "postmaster.pid"
+
+    def write_pid(status: str) -> None:
+        lines = ["4242", "C:/pg", "1790000000", "21432", "", "127.0.0.1", "5432001 0", status]
+        pid_file.write_bytes(("\n".join(lines) + "\n").encode("mbcs"))
+
+    write_pid("starting")
+    running = subprocess.CompletedProcess[bytes]([], cluster.RUNNING)
+    monkeypatch.setattr(Layout, "tool", lambda self, name: self.payload / name)
+    monkeypatch.setattr(subprocess, "run", lambda *_, **__: running)
+
+    sleeps: list[float] = []
+
+    def flip_ready(delay: float) -> None:
+        sleeps.append(delay)
+        if len(sleeps) == 2:
+            write_pid("ready")
+
+    class FakeCursor:
+        def __init__(self, row: tuple[object, ...]) -> None:
+            self._row = row
+
+        def fetchone(self) -> tuple[object, ...]:
+            return self._row
+
+    class FakeConnection:
+        def execute(self, query: str) -> FakeCursor:
+            if "to_regprocedure" in query:
+                return FakeCursor((True,))
+            return FakeCursor((1,))
+
+    @contextmanager
+    def guarded_connect(port: int, *_args: object, **_kwargs: object) -> Iterator[FakeConnection]:
+        lines = pid_file.read_text(encoding="mbcs").splitlines()
+        if len(lines) <= 7 or lines[7].strip() != "ready":
+            raise StandaloneError("CLUSTER_CONNECTION_FAILED")
+        assert port == 21432
+        yield FakeConnection()
+
+    monkeypatch.setattr(time, "sleep", flip_ready)
+    monkeypatch.setattr(cluster, "RECOVERY_SECONDS", 10.0)
+    monkeypatch.setattr(cluster, "connect", guarded_connect)
+    result = restore._readable(place)
+    assert result is not None
+    assert result[0] == 21432
+    assert len(sleeps) == 2
+
+
+def test_check_installation_accepts_fenced_tenants_and_skips_fence_table_when_unfenced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place = layout(tmp_path)
+    place.ensure()
+    instance_id = uuid4()
+    active_agency, fenced_agency, foreign_agency = uuid4(), uuid4(), uuid4()
+    binding = "b" * 64
+    owner = OwnerPasswords("a" * 43, "b" * 43)
+
+    class BoundStore:
+        def root_binding(self) -> str:
+            return binding
+
+    is_fenced = True
+    queried_fence = False
+
+    class FakeCursor:
+        def __init__(self, rows: list[tuple[object, ...]]) -> None:
+            self._rows = rows
+
+        def fetchone(self) -> tuple[object, ...] | None:
+            return self._rows[0] if self._rows else None
+
+        def __iter__(self) -> Iterator[tuple[object, ...]]:
+            return iter(self._rows)
+
+    class FakeConnection:
+        def execute(self, query: str) -> FakeCursor:
+            nonlocal queried_fence
+            if "cv.auth_installation" in query:
+                return FakeCursor([(instance_id,)])
+            if "FROM cv.agency" in query:
+                return FakeCursor([(active_agency,)])
+            if "to_regprocedure" in query:
+                return FakeCursor([(is_fenced,)])
+            if "cv.privacy_fence" in query:
+                queried_fence = True
+                if not is_fenced:
+                    raise AssertionError("must not query cv.privacy_fence when unfenced")
+                return FakeCursor([(fenced_agency,)])
+            raise AssertionError(f"unexpected query: {query}")
+
+    @contextmanager
+    def fake_connect(*_args: object, **_kwargs: object) -> Iterator[FakeConnection]:
+        yield FakeConnection()
+
+    monkeypatch.setattr(cluster, "connect", fake_connect)
+
+    def make_work(tenant: UUID) -> restore._Run:
+        record = journal.Record("erasure", tenant, uuid4(), RECORD.at)
+        source = restore.Source(
+            label="E:\\cv-backup-1",
+            created="2026-12-09T08:30:12+00:00",
+            schema="0059_privacy_fence",
+            postgresql_major="18",
+            dump=tmp_path / "database.dump",
+            dump_bytes=1,
+            dump_sha256="0" * 64,
+            database_bytes=1,
+            records=(record,),
+            instance_id=instance_id,
+            storage_binding=binding,
+        )
+        return restore._Run(place, source, 1, owner, restore.State("staging", "", "", ""))
+
+    store = BoundStore()
+    restore._check_installation(make_work(fenced_agency), store)  # type: ignore[arg-type]
+    assert queried_fence
+    restore._check_installation(make_work(active_agency), store)  # type: ignore[arg-type]
+    with pytest.raises(StandaloneError) as foreign_caught:
+        restore._check_installation(make_work(foreign_agency), store)  # type: ignore[arg-type]
+    assert code(foreign_caught) == "BACKUP_FROM_OTHER_INSTALLATION"
+
+    is_fenced = False
+    queried_fence = False
+    restore._check_installation(make_work(active_agency), store)  # type: ignore[arg-type]
+    assert not queried_fence
+    with pytest.raises(StandaloneError) as unfenced_caught:
+        restore._check_installation(make_work(fenced_agency), store)  # type: ignore[arg-type]
+    assert code(unfenced_caught) == "BACKUP_FROM_OTHER_INSTALLATION"
+    assert not queried_fence
+
+
+def test_a_destination_that_fails_before_the_first_copy_is_named_as_such(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unplugged(*_: Any, **__: Any) -> Any:
+        raise OSError(errno.EIO, "I/O error")
+
+    never: Any = None
+    monkeypatch.setattr(Path, "mkdir", unplugged)
+    with pytest.raises(StandaloneError) as caught:
+        backup._copy_documents(never, never, (), tmp_path / "documents")
+    assert code(caught) == "BACKUP_DESTINATION_INVALID"
+    monkeypatch.setattr(Path, "exists", unplugged)
+    with pytest.raises(StandaloneError) as caught:
+        backup._final_name(tmp_path, datetime.now(UTC))
+    assert code(caught) == "BACKUP_DESTINATION_INVALID"
+    # Tidying an unreadable folder up never replaces the error it follows.
+    monkeypatch.setattr(Path, "is_file", unplugged)
+    backup._discard_partial(tmp_path)
+
+
+def test_inspect_skips_permission_denied_sibling_folder_but_fails_on_io_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place = layout(tmp_path)
+    place.ensure()
+    root = (tmp_path / "backups").resolve()
+    root.mkdir()
+    foreign = make_backup(root / "cv-backup-20261209-080000", {uuid4().hex: b"%PDF foreign"})
+    mine = make_backup(root / "cv-backup-20261209-090000", {uuid4().hex: b"%PDF mine"})
+    foreign_manifest = foreign / backup.MANIFEST
+    real_exists = Path.exists
+    real_is_dir = Path.is_dir
+
+    def deny_manifest(self: Path, *args: Any, **kwargs: Any) -> bool:
+        if self == foreign_manifest:
+            raise PermissionError(errno.EACCES, "Access is denied")
+        return real_exists(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "exists", deny_manifest)
+        listed = backup.inspect(place, root, check=False, pre_upgrade=False)["backups"]
+        assert [Path(item["folder"]) for item in listed] == [mine]
+        # Directly inspecting the unreadable backup folder still reports it unreadable.
+        with pytest.raises(StandaloneError) as direct:
+            backup.inspect(place, foreign, check=False, pre_upgrade=False)
+        assert code(direct) == "BACKUP_SOURCE_UNREADABLE"
+
+    def deny_dir(self: Path, *args: Any, **kwargs: Any) -> bool:
+        if self == foreign:
+            raise PermissionError(errno.EACCES, "Access is denied")
+        return real_is_dir(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "is_dir", deny_dir)
+        listed = backup.inspect(place, root, check=False, pre_upgrade=False)["backups"]
+        assert [Path(item["folder"]) for item in listed] == [mine]
+
+    def unplugged_drive(self: Path, *args: Any, **kwargs: Any) -> bool:
+        if self == foreign_manifest:
+            raise OSError(errno.EIO, "I/O error")
+        return real_exists(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "exists", unplugged_drive)
+        with pytest.raises(StandaloneError) as caught:
+            backup.inspect(place, root, check=False, pre_upgrade=False)
+        assert code(caught) == "BACKUP_SOURCE_UNREADABLE"
+
+
+@pytest.mark.parametrize(
+    ("running_port", "expected"),
+    [(None, "DATABASE_STOPPED"), (15432, "BACKUP_DUMP_FAILED")],
+)
+def test_database_disconnect_during_backup_sql_raises_standalone_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    running_port: int | None,
+    expected: str,
+) -> None:
+    place = layout(tmp_path)
+    place.ensure()
+    owner = OwnerPasswords("a" * 43, "b" * 43)
+    lost = psycopg.OperationalError("server closed the connection unexpectedly")
+
+    class BrokenConnection:
+        def execute(self, *args: object, **kwargs: object) -> Any:
+            raise lost
+
+    @contextmanager
+    def broken_connect(*args: object, **kwargs: object) -> Iterator[BrokenConnection]:
+        yield BrokenConnection()
+
+    monkeypatch.setattr(cluster, "connect", broken_connect)
+    monkeypatch.setattr(cluster, "running_port", lambda _layout: running_port)
+
+    with pytest.raises(StandaloneError) as head_caught, backup._stop_named(place):
+        backup._require_head(place, 15432, owner)
+    assert code(head_caught) == expected
+
+    monkeypatch.setattr(journal, "reconcile", lambda *args, **kwargs: None)
+    missing = (backup.Document(uuid4(), 10, "0" * 64), "missing")
+    with pytest.raises(StandaloneError) as explain_caught, backup._stop_named(place):
+        backup._explain(place, 15432, owner, [missing])
+    assert code(explain_caught) == expected
+
+    destination = tmp_path / "out"
+    destination.mkdir()
+
+    @contextmanager
+    def fake_database(_layout: Layout) -> Iterator[tuple[int, OwnerPasswords]]:
+        yield 15432, owner
+
+    snap = backup._Snapshot(
+        identifier="00000001-00000001-1",
+        schema="0059_privacy_fence",
+        instance_id=uuid4(),
+        database_bytes=100,
+        quarantined=0,
+        documents=(),
+    )
+
+    def fake_dump(
+        _layout: Layout, _port: int, _password: str, _snapshot: str, target: Path
+    ) -> tuple[int, str]:
+        data = b"PGDMP synthetic"
+        target.write_bytes(data)
+        return len(data), hashlib.sha256(data).hexdigest()
+
+    class Room:
+        free = 1024 * 1024 * 1024
+
+    monkeypatch.setattr(backup, "_database", fake_database)
+    monkeypatch.setattr(backup, "_require_head", lambda *_args: snap.schema)
+    monkeypatch.setattr(backup, "open_store", lambda *_args, **_kwargs: _EmptyStore())
+    monkeypatch.setattr(runtime, "installed", lambda _layout: object())
+    monkeypatch.setattr(backup, "_snapshot", lambda _connection: snap)
+    monkeypatch.setattr(backup, "_protect", lambda _partial: False)
+    monkeypatch.setattr(backup, "_dump", fake_dump)
+    monkeypatch.setattr(shutil, "disk_usage", lambda _path: Room())
+
+    with pytest.raises(StandaloneError) as commit_caught:
+        backup.create(place, destination)
+    assert code(commit_caught) == expected
+    assert list(destination.iterdir()) == []
+
+    capsys.readouterr()
+    exit_code = cli.main(
+        [
+            "backup",
+            "--payload",
+            str(place.payload),
+            "--data",
+            str(place.data),
+            "--to",
+            str(destination),
+        ]
+    )
+    assert exit_code == cli.REFUSED
+    assert capsys.readouterr().err.strip() == expected
+    assert list(destination.iterdir()) == []
+
+
+def test_a_step_that_lost_the_database_names_the_stop_and_no_other_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place = layout(tmp_path)
+
+    def answered(step: str, running: int | None) -> str:
+        monkeypatch.setattr(cluster, "running_port", lambda _layout: running)
+        with pytest.raises(StandaloneError) as caught, backup._stop_named(place):
+            raise StandaloneError(step)
+        return code(caught)
+
+    for step in ("BACKUP_DUMP_FAILED", "CLUSTER_CONNECTION_FAILED", "ERASURE_REPLAY_FAILED"):
+        assert answered(step, None) == "DATABASE_STOPPED"
+        assert answered(step, 15432) == step
+    assert answered("BACKUP_NO_ROOM", None) == "BACKUP_NO_ROOM"

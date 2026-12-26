@@ -738,7 +738,7 @@ test("AppShell SSR renders permission-filtered navGroups and separate support/an
   );
   assert.doesNotMatch(noPermsHtml, /Tin nhắn/u);
   assert.doesNotMatch(noPermsHtml, /Thông báo chung/u);
-  assert.doesNotMatch(noPermsHtml, /Trao đổi/u);
+  assert.match(noPermsHtml, /Khác/u);
   assert.doesNotMatch(noPermsHtml, /data-slot="sidebar-nav-badge"/u);
 
   const undefinedPermsHtml = renderToStaticMarkup(
@@ -761,7 +761,7 @@ test("AppShell SSR renders permission-filtered navGroups and separate support/an
   );
   assert.doesNotMatch(undefinedPermsHtml, /Tin nhắn/u);
   assert.doesNotMatch(undefinedPermsHtml, /Thông báo chung/u);
-  assert.doesNotMatch(undefinedPermsHtml, /Trao đổi/u);
+  assert.match(undefinedPermsHtml, /Khác/u);
 
   const withBadgesHtml = renderToStaticMarkup(
     React.createElement(
@@ -782,11 +782,12 @@ test("AppShell SSR renders permission-filtered navGroups and separate support/an
       ),
     ),
   );
-  assert.match(withBadgesHtml, /Trao đổi/u);
+  assert.match(withBadgesHtml, /Khác/u);
   assert.match(withBadgesHtml, /Tin nhắn/u);
   assert.match(withBadgesHtml, /Thông báo chung/u);
   assert.match(withBadgesHtml, /Vị trí tuyển dụng/u);
-  assert.match(withBadgesHtml, /Đối chiếu/u);
+  assert.match(withBadgesHtml, /Chấm điểm/u);
+  assert.match(withBadgesHtml, /So sánh/u);
   assert.match(withBadgesHtml, /Báo cáo/u);
   assert.match(withBadgesHtml, />4<\/span>/u);
   assert.match(withBadgesHtml, />99\+<\/span>/u);

@@ -526,19 +526,18 @@ def _note(layout: Layout, **fields: object) -> None:
 
 
 def _start_if_stopped(layout: Layout) -> tuple[int, bool]:
-    """Ensure the cluster is running and return `(port, started)`.
+    """Ensure the cluster is running and ready, returning `(port, started)`.
 
     Started once by the ordinary server, which needs no password: a cluster stopped uncleanly
     replays its log there and keeps the progress, where single-user mode would start the
     replay again at every attempt. A cluster that does not start is damaged:
     CLUSTER_START_FAILED, and the way back is a restore (--accept-unsynced-journal)."""
     cluster.require_supported(layout)
-    port = cluster.running_port(layout)
-    if port is not None:
-        return port, False
-    port = ports.choose(startup.read_ports(layout).postgres)
-    cluster.start_patiently(layout, port)
-    return port, True
+    return cluster.ensure_ready(
+        layout,
+        lambda: ports.choose(startup.read_ports(layout).postgres),
+        patient=True,
+    )
 
 
 def _logins_accepted(layout: Layout, port: int) -> bool:

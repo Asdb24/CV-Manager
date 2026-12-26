@@ -32,8 +32,15 @@ const retryKeys = new WeakMap<
   { scope: string; key: string }
 >();
 
+function retryScope(session: MemorySessionState): string | null {
+  const authority = staffAuthorityKey(session);
+  const identity = session.identity();
+  if (!authority || !identity) return null;
+  return JSON.stringify([authority, identity.password_change_required]);
+}
+
 function readRetryKey(session: MemorySessionState): string | null {
-  const scope = staffAuthorityKey(session);
+  const scope = retryScope(session);
   const saved = retryKeys.get(session);
   if (!scope || !saved || saved.scope !== scope) {
     retryKeys.delete(session);
@@ -126,7 +133,7 @@ function PasswordChangeFields({
           return;
         }
         const ticket = session.ticket();
-        const scope = staffAuthorityKey(session);
+        const scope = retryScope(session);
         const savedKey = readRetryKey(session);
         const retained = savedKey !== null;
         const key = savedKey ?? crypto.randomUUID();
@@ -143,7 +150,7 @@ function PasswordChangeFields({
               if (
                 outcome.kind === "uncertain" &&
                 scope &&
-                scope === staffAuthorityKey(session)
+                scope === retryScope(session)
               ) {
                 retryKeys.set(session, { scope, key });
               } else {
@@ -295,7 +302,7 @@ export function PasswordChangeScreen({
                   className="mt-0.5 size-5 shrink-0 text-[var(--brand-text)]"
                   aria-hidden="true"
                 />
-                <span>Các phiên đăng nhập khác sẽ tự động kết thúc.</span>
+                <span>Các lần đăng nhập khác sẽ tự động đăng xuất.</span>
               </div>
             </div>
           </section>
@@ -328,7 +335,7 @@ export function PasswordChangeScreen({
   );
 }
 
-/** Voluntary self-service password change dialog from Settings → Phiên làm việc. */
+/** Voluntary self-service password change dialog from Settings → Tài khoản của bạn. */
 export function PasswordChangeDialog({
   onClose,
   ...rest
@@ -337,7 +344,7 @@ export function PasswordChangeDialog({
   return (
     <AccountDialog title="Đổi mật khẩu" pending={pending} onClose={onClose}>
       <p className="m-0 text-sm text-muted-foreground">
-        Sau khi đổi mật khẩu, các phiên đăng nhập khác sẽ kết thúc.
+        Sau khi đổi mật khẩu, các lần đăng nhập khác sẽ đăng xuất.
       </p>
       <PasswordChangeFields
         {...rest}

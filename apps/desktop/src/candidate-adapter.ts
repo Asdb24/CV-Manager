@@ -22,7 +22,7 @@ type WireResult<T> = {
   response: Response;
 };
 
-function checkedCandidate(value: Omit<Candidate, "score">): Candidate {
+export function checkedCandidate(value: Omit<Candidate, "score">): Candidate {
   // The locked client's Readable mapped type omits pure-null properties. Check
   // the actual response field before restoring that generated DTO type.
   if (!("score" in value) || value.score !== null)
@@ -119,7 +119,7 @@ export function candidateAdapter(
           },
         }),
       ),
-    list: async (query, archived, after, signal) => {
+    list: async (query, archived, after, signal, limit) => {
       const read = () =>
         execute((wire) =>
           wire.GET("/staff/v1/candidates", {
@@ -129,6 +129,7 @@ export function candidateAdapter(
                 ...(query ? { q: query } : {}),
                 include_archived: archived,
                 ...(after === null ? {} : { after }),
+                ...(limit === undefined ? {} : { limit }),
               },
             },
           }),
@@ -235,6 +236,17 @@ export function candidateAdapter(
     withdraw: (id, body, key, signal) =>
       execute((wire) =>
         wire.POST("/staff/v1/candidates/{candidate_id}/withdraw", {
+          body,
+          signal,
+          params: {
+            path: { candidate_id: id },
+            header: { "Idempotency-Key": key },
+          },
+        }),
+      ).then(checkedResult),
+    renew: (id, body, key, signal) =>
+      execute((wire) =>
+        wire.POST("/staff/v1/candidates/{candidate_id}/consent-renewal", {
           body,
           signal,
           params: {

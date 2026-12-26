@@ -196,11 +196,23 @@ test("a draft is asked for, shown, and only prefills the form for staff to revie
   });
   const panel = page.getByRole("region", { name: "Trợ lý soạn bộ tiêu chí" });
   await expect(panel).toBeVisible();
-  const send = panel.getByRole("button", { name: "Gửi cho AI soạn" });
+  await expect(
+    panel.getByRole("combobox", { name: "JD cho trợ lý đọc" }),
+  ).toHaveCount(0);
+  await expect(
+    panel.getByText("Trợ lý đọc JD bản 1 (đang dùng).", { exact: true }),
+  ).toBeVisible();
+  const send = panel.getByRole("button", { name: "Để AI soạn" });
+  const requirementBox = panel.getByRole("textbox");
+  await expect(requirementBox).toHaveValue(
+    "Soạn bộ tiêu chí theo mô tả công việc.",
+  );
+  await expect(send).toBeEnabled();
+  await requirementBox.fill("");
   await expect(send).toBeDisabled();
-  await panel
-    .getByRole("textbox")
-    .fill("Cần backend Python, SQL, Docker; Python bắt buộc.");
+  await requirementBox.fill(
+    "Cần backend Python, SQL, Docker; Python bắt buộc.",
+  );
   await send.click();
   await expect(
     panel.getByRole("list").getByText("còn 1 việc trước"),
@@ -212,8 +224,17 @@ test("a draft is asked for, shown, and only prefills the form for staff to revie
     panel.getByText("Ghi chú của AI: Chưa rõ yêu cầu tiếng Anh."),
   ).toBeVisible();
   await expect(panel.getByRole("alert")).toContainText(
+    "Bổ sung trong biểu mẫu trước khi duyệt:",
+  );
+  await expect(panel.getByRole("alert")).not.toContainText(
+    "Bấm “Đưa vào biểu mẫu”",
+  );
+  await expect(panel.getByRole("alert")).toContainText(
     "Thêm các khoảng điểm ở phần Chính sách khuyến nghị.",
   );
+  await expect(
+    panel.getByRole("button", { name: "Đưa lại vào biểu mẫu", exact: true }),
+  ).toBeVisible();
   await expect(
     panel.getByText("3 cảnh báo cần nhân viên xem lại"),
   ).toBeVisible();
@@ -225,15 +246,45 @@ test("a draft is asked for, shown, and only prefills the form for staff to revie
     previous_draft_id: null,
   });
 
-  await panel.getByRole("button", { name: "Đưa vào biểu mẫu" }).click();
+  // Completed draft auto-applies straight into the rubric form for staff to edit/save/approve.
   const form = page.getByRole("group", { name: "Bộ tiêu chí đánh giá" });
   await expect(
     form.getByText("Bản nháp do AI đề xuất — cần duyệt"),
   ).toBeVisible();
+  const aiWeightsLine = form.getByText(
+    "Trọng số AI gợi ý, khách hàng chưa xác nhận: sửa trong biểu mẫu nếu khách hàng nêu khác.",
+    { exact: true },
+  );
+  await expect(aiWeightsLine).toBeVisible();
   await expect(form.getByLabel("Tên tiêu chí").first()).toHaveValue(
     "Lập trình Python",
   );
-  await expect(form.getByLabel("Trọng số chính xác").nth(1)).toHaveValue("30");
+  await expect(form.getByLabel("Mã tiêu chí ổn định")).toHaveCount(0);
+  await form.getByRole("button", { name: /^SQL\b/ }).click();
+  await expect(form.getByLabel("Trọng số (%)", { exact: true })).toHaveValue(
+    "30",
+  );
+  const quality = page.getByRole("region", {
+    name: "Kiểm tra chất lượng",
+    exact: true,
+  });
+  await expect(quality.getByRole("checkbox")).toHaveCount(1);
+  await expect(
+    quality.getByRole("checkbox", {
+      name: "Tôi đã đọc và kiểm tra nội dung của 3 tiêu chí.",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await form
+    .getByRole("button", { name: "Dùng mức quan trọng", exact: true })
+    .click();
+  await form
+    .getByRole("combobox", { name: "Mức quan trọng", exact: true })
+    .click();
+  await page
+    .getByRole("option", { name: "Rất quan trọng", exact: true })
+    .click();
+  await expect(aiWeightsLine).toHaveCount(0);
 
   // A follow-up continues the finished draft.
   await panel.getByRole("textbox").fill("Thêm tiêu chí tiếng Anh.");
@@ -261,7 +312,7 @@ test("an unavailable assistant says why", async ({ page }) => {
   );
   const panel = page.getByRole("region", { name: "Trợ lý soạn bộ tiêu chí" });
   await panel.getByRole("textbox").fill("Cần SQL.");
-  await panel.getByRole("button", { name: "Gửi cho AI soạn" }).click();
+  await panel.getByRole("button", { name: "Để AI soạn" }).click();
   await expect(
     panel.getByText("Cấu hình trợ lý AI chưa được kiểm định", { exact: false }),
   ).toBeVisible();
@@ -282,7 +333,7 @@ test("a refused status read ends the wait instead of asking forever", async ({
   );
   const panel = page.getByRole("region", { name: "Trợ lý soạn bộ tiêu chí" });
   await panel.getByRole("textbox").fill("Cần SQL.");
-  await panel.getByRole("button", { name: "Gửi cho AI soạn" }).click();
+  await panel.getByRole("button", { name: "Để AI soạn" }).click();
   await expect(panel.getByText("Quyền truy cập không hợp lệ.")).toBeVisible();
   await expect(panel.getByRole("textbox")).toBeEnabled();
   await expect(
@@ -295,5 +346,48 @@ test("a refused status read ends the wait instead of asking forever", async ({
   // Two more poll intervals: no further read.
   await page.waitForTimeout(6_500);
   expect(draftReads()).toHaveLength(reads);
+  expect(errors).toEqual([]);
+});
+
+test("changing one importance removes the AI suggested-weights note on an importance-mode draft", async ({
+  page,
+}) => {
+  const importanceDefinition: Definition = {
+    ...definition,
+    criteria: [
+      criterion("lap_trinh_python", "Lập trình Python", "50"),
+      criterion("sql", "SQL", "33"),
+      criterion("docker", "Docker", "17"),
+    ],
+  };
+  const importanceCompleted: RubricDraftState = {
+    ...completed,
+    result: completed.result
+      ? { ...completed.result, definition: importanceDefinition }
+      : null,
+  };
+  const { errors } = await mount(page, (route, request) => {
+    if (request.method === "POST" && request.path === DRAFTS) {
+      return json(route, 202, { draft_id: FIRST });
+    }
+    if (request.path === `${DRAFTS}/${FIRST}`) {
+      return json(route, 200, importanceCompleted);
+    }
+    return json(route, 404, { code: "NOT_FOUND", message: "SYNTHETIC" });
+  });
+  const panel = page.getByRole("region", { name: "Trợ lý soạn bộ tiêu chí" });
+  await panel.getByRole("textbox").fill("Cần Python, SQL, Docker.");
+  await panel.getByRole("button", { name: "Để AI soạn" }).click();
+  const form = page.getByRole("group", { name: "Bộ tiêu chí đánh giá" });
+  const aiWeightsLine = form.getByText(
+    "Trọng số AI gợi ý, khách hàng chưa xác nhận: sửa trong biểu mẫu nếu khách hàng nêu khác.",
+    { exact: true },
+  );
+  await expect(aiWeightsLine).toBeVisible();
+  await form
+    .getByRole("combobox", { name: "Mức quan trọng", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Quan trọng", exact: true }).click();
+  await expect(aiWeightsLine).toHaveCount(0);
   expect(errors).toEqual([]);
 });

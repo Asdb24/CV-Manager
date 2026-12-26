@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import type { DraftSnapshot, PositionOpenRequest } from "./workspace-store";
+import type { PositionTab } from "./use-position-tab";
+import type { PositionOpenRequest } from "./workspace-store";
+import type { OpenedPositionFocus } from "./next-step-focus";
 
 /**
  * Opens the position another screen asked for, under the same rules as a click in the list.
@@ -13,9 +15,10 @@ export function usePositionOpenRequest({
   selected,
   loading,
   dirty,
-  restoredRef,
-  focusSelectedHeadingRef,
+  focusOpenedRef,
+  handoffHandledPositionRef,
   onOpen,
+  onSelectTab,
   onRefresh,
 }: {
   openRequest: PositionOpenRequest | null;
@@ -25,9 +28,10 @@ export function usePositionOpenRequest({
   selected: string | null;
   loading: boolean;
   dirty: boolean;
-  restoredRef: RefObject<DraftSnapshot | undefined>;
-  focusSelectedHeadingRef: RefObject<boolean>;
-  onOpen: (positionId: string) => void;
+  focusOpenedRef: RefObject<OpenedPositionFocus | null>;
+  handoffHandledPositionRef?: RefObject<string | null> | undefined;
+  onOpen: (positionId: string, tab: PositionTab | null) => void;
+  onSelectTab?: ((tab: PositionTab | null) => void) | undefined;
   onRefresh: () => void;
 }): boolean {
   // Its own state: a load or a settled command clears the shared message.
@@ -37,6 +41,10 @@ export function usePositionOpenRequest({
   const handled = useRef<PositionOpenRequest | null>(null);
   // Runs after every render; the ref takes each request once.
   useEffect(() => {
+    const handoffPositionId = handoffHandledPositionRef?.current ?? null;
+    if (handoffHandledPositionRef) {
+      handoffHandledPositionRef.current = null;
+    }
     if (
       openRequest === null ||
       openRequest.companyId !== companyId ||
@@ -46,25 +54,27 @@ export function usePositionOpenRequest({
     }
     handled.current = openRequest;
     onOpenRequestTaken?.();
+    if (handoffPositionId === openRequest.positionId) {
+      return;
+    }
     if (selectionLocked) {
       setRefusedOn({ selected });
       return;
     }
     setRefusedOn(null);
     if (openRequest.positionId !== selected) {
-      // Until the saved records are read, only the restored snapshot knows whether the draft is saved.
-      const unsaved = restoredRef.current?.dirty ?? dirty;
       if (
-        unsaved &&
+        dirty &&
         !window.confirm("Nội dung chưa lưu. Bạn muốn rời phần đang sửa?")
       ) {
         return;
       }
-      onOpen(openRequest.positionId);
-    } else if (!loading) {
-      onRefresh();
+      onOpen(openRequest.positionId, openRequest.tab ?? null);
+    } else {
+      if (openRequest.tab) onSelectTab?.(openRequest.tab);
+      if (!loading) onRefresh();
     }
-    focusSelectedHeadingRef.current = true;
+    focusOpenedRef.current = "heading";
   });
   return refusedOn !== null && refusedOn.selected === selected;
 }

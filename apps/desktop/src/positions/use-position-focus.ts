@@ -1,81 +1,87 @@
 import { useEffect, type RefObject } from "react";
-import type { Position } from "@cv/api-client/position";
+import type { Position, Quality } from "@cv/api-client/position";
+import { focusNextStep, type OpenedPositionFocus } from "./next-step-focus";
 
-/** Moves focus to the opened position's heading, or to the new-position form, once it is on screen. */
+/**
+ * Moves focus to the opened position (its heading, or the next step of one just created),
+ * the approved rubric heading, or the server checks heading.
+ */
 export function usePositionFocus({
-  appearance,
   selected,
   position,
   loading,
-  manualCreateOpen,
+  rubricEditor,
+  report,
+  checksFocusSerial,
   workspaceRootRef,
-  authoringPositionHeadingRef,
-  creationFormRef,
-  focusSelectedHeadingRef,
-  focusCreationRef,
+  focusOpenedRef,
+  currentRubricHeadingRef,
+  focusCurrentRubricRef,
+  rubricChecksHeadingRef,
+  focusRubricChecksRef,
 }: {
-  appearance: "authoring" | "reference";
   selected: string | null;
   position: Position | null;
   loading: boolean;
-  manualCreateOpen: boolean;
+  rubricEditor: boolean;
+  report: Quality | null;
+  checksFocusSerial: number;
   workspaceRootRef: RefObject<HTMLDivElement | null>;
-  authoringPositionHeadingRef: RefObject<HTMLHeadingElement | null>;
-  creationFormRef: RefObject<HTMLFormElement | null>;
-  focusSelectedHeadingRef: RefObject<boolean>;
-  focusCreationRef: RefObject<boolean>;
+  focusOpenedRef: RefObject<OpenedPositionFocus | null>;
+  currentRubricHeadingRef: RefObject<HTMLHeadingElement | null>;
+  focusCurrentRubricRef: RefObject<boolean>;
+  rubricChecksHeadingRef: RefObject<HTMLHeadingElement | null>;
+  focusRubricChecksRef: RefObject<boolean>;
 }) {
   useEffect(() => {
-    if (!focusSelectedHeadingRef.current || selected === null) return;
-    if (appearance === "reference") {
-      const frame = requestAnimationFrame(() => {
-        const root = workspaceRootRef.current;
-        if (!root) return;
-        const heading = root.querySelector<HTMLElement>(
-          "[data-position-detail-heading]",
-        );
-        if (heading) {
-          heading.tabIndex = -1;
-          heading.focus();
-          if (!loading && position?.id === selected) {
-            focusSelectedHeadingRef.current = false;
-          }
-        }
-      });
-      return () => {
-        cancelAnimationFrame(frame);
-      };
-    }
-    if (loading || position?.id !== selected) return;
+    if (focusOpenedRef.current === null || selected === null) return;
     const frame = requestAnimationFrame(() => {
-      if (authoringPositionHeadingRef.current) {
-        authoringPositionHeadingRef.current.focus();
-        focusSelectedHeadingRef.current = false;
+      const root = workspaceRootRef.current;
+      if (!root) return;
+      const heading = root.querySelector<HTMLElement>(
+        "[data-position-detail-heading]",
+      );
+      if (!heading) return;
+      const ready = !loading && position?.id === selected;
+      const panel =
+        ready && focusOpenedRef.current === "next-step"
+          ? root.querySelector<HTMLElement>(
+              '[role="tabpanel"][data-state="active"]',
+            )
+          : null;
+      if (!panel || !focusNextStep(panel)) {
+        heading.tabIndex = -1;
+        heading.focus();
       }
+      if (ready) focusOpenedRef.current = null;
     });
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [appearance, selected, position, loading]);
+  }, [selected, position, loading]);
 
   useEffect(() => {
     if (
-      selected ||
-      loading ||
-      !focusCreationRef.current ||
-      (appearance === "reference" && !manualCreateOpen)
+      rubricEditor ||
+      !focusCurrentRubricRef.current ||
+      !currentRubricHeadingRef.current
     ) {
       return;
     }
-    const frame = requestAnimationFrame(() => {
-      const input = creationFormRef.current?.querySelector("input");
-      if (input && !input.disabled) {
-        input.focus();
-        focusCreationRef.current = false;
-      }
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [selected, loading, appearance, manualCreateOpen]);
+    focusCurrentRubricRef.current = false;
+    currentRubricHeadingRef.current.focus();
+  }, [rubricEditor, position]);
+
+  useEffect(() => {
+    if (
+      !focusRubricChecksRef.current ||
+      !rubricEditor ||
+      !report ||
+      !rubricChecksHeadingRef.current
+    ) {
+      return;
+    }
+    focusRubricChecksRef.current = false;
+    rubricChecksHeadingRef.current.focus();
+  }, [checksFocusSerial, rubricEditor, report]);
 }

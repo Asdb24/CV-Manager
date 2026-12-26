@@ -123,6 +123,8 @@ export type DraftRow = Readonly<{
   /** Active candidates with the same email or phone, from the last finished check. */
   matches: readonly Candidate[] | null;
   check: DuplicateCheck;
+  /** Why the last duplicate check failed, if it failed. */
+  checkError: string | null;
   /** "" until chosen when there are matches, "new", or a matching candidate id. */
   choice: string;
   /** Why the preview could not prefill the row, if it could not. */
@@ -130,21 +132,9 @@ export type DraftRow = Readonly<{
   /** The server refused the file itself: it can never be stored, so the row
    * cannot be filed (the candidate would exist without its CV). */
   blocked: string | null;
+  /** Confirm-table group assigned by `regroup`; null before first grouping. */
+  group: "fix" | "ready" | null;
 }>;
-
-/** Refusals of the PDF bytes: the upload refuses the same file for the same
- * reason, so a row with one is never filed. */
-const PDF_REFUSALS = new Set([
-  "PDF_UPLOAD_LIMIT",
-  "PDF_MEDIA_TYPE_INVALID",
-  "PDF_CORRUPT",
-  "PDF_ENCRYPTED",
-  "PDF_UNSUPPORTED",
-  "PDF_PAGE_LIMIT",
-  "PDF_COMPLEXITY_LIMIT",
-  "PDF_SIGNATURE_INVALID",
-  "PDF_NO_TEXT",
-]);
 
 /** Why the upload would refuse this file before reading it, or null: an empty
  * file, one over the byte limit, or a name PdfReservation.validate_name refuses
@@ -168,10 +158,6 @@ export function fileProblem(
   return null;
 }
 
-export function refusesFile(code: string): boolean {
-  return PDF_REFUSALS.has(code);
-}
-
 export function draftRow(
   id: string,
   file: File,
@@ -185,9 +171,11 @@ export function draftRow(
     person,
     matches: null,
     check: "running",
+    checkError: null,
     choice: "",
     note,
     blocked,
+    group: null,
   };
 }
 
@@ -199,7 +187,14 @@ export function withPerson(row: DraftRow, person: IntakePerson): DraftRow {
     contactKey.phone(row.person.phone) === contactKey.phone(person.phone);
   return same
     ? { ...row, person }
-    : { ...row, person, matches: null, choice: "", check: "stale" };
+    : {
+        ...row,
+        person,
+        matches: null,
+        choice: "",
+        check: "stale",
+        checkError: null,
+      };
 }
 
 /** Another row of the batch that is the same person: through an exact email
@@ -239,32 +234,174 @@ export function batchConflicts(
   return conflicts;
 }
 
-/** What still blocks the row; null when it can be filed. */
+export type RowControl =
+  "display_name" | "email" | "check" | "choice" | "remove";
+
+export type RowProblem = Readonly<{ text: string; at: RowControl }>;
+
+/** What still blocks the row and which control fixes it; null when nothing blocks. */
 export function rowProblem(
   row: DraftRow,
   conflict: BatchConflict | null,
-): string | null {
-  if (row.blocked !== null) return `${row.blocked} Bỏ tệp này khỏi lô.`;
+): RowProblem | null {
+  if (row.blocked !== null)
+    return { text: `${row.blocked} Bỏ tệp này khỏi lô.`, at: "remove" };
   if (conflict?.kind === "contact")
-    return `Trùng email hoặc số điện thoại với ${conflict.file} trong lô này. Bỏ một dòng hoặc sửa email hoặc số điện thoại.`;
+    return {
+      text: `Trùng email hoặc số điện thoại với ${conflict.file} trong lô này. Bỏ một dòng hoặc sửa email hoặc số điện thoại.`,
+      at: "email",
+    };
   if (conflict?.kind === "candidate")
-    return `Cùng ứng viên có sẵn với ${conflict.file} trong lô này. Bỏ một dòng, hoặc chọn ứng viên khác hay Tạo mới.`;
-  if (!row.person.display_name.trim()) return "Nhập họ và tên.";
+    return {
+      text: `Cùng ứng viên có sẵn với ${conflict.file} trong lô này. Bỏ một dòng, hoặc chọn ứng viên khác hay Tạo mới.`,
+      at: "choice",
+    };
+  if (!row.person.display_name.trim())
+    return { text: "Nhập họ và tên.", at: "display_name" };
   if (!row.person.email.trim() && !row.person.phone.trim())
-    return "Nhập email hoặc số điện thoại.";
-  switch (row.check) {
-    case "running":
-      return "Đang kiểm tra trùng ứng viên…";
-    case "failed":
-      return "Chưa kiểm tra được ứng viên trùng. Bấm Kiểm tra lại.";
-    case "stale":
-      return "Liên hệ vừa đổi. Bấm Kiểm tra lại để kiểm tra trùng.";
-    case "done":
-      break;
-  }
+    return { text: "Nhập email hoặc số điện thoại.", at: "email" };
+  if (row.check === "failed")
+    return {
+      text:
+        row.checkError ??
+        "Chưa kiểm tra được ứng viên trùng. Bấm Kiểm tra lại.",
+      at: "check",
+    };
+  if (row.check === "running" || row.check === "stale") return null;
   if ((row.matches?.length ?? 0) > 0 && row.choice === "")
-    return "Chọn dùng ứng viên có sẵn hay tạo mới.";
+    return { text: "Chọn dùng ứng viên có sẵn hay tạo mới.", at: "choice" };
   return null;
+}
+
+/** Whether a duplicate check is still pending for this row; refused files never check. */
+export function rowChecking(row: DraftRow): boolean {
+  return (
+    row.blocked === null && (row.check === "running" || row.check === "stale")
+  );
+}
+
+/** Assign `"fix"` or `"ready"` to each row, keeping the held row's group and any
+ * already-grouped row whose duplicate check is still running. Returns `rows` unchanged
+ * when no row changes group. */
+export function regroup(
+  rows: readonly DraftRow[],
+  held: string | null,
+): readonly DraftRow[] {
+  const conflicts = batchConflicts(rows);
+  const next = rows.map((row) => {
+    const problem = rowProblem(row, conflicts.get(row.id) ?? null);
+    const group: "fix" | "ready" =
+      row.id === held && row.group !== null
+        ? row.group
+        : problem !== null
+          ? "fix"
+          : rowChecking(row) && row.group !== null
+            ? row.group
+            : "ready";
+    return row.group === group ? row : { ...row, group };
+  });
+  return next.some((row, index) => row !== rows[index]) ? next : rows;
+}
+
+/** Rows with one clear existing-candidate match that no other row chose or shares. */
+export function reusableRows(
+  rows: readonly DraftRow[],
+): readonly Readonly<{ id: string; candidate: Candidate }>[] {
+  const conflicts = batchConflicts(rows);
+  const chosen = new Set<string>();
+  const eligible: { id: string; candidate: Candidate }[] = [];
+  const singleCounts = new Map<string, number>();
+
+  for (const row of rows) {
+    if (row.blocked !== null) continue;
+    if (row.choice !== "" && row.choice !== "new") {
+      chosen.add(row.choice);
+      continue;
+    }
+    if (
+      row.check === "done" &&
+      row.choice === "" &&
+      row.matches?.length === 1 &&
+      !conflicts.has(row.id)
+    ) {
+      const candidate = row.matches[0];
+      if (candidate) {
+        eligible.push({ id: row.id, candidate });
+        singleCounts.set(
+          candidate.id,
+          (singleCounts.get(candidate.id) ?? 0) + 1,
+        );
+      }
+    }
+  }
+
+  return eligible.filter(
+    (item) =>
+      !chosen.has(item.candidate.id) &&
+      singleCounts.get(item.candidate.id) === 1,
+  );
+}
+
+/** Set the choice of every row returned by `reusableRows(rows)` to its single match. */
+export function withReused(rows: readonly DraftRow[]): readonly DraftRow[] {
+  const picks = new Map(
+    reusableRows(rows).map((item) => [item.id, item.candidate.id]),
+  );
+  if (picks.size === 0) return rows;
+  return rows.map((row) => {
+    const candidateId = picks.get(row.id);
+    return candidateId === undefined ? row : { ...row, choice: candidateId };
+  });
+}
+
+/** Footer summary of remaining issues and in-flight duplicate checks. */
+export function startNote(
+  counts: Readonly<{ fix: number; checking: number }>,
+): string {
+  const parts: string[] = [];
+  if (counts.fix > 0) parts.push(`Còn ${String(counts.fix)} CV cần xử lý`);
+  if (counts.checking > 0)
+    parts.push(`Đang kiểm tra trùng ${String(counts.checking)} CV`);
+  return parts.join(" · ");
+}
+
+type DraftSummary = Readonly<{
+  fix: number;
+  checking: number;
+  firstBlocking: Readonly<{ row: DraftRow; problem: RowProblem }> | null;
+  trackedMessage: string;
+}>;
+
+/** Single-pass summary of blocking rows, pending checks and one tracked row's error. */
+export function summarizeDrafts(
+  rows: readonly DraftRow[],
+  trackedId: string | null = null,
+): DraftSummary {
+  if (rows.length === 0)
+    return {
+      fix: 0,
+      checking: 0,
+      firstBlocking: null,
+      trackedMessage: "",
+    };
+  const conflicts = batchConflicts(rows);
+  let fix = 0;
+  let checking = 0;
+  let firstBlocking: Readonly<{ row: DraftRow; problem: RowProblem }> | null =
+    null;
+  let trackedMessage = "";
+  for (const row of rows) {
+    const problem = rowProblem(row, conflicts.get(row.id) ?? null);
+    if (problem !== null) {
+      fix += 1;
+      firstBlocking ??= { row, problem };
+      if (row.id === trackedId)
+        trackedMessage = `${row.file.name}: ${problem.text}`;
+    } else if (rowChecking(row)) {
+      checking += 1;
+    }
+  }
+  return { fix, checking, firstBlocking, trackedMessage };
 }
 
 // --- Board order ------------------------------------------------------------------
@@ -372,7 +509,7 @@ export const RUN_TITLE_CHARACTERS = 120;
 
 /** The rescore run's default title: the source title, cut to fit, and the version. */
 export function rescoreTitle(sourceTitle: string, version: number): string {
-  const suffix = ` · chấm lại theo phiên bản ${String(version)}`;
+  const suffix = ` · xếp lại theo phiên bản ${String(version)}`;
   const room = RUN_TITLE_CHARACTERS - Array.from(suffix).length;
   const head = Array.from(sourceTitle.trim()).slice(0, room).join("").trimEnd();
   return `${head}${suffix}`;
@@ -388,14 +525,77 @@ export function intakeJob(
   return row.rubric_matches_run ? row.ai_job : row.pinned_job;
 }
 
-/** Rows the AI has not read on the run's rubric yet and could read now: a
- * readable CV and no job on the run's rubric (a failed job waits for staff). */
-export function needsRunAi(row: BoardRow): boolean {
-  const { document } = row;
+function readableCv({ document }: BoardRow): boolean {
   return (
-    !row.ai_job &&
     document.upload === "ready" &&
     (document.extraction === "complete" || document.extraction === "partial")
+  );
+}
+
+/** Whether an AI job is active or completed (not a prior failure). */
+export function aiJobActiveOrDone(
+  job: Pick<NonNullable<BoardRow["ai_job"]>, "state"> | null | undefined,
+): boolean {
+  return (
+    job?.state === "queued" ||
+    job?.state === "running" ||
+    job?.state === "completed"
+  );
+}
+
+/** The run's latest completed AI job read an earlier CV than the one currently stored. */
+function aiJobStaleForCv(row: BoardRow): boolean {
+  const job = row.ai_job;
+  return (
+    job?.state === "completed" &&
+    row.document.document_id !== null &&
+    job.source_document_id !== null &&
+    job.source_document_id !== row.document.document_id
+  );
+}
+
+/** Rows the AI has not read for the current CV on the run's rubric yet and could
+ * read now: an unconfirmed row with a readable CV and either no job on the run's
+ * rubric or a completed job from an earlier CV (a failed job waits for staff). */
+export function needsRunAi(row: BoardRow): boolean {
+  return (
+    !row.confirmed && (!row.ai_job || aiJobStaleForCv(row)) && readableCv(row)
+  );
+}
+
+/** The rows staff sent to the AI together, by application, each with the AI job the
+ * board showed then (null: none). */
+export type AskedRows = ReadonlyMap<string, string | null>;
+
+/** Staff asked for this row and no newer job has answered them yet. */
+function stillAsked(row: BoardRow, asked: AskedRows): boolean {
+  return (
+    !row.confirmed && asked.get(row.application_id) === (row.ai_job?.id ?? null)
+  );
+}
+
+/** What the queue does by itself: the whole run (a rescore run) and the rows staff asked
+ * for. */
+export type QueueScope = Readonly<{ all: boolean; asked: AskedRows }>;
+
+/** The queue asks the AI for this row now. */
+export function queueAsks(row: BoardRow, scope: QueueScope): boolean {
+  return (
+    (scope.all && needsRunAi(row)) ||
+    (stillAsked(row, scope.asked) && readableCv(row))
+  );
+}
+
+/** The queue reads this row's CV before the AI can be asked. */
+export function queueReads(
+  row: BoardRow,
+  scope: QueueScope,
+  retrying: boolean,
+): boolean {
+  if (scope.all && !row.confirmed && readableNow(row, retrying)) return true;
+  return (
+    stillAsked(row, scope.asked) &&
+    readableNow(row, retrying || row.document.extraction === "failed")
   );
 }
 
@@ -407,15 +607,221 @@ export function awaitsReading(row: BoardRow): boolean {
   );
 }
 
-/** A CV the rescore queue may read now: one nothing has read yet, or one whose last
+export type RowActions = Readonly<{
+  rerun: boolean;
+  ask: boolean;
+  read: boolean;
+}>;
+
+/** Staff actions available on one pending board row. */
+export function rowActions(
+  row: BoardRow,
+  state: Readonly<{
+    canWrite: boolean;
+    autoQueue: boolean;
+    intakeActive: boolean;
+    failure: string | null;
+  }>,
+): RowActions {
+  const byHand =
+    state.canWrite &&
+    (state.failure !== null || (!state.autoQueue && !state.intakeActive));
+  const unread = awaitsReading(row) || row.document.extraction === "failed";
+  const rerun = state.canWrite && !unread && row.ai_job?.state === "failed";
+  const ask = byHand && needsRunAi(row);
+  const read =
+    unread &&
+    row.document.document_id !== null &&
+    (byHand ||
+      (state.canWrite &&
+        !state.intakeActive &&
+        row.document.extraction === "failed"));
+  return { rerun, ask, read };
+}
+
+/** Whether the row asks for staff action or has an unreadable CV. */
+export function needsStaff(row: BoardRow, actions: RowActions): boolean {
+  return (
+    actions.rerun ||
+    actions.ask ||
+    actions.read ||
+    row.document.extraction === "unreadable"
+  );
+}
+
+/** How many rows each screening list or group renders at a time so large batches stay responsive. */
+export const GROUP_PAGE_SIZE = 50;
+
+export type PendingItem = Readonly<{
+  row: BoardRow;
+  failure: string | null;
+  actions: RowActions;
+  needsStaff: boolean;
+}>;
+
+export type PendingGroup = Readonly<{
+  band: EstimateBand;
+  items: readonly PendingItem[];
+  waiting: number;
+}>;
+
+/** Pending rows split into their groups, with each row's actions and staff count computed once. */
+export function pendingGroups(
+  rows: readonly BoardRow[],
+  state: Readonly<{
+    canWrite: boolean;
+    autoQueue: boolean;
+    intakeActive: boolean;
+    failures: ReadonlyMap<string, string>;
+  }>,
+): PendingGroup[] {
+  const groups: {
+    band: EstimateBand;
+    items: PendingItem[];
+    waiting: number;
+  }[] = [];
+  for (const row of rows) {
+    const band = estimateBand(row);
+    const failure = state.failures.get(row.application_id) ?? null;
+    const actions = rowActions(row, {
+      canWrite: state.canWrite,
+      autoQueue: state.autoQueue,
+      intakeActive: state.intakeActive,
+      failure,
+    });
+    const item: PendingItem = {
+      row,
+      failure,
+      actions,
+      needsStaff: needsStaff(row, actions),
+    };
+    const last = groups.at(-1);
+    if (last?.band === band) {
+      last.items.push(item);
+      if (item.needsStaff) last.waiting += 1;
+    } else {
+      groups.push({ band, items: [item], waiting: item.needsStaff ? 1 : 0 });
+    }
+  }
+  return groups;
+}
+
+/**
+ * First `limit` items plus up to `GROUP_PAGE_SIZE` actionable items beyond `limit`,
+ * keeping the original order so rows needing staff stay reachable without blowing up
+ * the table when an entire large batch needs action.
+ */
+export function shownRows<T extends Readonly<{ needsStaff: boolean }>>(
+  items: readonly T[],
+  limit: number,
+): T[] {
+  const result: T[] = [];
+  let extra = 0;
+  for (const [index, item] of items.entries()) {
+    if (index < limit) {
+      result.push(item);
+    } else if (item.needsStaff && extra < GROUP_PAGE_SIZE) {
+      result.push(item);
+      extra += 1;
+    }
+  }
+  return result;
+}
+
+/** Next page limit for a group using `shownRows`, ensuring "Hiện thêm" reveals a full page. */
+export function nextShownLimit(
+  items: readonly Readonly<{ needsStaff: boolean }>[],
+  limit: number,
+): number {
+  const start = Math.max(limit, 0);
+  if (start >= items.length) return start;
+  let remainingStaff = 0;
+  for (let index = start; index < items.length; index += 1) {
+    if (items[index]?.needsStaff) remainingStaff += 1;
+  }
+  let shown = start + Math.min(GROUP_PAGE_SIZE, remainingStaff);
+  const target = Math.min(items.length, shown + GROUP_PAGE_SIZE);
+  let next = start;
+  while (next < items.length && shown < target) {
+    if (items[next]?.needsStaff) {
+      remainingStaff -= 1;
+      if (remainingStaff >= GROUP_PAGE_SIZE) shown += 1;
+    } else {
+      shown += 1;
+    }
+    next += 1;
+  }
+  return next;
+}
+
+/**
+ * Record groups that should open: the first group shown, the estimate group (band 0),
+ * or any group whose waiting count is above 0. Groups with no entry stay closed until
+ * one of those holds; explicit entries (opened or closed by staff) are never overridden.
+ * Returns `known` unchanged when nothing opens.
+ */
+export function openBands(
+  known: ReadonlyMap<EstimateBand, boolean>,
+  groups: readonly Readonly<{ band: EstimateBand; waiting: number }>[],
+): ReadonlyMap<EstimateBand, boolean> {
+  let next: Map<EstimateBand, boolean> | null = null;
+  for (const [index, group] of groups.entries()) {
+    if (known.has(group.band)) continue;
+    if (index === 0 || group.band === 0 || group.waiting > 0) {
+      next ??= new Map(known);
+      next.set(group.band, true);
+    }
+  }
+  return next ?? known;
+}
+
+/** A CV the queue may read now: one nothing has read yet, or one whose last
  * reading failed for a moment (`retrying`). The API records such a reading as failed,
  * so the board says "failed", yet it is read again. */
 export function readableNow(row: BoardRow, retrying: boolean): boolean {
   const { document } = row;
   return (
     document.document_id !== null &&
-    (awaitsReading(row) || (retrying && document.upload === "ready"))
+    (awaitsReading(row) ||
+      (retrying &&
+        document.upload === "ready" &&
+        document.extraction === "failed"))
   );
+}
+
+/** Snapshot of a row's step when a row-level queue failure is recorded, so board
+ * refreshes clear the failure only once that step has moved past it. */
+export type QueueStepMark =
+  | Readonly<{ step: "read"; documentId: string | null }>
+  | Readonly<{ step: "ai"; jobId: string | null }>;
+
+/** Whether a CV reading step has reached a final state (or the CV changed/left),
+ * leaving `"failed"` and `"running"` open so neither real read failures nor
+ * in-flight reads are dropped early. */
+export function readStepSettled(
+  row: BoardRow | undefined,
+  documentId?: string | null,
+): boolean {
+  if (!row || row.confirmed) return true;
+  const { document } = row;
+  if (document.upload !== "ready" || document.document_id === null) return true;
+  if (documentId !== undefined && document.document_id !== documentId)
+    return true;
+  return (
+    document.extraction === "complete" ||
+    document.extraction === "partial" ||
+    document.extraction === "unreadable"
+  );
+}
+
+/** Whether a recorded row-level queue failure is superseded by the current board row. */
+export function queueFailureSettled(
+  row: BoardRow | undefined,
+  mark: QueueStepMark,
+): boolean {
+  if (!row || row.confirmed) return true;
+  if (mark.step === "read") return readStepSettled(row, mark.documentId);
+  return (row.ai_job?.id ?? null) !== mark.jobId || !readableCv(row);
 }
 
 // --- Polling ----------------------------------------------------------------------------
@@ -437,8 +843,8 @@ function boardBusy(board: Pick<ScreeningBoard, "items">): boolean {
   );
 }
 
-/** The rescore queue is at work: it runs in this window (a rescore run, a staff member
- * who may write, the board not blocked), is not paused waiting for staff, and has rows
+/** The AI queue is at work: it runs in this window (a rescore run or rows staff sent
+ * together, a staff member who may write, the board not blocked), is not paused waiting for staff, and has rows
  * left to send to the AI or to read. Rows it only counts are not work: a normal run, a
  * read-only staff member or a pause leaves them as they are, so the board may wait. */
 export function queueWorking(
@@ -454,17 +860,28 @@ export function queueWorking(
   );
 }
 
+/** Minimum wait relative to the previous board read so large boards never poll back-to-back. */
+const POLL_DURATION_FACTOR = 4;
+
 /** The wait before the next board read: `pollMs` while something runs (on the
  * board, in this window's intake or in the rescore queue), otherwise six times
- * that, at least 30 s and at most IDLE_POLL_MAX_MS. */
+ * that, at least 30 s and at most IDLE_POLL_MAX_MS, and always at least 4 times
+ * the previous fetch duration, at most IDLE_POLL_MAX_MS. */
 export function nextPollMs(
   board: Pick<ScreeningBoard, "items"> | null,
   activity: Readonly<{ intakeActive: boolean; queueBusy: boolean }>,
   pollMs: number,
+  lastLoadMs = 0,
 ): number {
-  if (activity.intakeActive || activity.queueBusy || !board || boardBusy(board))
-    return pollMs;
-  return Math.min(Math.max(pollMs * 6, 30_000), IDLE_POLL_MAX_MS);
+  const floor =
+    Number.isFinite(lastLoadMs) && lastLoadMs > 0
+      ? Math.min(lastLoadMs * POLL_DURATION_FACTOR, IDLE_POLL_MAX_MS)
+      : 0;
+  const base =
+    activity.intakeActive || activity.queueBusy || !board || boardBusy(board)
+      ? pollMs
+      : Math.min(Math.max(pollMs * 6, 30_000), IDLE_POLL_MAX_MS);
+  return Math.max(base, floor);
 }
 
 export type RankChange = Readonly<{ before: number; after: number }>;
@@ -641,11 +1058,8 @@ export function progressText(row: BoardRow, now?: number): string {
   if (proposal?.source_state === "unavailable")
     return "CV AI đã đọc không còn mở được, không ước tính";
   if (proposal && !row.ai_estimate) {
-    if (row.ai_partial_estimate) return "Có đề xuất AI, còn tiêu chí chưa rõ";
-    const coverage = row.ai_coverage;
-    if (!coverage) return "Đề xuất AI không dùng được để ước tính";
-    if (coverage.known === 0) return "AI chưa rõ tiêu chí nào, cần chấm tay";
-    return `AI mới rõ ${String(coverage.known)} trong ${String(coverage.weighted)} tiêu chí, chưa đủ để ước tính`;
+    if (row.ai_partial_estimate || row.ai_coverage) return "AI đã đọc";
+    return "Đề xuất AI không dùng được để ước tính";
   }
   return "Có đề xuất AI";
 }
@@ -660,6 +1074,8 @@ export function progressText(row: BoardRow, now?: number): string {
  */
 export class DraftRows {
   #rows: readonly DraftRow[] = [];
+  #held: string | null = null;
+  #frozen = false;
   #checks = new Map<string, number>();
   readonly #listener: (rows: readonly DraftRow[]) => void;
 
@@ -671,25 +1087,64 @@ export class DraftRows {
     return this.#rows;
   }
 
+  freeze(on: boolean): void {
+    if (this.#frozen === on) return;
+    this.#frozen = on;
+    if (on) return;
+    const next = regroup(this.#rows, this.#held);
+    if (next !== this.#rows) {
+      this.#rows = next;
+      this.#listener(this.#rows);
+    }
+  }
+
+  hold(id: string | null): void {
+    if (this.#held === id) return;
+    this.#held = id;
+    if (this.#frozen) return;
+    const next = regroup(this.#rows, this.#held);
+    if (next !== this.#rows) {
+      this.#rows = next;
+      this.#listener(this.#rows);
+    }
+  }
+
   update(change: (rows: readonly DraftRow[]) => readonly DraftRow[]): void {
-    this.#rows = change(this.#rows);
+    const changed = change(this.#rows);
+    const next = this.#frozen ? changed : regroup(changed, this.#held);
+    if (next === this.#rows) return;
+    this.#rows = next;
     this.#listener(this.#rows);
   }
 
-  /** Start a check of the row's current contact; null when there is nothing to check. */
-  beginCheck(id: string): { person: IntakePerson; token: number } | null {
-    const row = this.#rows.find((item) => item.id === id);
-    if (!row || row.blocked !== null) return null;
-    const token = (this.#checks.get(id) ?? 0) + 1;
-    this.#checks.set(id, token);
+  /** Start checks for several rows in one update, avoiding quadratic regrouping. */
+  beginChecks(
+    ids: readonly string[],
+  ): readonly Readonly<{ id: string; person: IntakePerson; token: number }>[] {
+    const idSet = new Set(ids);
+    const started: { id: string; person: IntakePerson; token: number }[] = [];
+    for (const row of this.#rows) {
+      if (!idSet.has(row.id) || row.blocked !== null) continue;
+      const token = (this.#checks.get(row.id) ?? 0) + 1;
+      this.#checks.set(row.id, token);
+      started.push({ id: row.id, person: row.person, token });
+    }
+    if (started.length === 0) return started;
+    const startedIds = new Set(started.map((item) => item.id));
     this.update((rows) =>
       rows.map((item) =>
-        item.id === id
-          ? { ...item, matches: null, choice: "", check: "running" }
+        startedIds.has(item.id)
+          ? {
+              ...item,
+              matches: null,
+              choice: "",
+              check: "running",
+              checkError: null,
+            }
           : item,
       ),
     );
-    return { person: row.person, token };
+    return started;
   }
 
   /** Whether `token` is still the row's newest check. */
@@ -702,12 +1157,18 @@ export class DraftRows {
     id: string,
     token: number,
     matches: readonly Candidate[] | null,
+    error: string | null = null,
   ): void {
     if (!this.newest(id, token)) return;
     this.update((rows) =>
       rows.map((item) =>
         item.id === id && item.check === "running"
-          ? { ...item, matches, check: matches === null ? "failed" : "done" }
+          ? {
+              ...item,
+              matches,
+              check: matches === null ? "failed" : "done",
+              checkError: matches === null ? error : null,
+            }
           : item,
       ),
     );

@@ -18,7 +18,11 @@ def router(service: BlindPages) -> APIRouter:
     )
 
     @api.get("/blind-pages", response_model=BlindPagesReport, operation_id="getBlindPages")
-    def report(application_id: UUID, token: StaffProof) -> BlindPagesReport:
-        return service.report(token, application_id)
+    def report(
+        application_id: UUID,
+        token: StaffProof,
+        document_id: UUID | None = None,
+    ) -> BlindPagesReport:
+        return service.report(token, application_id, document_id)
 
     return api

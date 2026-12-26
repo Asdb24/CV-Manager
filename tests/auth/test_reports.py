@@ -10,12 +10,19 @@ import csv
 import hashlib
 import io
 from collections.abc import Iterator
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 import psycopg
 import pytest
+from cv_api.authentication import Authentication
+from cv_api.errors import APPLICATION_ACCESS_DENIED
+from cv_api.reports import ReportError, Reports
+from cv_api.time_limits import LARGE_OPERATION_TIMEOUT_MS
+from cv_foundation.database import Database, Transaction, configured_database
+from cv_foundation.report_contracts import ReportCsvQuery
 from network_fixture import network_workspace
 from role_business_fixture import create_candidate
 from test_applications import (
@@ -275,6 +282,119 @@ def test_removed_withdrawn_and_erased_records_are_excluded(recruitment: Recruitm
     assert "Phạm Thị Mới" not in text
 
 
+def test_locked_by_consent_counts_only_expired_non_removed_applications(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    other = approved_position(r.workspace, r.admin)
+    removed_pos = approved_position(r.workspace, r.admin)
+
+    def expire_candidate(candidate_id: str) -> None:
+        with r.workspace.connect() as db:
+            db.execute("SET session_replication_role=replica")
+            db.execute(
+                "UPDATE cv.privacy_scope SET consent_at=clock_timestamp()-interval '2 days',"
+                "consent_expires_at=clock_timestamp()-interval '1 day' WHERE candidate_id=%s",
+                (candidate_id,),
+            )
+
+    active = apply(r, "Nguyễn Văn Còn Hạn (hư cấu)", number=1)
+    expired_main = apply(r, "Trần Thị Hết Hạn Chính (hư cấu)", number=2)
+    other_email = f"locked-other-{uuid4().hex[:8]}@example.invalid"
+    other_person = create_candidate(
+        r.workspace,
+        r.business,
+        display_name="Lê Văn Hết Hạn Khác (hư cấu)",
+        email=other_email,
+    )
+    expired_other = checked(
+        r.workspace.client.post(
+            APPLICATIONS,
+            headers=r.recruiter.headers(),
+            json={"candidate_id": other_person["id"], "position_id": other["position_id"]},
+        ),
+        201,
+    )
+    withdrawn = apply(r, "Phạm Thị Rút Đồng Ý (hư cấu)", number=4)
+    archived = apply(r, "Võ Văn Đã Gỡ (hư cấu)", number=5)
+    removed_app = apply(r, "Đỗ Thị Gỡ Ứng Tuyển (hư cấu)", number=6)
+    expired_in_removed_pos = apply(r, "Bùi Văn Vị Trí Gỡ (hư cấu)", position=removed_pos, number=7)
+
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{withdrawn['application']['candidate_id']}/withdraw",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 1, "reason": "Ứng viên rút đồng ý (hư cấu)"},
+        )
+    )
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{archived['application']['candidate_id']}/archive",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 1, "reason": "Gỡ ứng viên khỏi danh sách (hư cấu)"},
+        )
+    )
+    with r.workspace.connect() as db:
+        db.execute(
+            "UPDATE cv.application SET removed_at=clock_timestamp() WHERE id=%s",
+            (app_id(removed_app),),
+        )
+        db.execute(
+            "UPDATE cv.position SET removed_at=clock_timestamp() WHERE id=%s",
+            (removed_pos["position_id"],),
+        )
+
+    for application in (
+        expired_main,
+        expired_other,
+        archived,
+        removed_app,
+        expired_in_removed_pos,
+    ):
+        expire_candidate(str(application["application"]["candidate_id"]))
+
+    whole = summary(r)
+    assert whole["applications"] == 1
+    assert whole["locked_by_consent"] == 2
+    main_filtered = summary(r, position_id=r.position["position_id"])
+    assert main_filtered["applications"] == 1
+    assert main_filtered["locked_by_consent"] == 1
+    other_filtered = summary(r, company_id=other["company_id"])
+    assert other_filtered["applications"] == 0
+    assert other_filtered["locked_by_consent"] == 1
+
+    # Expiring the last active application leaves 0 visible and 2 locked in the main position.
+    expire_candidate(str(active["application"]["candidate_id"]))
+    all_locked = summary(r, position_id=r.position["position_id"])
+    assert all_locked["applications"] == 0
+    assert all_locked["locked_by_consent"] == 2
+
+    # Renewing the other company's candidate returns it to visible applications and clears locked.
+    with r.workspace.connect() as db:
+        later = db.execute("SELECT clock_timestamp() + interval '20 minutes'").fetchone()
+    assert later is not None
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{other_person['id']}/consent-renewal",
+            headers=r.recruiter.headers(),
+            json={
+                "expected_revision": 1,
+                "reason": "Ứng viên đồng ý tiếp qua email (hư cấu)",
+                "consent_expires_at": later[0].isoformat(),
+                "consent_confirmed": True,
+                "contact": other_email,
+            },
+        )
+    )
+    renewed_other = summary(r, company_id=other["company_id"])
+    assert renewed_other["applications"] == 1
+    assert renewed_other["locked_by_consent"] == 0
+    assert summary(r)["locked_by_consent"] == 2
+    assert expired_other["application"]["id"] in {
+        item["application_id"] for item in rows(r)["items"]
+    }
+
+
 def test_ai_job_state_is_reported_and_never_counts_as_a_score(recruitment: Recruitment) -> None:
     r = recruitment
     application = apply(r, "Vũ Thị Chờ AI (hư cấu)")
@@ -494,3 +614,112 @@ def test_csv_escapes_formulas_and_round_trips_vietnamese(recruitment: Recruitmen
     assert never[5] == "Chưa xác định" and never[7] == "Chưa đánh giá"
     for line in body:
         assert not any(cell[:1] in ("=", "+", "-", "@", "\t", "\r") for cell in line)
+
+
+def test_reports_map_mid_transaction_consent_expiry_to_application_access_denied(
+    recruitment: Recruitment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = recruitment
+    application = apply(r, "Nguyễn Văn Sắp Hết Hạn (hư cấu)")
+    checked(write(r, application, 4), 201)
+    candidate_id = str(application["application"]["candidate_id"])
+    expiry: list[datetime] = []
+    original_validate = Transaction.validate_constraints
+
+    def sleep_past_consent(tx: Transaction) -> None:
+        if expiry:
+            tx.execute("SELECT pg_sleep_until(%s)", (expiry[0] + timedelta(milliseconds=20),))
+        original_validate(tx)
+
+    monkeypatch.setattr(Transaction, "validate_constraints", sleep_past_consent)
+
+    endpoints: list[tuple[str, dict[str, str]]] = [
+        ("summary", {}),
+        ("applications", {}),
+        ("applications.csv", {}),
+        ("rubric-health", {"rubric_definition_id": r.position["rubric_definition_id"]}),
+    ]
+    for path, params in endpoints:
+        with r.workspace.connect() as db:
+            db.execute("SET session_replication_role=replica")
+            row = db.execute(
+                "UPDATE cv.privacy_scope "
+                "SET consent_at=clock_timestamp()-interval '1 hour',"
+                "consent_expires_at=clock_timestamp()+interval '500 milliseconds' "
+                "WHERE candidate_id=%s RETURNING consent_expires_at",
+                (candidate_id,),
+            ).fetchone()
+        assert row is not None
+        expiry[:] = [row[0]]
+        response = r.workspace.client.get(
+            f"{REPORTS}/{path}", headers=r.recruiter.headers(), params=params
+        )
+        body = checked(response, 403)
+        assert body["code"] == "APPLICATION_ACCESS_DENIED", (path, body)
+        assert body["message"] == APPLICATION_ACCESS_DENIED[1], (path, body)
+
+
+def test_report_csv_statement_timeout_is_scoped_to_export_transaction(
+    recruitment: Recruitment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = recruitment
+    apply(r, "Nguyễn Văn Xuất Báo Cáo (hư cấu)")
+    base_db = configured_database(r.workspace.settings)
+    assert base_db is not None
+    limited = Database(
+        base_db.settings.model_copy(
+            update={
+                "connection_limit": 1,
+                "statement_timeout_ms": 5000,
+                "lock_timeout_ms": 4000,
+            }
+        )
+    )
+    api = Reports(Authentication(limited, r.workspace.settings), r.workspace.settings.resources)
+    observed: list[tuple[int, str, str]] = []
+    original_execute = Transaction.execute
+
+    def spy_execute(tx: Transaction, statement: str, parameters: Any = None) -> Any:
+        if "report_summary_v2" in statement or "report_rows_v2" in statement:
+            row = original_execute(
+                tx,
+                "SELECT pg_backend_pid(),"
+                " (SELECT setting FROM pg_settings WHERE name='statement_timeout'),"
+                " (SELECT setting FROM pg_settings WHERE name='lock_timeout')",
+            ).fetchone()
+            assert row is not None
+            observed.append((int(row[0]), str(row[1]), str(row[2])))
+        return original_execute(tx, statement, parameters)
+
+    monkeypatch.setattr(Transaction, "execute", spy_execute)
+    try:
+        content = api.csv(r.recruiter.token, ReportCsvQuery())
+        assert content.startswith(b"\xef\xbb\xbf")
+        assert len(observed) == 2
+        export_pid = observed[0][0]
+        assert observed == [
+            (export_pid, str(LARGE_OPERATION_TIMEOUT_MS), "4000"),
+            (export_pid, str(LARGE_OPERATION_TIMEOUT_MS), "4000"),
+        ]
+
+        with api.transaction(r.recruiter.token) as tx:
+            after_commit = tx.execute(
+                "SELECT pg_backend_pid(),"
+                " (SELECT setting FROM pg_settings WHERE name='statement_timeout'),"
+                " (SELECT setting FROM pg_settings WHERE name='lock_timeout')"
+            ).fetchone()
+        assert after_commit == (export_pid, "5000", "4000")
+
+        with pytest.raises(ReportError) as missing:
+            api.csv(r.recruiter.token, ReportCsvQuery(company_id=uuid4()))
+        assert missing.value.record.code == "REPORT_FILTER_NOT_FOUND"
+
+        with api.transaction(r.recruiter.token) as tx:
+            after_rollback = tx.execute(
+                "SELECT pg_backend_pid(),"
+                " (SELECT setting FROM pg_settings WHERE name='statement_timeout'),"
+                " (SELECT setting FROM pg_settings WHERE name='lock_timeout')"
+            ).fetchone()
+        assert after_rollback == (export_pid, "5000", "4000")
+    finally:
+        limited.close()

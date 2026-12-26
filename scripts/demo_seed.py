@@ -168,6 +168,8 @@ def requirement_lines(fixture: dict[str, Any]) -> str:
 
 
 def rubric_definition(fixture: dict[str, Any], jd_id: str, source_id: str) -> dict[str, Any]:
+    from cv_foundation.rubric_contracts import DEFAULT_ENGINE, DEFAULT_POLICY
+
     keys = [criterion["key"] for criterion in fixture["criteria"]]
     if keys != list(WEIGHTS):
         raise SystemExit(f"DEMO_FIXTURE_CRITERIA_CHANGED: {keys}")
@@ -189,11 +191,7 @@ def rubric_definition(fixture: dict[str, Any], jd_id: str, source_id: str) -> di
         }
         for criterion in fixture["criteria"]
     ]
-    intervals = [
-        ("1", "2.5", True, False, "loai"),
-        ("2.5", "3.75", True, False, "xem_xet"),
-        ("3.75", "5", True, True, "tot"),
-    ]
+    policy = DEFAULT_POLICY.model_copy(update={"mandatory_fail": "loai"})
     return {
         "title": "Tiêu chí Lập trình viên Backend Python (giả định)",
         "jd_id": jd_id,
@@ -201,28 +199,8 @@ def rubric_definition(fixture: dict[str, Any], jd_id: str, source_id: str) -> di
         "unknown": "positive_weight_blocks_total_zero_weight_ignored_mandatory_separate",
         "rounding": "half_up_once_two_decimal_places",
         "criteria": criteria,
-        "policy": {
-            "intervals": [
-                {
-                    "lower": lower,
-                    "upper": upper,
-                    "lower_closed": lower_closed,
-                    "upper_closed": upper_closed,
-                    "recommendation": recommendation,
-                }
-                for lower, upper, lower_closed, upper_closed, recommendation in intervals
-            ],
-            "mandatory_fail": "loai",
-            "mandatory_unknown": "pending",
-            "weighted_unknown": "pending",
-            "missing_policy": "pending",
-            "precedence": "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval",
-        },
-        "declared_engine": {
-            "profile_reference": "Nhân viên chấm; AI chỉ đề xuất, chưa kiểm định",
-            "rating_contract": "ordinal-1-5-unknown-v1",
-            "execution_state": "unqualified",
-        },
+        "policy": policy.model_dump(mode="json"),
+        "declared_engine": DEFAULT_ENGINE.model_dump(mode="json"),
     }
 
 

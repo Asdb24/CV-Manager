@@ -6,9 +6,9 @@ import {
   type StaffAccess,
 } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
-import type { DesktopAccess } from "../companies/access";
 import {
   candidateFailure,
+  readCandidateView,
   type Candidate,
   type CandidateClient,
   type CandidateDuplicates,
@@ -22,31 +22,48 @@ import { candidateCommands, type CandidateCommand } from "./commands";
 import {
   buildCandidateCommand,
   describeCandidateSuccess,
-  executeCandidateCommand,
+  expiredRenewalFailure,
+  expiredRenewalRecoveryFailure,
+  inactiveEditorAction,
+  isExpiredRenewalMismatch,
   isRetryableCandidateError,
+  mergeCandidateMetadata,
+  startCandidateCommand,
   type CandidateEditor,
 } from "./command-helpers";
-import { candidateDraft, type CandidateDraft } from "./draft";
+import { candidateDraft, renewalDraft, type CandidateDraft } from "./draft";
 import type { CandidateListQuery } from "./list-view";
-import { authorityLost, DATA_REFRESH_MS, SYNTHETIC_ONLY } from "../refresh";
+import { editPdfCheckState, usePdfPresence } from "./use-pdf-presence";
+import { useCandidateRefresh } from "./use-refresh";
+import {
+  CANDIDATES_QUERY_MEMORY_KEY,
+  CANDIDATES_SEARCH_MEMORY_KEY,
+  INITIAL_CANDIDATES_QUERY,
+} from "./list-memory";
+import { firstPage } from "../cursor-pages";
+import { authorityLost, SYNTHETIC_ONLY } from "../refresh";
+import { useScreenMemory } from "../screen-memory";
 
 export function useCandidateWorkspace({
   session,
   client,
-  access,
   selectedId,
   onSelect,
   blocked,
 }: {
   session: MemorySessionState;
   client: CandidateClient;
-  access: DesktopAccess;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   blocked: boolean;
 }) {
-  const [roleAccess, setRoleAccess] = useState<StaffAccess | null>(null);
-  const [accessLoading, setAccessLoading] = useState(true);
+  const [accessState, setAccessState] = useState<{
+    access: StaffAccess | null;
+    status: "checking" | "ready" | "failed" | "refused";
+  }>({ access: null, status: "checking" });
+  const roleAccess = accessState.access;
+  const accessLoading = !blocked && accessState.status === "checking";
+  const accessFailed = !blocked && accessState.status === "failed";
   const authority = staffAuthorityKey(session);
   const canRead =
     !blocked &&
@@ -61,18 +78,34 @@ export function useCandidateWorkspace({
   const [erasedId, setErasedId] = useState<string | null>(null);
   const leavingErased = selectedId !== null && selectedId === erasedId;
   const [metadata, setMetadata] = useState<CandidateMetadata | null>(null);
-  const [page, setPage] = useState<CandidatePage | null>(null);
+  const [loadedPage, setLoadedPage] = useState<{
+    key: string;
+    data: CandidatePage;
+  } | null>(null);
   const [detail, setDetail] = useState<Candidate | null>(null);
   const [history, setHistory] = useState<CandidateHistory | null>(null);
   const [duplicates, setDuplicates] = useState<CandidateDuplicates | null>(
     null,
   );
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState<CandidateListQuery>({
-    text: "",
-    archived: false,
-    after: null,
-  });
+  const [search, setSearch] = useScreenMemory(
+    session,
+    CANDIDATES_SEARCH_MEMORY_KEY,
+    "",
+  );
+  const [query, setQueryState] = useScreenMemory(
+    session,
+    CANDIDATES_QUERY_MEMORY_KEY,
+    INITIAL_CANDIDATES_QUERY,
+  );
+  const queryRef = useRef(query);
+  queryRef.current = query;
+  const pageKey = JSON.stringify([
+    authority,
+    query.text,
+    query.archived,
+    query.after,
+  ]);
+  const page = loadedPage?.key === pageKey ? loadedPage.data : null;
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<CandidateFailure | null>(null);
   const [success, setSuccess] = useState("");
@@ -90,22 +123,15 @@ export function useCandidateWorkspace({
   );
   const [pending, setPending] = useState(false);
   const [policiesPending, setPoliciesPending] = useState(false);
-  // "id:revision" of the shown record once its CV list holds a PDF.
-  const [pdfOwner, setPdfOwner] = useState<string | null>(null);
-  const pdfKey = detail ? `${detail.id}:${String(detail.revision)}` : null;
-  const onHasPdf = useCallback(
-    (has: boolean) => {
-      setPdfOwner((previous) =>
-        has ? pdfKey : previous === pdfKey ? null : previous,
-      );
-    },
-    [pdfKey],
-  );
-  const reads = useRef(new CandidateReadSlot()).current;
-  const metadataReads = useRef(new CandidateReadSlot()).current;
-  const historyReads = useRef(new CandidateReadSlot()).current;
-  const authorityReads = useRef(new CandidateReadSlot()).current;
-  const policyReads = useRef(new CandidateReadSlot()).current;
+  const { pdfPresence, onPdfPresence } = usePdfPresence(detail);
+  const slots = useRef({
+    reads: new CandidateReadSlot(),
+    metadata: new CandidateReadSlot(),
+    history: new CandidateReadSlot(),
+    authority: new CandidateReadSlot(),
+    policy: new CandidateReadSlot(),
+    renewal: new CandidateReadSlot(),
+  }).current;
   const foregroundRead = useRef<object | null>(null);
   const alive = useRef(true);
   const view = useRef(0);
@@ -118,30 +144,76 @@ export function useCandidateWorkspace({
   const watched = useRef<CandidateCommand | null>(null);
   const successTarget = useRef<string | null>(null);
 
+  const discardDraft = useCallback(() => {
+    setEditor(null);
+    setDraft(candidateDraft(null));
+  }, []);
+  const clearEditor = useCallback(() => {
+    discardDraft();
+    setReason("");
+    setFormFailure(null);
+    setConflict(false);
+  }, [discardDraft]);
+  const revokeWrite = useCallback(() => {
+    candidateCommands.purge(session);
+    setCommand(null);
+    discardDraft();
+  }, [session, discardDraft]);
+  const clearReads = useCallback(() => {
+    slots.reads.clear();
+    slots.history.clear();
+    slots.authority.clear();
+    slots.policy.clear();
+    slots.renewal.clear();
+  }, [slots]);
   const clearVisible = useCallback(() => {
-    reads.clear();
-    historyReads.clear();
-    authorityReads.clear();
-    policyReads.clear();
-    setPage(null);
+    clearReads();
+    setLoadedPage(null);
     setDetail(null);
     setHistory(null);
     setDuplicates(null);
-  }, [reads, historyReads, authorityReads, policyReads]);
+  }, [clearReads]);
+  const setQuery = useCallback(
+    (
+      next:
+        | CandidateListQuery
+        | ((previous: CandidateListQuery) => CandidateListQuery),
+    ) => {
+      const resolved =
+        typeof next === "function" ? next(queryRef.current) : next;
+      if (!Object.is(resolved, queryRef.current)) {
+        queryRef.current = resolved;
+        if (canRead && !leavingErased) setLoading(true);
+        setQueryState(resolved);
+      }
+    },
+    [canRead, leavingErased, setQueryState],
+  );
+  const syncInactiveRecord = useCallback(
+    (record: Candidate) => {
+      if (record.consent_status === "active") return "keep" as const;
+      slots.reads.clear();
+      slots.history.clear();
+      setHistory(null);
+      setDuplicates(null);
+      const action = inactiveEditorAction(editorRef.current, record);
+      if (action === "update_renew") setEditor({ kind: "renew", base: record });
+      else if (action === "close") clearEditor();
+      return action;
+    },
+    [slots, clearEditor],
+  );
 
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
       view.current += 1;
-      reads.clear();
-      metadataReads.clear();
-      historyReads.clear();
-      authorityReads.clear();
-      policyReads.clear();
+      clearReads();
+      slots.metadata.clear();
       // A write can already be committed. Keep its exact key/body in session memory.
     };
-  }, [reads, metadataReads, historyReads, authorityReads, policyReads]);
+  }, [clearReads, slots]);
 
   const load = useCallback(async () => {
     clearVisible();
@@ -151,24 +223,12 @@ export function useCandidateWorkspace({
     setLoading(true);
     setFailure(null);
     try {
-      const result = await reads.run(session, async (signal) => {
-        const [meta, list, person] = await Promise.all([
-          client.metadata(null, signal),
-          client.list(query.text, query.archived, query.after, signal),
-          selectedId ? client.get(selectedId, signal) : Promise.resolve(null),
-        ]);
-        const [events, matches] =
-          person?.consent_status === "active"
-            ? await Promise.all([
-                client.history(person.id, null, signal),
-                client.duplicates(person.id, signal),
-              ])
-            : [null, null];
-        return { meta, list, person, events, matches };
-      });
+      const result = await slots.reads.run(session, (signal) =>
+        readCandidateView(client, selectedId, query, signal),
+      );
       if (!result || !alive.current) return;
       setMetadata(result.meta);
-      setPage(result.list);
+      setLoadedPage(result.list ? { key: pageKey, data: result.list } : null);
       setDetail(result.person);
       setHistory(result.events);
       setDuplicates(result.matches);
@@ -187,53 +247,58 @@ export function useCandidateWorkspace({
     leavingErased,
     authority,
     blocked,
-    reads,
+    slots,
     session,
     client,
     query,
+    pageKey,
     selectedId,
   ]);
 
   const loadAccess = useCallback(async () => {
-    if (blocked) {
-      setRoleAccess(null);
-      setAccessLoading(false);
+    if (blocked || !authority) {
+      setAccessState({
+        access: null,
+        status: blocked ? "checking" : "refused",
+      });
       return;
     }
-    setAccessLoading(true);
+    setAccessState((prev) => ({ ...prev, status: "checking" }));
+    setFailure(null);
     try {
-      const result = await metadataReads.run(session, (signal) =>
+      const result = await slots.metadata.run(session, (signal) =>
         readStaffAccess(session, signal),
       );
       if (!result || !alive.current) return;
-      setRoleAccess(result);
+      setAccessState({ access: result, status: "ready" });
+      setFailure(null);
       if (!result.permissions.includes("candidate.read")) {
         clearVisible();
         setMetadata(null);
       }
-      if (!result.permissions.includes("candidate.write")) {
-        candidateCommands.purge(session);
-        setCommand(null);
-        setEditor(null);
-        setDraft(candidateDraft(null));
-      }
+      if (!result.permissions.includes("candidate.write")) revokeWrite();
     } catch (error) {
-      if (alive.current) {
-        setRoleAccess(null);
-        clearVisible();
-        // Only a lost authority discards the draft; an outage keeps it for
-        // when access is confirmed again.
-        if (authorityLost(error)) {
-          setMetadata(null);
-          setEditor(null);
-          setDraft(candidateDraft(null));
-        }
-        setFailure(candidateFailure(error).record);
+      if (!alive.current) return;
+      const lost = authorityLost(error);
+      setAccessState({ access: null, status: lost ? "refused" : "failed" });
+      clearVisible();
+      // Only a lost authority discards the draft; an outage keeps it for
+      // when access is confirmed again.
+      if (lost) {
+        setMetadata(null);
+        discardDraft();
       }
-    } finally {
-      if (alive.current) setAccessLoading(false);
+      setFailure(candidateFailure(error).record);
     }
-  }, [blocked, metadataReads, session, clearVisible]);
+  }, [
+    blocked,
+    authority,
+    slots,
+    session,
+    clearVisible,
+    discardDraft,
+    revokeWrite,
+  ]);
 
   useEffect(() => {
     void loadAccess();
@@ -245,20 +310,16 @@ export function useCandidateWorkspace({
 
   useEffect(() => {
     view.current += 1;
-    setEditor(null);
-    setDraft(candidateDraft(null));
-    setReason("");
-    setFormFailure(null);
+    clearEditor();
     if (selectedId === null || selectedId !== successTarget.current) {
       successTarget.current = null;
       setSuccess("");
     }
-    setConflict(false);
     setPending(false);
     watched.current = null;
     const remembered = candidateCommands.activate(session);
     setCommand(remembered);
-  }, [authority, selectedId, session]);
+  }, [authority, selectedId, session, clearEditor]);
 
   useEffect(() => {
     setErasedId(null);
@@ -274,136 +335,75 @@ export function useCandidateWorkspace({
   }, [erasedId, selectedId]);
 
   useEffect(() => {
-    if (!canRead || leavingErased) {
-      clearVisible();
-      if (blocked) {
-        // An unconfirmed session check is not a lost session. Keep the editor
-        // and draft; the form stays disabled until the check succeeds.
-        watched.current = null;
-        setPending(false);
-      }
-      return;
+    if (!canWrite) {
+      view.current += 1;
+      watched.current = null;
+      setPending(false);
     }
-    let cancelled = false;
-    const isCancelled = () => cancelled;
-    let refreshing = false;
-    const refresh = async () => {
-      // Foreground loads clear private views and own their read lane. A later
-      // foreground load cancels this lane before either result can publish.
-      if (cancelled || refreshing || foregroundRead.current) return;
-      refreshing = true;
-      // The last authorized suggestions stay until this refresh answers, so a
-      // routine refresh does not flicker. Any authority loss below clears them.
-      try {
-        const result = await authorityReads.run(session, async (signal) => {
-          const verified = await readStaffAccess(session, signal);
-          if (!verified.permissions.includes("candidate.read"))
-            return {
-              verified,
-              list: null,
-              record: null,
-              matches: null,
-              matchesFailure: null,
-            };
-          const [list, record] = await Promise.all([
-            client.list(query.text, query.archived, query.after, signal),
-            selectedId ? client.get(selectedId, signal) : Promise.resolve(null),
-          ]);
-          let matches: CandidateDuplicates | null = null;
-          let matchesFailure: CandidateFailure | null = null;
-          if (record?.consent_status === "active") {
-            try {
-              matches = await client.duplicates(record.id, signal);
-            } catch (error) {
-              const failure = candidateFailure(error);
-              if (failure.status === 401 || failure.status === 403) throw error;
-              // A suggestion-only transport failure must not discard a draft.
-              // The independently authorized list/detail can still be published.
-              matchesFailure = failure.record;
-            }
-          }
-          return { verified, list, record, matches, matchesFailure };
-        });
-        if (!result || isCancelled() || !alive.current) return;
-        setStale(false);
-        setRoleAccess(result.verified);
-        if (!result.list) {
-          clearVisible();
-          setMetadata(null);
-          setEditor(null);
-          setDraft(candidateDraft(null));
-          return;
-        }
-        if (!result.verified.permissions.includes("candidate.write")) {
-          candidateCommands.purge(session);
-          setCommand(null);
-          setEditor(null);
-          setDraft(candidateDraft(null));
-        }
-        setPage(result.list);
-        setDetail(result.record);
-        setDuplicates(result.matches);
-        if (result.matchesFailure) setFailure(result.matchesFailure);
-        if (result.record) {
-          if (result.record.consent_status !== "active") {
-            reads.clear();
-            historyReads.clear();
-            setHistory(null);
-            setDuplicates(null);
-            if (editorRef.current && editorRef.current.kind !== "create") {
-              setEditor(null);
-              setDraft(candidateDraft(null));
-              setReason("");
-              setFormFailure(null);
-              setConflict(false);
-            }
-          }
-        }
-      } catch (error) {
-        if (isCancelled() || !alive.current) return;
-        if (!authorityLost(error)) {
-          // Offline, 429 or 5xx: keep the last authorized view and the draft.
-          setStale(true);
-          return;
-        }
-        clearVisible();
-        setRoleAccess(null);
-        setMetadata(null);
-        setEditor(null);
-        setDraft(candidateDraft(null));
-        setFailure(candidateFailure(error).record);
-      } finally {
-        refreshing = false;
-      }
-    };
-    const timer = setInterval(() => {
-      void refresh();
-    }, DATA_REFRESH_MS);
-    const focused = () => {
-      void refresh();
-    };
-    window.addEventListener("focus", focused);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-      window.removeEventListener("focus", focused);
-      authorityReads.clear();
-    };
-  }, [
-    canRead,
-    leavingErased,
+  }, [canWrite]);
+
+  useEffect(() => {
+    if (
+      editor?.kind === "edit" &&
+      !blocked &&
+      detail !== null &&
+      (pdfPresence === "present" ||
+        detail.archived_at !== null ||
+        detail.consent_status !== "active") &&
+      !pending &&
+      !command
+    )
+      clearEditor();
+  }, [editor, blocked, detail, pdfPresence, pending, command, clearEditor]);
+
+  useCandidateRefresh({
+    enabled: canRead && !leavingErased,
     authority,
     blocked,
     selectedId,
     query,
+    pageKey,
     client,
     session,
-    access,
-    authorityReads,
-    reads,
-    historyReads,
-    clearVisible,
-  ]);
+    authoritySlot: slots.authority,
+    foregroundReadRef: foregroundRead,
+    aliveRef: alive,
+    onClearVisible: clearVisible,
+    onRoleAccess: (access) => {
+      setAccessState({ access, status: "ready" });
+    },
+    onReadRevoked: () => {
+      clearVisible();
+      setMetadata(null);
+      discardDraft();
+    },
+    onWriteRevoked: revokeWrite,
+    onRecordDenied: (record) => {
+      clearVisible();
+      discardDraft();
+      setFailure(record);
+    },
+    onPage: setLoadedPage,
+    onDetail: setDetail,
+    onDuplicates: setDuplicates,
+    onFailure: setFailure,
+    onStale: setStale,
+    onSyncInactive: syncInactiveRecord,
+    onAuthorityLost: (record) => {
+      clearVisible();
+      setAccessState({ access: null, status: "refused" });
+      setMetadata(null);
+      discardDraft();
+      setFailure(record);
+    },
+  });
+
+  /** Nothing of the candidate stays on screen once the server refuses this person. */
+  function hideWhenRefused(status: number) {
+    if (status !== 401 && status !== 403) return;
+    clearVisible();
+    discardDraft();
+  }
 
   async function observe(operation: CandidateCommand) {
     if (
@@ -417,42 +417,36 @@ export function useCandidateWorkspace({
     const expectedView = view.current;
     const expectedAuthority = authority;
     const expectedTarget = operation.target;
-    setPending(true);
-    setFormFailure(null);
-    if (!operation.active && operation.completion === null) {
-      operation.active = true;
-      operation.completion = executeCandidateCommand(client, operation)
-        .then(
-          (value) => ({ ok: true as const, value }),
-          (error: unknown) => ({ ok: false as const, error }),
-        )
-        .finally(() => {
-          operation.active = false;
-        });
-    }
-    const result = await operation.completion;
-    if (!result) return;
-    const owns = candidateCommands.current(session) === operation;
-    if (
+    const staleObserve = () =>
       !alive.current ||
       view.current !== expectedView ||
       current.current.authority !== expectedAuthority ||
       !current.current.canWrite ||
       current.current.blocked ||
-      !session.isCurrent(operation.ticket) ||
-      !owns
-    )
+      !session.isCurrent(operation.ticket);
+    setPending(true);
+    setFormFailure(null);
+    const result = await startCandidateCommand(client, operation);
+    if (!result) {
+      if (watched.current === operation) watched.current = null;
+      if (alive.current && view.current === expectedView) setPending(false);
       return;
+    }
+    const owns = candidateCommands.current(session) === operation;
+    if (staleObserve() || !owns) {
+      if (watched.current === operation) watched.current = null;
+      if (alive.current && view.current === expectedView) setPending(false);
+      return;
+    }
     if (watched.current === operation) watched.current = null;
-    setPending(false);
     if (result.ok) {
+      setPending(false);
       candidateCommands.complete(session, expectedTarget, operation);
       setCommand(null);
-      setEditor(null);
-      setDraft(candidateDraft(null));
-      setReason("");
-      setFormFailure(null);
-      setConflict(false);
+      clearEditor();
+      if (operation.kind === "renew" || operation.kind === "withdraw") {
+        setErasures((value) => value + 1);
+      }
       // A correction arriving after selection/navigation cannot revive the old person.
       if (
         operation.kind !== "create" &&
@@ -468,6 +462,40 @@ export function useCandidateWorkspace({
       return;
     }
     const error = candidateFailure(result.error);
+    if (isExpiredRenewalMismatch(operation, error)) {
+      candidateCommands.complete(session, expectedTarget, operation);
+      setCommand(null);
+      if (current.current.selectedId !== operation.id) {
+        setPending(false);
+        setFormFailure(expiredRenewalFailure("other"));
+        return;
+      }
+      try {
+        const record = await slots.renewal.run(session, (signal) =>
+          client.get(operation.id, signal),
+        );
+        if (!record || staleObserve()) return;
+        if (current.current.selectedId === record.id) {
+          setDetail(record);
+          const next = expiredRenewalRecoveryFailure(
+            syncInactiveRecord(record),
+            record,
+          );
+          if (next) setFormFailure(next);
+        } else {
+          setFormFailure(expiredRenewalFailure("other"));
+        }
+      } catch (readError) {
+        if (staleObserve()) return;
+        const readFailure = candidateFailure(readError);
+        hideWhenRefused(readFailure.status);
+        setFormFailure(readFailure.record);
+      } finally {
+        if (alive.current && view.current === expectedView) setPending(false);
+      }
+      return;
+    }
+    setPending(false);
     setFormFailure(error.record);
     if (isRetryableCandidateError(error)) {
       operation.completion = null;
@@ -476,38 +504,52 @@ export function useCandidateWorkspace({
       candidateCommands.complete(session, expectedTarget, operation);
       setCommand(null);
       if (error.record.action === "reload_current_revision") setConflict(true);
-      else if (error.status === 401 || error.status === 403) {
-        clearVisible();
-        setEditor(null);
-        setDraft(candidateDraft(null));
-      }
+      else hideWhenRefused(error.status);
     }
   }
 
-  function select(id: string | null) {
-    onSelect(id);
-  }
+  useEffect(() => {
+    if (
+      command !== null &&
+      command.completion !== null &&
+      !blocked &&
+      canWrite &&
+      watched.current !== command &&
+      command.authority === authority &&
+      session.isCurrent(command.ticket)
+    ) {
+      void observe(command);
+    }
+  }, [command, blocked, canWrite, authority, selectedId, session]);
 
-  function erased(candidateId: string) {
+  function erased(ids: readonly string[]) {
+    if (ids.length === 0) return;
     setErasures((value) => value + 1);
-    if (selectedId === candidateId) {
+    if (selectedId !== null && ids.includes(selectedId)) {
       view.current += 1;
       clearVisible();
-      setEditor(null);
-      setDraft(candidateDraft(null));
+      discardDraft();
       setSuccess("");
       successTarget.current = null;
-      setErasedId(candidateId);
-      setQuery((previous) =>
-        previous.after === null ? previous : { ...previous, after: null },
-      );
+      setErasedId(selectedId);
+      setQueryState((previous) => firstPage(previous));
       return;
     }
-    setQuery((previous) => ({ ...previous, after: null }));
+    setQueryState((previous) => ({ ...firstPage(previous) }));
+  }
+
+  function closeEditor() {
+    if (!pending) clearEditor();
+  }
+
+  function refreshAfterKept() {
+    setErasures((value) => value + 1);
+    void load();
   }
 
   function open(kind: CandidateCommand["kind"]) {
     if (!metadata || blocked || !canWrite) return;
+    if (kind === "edit" && pdfPresence !== "empty") return;
     const previous = candidateCommands.current(session);
     if (previous) {
       setCommand(previous);
@@ -516,11 +558,23 @@ export function useCandidateWorkspace({
     const base = kind === "create" ? null : detail;
     if (kind !== "create" && !base) return;
     setEditor({ kind, base });
-    setDraft(candidateDraft(base, metadata));
+    setDraft(
+      kind === "renew" && base
+        ? renewalDraft(base, metadata)
+        : candidateDraft(base, metadata),
+    );
     setReason("");
     setFormFailure(null);
     setConflict(false);
   }
+
+  const editPdfCheck = editPdfCheckState(
+    editor?.kind === "edit",
+    pdfPresence,
+    detail !== null,
+    loading,
+    failure !== null,
+  );
 
   function submit() {
     if (
@@ -530,6 +584,7 @@ export function useCandidateWorkspace({
       !metadata ||
       pending ||
       conflict ||
+      editPdfCheck !== "ready" ||
       candidateCommands.current(session)
     )
       return;
@@ -562,7 +617,7 @@ export function useCandidateWorkspace({
   async function moreHistory() {
     if (!detail || !canRead || !history?.next_after_revision) return;
     try {
-      const result = await historyReads.run(session, (signal) =>
+      const result = await slots.history.run(session, (signal) =>
         client.history(detail.id, history.next_after_revision, signal),
       );
       if (result && alive.current)
@@ -576,24 +631,11 @@ export function useCandidateWorkspace({
     if (!canRead || !metadata?.next_after || policiesPending) return;
     setPoliciesPending(true);
     try {
-      const result = await policyReads.run(session, (signal) =>
+      const result = await slots.policy.run(session, (signal) =>
         client.metadata(metadata.next_after, signal),
       );
       if (!result || !alive.current) return;
-      setMetadata((previous) =>
-        previous
-          ? {
-              ...result,
-              policies: [
-                ...previous.policies.filter(
-                  (item) =>
-                    !result.policies.some((next) => next.id === item.id),
-                ),
-                ...result.policies,
-              ],
-            }
-          : result,
-      );
+      setMetadata((previous) => mergeCandidateMetadata(previous, result));
     } catch (error) {
       if (alive.current) setFormFailure(candidateFailure(error).record);
     } finally {
@@ -607,6 +649,7 @@ export function useCandidateWorkspace({
   return {
     roleAccess,
     accessLoading,
+    accessFailed,
     authority,
     canRead,
     canWrite,
@@ -627,7 +670,7 @@ export function useCandidateWorkspace({
     stale,
     syntheticAttestation,
     editor,
-    setEditor,
+    closeEditor,
     draft,
     setDraft,
     reason,
@@ -637,14 +680,15 @@ export function useCandidateWorkspace({
     command,
     pending,
     policiesPending,
-    pdfOwner,
-    pdfKey,
-    onHasPdf,
+    pdfPresence,
+    editPdfCheck,
+    onPdfPresence,
     busy,
     load,
     loadAccess,
-    select,
+    select: onSelect,
     erased,
+    refreshAfterKept,
     open,
     submit,
     resume,

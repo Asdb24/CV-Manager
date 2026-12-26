@@ -287,7 +287,11 @@ function json(route: Route, status: number, body: unknown) {
 }
 
 /** Answers every API route with the synthetic records above; returns the paths asked for. */
-async function mount(page: Page, keys: Key[]) {
+async function mount(
+  page: Page,
+  keys: Key[],
+  customRows?: readonly ReportRow[],
+) {
   const seen: string[] = [];
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -304,7 +308,7 @@ async function mount(page: Page, keys: Key[]) {
       return json(route, 200, {
         as_of: CREATED_AT,
         constraints: {},
-        items: KEYS.map(reportRow),
+        items: customRows ? [...customRows] : KEYS.map(reportRow),
         limit: 50,
         next_after: null,
         sort: "total_desc",
@@ -433,7 +437,7 @@ test("applications on different rubric versions are not compared", async ({
 }) => {
   const { errors } = await mount(page, ["a", "b", "e"]);
   await expect(page.getByRole("alert")).toContainText(
-    "Chỉ so sánh được hồ sơ cùng phiên bản bộ tiêu chí",
+    "Hồ sơ này chấm theo bộ tiêu chí khác nên không so sánh chung được",
   );
   await expect(page.getByRole("table")).toHaveCount(0);
   const groups = page.getByRole("list", {
@@ -517,14 +521,14 @@ test("the list ticks two to four applications of one rubric version", async ({
   // Én is pinned to version 2: it cannot join An.
   await expect(tick("e")).toBeDisabled();
   await expect(tick("e")).toHaveAccessibleName(
-    `So sánh hồ sơ của ${NAMES.e} (không chọn được: Chỉ so sánh được hồ sơ cùng phiên bản bộ tiêu chí)`,
+    `So sánh hồ sơ của ${NAMES.e} (không chọn được: Hồ sơ này chấm theo bộ tiêu chí khác nên không so sánh chung được)`,
   );
   // It stays focusable; ticking it from the keyboard leaves it out and the bar says why.
   await tick("e").focus();
   await page.keyboard.press("Space");
   await expect(tick("e")).not.toBeChecked();
   await expect(bar).toContainText(
-    "Không chọn được hồ sơ này: chỉ so sánh được hồ sơ cùng phiên bản bộ tiêu chí.",
+    "Không chọn được hồ sơ này: hồ sơ này chấm theo bộ tiêu chí khác nên không so sánh chung được.",
   );
   await tick("c").click();
   await expect(
@@ -542,5 +546,55 @@ test("the list ticks two to four applications of one rubric version", async ({
     "href",
     `#compare/${POSITION}/${app("c")},${app("b")},${app("d")}`,
   );
+  expect(errors).toEqual([]);
+});
+
+test("the comparison bar stays in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const fortyRows: ReportRow[] = Array.from({ length: 40 }, (_, index) => {
+    const n = index + 1;
+    const id = `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    return {
+      ...reportRow("a"),
+      application_id: id,
+      candidate_id: id.replace("8000", "9000"),
+      candidate_name: `Ứng viên Số ${String(n)} SYNTHETIC`,
+    };
+  });
+  const { errors } = await mount(page, [], fortyRows);
+  const bar = page.getByRole("group", { name: "So sánh hồ sơ" });
+  await page
+    .getByRole("checkbox", {
+      name: /^So sánh hồ sơ của Ứng viên Số 1 SYNTHETIC$/u,
+    })
+    .click();
+  await page.getByRole("button", { name: "Xem thêm 15 hồ sơ" }).click();
+  const row30 = page.getByRole("checkbox", {
+    name: /^So sánh hồ sơ của Ứng viên Số 30 SYNTHETIC$/u,
+  });
+  await row30.scrollIntoViewIfNeeded();
+  await row30.click();
+  await expect(bar).toBeInViewport();
+  await expect(
+    bar.getByRole("link", { name: "So sánh 2 hồ sơ" }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("choosing again keeps the ticks", async ({ page }) => {
+  const { errors } = await mount(page, ["a", "c"]);
+  await expect(table(page, 2)).toBeVisible();
+  await page.getByRole("link", { name: "Chọn lại hồ sơ" }).click();
+  const tick = (key: Key) =>
+    page.getByRole("checkbox", {
+      name: new RegExp(`^So sánh hồ sơ của ${NAMES[key]}`, "u"),
+    });
+  await expect(tick("a")).toBeChecked();
+  await expect(tick("c")).toBeChecked();
+  await expect(
+    page
+      .getByRole("group", { name: "So sánh hồ sơ" })
+      .getByRole("link", { name: "So sánh 2 hồ sơ" }),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });

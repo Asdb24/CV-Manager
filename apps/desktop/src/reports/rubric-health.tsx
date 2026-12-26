@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import { IconInfoCircle } from "@tabler/icons-react";
 import {
   ReportRepository,
   ReportRequestError,
@@ -33,6 +32,11 @@ import {
   MANDATORY_RULE_LABELS,
 } from "../applications/review/report-model";
 import { formatTimestamp } from "../format";
+import {
+  pageMaxLimit,
+  readAllPages,
+  type CursorPageResult,
+} from "../read-all-pages";
 
 export const AI_DISCLAIMER_VI = "AI chưa được kiểm định độc lập";
 export const INSUFFICIENT_SAMPLE_LABEL = "Chưa đủ dữ liệu";
@@ -44,7 +48,6 @@ export const FLAG_LABELS: Readonly<Record<RubricHealthFlag, string>> = {
 };
 
 const MIN_SAMPLE_SIZE = 5;
-const VERSION_PAGES = 20;
 const VERSIONS_ERR =
   "Chưa đọc được danh sách phiên bản bộ tiêu chí. Kiểm tra kết nối rồi thử lại.";
 const REPORT_ERR =
@@ -131,25 +134,22 @@ export function formatRubricVersionLabel(
 
 /** Levels 1–5 only; "Chưa rõ" is never mixed into the histogram. */
 export function formatLevelHistogram(row: CriterionHealthRow) {
-  const n = String(row.assessed_count);
   return HISTOGRAM_LEVELS.map((level) => {
     const count = row.level_histogram[level] ?? 0;
-    return { level, count, text: `Mức ${level}: ${String(count)}/${n}` };
+    return { level, count, text: `Mức ${level}: ${String(count)}` };
   });
 }
 
-/** Raw counts only, always accompanied by N; never a percentage or directional score. */
+/** Raw counts only; never a percentage or directional score. */
 export function formatAiCounts(row: CriterionHealthRow): string {
-  const n = String(row.assessed_count);
   return row.ai_compared_count === 0
-    ? `Chưa có bản chấm tham khảo AI (0/${n})`
-    : `Có AI ${String(row.ai_compared_count)}/${n} hồ sơ: xác nhận ${String(row.ai_confirmed_count)}, sửa ${String(row.ai_overridden_count)} (trong đó ${String(row.ai_overridden_unknown_count)} liên quan Chưa rõ)`;
+    ? "Chưa có bản chấm tham khảo AI"
+    : `Có AI ${String(row.ai_compared_count)} hồ sơ: xác nhận ${String(row.ai_confirmed_count)}, sửa ${String(row.ai_overridden_count)} (trong đó ${String(row.ai_overridden_unknown_count)} liên quan Chưa rõ)`;
 }
 
 export function formatMandatoryCounts(row: CriterionHealthRow): string {
   if (row.mandatory_kind === null) return "Không áp dụng";
-  const n = String(row.assessed_count);
-  return `Đạt ${String(row.mandatory_pass_count)}/${n}, chưa đạt ${String(row.mandatory_fail_count)}/${n}, chưa rõ ${String(row.mandatory_unknown_count)}/${n}`;
+  return `Đạt ${String(row.mandatory_pass_count)}, chưa đạt ${String(row.mandatory_fail_count)}, chưa rõ ${String(row.mandatory_unknown_count)}`;
 }
 
 async function readApi<T>(
@@ -173,41 +173,41 @@ async function readApi<T>(
   );
 }
 
-const isValidNextCursor = (v: unknown, seen: Set<number>): v is number =>
-  typeof v === "number" && Number.isInteger(v) && v > 0 && !seen.has(v);
-
 async function fetchRubricVersions(
   client: ReturnType<MemorySessionState["client"]>,
   path: { company_id: string; position_id: string },
   signal: AbortSignal,
 ): Promise<RubricVersionChoice[]> {
-  const seenIds = new Set<string>();
-  const seenCursors = new Set<number>();
-  const items: RubricVersionChoice[] = [];
-  let after: number | null = null;
-  for (let page = 0; page < VERSION_PAGES; page += 1) {
-    signal.throwIfAborted();
-    const query: { after_version?: number } =
-      after === null ? {} : { after_version: after };
+  const readPage = async (
+    after: number | null,
+    limit: number | undefined,
+    pageSignal: AbortSignal,
+  ): Promise<CursorPageResult<RubricVersionChoice, number>> => {
+    const query: { after_version?: number; limit?: number } = {
+      ...(after === null ? {} : { after_version: after }),
+      ...(limit === undefined ? {} : { limit }),
+    };
     const data = await readApi(
       () =>
         client.GET(
           "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions",
-          { params: { path, query }, signal },
+          { params: { path, query }, signal: pageSignal },
         ),
       VERSIONS_ERR,
-      signal,
+      pageSignal,
     );
-    for (const { id, version, status, definition } of data.items) {
-      if (status !== "approved" || seenIds.has(id)) continue;
-      seenIds.add(id);
-      items.push({ id, version, status, title: definition.title });
-    }
-    if (!isValidNextCursor(data.next_after_version, seenCursors)) break;
-    seenCursors.add(data.next_after_version);
-    after = data.next_after_version;
-  }
-  signal.throwIfAborted();
+    return {
+      items: data.items.flatMap(({ id, version, status, definition }) =>
+        status === "approved"
+          ? [{ id, version, status, title: definition.title }]
+          : [],
+      ),
+      // The server refuses a cursor below 1.
+      next: (data.next_after_version ?? 0) > 0 ? data.next_after_version : null,
+      maxPageSize: pageMaxLimit(data.bounds),
+    };
+  };
+  const items = await readAllPages(readPage, signal);
   return items.sort((a, b) => b.version - a.version);
 }
 
@@ -373,13 +373,13 @@ function ObservationCell(p: { row: CriterionHealthRow; policy: SamplePolicy }) {
   if (!policy.sufficient || n < policy.minSampleSize)
     return (
       <span className="text-sm text-muted-foreground">
-        {INSUFFICIENT_SAMPLE_LABEL} (N = {n})
+        {INSUFFICIENT_SAMPLE_LABEL}
       </span>
     );
   if (row.flags.length === 0 && row.hints_vi.length === 0)
     return (
       <span className="text-sm text-muted-foreground">
-        Không có ghi nhận nổi bật (N = {n})
+        Không có gì cần chú ý
       </span>
     );
   return (
@@ -416,11 +416,10 @@ function RubricHealthBody(p: {
         <span>
           Đã chấm theo phiên bản {report.rubric_version}:{" "}
           <strong>{`${String(n)}/${String(report.applications_count)}`}</strong>{" "}
-          hồ sơ
+          hồ sơ (N = {n})
         </span>
         <span>
-          Có tham khảo AI:{" "}
-          <strong>{`${String(report.ai_assisted_count)}/${String(n)}`}</strong>{" "}
+          Có tham khảo AI: <strong>{String(report.ai_assisted_count)}</strong>{" "}
           hồ sơ
         </span>
         <span className="text-muted-foreground">
@@ -434,8 +433,8 @@ function RubricHealthBody(p: {
           className="my-0"
         >
           <p className="m-0 text-sm">
-            Mới có N = {n} hồ sơ đã chấm theo phiên bản này. Cần tối thiểu{" "}
-            {policy.minSampleSize} hồ sơ để hiện ghi nhận phân bố theo tiêu chí.
+            Mới chấm {n} hồ sơ, cần ít nhất {policy.minSampleSize} hồ sơ để nhận
+            xét.
           </p>
         </UiStateNotice>
       )}
@@ -460,19 +459,19 @@ function RubricHealthBody(p: {
                 Tiêu chí
               </TableHead>
               <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
-                Phân bố mức 1–5 (N = {n})
+                Điểm cần chú ý
               </TableHead>
               <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
-                Chưa rõ (tách riêng)
+                Số hồ sơ theo mức
               </TableHead>
               <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
-                Tiêu chí bắt buộc
+                Chưa rõ
               </TableHead>
               <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
-                Đối chiếu đề xuất AI (số đếm thô)
+                Yêu cầu bắt buộc
               </TableHead>
               <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
-                Ghi nhận mô tả
+                So với đề xuất AI (số đếm)
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -497,6 +496,9 @@ function RubricHealthBody(p: {
                     </span>
                     <small>{meta}</small>
                   </TableHead>
+                  <TableCell className="px-3 py-2.5 align-top whitespace-normal [overflow-wrap:break-word]">
+                    <ObservationCell row={row} policy={policy} />
+                  </TableCell>
                   <TableCell className="px-3 py-2.5 align-top whitespace-normal [overflow-wrap:break-word] tabular-nums">
                     <ul className="m-0 grid list-none gap-0.5 p-0 text-xs">
                       {formatLevelHistogram(row).map((item) => (
@@ -505,16 +507,13 @@ function RubricHealthBody(p: {
                     </ul>
                   </TableCell>
                   <TableCell className="px-3 py-2.5 align-top whitespace-normal [overflow-wrap:break-word] tabular-nums">
-                    {row.unknown_count}/{row.assessed_count} hồ sơ
+                    {row.unknown_count} hồ sơ
                   </TableCell>
                   <TableCell className="px-3 py-2.5 align-top whitespace-normal [overflow-wrap:break-word] tabular-nums">
                     {formatMandatoryCounts(row)}
                   </TableCell>
                   <TableCell className="px-3 py-2.5 align-top whitespace-normal [overflow-wrap:break-word] tabular-nums">
                     {formatAiCounts(row)}
-                  </TableCell>
-                  <TableCell className="px-3 py-2.5 align-top whitespace-normal [overflow-wrap:break-word]">
-                    <ObservationCell row={row} policy={policy} />
                   </TableCell>
                 </TableRow>
               );
@@ -538,7 +537,6 @@ export function RubricHealthContent(props: RubricHealthContentProps) {
   const report =
     hasVersions && reportState.kind === "ready" ? reportState.report : null;
   const policy = report ? evaluateSamplePolicy(report) : null;
-  const disclaimer = policy?.disclaimer ?? AI_DISCLAIMER_VI;
   return (
     <section
       data-cv-screen=""
@@ -551,11 +549,10 @@ export function RubricHealthContent(props: RubricHealthContentProps) {
             id={`${id}-heading`}
             className="m-0 text-[1.0625rem] font-bold text-foreground"
           >
-            Sức khỏe bộ tiêu chí
+            Bộ tiêu chí có dễ chấm không? (Sức khỏe bộ tiêu chí)
           </h2>
           <p className="mt-1 mb-0 text-[0.8125rem] text-muted-foreground">
-            Số đếm thô theo từng tiêu chí từ các bản đánh giá mới nhất do nhân
-            viên xác nhận.
+            Xem tiêu chí nào hay bị để Chưa rõ hoặc ai cũng được cùng một mức.
           </p>
         </div>
         {companyId && (
@@ -576,19 +573,6 @@ export function RubricHealthContent(props: RubricHealthContentProps) {
         <Failure message={reportState.message} retry={props.onRetryReport} />
       )}
       {report && policy && <RubricHealthBody report={report} policy={policy} />}
-      <div className="flex items-start gap-2 rounded-[var(--radius)] border border-border bg-muted/60 px-3.5 py-3 text-[0.8125rem] leading-relaxed text-muted-foreground">
-        <IconInfoCircle
-          size={18}
-          stroke={1.75}
-          className="mt-0.5 shrink-0"
-          aria-hidden="true"
-        />
-        <p className="m-0">
-          <strong>{disclaimer}.</strong> Bảng chỉ hiển thị số đếm thô kèm tổng
-          số hồ sơ N và ghi nhận mô tả để nhân viên tự quyết định trong trình
-          sửa bộ tiêu chí; không tự động thay đổi bộ tiêu chí.
-        </p>
-      </div>
     </section>
   );
 }

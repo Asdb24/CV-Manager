@@ -118,6 +118,8 @@ class ReportSummary(ClosedModel):
     as_of: datetime
     filter: ReportFilterRecord
     applications: Count
+    # Non-removed applications in live positions hidden only because consent expired.
+    locked_by_consent: Count
     stages: StageCounts
     assessments: AssessmentCounts
     recommendations: RecommendationCounts

@@ -14,15 +14,18 @@ import {
   type ScreeningBoard,
 } from "./client";
 import {
-  awaitsReading,
-  needsRunAi,
-  readableNow,
+  queueAsks,
+  queueFailureSettled,
+  queueReads,
+  readStepSettled,
   rescoreTitle,
   RUN_TITLE_CHARACTERS,
+  type QueueScope,
+  type QueueStepMark,
 } from "./matching";
 import { IntakeError, readCvOutcome, runAiOutcome } from "./orchestrator";
 
-/** "Chấm lại theo bộ tiêu chí mới" when the position has a newer approved rubric, or
+/** "Xem thứ tự theo tiêu chí mới" when the position has a newer approved rubric, or
  * the way to the run already rescored on it. */
 export function RescoreAction({
   session,
@@ -42,7 +45,7 @@ export function RescoreAction({
     return (
       <Button variant="outline" asChild>
         <a href={`#screening/${encodeURIComponent(newer.rescore_run_id)}`}>
-          Mở lượt chấm lại theo phiên bản {newer.rubric_version}
+          Mở lượt xếp lại theo phiên bản {newer.rubric_version}
         </a>
       </Button>
     );
@@ -58,7 +61,7 @@ export function RescoreAction({
           setOpen(true);
         }}
       >
-        Chấm lại theo bộ tiêu chí mới
+        Xem thứ tự theo tiêu chí mới
       </Button>
       {open && (
         <RescoreDialog
@@ -90,10 +93,16 @@ function RescoreDialog({
   const [title, setTitle] = useState(() =>
     rescoreTitle(board.run.title, version),
   );
+  const [editingName, setEditingName] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const key = useRef(crypto.randomUUID());
+  const inputRef = useRef<HTMLInputElement>(null);
   const [locked, setLocked] = useState(false);
+
+  useEffect(() => {
+    if (editingName && !locked) inputRef.current?.focus();
+  }, [editingName, locked]);
 
   async function start() {
     if (pending || title.trim() === "") return;
@@ -116,7 +125,7 @@ function RescoreDialog({
       setMessage(
         error instanceof IntakeError
           ? error.message
-          : "Chưa tạo được lượt chấm lại. Kiểm tra kết nối rồi thử lại.",
+          : "Chưa tạo được lượt mới. Kiểm tra kết nối rồi thử lại.",
       );
       setPending(false);
     }
@@ -124,13 +133,13 @@ function RescoreDialog({
 
   return (
     <CandidateDialog
-      title={`Chấm lại theo bộ tiêu chí phiên bản ${String(version)}`}
+      title="Cho AI xếp lại theo bộ tiêu chí mới"
       pending={pending}
       onClose={onClose}
     >
       <form
         className="grid min-w-0 gap-4"
-        aria-label="Chấm lại theo bộ tiêu chí mới"
+        aria-label="Cho AI xếp lại theo bộ tiêu chí mới"
         autoComplete="off"
         onSubmit={(event) => {
           event.preventDefault();
@@ -138,44 +147,71 @@ function RescoreDialog({
         }}
       >
         <p className="m-0 text-sm text-foreground">
-          Ứng dụng mở một lượt mới trên bộ tiêu chí phiên bản {String(version)}{" "}
-          với {String(board.items.length)} hồ sơ của lượt này, rồi cho AI đọc
-          lại từng hồ sơ theo bộ tiêu chí đó. Lượt hiện tại giữ nguyên.
-        </p>
-        <p className="m-0 text-sm text-muted-foreground">
-          Mỗi hồ sơ vẫn được nhân viên chấm theo bộ tiêu chí đã gắn khi tạo hồ
-          sơ. Với hồ sơ gắn phiên bản cũ, kết quả AI theo phiên bản{" "}
-          {String(version)} chỉ là ước tính để so thứ tự, không phải điểm.
+          AI đọc lại {String(board.items.length)} hồ sơ theo bộ tiêu chí mới và
+          xếp thứ tự trong một lượt riêng. Điểm bạn đã chấm không đổi, lượt này
+          giữ nguyên.
         </p>
         <fieldset
           disabled={pending}
           className="grid min-w-0 gap-2 border-0 p-0"
         >
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor={inputId}>
-              Tên lượt chấm lại{" "}
-              <span className="text-destructive" aria-hidden="true">
-                *
+          {editingName ? (
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Label htmlFor={inputId}>
+                Tên lượt mới{" "}
+                <span className="text-destructive" aria-hidden="true">
+                  *
+                </span>
+              </Label>
+              <Input
+                ref={inputRef}
+                id={inputId}
+                aria-label="Tên lượt mới"
+                required
+                value={title}
+                disabled={locked}
+                maxLength={RUN_TITLE_CHARACTERS}
+                aria-describedby={locked ? hintId : undefined}
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                }}
+              />
+              {locked && (
+                <p id={hintId} className="m-0 text-xs text-muted-foreground">
+                  Giữ nguyên tên để bấm lại không mở thêm một lượt.
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="grid min-w-0 gap-1.5">
+              <span className="text-sm font-medium text-foreground">
+                Tên lượt mới
               </span>
-            </Label>
-            <Input
-              id={inputId}
-              aria-label="Tên lượt chấm lại"
-              required
-              value={title}
-              disabled={locked}
-              maxLength={RUN_TITLE_CHARACTERS}
-              aria-describedby={locked ? hintId : undefined}
-              onChange={(event) => {
-                setTitle(event.target.value);
-              }}
-            />
-            {locked && (
-              <p id={hintId} className="m-0 text-xs text-muted-foreground">
-                Giữ nguyên tên để bấm lại không mở thêm một lượt.
-              </p>
-            )}
-          </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 px-3 py-2">
+                <span className="min-w-0 break-words text-sm text-foreground">
+                  {title}
+                </span>
+                {!locked && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={pending}
+                    onClick={() => {
+                      setEditingName(true);
+                    }}
+                  >
+                    Đổi tên
+                  </Button>
+                )}
+              </div>
+              {locked && (
+                <p id={hintId} className="m-0 text-xs text-muted-foreground">
+                  Giữ nguyên tên để bấm lại không mở thêm một lượt.
+                </p>
+              )}
+            </div>
+          )}
         </fieldset>
         {message && (
           <UiStateNotice kind="error" className="my-0" title={message} />
@@ -194,7 +230,7 @@ function RescoreDialog({
             variant="default"
             disabled={pending || title.trim() === ""}
           >
-            {pending ? "Đang tạo lượt…" : "Tạo lượt chấm lại"}
+            {pending ? "Đang tạo lượt…" : "Tạo lượt mới"}
           </Button>
         </div>
       </form>
@@ -204,20 +240,40 @@ function RescoreDialog({
 
 type QueueStep = "ai" | "read";
 
+export const CV_READ_FAILED = "Chưa đọc được CV. Thử lại sau.";
+
 function stepOpen(
   item: BoardRow,
   step: QueueStep,
-  rereading: ReadonlySet<string>,
+  scope: QueueScope,
+  rereading: ReadonlyMap<string, string>,
 ): boolean {
+  const docId = item.document.document_id;
   return step === "ai"
-    ? needsRunAi(item)
-    : readableNow(item, rereading.has(item.application_id));
+    ? queueAsks(item, scope)
+    : queueReads(
+        item,
+        scope,
+        docId !== null && rereading.get(item.application_id) === docId,
+      );
 }
 
+export type RunAiQueue = Readonly<{
+  waiting: number;
+  reading: number;
+  paused: string | null;
+  failures: ReadonlyMap<string, string>;
+  resume: () => void;
+  /** Record that staff read this row's CV directly, without unpausing the queue. */
+  noteRead: (applicationId: string, documentId: string) => void;
+  /** Record that staff queued AI for this row directly, without unpausing the queue. */
+  noteAi: (applicationId: string, jobId: string | null) => void;
+}>;
+
 /**
- * A rescore run asks the AI for each of its applications on the run's rubric, one
- * request at a time, while the board is open. A CV the current parser has not read
- * yet is read first (as "Trích xuất dữ kiện" would), so the AI can be asked once it
+ * Asks the AI, one request at a time while the board is open, for each row of the scope: a
+ * whole rescore run, and the rows staff sent together. A CV the current parser has not read
+ * yet is read first (as "Đọc CV" would), so the AI can be asked once it
  * is. What is left is read from the board, so leaving and coming back carries on.
  * `runAiOutcome` and `readCvOutcome` decide what an answer means: a busy or unknown
  * answer is tried again later, a row that cannot go on is set aside, and anything
@@ -227,24 +283,19 @@ export function useRunAiQueue({
   session,
   board,
   active,
+  scope,
   working = null,
   onQueued,
 }: {
   session: MemorySessionState;
   board: ScreeningBoard | null;
   active: boolean;
+  /** Which rows are the queue's; the same object until they change. */
+  scope: QueueScope;
   /** An application staff are acting on directly; the queue leaves it alone until done. */
   working?: string | null;
   onQueued: () => void;
-}): {
-  waiting: number;
-  reading: number;
-  paused: string | null;
-  failures: ReadonlyMap<string, string>;
-  resume: () => void;
-  /** Record that staff read this row's CV directly, without unpausing the queue. */
-  noteRead: (applicationId: string) => void;
-} {
+}): RunAiQueue {
   const [paused, setPaused] = useState<string | null>(null);
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(
     new Map(),
@@ -254,8 +305,9 @@ export function useRunAiQueue({
   const parked = useRef(new Map<string, number>());
   // Remembers each application whose last queued step ("read" or "ai") succeeded,
   // until a reloaded board reflects that result (or the run/session changes).
-  const sent = useRef(new Map<string, QueueStep>());
-  const rereading = useRef(new Set<string>());
+  const sent = useRef(new Map<string, QueueStepMark>());
+  const rereading = useRef(new Map<string, string>());
+  const failureMeta = useRef(new Map<string, QueueStepMark>());
   const unknown = useRef(0);
   const sending = useRef(false);
   const lifetime = useRef<AbortController | null>(null);
@@ -270,6 +322,7 @@ export function useRunAiQueue({
     parked.current.clear();
     sent.current.clear();
     rereading.current.clear();
+    failureMeta.current.clear();
     unknown.current = 0;
     sending.current = false;
     setPaused(null);
@@ -281,16 +334,51 @@ export function useRunAiQueue({
   }, [session, authority, boardRunId]);
 
   useEffect(() => {
-    if (!board || sent.current.size === 0) return;
+    if (
+      !board ||
+      (sent.current.size === 0 &&
+        rereading.current.size === 0 &&
+        failureMeta.current.size === 0)
+    ) {
+      return;
+    }
     const byId = new Map<string, BoardRow>();
     for (const item of board.items) byId.set(item.application_id, item);
-    for (const [applicationId, step] of sent.current) {
+    for (const [applicationId, documentId] of [...rereading.current]) {
+      if (readStepSettled(byId.get(applicationId), documentId)) {
+        rereading.current.delete(applicationId);
+      }
+    }
+    for (const [applicationId, mark] of sent.current) {
       const item = byId.get(applicationId);
-      if (!item || !stepOpen(item, step, rereading.current)) {
+      if (
+        !item ||
+        queueFailureSettled(item, mark) ||
+        !stepOpen(item, mark.step, scope, rereading.current)
+      ) {
         sent.current.delete(applicationId);
       }
     }
-  }, [board]);
+    const cleared: string[] = [];
+    for (const [applicationId, mark] of failureMeta.current) {
+      if (queueFailureSettled(byId.get(applicationId), mark)) {
+        failureMeta.current.delete(applicationId);
+        cleared.push(applicationId);
+      }
+    }
+    if (cleared.length > 0) {
+      setFailures((previous) => {
+        let next: Map<string, string> | null = null;
+        for (const id of cleared) {
+          if (previous.has(id)) {
+            next ??= new Map(previous);
+            next.delete(id);
+          }
+        }
+        return next ?? previous;
+      });
+    }
+  }, [board, scope]);
 
   useEffect(() => {
     const signal = lifetime.current?.signal;
@@ -300,9 +388,17 @@ export function useRunAiQueue({
     const now = Date.now();
     const parkedUntil = (item: BoardRow) =>
       parked.current.get(item.application_id) ?? 0;
-    const pendingStep = (item: BoardRow, step: QueueStep) =>
-      sent.current.get(item.application_id) !== step &&
-      stepOpen(item, step, rereading.current);
+    const pendingStep = (item: BoardRow, step: QueueStep) => {
+      const mark = sent.current.get(item.application_id);
+      if (
+        mark !== undefined &&
+        mark.step === step &&
+        !queueFailureSettled(item, mark)
+      ) {
+        return false;
+      }
+      return stepOpen(item, step, scope, rereading.current);
+    };
     const open = board.items.filter(
       (item) =>
         item.application_id !== working &&
@@ -329,6 +425,10 @@ export function useRunAiQueue({
     const runId = board.run.id;
     const applicationId = row.application_id;
     const step: QueueStep = ask ? "ai" : "read";
+    const mark: QueueStepMark =
+      step === "read"
+        ? { step: "read", documentId: row.document.document_id }
+        : { step: "ai", jobId: row.ai_job?.id ?? null };
     sending.current = true;
     const settle = (error: unknown) => {
       if (signal.aborted) return;
@@ -348,13 +448,15 @@ export function useRunAiQueue({
       switch (outcome.kind) {
         case "queued":
           parked.current.delete(applicationId);
-          sent.current.set(applicationId, step);
-          if (step === "read") rereading.current.delete(applicationId);
+          sent.current.set(applicationId, mark);
+          rereading.current.delete(applicationId);
           queued.current();
           break;
         case "park":
           parked.current.set(applicationId, Date.now() + outcome.ms);
-          if (step === "read") rereading.current.add(applicationId);
+          if (step === "read" && row.document.document_id !== null) {
+            rereading.current.set(applicationId, row.document.document_id);
+          }
           setTurn((value) => value + 1);
           break;
         case "pause":
@@ -363,6 +465,7 @@ export function useRunAiQueue({
         case "fail":
           parked.current.delete(applicationId);
           if (step === "read") rereading.current.delete(applicationId);
+          failureMeta.current.set(applicationId, mark);
           setFailures((previous) =>
             new Map(previous).set(applicationId, outcome.message),
           );
@@ -379,11 +482,31 @@ export function useRunAiQueue({
         row.candidate_id,
         row.document.document_id ?? "",
         signal,
-      ).then(() => {
-        settle(null);
+      ).then((state) => {
+        if (
+          state === "complete" ||
+          state === "partial" ||
+          state === "unreadable"
+        ) {
+          settle(null);
+        } else {
+          settle(
+            new IntakeError("PDF_EXTRACTION_FAILED", CV_READ_FAILED, true),
+          );
+        }
       }, settle);
     }
-  }, [session, authority, board, active, working, paused, failures, turn]);
+  }, [
+    session,
+    authority,
+    board,
+    active,
+    scope,
+    working,
+    paused,
+    failures,
+    turn,
+  ]);
 
   const left = (test: (item: BoardRow) => boolean) =>
     board
@@ -391,32 +514,37 @@ export function useRunAiQueue({
           (item) => test(item) && !failures.has(item.application_id),
         ).length
       : 0;
+  const markManual = (applicationId: string, mark: QueueStepMark) => {
+    parked.current.delete(applicationId);
+    sent.current.set(applicationId, mark);
+    rereading.current.delete(applicationId);
+    failureMeta.current.delete(applicationId);
+    setFailures((previous) => {
+      if (!previous.has(applicationId)) return previous;
+      const next = new Map(previous);
+      next.delete(applicationId);
+      return next;
+    });
+  };
   return {
-    waiting: left(needsRunAi),
-    reading: left(
-      (item) =>
-        awaitsReading(item) || rereading.current.has(item.application_id),
-    ),
+    waiting: left((item) => stepOpen(item, "ai", scope, rereading.current)),
+    reading: left((item) => stepOpen(item, "read", scope, rereading.current)),
     paused,
     failures,
     resume: () => {
       parked.current.clear();
       sent.current.clear();
       rereading.current.clear();
+      failureMeta.current.clear();
       unknown.current = 0;
       setFailures(new Map());
       setPaused(null);
     },
-    noteRead: (applicationId) => {
-      parked.current.delete(applicationId);
-      sent.current.set(applicationId, "read");
-      rereading.current.delete(applicationId);
-      setFailures((previous) => {
-        if (!previous.has(applicationId)) return previous;
-        const next = new Map(previous);
-        next.delete(applicationId);
-        return next;
-      });
+    noteRead: (applicationId, documentId) => {
+      markManual(applicationId, { step: "read", documentId });
+    },
+    noteAi: (applicationId, jobId) => {
+      markManual(applicationId, { step: "ai", jobId });
     },
   };
 }

@@ -64,10 +64,7 @@ for (const mode of ["empty", "failed"] as const) {
     await page.evaluate(() => {
       window.duplicateRefreshProbe.release();
     });
-    if (mode === "empty")
-      await expect(suggestions(page)).toContainText(
-        "Không có gợi ý trùng trong phạm vi được phép.",
-      );
+    if (mode === "empty") await expect(suggestions(page)).toHaveCount(0);
     else {
       await expect(
         page.getByText("Chưa nhận được kết quả từ dịch vụ.", { exact: false }),

@@ -48,8 +48,8 @@ const links = [
   ["candidates", "Ứng viên", Users],
   ["positions", "Vị trí tuyển dụng", BriefcaseBusiness],
   ["companies", "Công ty", Building2],
-  ["review", "Đánh giá hồ sơ", ClipboardCheck],
-  ["compare", "Đối chiếu", Columns3],
+  ["review", "Chấm điểm", ClipboardCheck],
+  ["compare", "So sánh", Columns3],
   ["reports", "Báo cáo", ChartNoAxesCombined],
 ] as const;
 const labels: Record<string, string> = {
@@ -458,7 +458,7 @@ export default function Workspace() {
                       go("compare");
                     }}
                   >
-                    Đối chiếu hồ sơ
+                    So sánh hồ sơ
                   </Button>
                 </div>
                 {table()}
@@ -641,7 +641,7 @@ export default function Workspace() {
                       <Tabs defaultValue="score" className="review-tabs">
                         <TabsList
                           variant="line"
-                          aria-label="Nội dung đánh giá hồ sơ"
+                          aria-label="Nội dung chấm điểm"
                         >
                           <TabsTrigger value="score">Đánh giá</TabsTrigger>
                           <TabsTrigger value="questions">Câu hỏi</TabsTrigger>
@@ -679,7 +679,7 @@ export default function Workspace() {
                                 <strong>{name}</strong>
                                 {criterion === i && (
                                   <span className="selection-text">
-                                    Đang đối chiếu
+                                    Đang so sánh
                                   </span>
                                 )}
                                 <small>Trọng số {i ? 40 : 60}%</small>
@@ -819,7 +819,7 @@ export default function Workspace() {
             {route === "compare" && (
               <>
                 {head(
-                  "Đối chiếu điểm, phiên bản và đoạn dẫn của các hồ sơ Frontend theo cùng bộ tiêu chí.",
+                  "So sánh điểm, phiên bản và đoạn dẫn của các hồ sơ Frontend theo cùng bộ tiêu chí.",
                 )}
                 <ComparisonDetails
                   ids={compare}

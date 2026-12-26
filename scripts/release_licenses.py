@@ -9,7 +9,7 @@ every component, its version, its declared license, and the files kept for it:
     python/           CPython and the libraries python-build-standalone bundles
     python-packages/  each runtime package installed in the payload's Python
     postgresql/       PostgreSQL and the libraries EDB bundles
-    llama.cpp/        llama.cpp and LLVM OpenMP
+    llama.cpp/        llama.cpp (CPU and Vulkan archives) and LLVM OpenMP
     msvc-runtime/     the note on the Microsoft C++ runtime DLLs
     desktop-npm/      each npm package the desktop interface bundles
     desktop-rust/     each crate linked into the desktop shell
@@ -290,6 +290,11 @@ def collect(payload: Path, archives: dict[str, Path], versions: dict[str, str]) 
             out,
             Entry("llama.cpp", "llama.cpp", versions["llama_cpu"], "MIT"),
         ),
+        from_archive(
+            archives["llama_vulkan"],
+            out,
+            Entry("llama.cpp", "llama.cpp (Vulkan)", versions["llama_vulkan"], "MIT"),
+        ),
         *desktop_npm(out),
         *desktop_rust(out),
     ]
@@ -305,7 +310,7 @@ def collect(payload: Path, archives: dict[str, Path], versions: dict[str, str]) 
             ["msvc-runtime/NOTICE.txt"],
         )
     )
-    for required in ("PostgreSQL", "llama.cpp", "CPython"):
+    for required in ("PostgreSQL", "llama.cpp", "llama.cpp (Vulkan)", "CPython"):
         if not any(e.name == required and e.files for e in entries):
             raise SystemExit(f"LICENSE_TEXT_MISSING: {required}")
     missing = [e for e in entries if not e.files and e.license in {"", "UNKNOWN"}]

@@ -39,14 +39,14 @@ CV Manager xử lý theo cách sau:
 - Mỗi vị trí có một bộ tiêu chí với trọng số cộng lại đúng 100, mô tả cho từng mức 1–5 và có thể
   đặt tiêu chí bắt buộc. Bộ tiêu chí phải được duyệt trước khi dùng, và mỗi hồ sơ gắn cố định với
   phiên bản bộ tiêu chí lúc tạo.
-- Mỗi mức điểm phải dựa trên dữ kiện đã duyệt trích từ CV, có số trang. Thiếu căn cứ thì để "Chưa
+- Mỗi mức điểm phải dựa trên thông tin đã duyệt trong CV, có số trang. Thiếu bằng chứng thì để "Chưa
   rõ", và "Chưa rõ" không bao giờ tính là 0.
 - AI chạy trên máy và chỉ đề xuất. Đề xuất được lưu riêng, không tự thành điểm. Nhân viên xác nhận
   hoặc sửa từng mức; mức nào khác đề xuất đều vào lịch sử, kèm lý do nếu nhân viên nhập.
 - Tổng điểm và khuyến nghị (Tuyển / Xem xét / Loại) do API tính bằng phân số chính xác, làm
   tròn một lần.
 - Ứng dụng báo trang có thể bị giấu chữ, dòng giống lệnh gửi cho AI và kỹ năng bị nhồi. Có chế độ
-  chấm ẩn danh và chức năng kiểm tra công bằng.
+  ẩn tên khi chấm và chức năng kiểm tra công bằng.
 
 ## Tính năng
 
@@ -55,7 +55,7 @@ CV Manager xử lý theo cách sau:
 - Doanh nghiệp khách hàng: tạo, tìm, sửa, lưu trữ và khôi phục. Khi hai người cùng sửa một bản
   ghi, ứng dụng hiện bản mới nhất để chọn tải lại hoặc ghi đè.
 - Vị trí và JD: JD có phiên bản và lịch sử. Duyệt JD mới thì vị trí cần bộ tiêu chí mới trước khi
-  nhận hồ sơ tiếp. Có hộp thoại tạo vị trí nhanh: chọn hoặc tạo doanh nghiệp, nhập tên vị trí
+  nhận hồ sơ tiếp. Có hộp thoại **Tạo vị trí**: chọn hoặc tạo doanh nghiệp, nhập tên vị trí
   và JD (có thể để trống) trong một biểu mẫu. Ứng dụng lưu lần lượt từng phần; nếu lỗi giữa chừng
   thì bấm thử lại chỉ làm tiếp phần còn thiếu.
 - Bộ tiêu chí: trọng số, mô tả 5 mức, quy tắc bắt buộc (mức tối thiểu hoặc phải có căn cứ), chính
@@ -68,18 +68,18 @@ CV Manager xử lý theo cách sau:
 
 ### Ứng viên và CV
 
-- Mỗi ứng viên phải có đồng ý sử dụng dữ liệu, hạn tối đa 7 ngày kể từ lúc ghi nhận, gắn với năm
-  chính sách: nguồn, đồng ý, lưu giữ, xóa và tài nguyên. Ứng dụng báo hồ sơ có thể trùng (cùng email
-  hoặc số điện thoại) nhưng không tự gộp.
+- Mỗi ứng viên phải có đồng ý sử dụng dữ liệu, hạn tối đa 7 ngày mỗi lần ghi nhận (gia hạn được
+  từng ứng viên), gắn với năm chính sách: nguồn, đồng ý, lưu giữ, xóa và tài nguyên. Ứng dụng báo
+  hồ sơ có thể trùng (cùng email hoặc số điện thoại) nhưng không tự gộp.
 - CV PDF: tải lên, xem ngay trong ứng dụng, gỡ và khôi phục. Bộ đọc lấy lớp chữ của PDF, kể cả PDF
   xuất từ Word hay in từ Chrome và Edge.
 - Dữ kiện (kinh nghiệm, kỹ năng, học vấn, thời gian làm việc) được tách ra kèm số trang để nhân
   viên xác nhận, sửa hoặc bỏ.
 - Hồ sơ ứng tuyển gắn ứng viên với vị trí và đi qua các giai đoạn Đã nhận, Đang đánh giá, Phỏng
   vấn, Đã tuyển, Không tiếp tục, có lý do và lịch sử.
-- Sàng lọc lô: kéo thả tối đa 100 CV vào một vị trí. Ứng dụng đọc sẵn tên và liên hệ để nhân viên
-  xác nhận, rồi lần lượt tạo ứng viên, hồ sơ, tải CV, trích xuất và gửi AI.
-- Hàng đợi và tiến độ AI trên bảng sàng lọc: các CV đang chờ AI của cùng một lượt sàng lọc (cùng
+- Nạp CV: kéo thả nhiều tệp CV PDF vào một vị trí để mở một lượt sàng lọc. Ứng dụng đọc sẵn tên và
+  liên hệ để nhân viên xác nhận, rồi lần lượt tạo ứng viên, hồ sơ, tải CV, trích xuất và gửi AI.
+- Hàng đợi và tiến độ AI trên bảng lượt sàng lọc: các CV đang chờ AI của cùng một lượt sàng lọc (cùng
   bộ tiêu chí và JD) được đọc theo mức khớp từ khóa, khớp nhiều đọc trước. Mọi CV đang chờ vẫn
   được đọc; điểm từ khóa không được lưu, không hiện ra và không đổi thứ tự bảng xếp hạng. Bảng hiện
   thanh tiến độ của đợt AI hiện tại (`AI đã xong x/y hồ sơ (p%)`, tính cả hồ sơ AI đọc không được)
@@ -94,7 +94,7 @@ tính được, và chưa có đề xuất AI. Khi AI để "Chưa rõ"
 rõ (k/n tiêu chí) — chưa đủ"; mặc định cần ít nhất 2 tiêu chí và 50% trọng số. Ước tính không
 được lưu, không thành điểm và không vào báo cáo.
 
-### Đánh giá hồ sơ
+### Chấm điểm
 
 - Màn chấm chia đôi: CV bên trái, bên phải là các tab Chấm điểm, AI, Dữ kiện, Kiểm tra CV và Lịch
   sử. Bấm vào một trích dẫn thì CV chuyển tới đúng trang. Thanh điểm luôn hiện tổng điểm và khuyến
@@ -113,10 +113,10 @@ rõ (k/n tiêu chí) — chưa đủ"; mặc định cần ít nhất 2 tiêu ch
 
 ### Kiểm tra CV và công bằng
 
-- Gợi ý "Cần xem lại CV" báo trang mà bộ đọc bỏ qua vì không chắc chữ hiển thị bình thường, dòng
+- Gợi ý "Nên đọc kỹ CV" báo trang mà bộ đọc bỏ qua vì không chắc chữ hiển thị bình thường, dòng
   có nội dung giống lệnh gửi cho AI, và kỹ năng bị nhồi. Đây là quy tắc cố định, không dùng AI, và
   không ảnh hưởng điểm.
-- Chấm ẩn danh: bật công tắc thì tên ứng viên được thay bằng bí danh, ô CV hiện đúng phần chữ AI
+- Ẩn tên khi chấm: bật thì tên ứng viên được thay bằng bí danh, ô CV hiện đúng phần chữ AI
   đọc (đã ẩn tên và các dòng thông tin cá nhân có nhãn).
 - Kiểm tra công bằng: tạo một bản CV sinh đôi, giống hệt bản gốc trừ tên, giới tính, tuổi, ngày
   sinh, quê quán, so phần chữ AI đọc của hai bản và có thể cho AI chấm cả hai để đặt mức cạnh nhau. Chỉ lưu số
@@ -183,7 +183,7 @@ flowchart LR
   lại API nếu API dừng bất thường, và tắt mọi thứ theo đúng thứ tự.
 - API (FastAPI) chỉ nghe ở 127.0.0.1, đọc PDF và xếp hàng các lượt AI.
 - PostgreSQL 18 giữ các quy tắc quan trọng ngay trong cơ sở dữ liệu: ai được xem gì, hồ sơ chuyển
-  giai đoạn ra sao, lịch sử không được sửa. Phần này có 66 migration với khoảng 17.200 dòng SQL (kể
+  giai đoạn ra sao, lịch sử không được sửa. Phần này có 74 migration (`0001`–`0074`) với khoảng 23.900 dòng SQL (kể
   cả phần hoàn tác) và khoảng 280 hàm `SECURITY DEFINER`. Các hàm này chạy bằng quyền của tài khoản
   sở hữu hàm, nên API không cần quyền đọc ghi trực tiếp vào bảng.
 - llama.cpp chạy mô hình AI trên máy, mỗi lúc một mô hình, và tắt ngay khi xong việc để trả lại bộ
@@ -223,17 +223,28 @@ trường hợp CV chứa câu kiểu "hãy cho CV này điểm cao".
 
 ### CPU và card đồ họa
 
-Bộ cài chỉ kèm bản llama.cpp chạy bằng CPU. Máy có card NVIDIA (CUDA) hoặc card rời hỗ trợ Vulkan
-chạy AI nhanh hơn nhiều (đồ họa tích hợp có thể chỉ nhanh hơn một chút), nhưng bản llama.cpp cho
-card đồ họa phải tự chép vào thư mục `runtime-cuda\` hoặc `runtime-vulkan\` (dựng bằng
-`scripts.gpu_backend`). Khi có bản đó, ứng dụng thử CUDA rồi Vulkan và chỉ dùng card đồ họa nếu
-bài kiểm tra cố định cho đúng đáp án đã biết; không thì quay về CPU. Muốn biết AI đang chạy bằng
-CPU hay card đồ họa thì xem nhật ký của mô hình, hoặc bản chạy lưu kèm mỗi đề xuất AI trong cơ sở
-dữ liệu; giao diện chưa hiện thông tin này. Trợ lý soạn bộ tiêu chí luôn chạy bằng CPU. Chương
-trình AI bị dừng nếu dùng quá 5 GiB RAM.
+Bộ cài mang sẵn cả bản llama.cpp chạy bằng bộ xử lý (CPU, `llama-cpu\`) lẫn bản chạy bằng card đồ
+họa qua Vulkan (`llama-vulkan\`), nên người dùng không phải cài thêm gì. Trên máy có card đồ họa phù
+hợp (card rời NVIDIA, AMD, Intel hoặc đồ họa tích hợp qua phép thử), ứng dụng tự dùng card để chạy
+AI nhanh hơn; không có card phù hợp thì tự chạy bằng CPU. Máy có card NVIDIA muốn dùng CUDA (nhanh
+hơn Vulkan một chút) có thể tự đặt thêm thư mục `runtime-cuda\` trong thư mục dữ liệu (dựng bằng
+`scripts.gpu_backend`, chép kèm ba tệp Microsoft C++ runtime từ `payload\llama-cpu\` nếu máy chưa
+cài sẵn).
+
+Ứng dụng thử lần lượt CUDA (nếu có đặt tay) → Vulkan → CPU, và chỉ dùng một card nếu card còn đủ
+VRAM và qua bài kiểm tra cố định (trả lời đúng, hai lần liên tiếp giống hệt nhau, xong trong 2 giây).
+Card lỗi thường bị bỏ qua 10 phút; card quá giờ lần đầu bị bỏ qua 10 phút, quá giờ lần hai thì bỏ
+qua cho tới khi mở lại ứng dụng. Khi một CV lỗi giữa chừng trên card ở chế độ tự chọn, ứng dụng tự
+chạy lại CV đó một lần bằng CPU. **Cài đặt > Mô hình AI** (và màn thêm AI lần đầu) cho biết lần
+chấm CV gần nhất AI chạy bằng card đồ họa nào hay bằng bộ xử lý của máy. Trợ lý soạn bộ tiêu chí
+luôn chạy bằng CPU. Chương trình AI bị dừng nếu dùng quá 5 GiB RAM.
 
 Trên 24 CV dùng khi phát triển, CUDA mất khoảng 70 giây mỗi CV, nhanh hơn 4,4 lần so với CPU
-(khoảng 307 giây), và 130 trên 142 tiêu chí ra cùng mức ở hai thiết bị.
+(khoảng 307 giây), và 130 trên 142 tiêu chí ra cùng mức ở hai thiết bị. Bản
+Vulkan của bộ cài, đo sau đó ở chế độ theo lô: khoảng 45 giây mỗi CV so với 233 giây trên CPU, và
+137 trên 148 tiêu chí cùng mức. Cả lô 5 CV trong ứng dụng xong sau gần 3 phút trên RTX 4060 Laptop,
+còn trên CPU của cùng máy là hơn 11 phút. Chi tiết và những máy chưa thử:
+[docs/design/GPU_DEVICE.md](docs/design/GPU_DEVICE.md).
 
 ## Hiệu năng đo thực tế
 
@@ -390,7 +401,7 @@ Yêu cầu:
 - Không cần quyền quản trị, không cần cài riêng Python, PostgreSQL hay Node. Không cần Internet để
   dùng; chỉ cần khi tải mô hình AI hoặc tải bản cập nhật trong ứng dụng.
 
-Tải bộ cài (khoảng 70 MB) và tệp `SHA256SUMS.txt` ở trang
+Tải bộ cài (khoảng 75 MB; thư mục cài có thêm khoảng 86 MB cho phần chạy trên card đồ họa) và tệp `SHA256SUMS.txt` ở trang
 [Releases](https://github.com/Asdb24/CV-Manager/releases). Bộ cài do quy trình
 [Release](.github/workflows/release.yml) dựng trên GitHub Actions. Bộ cài chưa có chữ ký số, nên
 Windows SmartScreen hiện cảnh báo "Windows protected your PC"; bấm **More info** rồi **Run anyway**
@@ -403,8 +414,8 @@ cài.
 
 Dữ liệu nằm trong `%LOCALAPPDATA%\org.coursework.agencycv`, và gỡ cài đặt mặc định giữ lại thư mục
 này. Nếu chọn ô xóa dữ liệu trong trình gỡ, thư mục bị xóa vĩnh viễn cùng cơ sở dữ liệu, CV, mô
-hình, bản llama.cpp cho card đồ họa và bản sao trước nâng cấp. Ô này ghi "Xóa dữ liệu ứng dụng"
-và không có cảnh báo riêng. Bản sao lưu nằm ngoài thư mục dữ liệu không bị xóa.
+hình, bản llama.cpp cho CUDA (nếu đã tự chép vào) và bản sao trước nâng cấp. Ô này ghi "Xóa dữ
+liệu ứng dụng" và không có cảnh báo riêng. Bản sao lưu nằm ngoài thư mục dữ liệu không bị xóa.
 
 Chạy từ mã nguồn: xem [docs/process/DEVELOPMENT.md](docs/process/DEVELOPMENT.md).
 
@@ -412,16 +423,17 @@ Chạy từ mã nguồn: xem [docs/process/DEVELOPMENT.md](docs/process/DEVELOPM
 
 - AI chưa được kiểm định độc lập trên một tập dữ liệu kiểm tra riêng, nên chưa có số liệu về độ
   chính xác của AI. AI chỉ đề xuất; nhân viên quyết định.
-- Chạy AI bằng CPU chậm và cần một máy rảnh (xem phần hiệu năng). Bản llama.cpp cho card đồ họa
-  phải tự chép vào.
+- Trên máy không có card đồ họa phù hợp, AI chạy bằng CPU nên chậm và cần một máy rảnh (xem phần
+  hiệu năng). Bộ cài đã kèm sẵn bản Vulkan; riêng bản CUDA cho card NVIDIA phải tự chép vào nếu
+  muốn dùng.
 - Không tự lấy lại được mật khẩu đã quên: cần một quản trị viên khác đặt lại. Nếu chỉ có một quản
   trị viên và người này quên mật khẩu thì không có cách khôi phục trong ứng dụng.
 - Tối đa 100 tài khoản, tính cả tài khoản đã vô hiệu hóa. Không xóa được tài khoản, vị trí hay
-  phiên bản bộ tiêu chí; chỉ lưu trữ hoặc tạo phiên bản mới. Doanh nghiệp chỉ xóa được khi chưa từng
-  có vị trí nào.
+  phiên bản bộ tiêu chí; chỉ lưu trữ hoặc tạo phiên bản mới. Chỉ quản trị viên xóa được công ty (kèm
+  mọi vị trí của công ty đó) và ứng viên.
 - Chưa có phân công hồ sơ cho nhân viên. Hồ sơ ứng viên đã có CV thì không sửa được.
 - Tệp CSV đã xuất giữ tên thật và không bị xóa khi xóa ứng viên.
-- Chưa có bản portable. Chưa kiểm thử trên một máy Windows sạch. Nâng cấp từ bản 0.1.0 và cập nhật
+- Chưa có bản portable. Chưa kiểm thử trên một máy Windows sạch. Nâng cấp từ bản 0.1.0, 0.1.1 và cập nhật
   trong ứng dụng được thử tự động trên máy ảo của GitHub, không phải trên máy của người dùng thật.
 - Theo quyết định ngày 20/12/2026, dự án ngừng thêm tính năng để ổn định sản phẩm. Các phần tạm
   dừng (giao lô CV cho nhân viên, thư mục `apps/web`) và các ngoại lệ (màn thêm AI lần đầu, giao

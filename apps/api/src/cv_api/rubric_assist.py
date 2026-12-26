@@ -13,6 +13,8 @@ The assistant needs `position.write`, the permission that guards rubric_write_v2
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -25,7 +27,12 @@ from cv_foundation.rubric_assist_contracts import (
     RubricDraftResult,
     RubricDraftState,
 )
-from cv_foundation.rubric_contracts import RubricDefinition, quality
+from cv_foundation.rubric_contracts import (
+    DEFAULT_ENGINE,
+    DEFAULT_POLICY,
+    RubricDefinition,
+    quality,
+)
 from cv_foundation.settings import Settings
 from cv_worker.local_ai.ai1 import OUTPUT_INVALID
 from cv_worker.local_ai.manifest import (
@@ -45,11 +52,13 @@ from cv_worker.local_ai.supervisor import INTERRUPTED, LocalAIError, ModelClient
 from pydantic import ValidationError
 
 from cv_api.ai_assessments import RUNNER_STOPPED, TASK_BUSY, AiJobRunner, ModelTask
-from cv_api.positions import Positions
+from cv_api.positions import PositionError, Positions
 
 DISABLED = "RUBRIC_ASSIST_DISABLED"
 PROMPT_MISMATCH = "RUBRIC_ASSIST_PROMPT_MISMATCH"
 EXPIRED_MESSAGE = "Bản nháp đã hết thời gian lưu tạm; gửi lại yêu cầu để AI soạn lại."
+ARCHIVED_MESSAGE = "Vị trí hoặc công ty đã được lưu trữ; không thể tạo việc mới."
+SOURCE_LIMIT_MESSAGE = "Số tiêu chí, mức hoặc nguồn vượt giới hạn cấu hình."
 
 
 class RubricAssistRefusal(RuntimeError):
@@ -134,6 +143,14 @@ class RubricAssist:
         self.readiness = readiness
         self.runner = runner
 
+    @contextmanager
+    def _transaction(self, proof: str) -> Iterator[tuple[Transaction, UUID]]:
+        try:
+            with self.positions.transaction(proof) as context:
+                yield context
+        except PositionError as exc:
+            raise RubricAssistRefusal(exc.record.code, exc.status, exc.record.message) from None
+
     @staticmethod
     def _writer(tx: Transaction) -> UUID:
         """The caller, who must be allowed to write rubrics (position.write)."""
@@ -147,14 +164,33 @@ class RubricAssist:
         self.positions.parent(tx, tenant, company)
         return self.positions.record(tx, tenant, company, position).title
 
+    def _active_title(self, tx: Transaction, tenant: UUID, company: UUID, position: UUID) -> str:
+        """The position's title for `create`, refusing archived companies or positions."""
+        parent = tx.execute(
+            "SELECT removed_at FROM cv.company WHERE (tenant_id,id)=(%s,%s)",
+            (tenant, company),
+        ).fetchone()
+        if parent is None:
+            raise RubricAssistRefusal(
+                "POSITION_PARENT_NOT_FOUND",
+                404,
+                "Không tìm thấy công ty trong phạm vi được phép.",
+            )
+        record = self.positions.record(tx, tenant, company, position)
+        if parent[0] is not None:
+            raise RubricAssistRefusal("POSITION_PARENT_ARCHIVED", 409, ARCHIVED_MESSAGE)
+        if record.archived_at is not None:
+            raise RubricAssistRefusal("POSITION_ARCHIVED", 409, ARCHIVED_MESSAGE)
+        return record.title
+
     def create(
         self, proof: str, company: UUID, position: UUID, body: RubricDraftRequest
     ) -> RubricDraftAccepted:
         conf = self.settings.rubric_assistant
         requirement = body.requirement.strip()
-        with self.positions.transaction(proof) as (tx, tenant):
+        with self._transaction(proof) as (tx, tenant):
             owner = self._writer(tx)
-            title = self._scoped(tx, tenant, company, position)
+            title = self._active_title(tx, tenant, company, position)
             jd = tx.execute(
                 "SELECT content FROM cv.jd_version WHERE (tenant_id,position_id,id)=(%s,%s,%s)",
                 (tenant, position, body.jd_id),
@@ -164,6 +200,8 @@ class RubricAssist:
                     "JD_NOT_FOUND", 404, "Không tìm thấy JD trong phạm vi được phép."
                 )
             sources = list(dict.fromkeys(body.source_ids))
+            if len(sources) > self.settings.resources.rubric_source_limit:
+                raise RubricAssistRefusal("RUBRIC_LIMIT_EXCEEDED", 422, SOURCE_LIMIT_MESSAGE)
             found = {
                 UUID(str(row[0]))
                 for row in tx.execute(
@@ -228,7 +266,7 @@ class RubricAssist:
         )
         work = self._work(
             inp,
-            title=base.title if base is not None else f"Bộ tiêu chí {title}",
+            title=base.title if base is not None else "",
             jd_id=body.jd_id,
             sources=sources,
             base=base,
@@ -268,14 +306,27 @@ class RubricAssist:
 
         def work(client: ModelClient) -> _Drafted:
             output = write_draft(client, inp, local_ai)
+            draft_title = title if title.strip() else f"Bộ tiêu chí {inp.position_title}"
+            base_policy = base.policy if base is not None else None
+            if base_policy is not None and base_policy.intervals:
+                policy = base_policy
+            else:
+                policy = DEFAULT_POLICY
+            if policy.precedence is None:
+                policy = policy.model_copy(update={"precedence": DEFAULT_POLICY.precedence})
+            base_engine = base.declared_engine if base is not None else None
+            if base_engine is not None and base_engine.profile_reference.strip():
+                engine = base_engine
+            else:
+                engine = DEFAULT_ENGINE
             try:
                 definition = normalized_definition(
                     output,
-                    title=title,
+                    title=draft_title,
                     jd_id=jd_id,
                     source_ids=sources,
-                    policy=base.policy if base is not None else None,
-                    declared_engine=base.declared_engine if base is not None else None,
+                    policy=policy,
+                    declared_engine=engine,
                 )
             except (ValidationError, ValueError):
                 raise LocalAIError(OUTPUT_INVALID) from None
@@ -294,7 +345,7 @@ class RubricAssist:
         return work
 
     def state(self, proof: str, company: UUID, position: UUID, draft: UUID) -> RubricDraftState:
-        with self.positions.transaction(proof) as (tx, tenant):
+        with self._transaction(proof) as (tx, tenant):
             owner = self._writer(tx)
             self._scoped(tx, tenant, company, position)
         known = self.runner.task_state(draft, owner) if self.runner is not None else None

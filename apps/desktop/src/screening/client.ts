@@ -1,89 +1,44 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
-import { outcomeUnknown, RetryKey } from "@cv/api-client/retry";
+import { RetryKey } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { staffAuthorityKey } from "@cv/api-client/company";
-import type { CandidateCreate } from "../candidates/client";
 import {
-  listPdfs,
-  PdfRequestError,
-  uploadPdf,
-  type PdfRecord,
+  LARGE_OPERATION_TIMEOUT_MS,
+  staffAuthorityKey,
+} from "@cv/api-client/company";
+import type { CandidateMetadata } from "../candidates/client";
+import {
+  abortableSleep,
+  PdfFileUnreadableError,
+  readPdfBytes,
 } from "../documents/client";
-import { LOCAL_AI_UNAVAILABLE_REASONS } from "../local-ai-reasons";
+import { PDF_READING_TIMEOUT_MS } from "../documents/timeouts";
 import {
   allPages,
+  draftRow,
   exactContacts,
-  intakeJob,
-  pdfChoice,
+  fileProblem,
   searchTerms,
+  type DraftRow,
 } from "./matching";
 import {
   IntakeError,
-  type CandidateRef,
+  refusesFile,
+  type ExtractionState,
   type IntakePerson,
-  type IntakePorts,
 } from "./orchestrator";
+import { call, getItemState, runAi, type ScreeningItemJobs } from "./request";
+
+export { getItemState, runAi, type ScreeningItemJobs };
+export { intakePorts } from "./intake-ports";
 
 export type ScreeningRun = components["schemas"]["ScreeningRun"];
 export type ScreeningBoard = components["schemas"]["ScreeningBoard"];
 export type BoardRow = components["schemas"]["BoardRow"];
 export type ScreeningItemState = components["schemas"]["ScreeningItemState"];
-export type ScreeningItemJobs = components["schemas"]["ScreeningItemJobs"];
-export type IntakePreview = components["schemas"]["IntakePreview"];
+type IntakePreview = components["schemas"]["IntakePreview"];
 export type ScreeningRescoreResult =
   components["schemas"]["ScreeningRescoreResult"];
 type CandidateRecord = components["schemas"]["CandidateRecord"];
-
-type Result<T> = { data?: T; error?: unknown; response: Response };
-
-const lost =
-  "Chưa nhận được kết quả. Kiểm tra kết nối rồi thử lại cùng thao tác.";
-
-/** Every refusal becomes an IntakeError with the API's code and message; a
- * candidate's first field message or local-AI reason is added so the row says what to fix. */
-function received<T>(result: Result<T>): T {
-  if (result.response.ok && result.data !== undefined) return result.data;
-  const record = result.error as
-    | {
-        code?: unknown;
-        message?: unknown;
-        reason?: unknown;
-        errors?: { message?: unknown }[] | null;
-      }
-    | undefined;
-  const code =
-    typeof record?.code === "string" ? record.code : "SCREENING_REQUEST_FAILED";
-  const detail = record?.errors?.find(
-    (item) => typeof item.message === "string",
-  )?.message;
-  const reason =
-    typeof record?.reason === "string" &&
-    Object.hasOwn(LOCAL_AI_UNAVAILABLE_REASONS, record.reason)
-      ? LOCAL_AI_UNAVAILABLE_REASONS[record.reason]
-      : undefined;
-  const base =
-    typeof record?.message === "string"
-      ? typeof detail === "string" && detail !== record.message
-        ? `${record.message} ${detail}`
-        : record.message
-      : lost;
-  const message = reason && !base.includes(reason) ? `${base} ${reason}` : base;
-  const status = result.response.status;
-  const refused = status >= 400 && !outcomeUnknown(status);
-  throw new IntakeError(code, message, refused);
-}
-
-async function call<T>(send: () => Promise<Result<T>>): Promise<T> {
-  let result: Result<T>;
-  try {
-    result = await send();
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError")
-      throw error;
-    throw new IntakeError("INTAKE_CONNECTION_LOST", lost);
-  }
-  return received(result);
-}
 
 export async function createRun(
   session: MemorySessionState,
@@ -120,31 +75,13 @@ export async function getBoard(
   signal: AbortSignal,
 ): Promise<ScreeningBoard> {
   return call(() =>
-    session.client().GET("/staff/v1/screening-runs/{run_id}/board", {
-      params: { path: { run_id: runId } },
-      signal,
-    }),
-  );
-}
-
-/** One application of the run, for the intake: whether it is pinned to the run's
- * rubric and its AI jobs, without reading the whole board. Null when it is not in
- * the run or the staff member may not read it now (a row missing from the board). */
-export async function getItemState(
-  session: MemorySessionState,
-  runId: string,
-  applicationId: string,
-  signal: AbortSignal,
-): Promise<ScreeningItemJobs | null> {
-  const result = await call(() =>
     session
-      .client()
-      .GET("/staff/v1/screening-runs/{run_id}/items/{application_id}", {
-        params: { path: { run_id: runId, application_id: applicationId } },
+      .client({ timeoutMs: LARGE_OPERATION_TIMEOUT_MS })
+      .GET("/staff/v1/screening-runs/{run_id}/board", {
+        params: { path: { run_id: runId } },
         signal,
       }),
   );
-  return result.item;
 }
 
 /** A run on the position's newer rubric with the run's applications; nothing is
@@ -156,17 +93,19 @@ export async function rescoreRun(
   key: string,
 ): Promise<ScreeningRescoreResult> {
   return call(() =>
-    session.client().POST("/staff/v1/screening-runs/{run_id}/rescore", {
-      body: { title },
-      params: {
-        path: { run_id: runId },
-        header: { "Idempotency-Key": key },
-      },
-    }),
+    session
+      .client({ timeoutMs: LARGE_OPERATION_TIMEOUT_MS })
+      .POST("/staff/v1/screening-runs/{run_id}/rescore", {
+        body: { title },
+        params: {
+          path: { run_id: runId },
+          header: { "Idempotency-Key": key },
+        },
+      }),
   );
 }
 
-/** Read a stored CV with the current parser, as "Trích xuất dữ kiện" does: the
+/** Read a stored CV with the current parser, as "Đọc CV" does: the
  * candidate's current revision, then the extraction. The answer is the reading's
  * state; the API reads the PDF before it answers. */
 export async function readCv(
@@ -174,7 +113,7 @@ export async function readCv(
   candidateId: string,
   documentId: string,
   signal?: AbortSignal,
-): Promise<string> {
+): Promise<ExtractionState> {
   const candidate = await call(() =>
     session.client().GET("/staff/v1/candidates/{candidate_id}", {
       params: { path: { candidate_id: candidateId } },
@@ -183,7 +122,7 @@ export async function readCv(
   );
   const status = await call(() =>
     session
-      .client()
+      .client({ timeoutMs: PDF_READING_TIMEOUT_MS })
       .POST(
         "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction",
         {
@@ -196,30 +135,6 @@ export async function readCv(
       ),
   );
   return status.state;
-}
-
-/** Queue the AI for an application of the run, on the run's rubric. */
-export async function runAi(
-  session: MemorySessionState,
-  runId: string,
-  applicationId: string,
-  key: string,
-  signal?: AbortSignal,
-): Promise<void> {
-  await call(() =>
-    session
-      .client()
-      .POST(
-        "/staff/v1/screening-runs/{run_id}/items/{application_id}/ai-assessments",
-        {
-          params: {
-            path: { run_id: runId, application_id: applicationId },
-            header: { "Idempotency-Key": key },
-          },
-          signal: signal ?? null,
-        },
-      ),
-  );
 }
 
 type BoardRunScope = {
@@ -302,20 +217,115 @@ export async function intakeLimits(
   return limits.max_bytes;
 }
 
-/** Read a dropped PDF in memory for the confirm table; nothing is stored. */
-export async function previewPdf(
+/** Read one page of candidate policies and merge it into `previous`. */
+export async function candidateMetadata(
+  session: MemorySessionState,
+  previous: CandidateMetadata | null,
+  signal: AbortSignal,
+): Promise<CandidateMetadata | null> {
+  const after = previous?.next_after ?? null;
+  const result = await session.client().GET("/staff/v1/candidates/metadata", {
+    params: { query: after === null ? {} : { after } },
+    signal,
+  });
+  if (!result.data) return null;
+  const page = result.data;
+  if (!previous) return page;
+  const incoming = new Set(page.policies.map((item) => item.id));
+  return {
+    ...page,
+    policies: [
+      ...previous.policies.filter((item) => !incoming.has(item.id)),
+      ...page.policies,
+    ],
+  };
+}
+
+const PREVIEW_BUSY_TRIES = 40;
+const PREVIEW_BUSY_WAIT_MS = 1500;
+
+/** Read a dropped PDF in memory for the confirm table, waiting while the PDF slot is busy. */
+async function previewPdf(
   session: MemorySessionState,
   file: File,
   signal: AbortSignal,
 ): Promise<IntakePreview> {
-  return call(() =>
-    session.client().POST("/staff/v1/intake/preview", {
-      body: "",
-      bodySerializer: () => file,
-      headers: { "Content-Type": "application/pdf" },
-      signal,
-    }),
-  );
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await call(() =>
+        session
+          .client({ timeoutMs: PDF_READING_TIMEOUT_MS })
+          .POST("/staff/v1/intake/preview", {
+            body: "",
+            bodySerializer: () => file,
+            headers: { "Content-Type": "application/pdf" },
+            signal,
+          }),
+      );
+    } catch (error) {
+      if (
+        !(error instanceof IntakeError) ||
+        error.code !== "PDF_UPLOAD_BUSY" ||
+        attempt >= PREVIEW_BUSY_TRIES ||
+        signal.aborted
+      ) {
+        throw error;
+      }
+      await abortableSleep(PREVIEW_BUSY_WAIT_MS, signal);
+    }
+  }
+}
+
+function personOf(preview: IntakePreview | null): IntakePerson {
+  const first = (kind: "email" | "phone") =>
+    preview?.contacts.find((item) => item.kind === kind)?.value ?? "";
+  return {
+    display_name: preview?.display_name ?? "",
+    email: first("email"),
+    phone: first("phone"),
+  };
+}
+
+/** Preview one PDF in memory and build its confirm-table row; null if aborted. */
+export async function previewDraftRow(
+  session: MemorySessionState,
+  file: File,
+  maxBytes: number,
+  signal: AbortSignal,
+): Promise<DraftRow | null> {
+  let preview: IntakePreview | null = null;
+  let note: string | null = null;
+  let blocked = fileProblem(file, maxBytes);
+  if (blocked === null) {
+    try {
+      const bytes = await readPdfBytes(file);
+      if (signal.aborted) return null;
+      blocked = fileProblem(
+        { name: file.name, size: bytes.byteLength },
+        maxBytes,
+      );
+      if (blocked === null) {
+        const snapshot = new File([bytes], file.name, {
+          type: "application/pdf",
+        });
+        preview = await previewPdf(session, snapshot, signal);
+      }
+    } catch (error) {
+      if (signal.aborted) return null;
+      if (
+        error instanceof PdfFileUnreadableError ||
+        (error instanceof IntakeError && refusesFile(error.code))
+      )
+        blocked = error.message;
+      else
+        note =
+          error instanceof IntakeError
+            ? error.message
+            : "Chưa đọc được CV để điền sẵn. Hãy nhập thông tin bằng tay.";
+    }
+  }
+  if (signal.aborted) return null;
+  return draftRow(crypto.randomUUID(), file, personOf(preview), note, blocked);
 }
 
 /** Candidate list pages read per contact before the check gives up. */
@@ -357,218 +367,4 @@ export async function findDuplicates(
       found.set(item.id, item);
   }
   return [...found.values()];
-}
-
-/** Pages of a candidate's stored PDFs read before the upload step gives up. */
-const PDF_PAGES = 20;
-
-async function sha256(file: File): Promise<string> {
-  const hash = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-  return Array.from(new Uint8Array(hash), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-}
-
-/**
- * The orchestrator's ports for one run, bound to the current session: after a
- * sign-out or account change every call stops with an AbortError.
- */
-export function intakePorts(
-  session: MemorySessionState,
-  context: Readonly<{
-    runId: string;
-    positionId: string;
-    /** Shared fields of the batch: source, policies and consent. */
-    candidate: Omit<CandidateCreate, "display_name" | "email" | "phone">;
-    progressIntervalMs: number;
-  }>,
-): IntakePorts {
-  const ticket = session.ticket();
-  const authority = staffAuthorityKey(session);
-  const signal = () => {
-    if (
-      !authority ||
-      !session.isCurrent(ticket) ||
-      staffAuthorityKey(session) !== authority
-    )
-      throw new DOMException("SCREENING_SESSION_CHANGED", "AbortError");
-    return new AbortController().signal;
-  };
-  const pdfError = (error: unknown) =>
-    error instanceof PdfRequestError
-      ? new IntakeError(error.code, error.message)
-      : error;
-  const target = (candidate: CandidateRef) => ({
-    candidate_id: candidate.id,
-    revision: candidate.revision,
-  });
-  const extraction = (candidate: CandidateRef, documentId: string) => ({
-    path: { candidate_id: candidate.id, document_id: documentId },
-    query: { revision: candidate.revision },
-  });
-  // The intake needs one row's AI jobs only: read that row, not the board.
-  const boardRow = async (applicationId: string) =>
-    (await getItemState(session, context.runId, applicationId, signal())) ??
-    undefined;
-  return {
-    newKey: () => crypto.randomUUID(),
-    now: () => Date.now(),
-    async aiReads(applicationId, documentId) {
-      const row = await boardRow(applicationId);
-      return intakeJob(row)?.source_document_id === documentId;
-    },
-    sleep: (ms) =>
-      new Promise((resolve) => {
-        setTimeout(resolve, ms);
-      }),
-    async createCandidate(person, key) {
-      const result = await call(() =>
-        session.client().POST("/staff/v1/candidates", {
-          body: {
-            ...context.candidate,
-            display_name: person.display_name.trim(),
-            email: person.email.trim() || null,
-            phone: person.phone.trim() || null,
-          },
-          params: { header: { "Idempotency-Key": key } },
-          signal: signal(),
-        }),
-      );
-      return {
-        id: result.candidate.id,
-        revision: result.candidate.revision,
-        scope: result.candidate.scope_id,
-      };
-    },
-    async createApplication(candidateId, key) {
-      const result = await call(() =>
-        session.client().POST("/staff/v1/applications", {
-          body: { candidate_id: candidateId, position_id: context.positionId },
-          params: { header: { "Idempotency-Key": key } },
-          signal: signal(),
-        }),
-      );
-      return {
-        id: result.application.id,
-        scope: result.application.scope_id,
-      };
-    },
-    async reloadCandidate(candidateId) {
-      const record = await call(() =>
-        session.client().GET("/staff/v1/candidates/{candidate_id}", {
-          params: { path: { candidate_id: candidateId } },
-          signal: signal(),
-        }),
-      );
-      return {
-        id: record.id,
-        revision: record.revision,
-        scope: record.scope_id,
-      };
-    },
-    async findApplication(candidateId) {
-      const page = await call(() =>
-        session.client().GET("/staff/v1/applications", {
-          params: {
-            query: {
-              candidate_id: candidateId,
-              position_id: context.positionId,
-            },
-          },
-          signal: signal(),
-        }),
-      );
-      const found = page.items[0];
-      return found ? { id: found.id, scope: found.scope_id } : null;
-    },
-    async addItem(applicationId, key) {
-      await call(() =>
-        session.client().POST("/staff/v1/screening-runs/{run_id}/items", {
-          body: { application_id: applicationId },
-          params: {
-            path: { run_id: context.runId },
-            header: { "Idempotency-Key": key },
-          },
-          signal: signal(),
-        }),
-      );
-    },
-    async upload(candidate, file, key) {
-      const digest = await sha256(file);
-      try {
-        const stored = await allPages<PdfRecord, number>(
-          (after) =>
-            listPdfs(session, target(candidate), signal(), after ?? undefined),
-          PDF_PAGES,
-        );
-        if (stored === null)
-          throw new IntakeError(
-            "SCREENING_PDF_LIST_TOO_LONG",
-            "Ứng viên có quá nhiều CV đã lưu để kiểm tra. Mở hồ sơ ứng viên để xử lý.",
-            true,
-          );
-        const choice = pdfChoice(stored, digest);
-        if (choice.kind === "reuse") return choice.documentId;
-        const record = await uploadPdf(
-          session,
-          target(candidate),
-          file,
-          digest,
-          key,
-          choice.duplicate,
-          signal(),
-          context.progressIntervalMs,
-          () => {},
-        );
-        if (!record.document_id)
-          throw new IntakeError(
-            "PDF_UPLOAD_PENDING",
-            "CV chưa sẵn sàng để đọc. Bấm Thử lại sau ít phút.",
-          );
-        return record.document_id;
-      } catch (error) {
-        throw pdfError(error);
-      }
-    },
-    async startExtraction(candidate, documentId) {
-      const status = await call(() =>
-        session
-          .client()
-          .POST(
-            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction",
-            { params: extraction(candidate, documentId), signal: signal() },
-          ),
-      );
-      return status.state;
-    },
-    async extractionState(candidate, documentId) {
-      const status = await call(() =>
-        session
-          .client()
-          .GET(
-            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction",
-            { params: extraction(candidate, documentId), signal: signal() },
-          ),
-      );
-      return status.state;
-    },
-    async requestAi(applicationId, key) {
-      // An application of an earlier rubric (a candidate who applied before) is
-      // read on its own rubric, as staff score it; every other one through the run.
-      const row = await boardRow(applicationId);
-      if (row && !row.rubric_matches_run)
-        await call(() =>
-          session
-            .client()
-            .POST("/staff/v1/applications/{application_id}/ai-assessments", {
-              params: {
-                path: { application_id: applicationId },
-                header: { "Idempotency-Key": key },
-              },
-              signal: signal(),
-            }),
-        );
-      else await runAi(session, context.runId, applicationId, key, signal());
-    },
-  };
 }

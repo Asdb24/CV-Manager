@@ -34,7 +34,8 @@ from cv_foundation.screening_contracts import (
     running_job_ids,
     with_steps,
 )
-from cv_foundation.settings import Resources, ScreeningSettings
+from cv_foundation.settings import Resources
+from cv_worker.local_ai.citations import first_text_page
 from cv_worker.pdf_extract import (
     ExtractionError,
     definition_digest,
@@ -55,14 +56,19 @@ from cv_api.authentication import Authentication
 from cv_api.errors import (
     APPLICATION_ACCESS_DENIED,
     APPLICATION_LIFECYCLE_CONFLICT,
+    DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
+    IDEMPOTENCY_CONFLICT_MESSAGE,
+    ROLE_COMMAND_RECONCILIATION_MESSAGE,
     SCREENING_NOT_FOUND,
     STATUS_MESSAGES,
     classify,
     refusal_code,
     session_lost,
+    unavailable_message,
 )
 from cv_api.integrity import IntegritySignals
 from cv_api.pdf_validation import validate_pdf
+from cv_api.time_limits import allow_large_operation
 
 
 class ScreeningError(RuntimeError):
@@ -85,7 +91,6 @@ SCREENING_ERRORS: dict[str, tuple[int, str, str | None]] = {
         "Hồ sơ ứng tuyển thuộc vị trí khác với lượt sàng lọc.",
         "application_id",
     ),
-    "SCREENING_RUN_FULL": (409, "Lượt sàng lọc đã đủ số hồ sơ cho phép.", None),
     "SCREENING_RUBRIC_UNCHANGED": (
         409,
         "Vị trí chưa có bộ tiêu chí mới hơn bộ của lượt này để chấm lại.",
@@ -99,12 +104,8 @@ SCREENING_ERRORS: dict[str, tuple[int, str, str | None]] = {
     "APPLICATION_NOT_FOUND": (404, "Không tìm thấy hồ sơ ứng tuyển trong phạm vi được phép.", None),
     "APPLICATION_ACCESS_DENIED": (*APPLICATION_ACCESS_DENIED, None),
     "APPLICATION_LIFECYCLE_CONFLICT": (*APPLICATION_LIFECYCLE_CONFLICT, None),
-    "IDEMPOTENCY_CONFLICT": (409, "Khóa thao tác đã dùng cho nội dung khác.", None),
-    "ROLE_COMMAND_RECONCILIATION_REQUIRED": (
-        409,
-        "Thao tác cũ cần được đối soát trước khi gửi lại.",
-        None,
-    ),
+    "IDEMPOTENCY_CONFLICT": (409, IDEMPOTENCY_CONFLICT_MESSAGE, None),
+    "ROLE_COMMAND_RECONCILIATION_REQUIRED": (409, ROLE_COMMAND_RECONCILIATION_MESSAGE, None),
 }
 
 
@@ -185,13 +186,11 @@ class Screening:
         self,
         authentication: Authentication,
         resources: Resources,
-        settings: ScreeningSettings,
         integrity: IntegritySignals | None = None,
         ai_steps: AiSteps | None = None,
     ) -> None:
         self.authentication = authentication
         self.resources = resources
-        self.settings = settings
         # Review hints of each row's current CV; None shows none.
         self.integrity = integrity
         # The local AI runner's step of each running job; None adds none.
@@ -201,14 +200,14 @@ class Screening:
         )
 
     @contextmanager
-    def transaction(self, proof: str) -> Iterator[Transaction]:
+    def transaction(self, proof: str, *, writing: bool = False) -> Iterator[Transaction]:
         try:
             with self.authentication.staff(proof) as tx:
                 if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
                     raise ScreeningError(
                         "DATABASE_MIGRATIONS_REQUIRED",
                         503,
-                        "Cần hoàn tất migration trước khi dùng API.",
+                        DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
                     )
                 yield tx
         except PersistenceError as error:
@@ -218,27 +217,30 @@ class Screening:
             if code in SCREENING_ERRORS:
                 raise fail(code) from None
             status, public = classify(error)
-            message = (
-                "Chưa xác nhận được kết quả. Kiểm tra kết nối và thử lại cùng khóa."
-                if status == 503
-                else STATUS_MESSAGES[status]
-            )
+            message = unavailable_message(writing) if status == 503 else STATUS_MESSAGES[status]
             raise ScreeningError(public, status, message) from None
 
     @staticmethod
-    def value(tx: Transaction, statement: str, parameters: tuple[Any, ...]) -> Any:
+    def value(
+        tx: Transaction,
+        statement: str,
+        parameters: tuple[Any, ...],
+        *,
+        writing: bool = False,
+    ) -> Any:
         row = tx.execute(statement, parameters).fetchone()
         if row is None or row[0] is None:
-            raise ScreeningError("DATABASE_UNAVAILABLE", 503, STATUS_MESSAGES[503])
+            raise ScreeningError("DATABASE_UNAVAILABLE", 503, unavailable_message(writing))
         return row[0]
 
     def create_run(self, proof: str, key: UUID, body: ScreeningRunCreate) -> ScreeningRunResult:
-        with self.transaction(proof) as tx:
+        with self.transaction(proof, writing=True) as tx:
             return ScreeningRunResult.model_validate(
                 self.value(
                     tx,
                     "SELECT cv.screening_run_create_v1(%s,%s,%s)",
                     (body.position_id, body.title, key),
+                    writing=True,
                 )
             )
 
@@ -255,12 +257,13 @@ class Screening:
     def add_item(
         self, proof: str, key: UUID, run: UUID, body: ScreeningItemAdd
     ) -> ScreeningItemResult:
-        with self.transaction(proof) as tx:
+        with self.transaction(proof, writing=True) as tx:
             return ScreeningItemResult.model_validate(
                 self.value(
                     tx,
-                    "SELECT cv.screening_item_add_v1(%s,%s,%s,%s)",
-                    (run, body.application_id, key, self.settings.max_files_per_batch),
+                    "SELECT cv.screening_item_add_v2(%s,%s,%s)",
+                    (run, body.application_id, key),
+                    writing=True,
                 )
             )
 
@@ -269,20 +272,23 @@ class Screening:
     ) -> ScreeningRescoreResult:
         """A new run on the position's newer rubric with the run's applications; nothing is
         scored and no application changes. The desktop then asks the AI per application."""
-        with self.transaction(proof) as tx:
+        with self.transaction(proof, writing=True) as tx:
+            allow_large_operation(tx)
             return ScreeningRescoreResult.model_validate(
                 self.value(
                     tx,
-                    "SELECT cv.screening_run_rescore_v1(%s,%s,%s,%s)",
-                    (run, body.title, key, self.settings.max_files_per_batch),
+                    "SELECT cv.screening_run_rescore_v2(%s,%s,%s)",
+                    (run, body.title, key),
+                    writing=True,
                 )
             )
 
     def board(self, proof: str, run: UUID) -> ScreeningBoard:
         with self.transaction(proof) as tx:
+            allow_large_operation(tx)
             source = ScreeningBoardSource.model_validate(
                 self.value(
-                    tx, "SELECT cv.screening_board_v3(%s,%s::cv.digest)", (run, self.definition)
+                    tx, "SELECT cv.screening_board_v4(%s,%s::cv.digest)", (run, self.definition)
                 )
             )
             # Signals only add a hint to a row: the board's order and content stay as read.
@@ -330,7 +336,7 @@ class Screening:
             )
         except ExtractionError:
             raise fail("SCREENING_PREVIEW_UNAVAILABLE") from None
-        first = next((page["text"] for page in extraction.pages if page["text"].strip()), "")
+        first = first_text_page(page["text"] for page in extraction.pages)
         return IntakePreview(
             display_name=guess_display_name(first),
             contacts=preview_contacts(extraction.assertions),

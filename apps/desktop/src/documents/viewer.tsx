@@ -41,6 +41,8 @@ type PdfCanvas = {
   painted: number;
   /** Boxes of the cited quote on the painted page; null when it was not found. */
   marks: QuoteMark[] | null;
+  /** True once the painted page and quote marks match the current `page` and `quote`. */
+  marksReady: boolean;
   /** CSS width of the painted page when zoomed past the box; null when it fits. */
   zoomedWidth: number | null;
   canvas: RefObject<HTMLCanvasElement | null>;
@@ -53,19 +55,20 @@ function usePdfCanvas(
   target: PdfTarget,
   record: PdfRecord,
   page: number,
-  onPreview: (available: boolean) => void,
   zoom: PdfZoom = "fit",
   quote: PdfQuote | null = null,
 ): PdfCanvas {
   const [document, setDocument] = useState<PDFDocumentProxy>();
   const [error, setError] = useState("");
-  const [painted, setPainted] = useState(0);
-  const [paints, setPaints] = useState(0);
-  const [marks, setMarks] = useState<QuoteMark[] | null>(null);
+  const [rendered, setRendered] = useState<{
+    page: number;
+    quote: string;
+    marks: QuoteMark[] | null;
+  } | null>(null);
   const [zoomedWidth, setZoomedWidth] = useState<number | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const container = useRef<HTMLDivElement>(null);
-  const placed = useRef("");
+  const placed = useRef<{ page: number; seq: number } | null>(null);
   const [width, setWidth] = useState(0);
   const quoteText = quote?.text ?? "";
   const { candidate_id, revision } = target;
@@ -100,7 +103,6 @@ function usePdfCanvas(
           setDocument(loaded);
       } catch (failure) {
         if (!controller.signal.aborted && session.isCurrent(ticket)) {
-          onPreview(false);
           setError(
             failure instanceof Error && failure.name === "PdfRequestError"
               ? failure.message
@@ -118,7 +120,7 @@ function usePdfCanvas(
       controller.abort();
       if (loading) void loading.destroy().catch(() => undefined);
     };
-  }, [session, candidate_id, revision, record.id, onPreview]);
+  }, [session, candidate_id, revision, record.id]);
   useEffect(() => {
     const box = container.current;
     if (!box) return;
@@ -179,16 +181,12 @@ function usePdfCanvas(
           }
         }
         if (active()) {
-          setMarks(found);
+          setRendered({ page, quote: quoteText, marks: found });
           setZoomedWidth(zoom === "fit" ? null : cssWidth);
-          setPainted(page);
-          setPaints((count) => count + 1);
           setError("");
-          onPreview(true);
         }
       } catch {
         if (active()) {
-          onPreview(false);
           setError("Không thể hiển thị trang PDF này.");
         }
       }
@@ -197,15 +195,28 @@ function usePdfCanvas(
       paint.abort();
       rendering?.cancel();
     };
-  }, [document, page, width, zoom, quoteText, onPreview]);
+  }, [document, page, width, zoom, quoteText]);
+  const painted = rendered?.page ?? 0;
+  const matched =
+    !error && rendered?.page === page && rendered.quote === quoteText
+      ? rendered
+      : null;
+  const marksReady = matched !== null;
+  const marks = matched?.marks ?? null;
   // A new page starts at its top; a cited quote is scrolled into view once per jump.
   const seq = quote?.seq ?? 0;
   useEffect(() => {
     const box = container.current;
-    if (!box || painted !== page || paints === 0) return;
-    const key = `${String(page)}:${String(seq)}`;
-    if (placed.current === key) return;
-    placed.current = key;
+    if (!box || !marksReady) return;
+    const prev = placed.current;
+    if (seq === 0) {
+      placed.current = { page, seq: 0 };
+      if (prev?.page === page) return;
+      box.scrollTo({ top: 0, left: 0 });
+      return;
+    }
+    if (prev?.page === page && prev.seq === seq) return;
+    placed.current = { page, seq };
     const first = marks?.[0];
     const frame = box.querySelector<HTMLElement>(".pdf-page-frame");
     if (first && frame) {
@@ -216,12 +227,13 @@ function usePdfCanvas(
         left: Math.max(0, x - 24),
       });
     } else box.scrollTo({ top: 0, left: 0 });
-  }, [page, painted, paints, marks, seq]);
+  }, [page, marksReady, marks, seq]);
   return {
     document,
     error,
     painted,
     marks,
+    marksReady,
     zoomedWidth,
     canvas,
     container,
@@ -395,7 +407,6 @@ export function PdfPane({
   record,
   page,
   setPage,
-  onPreview,
   note,
   quote = null,
   clearQuote,
@@ -406,7 +417,6 @@ export function PdfPane({
   record: PdfRecord;
   page: number;
   setPage: (page: number) => void;
-  onPreview: (available: boolean) => void;
   /** Why this upload is the one shown, under its name. */
   note?: ReactNode;
   /** The quote cited on this page, shown above it and marked on it. */
@@ -416,16 +426,7 @@ export function PdfPane({
   actions?: ReactNode;
 }) {
   const [zoom, setZoom] = useState<PdfZoom>("fit");
-  const view = usePdfCanvas(
-    session,
-    target,
-    record,
-    page,
-    onPreview,
-    zoom,
-    quote,
-  );
-  const ready = view.painted === page && !view.error;
+  const view = usePdfCanvas(session, target, record, page, zoom, quote);
   return (
     <div data-cv-screen="" className="pdf-pane">
       <header className="pdf-pane-heading">
@@ -441,7 +442,7 @@ export function PdfPane({
             <p role="status">
               <span className="pdf-quote-label">Trích dẫn · trang {page}</span>
               <q>{quote.text}</q>
-              {ready && !view.marks && (
+              {view.marksReady && !view.marks && (
                 <span className="pdf-quote-missing">
                   Không định vị được đoạn này trên trang; đối chiếu theo nội
                   dung trích dẫn.
@@ -487,7 +488,6 @@ export function PdfViewer({
   target,
   record,
   close,
-  onPreview,
   aside,
   returnFocusTo,
 }: {
@@ -495,14 +495,13 @@ export function PdfViewer({
   target: PdfTarget;
   record: PdfRecord;
   close: () => void;
-  onPreview: (available: boolean) => void;
   /** Shown beside the pages; `goTo` opens a cited page. */
   aside?: (goTo: (page: number, quote?: string) => void) => ReactNode;
   /** Preferred control to focus on closing; falls back to this file's preview button if omitted or detached. */
   returnFocusTo?: HTMLElement | null;
 }) {
   const [page, setPage] = useState(1);
-  const view = usePdfCanvas(session, target, record, page, onPreview);
+  const view = usePdfCanvas(session, target, record, page);
   return (
     <Dialog
       open

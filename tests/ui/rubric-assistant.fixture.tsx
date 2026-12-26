@@ -7,9 +7,14 @@ import type {
   Definition,
   JD,
   JobSource,
+  Quality,
 } from "../../packages/api-client/src/position";
 import { RubricAssistant } from "../../apps/desktop/src/positions/rubric-assistant";
-import { RubricForm } from "../../apps/desktop/src/positions/rubric-form";
+import { RubricEditorBlock } from "../../apps/desktop/src/positions/rubric-panel";
+import {
+  initialCutoffs,
+  type Cutoffs,
+} from "../../apps/desktop/src/positions/rubric-policy";
 
 // Explicit synthetic component fixtures, never production settings/defaults. The API origin
 // is answered by the spec (page.route); nothing reaches a server.
@@ -87,7 +92,11 @@ declare global {
 
 function Harness() {
   const [definition, setDefinition] = useState<Definition>(blank);
+  const [cutoffs, setCutoffs] = useState<Cutoffs | null>(null);
   const [draft, setDraft] = useState<Definition | null>(null);
+  const [report, setReport] = useState<Quality | null>(null);
+  const [reviewed, setReviewed] = useState<string[]>([]);
+  const [serial, setSerial] = useState(0);
   return (
     <UIProvider appearance="reference">
       <RubricAssistant
@@ -98,20 +107,45 @@ function Harness() {
         sources={sources}
         defaultJdId={jds[0]?.id ?? ""}
         disabled={false}
-        onApply={(next) => {
+        onApply={(next, result) => {
           setDraft(next);
           setDefinition(structuredClone(next));
+          setCutoffs(initialCutoffs(next.policy));
+          setReport(result.quality);
+          setReviewed([]);
+          setSerial((value) => value + 1);
+          return true;
         }}
       />
       {draft && (
-        <RubricForm
-          value={definition}
-          change={setDefinition}
+        <RubricEditorBlock
+          key={serial}
+          aiDraft={draft}
+          definition={definition}
+          cutoffs={cutoffs}
+          copiedFromJd={null}
           jds={jds}
           sources={sources}
+          currentJdId={jds[0]?.id ?? null}
           bounds={bounds}
           disabled={false}
-          initialDefinition={draft}
+          conflict={false}
+          report={report}
+          reviewed={reviewed}
+          onDefinitionChange={setDefinition}
+          onCutoffsChange={setCutoffs}
+          onToggleReviewed={(ids, checked) => {
+            setReviewed((old) => {
+              if (checked) {
+                const next = new Set(old);
+                for (const id of ids) next.add(id);
+                return [...next];
+              }
+              const remove = new Set(ids);
+              return old.filter((id) => !remove.has(id));
+            });
+          }}
+          onSave={() => {}}
         />
       )}
     </UIProvider>

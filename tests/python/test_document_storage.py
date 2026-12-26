@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -21,7 +22,8 @@ from cv_foundation.document_storage import (
     ServerFileStorage,
     StorageError,
 )
-from cv_foundation.document_storage_fs import Directory, StorageFS
+from cv_foundation.document_storage_fs import Directory, StorageFS, _RenameInfo
+from cv_foundation.windows_privacy import private, protect_directory, protect_file, win32_path
 
 _PAYLOAD = b"synthetic-private-document"
 _DIGEST = hashlib.sha256(_PAYLOAD).hexdigest()
@@ -850,3 +852,177 @@ def test_keys_lists_staged_and_published_entries_under_the_lock(disk: Fixture) -
             process.kill()
         readers.shutdown(wait=True)
         process.communicate(timeout=10)
+
+
+def test_staged_keys_lists_only_staging_entries_under_the_lock(disk: Fixture) -> None:
+    assert disk.store.staged_keys() == frozenset()
+    staged, published, partial = uuid4(), uuid4(), uuid4()
+    disk.stage_payload(staged)
+    disk.stage_payload(published)
+    disk.store.publish(published, _SIZE, _DIGEST)
+    (disk.stage / f"{partial.hex}.part").write_bytes(b"cut")
+    # Names that are not a key and entries only in objects are excluded.
+    (disk.stage / "notes.txt").write_bytes(b"x")
+    (disk.stage / ("A" * 32)).write_bytes(b"x")
+    (disk.stage / f"{uuid4().hex}.tmp").write_bytes(b"x")
+    (disk.objects / "notes.txt").write_bytes(b"x")
+    assert disk.store.staged_keys() == frozenset({staged, partial})
+    assert published not in disk.store.staged_keys()
+
+
+def test_win32_path_formats_drive_unc_and_prefixed_paths() -> None:
+    assert win32_path("C:\\Users\\demo\\data") == "\\\\?\\C:\\Users\\demo\\data"
+    assert win32_path("C:\\") == "\\\\?\\C:\\"
+    assert win32_path("C:/Users/demo/../data/") == "\\\\?\\C:\\Users\\data"
+    assert win32_path("\\\\máy\\thư mục") == "\\\\?\\UNC\\máy\\thư mục"
+    assert win32_path("\\\\máy\\thư mục\\cv\\a.pdf") == "\\\\?\\UNC\\máy\\thư mục\\cv\\a.pdf"
+    assert win32_path("\\\\?\\C:\\Users\\demo") == "\\\\?\\C:\\Users\\demo"
+    assert win32_path("\\\\?\\UNC\\máy\\thư mục") == "\\\\?\\UNC\\máy\\thư mục"
+    assert win32_path("\\\\.\\C:\\device") == "\\\\.\\C:\\device"
+
+
+@pytest.mark.parametrize("cls", _PROFILES)
+def test_long_path_over_260_chars_supports_full_lifecycle(
+    tmp_path: Path, cls: type[ServerFileStorage] | type[LocalFileStorage]
+) -> None:
+    outer = tmp_path / "long-root"
+    deep_root = outer
+    part = "a" * 38
+    index = 0
+    while len(str(deep_root)) <= 260:
+        deep_root = deep_root / f"segment-{index}-{part}"
+        index += 1
+    if sys.platform == "win32":
+        os.makedirs(win32_path(deep_root), exist_ok=True)
+    else:
+        deep_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        assert len(str(deep_root)) > 260
+        store = cls(deep_root, _REALM, **_LIMITS)
+        assert cls.made_at(deep_root, _REALM)
+        binding = store.root_binding()
+        assert cls(deep_root, _REALM, **_LIMITS).root_binding() == binding
+
+        namespace = deep_root / cls._namespace_of(_REALM.encode("utf-8"))
+        if sys.platform == "win32":
+            assert private(namespace)
+            extra_dir = deep_root / "privacy-check"
+            extra_file = extra_dir / "item.bin"
+            os.mkdir(win32_path(extra_dir))
+            Path(win32_path(extra_file)).write_bytes(b"ok")
+            protect_directory(extra_dir, contents=True)
+            protect_file(extra_file)
+            assert private(extra_dir)
+            assert private(extra_file)
+
+        key = uuid4()
+        store.stage(key, [_PAYLOAD[:3], b"", _PAYLOAD[3:]], _SIZE, _DIGEST)
+        assert store.probe_stage(key, _SIZE, _DIGEST) == FileProbe.VALID
+        assert store.staged_keys() == frozenset({key})
+        assert store.keys() == frozenset({key})
+
+        store.publish(key, _SIZE, _DIGEST)
+        assert store.probe_stage(key, _SIZE, _DIGEST) == FileProbe.MISSING
+        assert store.probe_final(key, _SIZE, _DIGEST) == FileProbe.VALID
+        assert store.staged_keys() == frozenset()
+        assert store.keys() == frozenset({key})
+        assert store.read_verified(key, _SIZE, _DIGEST) == _PAYLOAD
+
+        # Hard-link rejection still holds on long paths.
+        foreign = deep_root / "foreign-long-check"
+        linked_key = uuid4()
+        linked_path = namespace / "objects" / linked_key.hex
+        if sys.platform == "win32":
+            Path(win32_path(foreign)).write_bytes(_PAYLOAD)
+            os.link(win32_path(foreign), win32_path(linked_path))
+        else:
+            foreign.write_bytes(_PAYLOAD)
+            os.link(foreign, linked_path)
+        try:
+            with pytest.raises(StorageError) as caught:
+                store.read_verified(linked_key, _SIZE, _DIGEST)
+            _check(caught, "STORAGE_INTEGRITY_FAILED")
+        finally:
+            if sys.platform == "win32":
+                os.unlink(win32_path(linked_path))
+            else:
+                linked_path.unlink()
+
+        assert store.cleanup_object(key)
+        assert not store.cleanup_object(key)
+        store.assert_absent(key)
+        assert store.keys() == frozenset()
+    finally:
+        target = win32_path(outer) if sys.platform == "win32" else str(outer)
+        if os.path.exists(target):
+            shutil.rmtree(target)
+
+
+def test_windows_fs_uses_extended_paths_for_all_win32_and_os_calls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if sys.platform != "win32":
+        pytest.skip("Windows-only")
+
+    mkdir_paths: list[object] = []
+    scandir_paths: list[object] = []
+    orig_mkdir = os.mkdir
+    orig_scandir = os.scandir
+
+    def spy_mkdir(path: Any, *args: Any, **kwargs: Any) -> None:
+        mkdir_paths.append(path)
+        orig_mkdir(path, *args, **kwargs)
+
+    def spy_scandir(path: Any = None) -> Any:
+        scandir_paths.append(path)
+        return orig_scandir(path)
+
+    monkeypatch.setattr(os, "mkdir", spy_mkdir)
+    monkeypatch.setattr(os, "scandir", spy_scandir)
+
+    store = LocalFileStorage(tmp_path, _REALM, **_LIMITS)
+    windows = store._fs.windows
+    assert windows is not None
+
+    create_paths: list[object] = []
+    free_paths: list[object] = []
+    rename_paths: list[str] = []
+
+    orig_create = windows.kernel.CreateFileW
+    orig_free = windows.kernel.GetDiskFreeSpaceExW
+    orig_set_info = windows.kernel.SetFileInformationByHandle
+
+    def spy_create(name: Any, *args: Any) -> Any:
+        create_paths.append(name)
+        return orig_create(name, *args)
+
+    def spy_free(name: Any, *args: Any) -> Any:
+        free_paths.append(name)
+        return orig_free(name, *args)
+
+    def spy_set_info(handle: Any, info_class: int, buf: Any, size: int) -> Any:
+        if info_class == 3:
+            raw = bytes(buf)
+            info = _RenameInfo.from_buffer_copy(raw)
+            offset: int = _RenameInfo.name.offset
+            rename_paths.append(raw[offset : offset + info.name_bytes].decode("utf-16-le"))
+        return orig_set_info(handle, info_class, buf, size)
+
+    monkeypatch.setattr(windows.kernel, "CreateFileW", spy_create)
+    monkeypatch.setattr(windows.kernel, "GetDiskFreeSpaceExW", spy_free)
+    monkeypatch.setattr(windows.kernel, "SetFileInformationByHandle", spy_set_info)
+
+    key = uuid4()
+    store.stage(key, [_PAYLOAD], _SIZE, _DIGEST)
+    store.publish(key, _SIZE, _DIGEST)
+    assert store.read_verified(key, _SIZE, _DIGEST) == _PAYLOAD
+    assert store.keys() == frozenset({key})
+    assert store.cleanup_object(key)
+    store.assert_absent(key)
+    monkeypatch.undo()
+
+    for paths in (mkdir_paths, scandir_paths, create_paths, free_paths):
+        assert paths
+        assert all(isinstance(p, str) and p.startswith("\\\\?\\") for p in paths)
+    assert len(rename_paths) >= 2
+    assert all(p.startswith("\\\\?\\") for p in rename_paths)

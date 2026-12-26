@@ -2,18 +2,24 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DEFAULT_OVERRIDE_REASON,
+  FACT_KIND,
   applyProposal,
   capText,
   draftChanged,
   draftFrom,
   factActionLabel,
   factText,
+  hasUnbasedLevel,
+  isAttested,
   keepDraft,
+  kindLabel,
   levelCap,
   overrideNote,
   ratingsFor,
+  suggestedFacts,
   totalLabel,
   totalPreview,
+  withAllEvidence,
   withEvidence,
   withFacts,
   unreviewedText,
@@ -99,8 +105,14 @@ test("the cap follows the number of citations and needs experience above the ski
   assert.equal(levelCap(c, ["w1", "w2"]), 4);
   assert.equal(levelCap(c, ["w1", "w2", "s1"]), 5);
   assert.equal(levelCap(c, ["s1"]), 2, "skill only stops at the skill limit");
-  assert.match(capText(c, ["s1"]), /Tối đa mức 2: căn cứ mới chỉ là kỹ năng/u);
-  assert.match(capText(c, ["w1"]), /Tối đa mức 3 với 1 dữ kiện/u);
+  assert.equal(
+    capText(c, ["s1"]),
+    "Mới có kỹ năng hoặc học vấn nên chỉ chọn được tới mức 2. Thêm bằng chứng về kinh nghiệm làm việc.",
+  );
+  assert.equal(
+    capText(c, ["w1"]),
+    "Mới có 1 bằng chứng khác nhau nên chỉ chọn được tới mức 3. Thêm bằng chứng khác để chọn mức cao hơn.",
+  );
   assert.equal(capText(c, ["w1", "w2", "s1"]), null);
 });
 
@@ -120,9 +132,9 @@ test("the same line cited from two uploads of a CV is one piece of evidence", ()
     ],
   });
   assert.equal(levelCap(c, ["w1", "w2"]), 3);
-  assert.match(
+  assert.equal(
     capText(c, ["w1", "w2"]),
-    /Tối đa mức 3 với 1 dữ kiện \(dữ kiện trùng nội dung chỉ tính một lần\)/u,
+    "Mới có 1 bằng chứng khác nhau nên chỉ chọn được tới mức 3. Thêm bằng chứng khác để chọn mức cao hơn. (Bằng chứng trùng nội dung chỉ tính một lần.)",
   );
   // Two skills read from one line, and a line read as a skill too, are different facts.
   assert.equal(levelCap(c, ["w1", "w2", "s1"]), 4);
@@ -171,18 +183,32 @@ test("reading the context again keeps unsaved levels but drops citations that le
   assert.equal(draftChanged(before, kept), true);
 });
 
-test("removing citations lowers or clears the level; the attestation gates the level", () => {
+test("removing citations lowers or clears the level; unticking attestation keeps levels and marks them unbased", () => {
   const c = context();
   const entry = { level: 4, evidence: false, facts: ["w1", "w2"] };
   assert.deepEqual(withFacts(c, entry, ["w1"]).level, 3);
   assert.deepEqual(withFacts(c, entry, []).level, null);
-  assert.equal(
-    withEvidence({ level: 4, evidence: true, facts: [] }, false).level,
-    null,
+  assert.deepEqual(
+    withEvidence({ level: 4, evidence: true, facts: [] }, false),
+    { level: 4, evidence: false, facts: [] },
   );
+  assert.deepEqual(
+    withEvidence({ level: 4, evidence: false, facts: [] }, true),
+    { level: 4, evidence: true, facts: [] },
+  );
+
+  // Without citable facts, keepDraft preserves levels even while attestation is unticked.
+  const scan = context({ facts: [], reviewable_facts: 0 });
+  const unattestedWithLevels = {
+    python: { level: 4, evidence: false, facts: [] },
+    database: { level: null, evidence: false, facts: [] },
+    team: { level: 3, evidence: false, facts: [] },
+  };
+  assert.equal(hasUnbasedLevel(scan, unattestedWithLevels), true);
+  assert.deepEqual(keepDraft(scan, unattestedWithLevels), unattestedWithLevels);
   assert.equal(
-    withEvidence({ level: 4, evidence: false, facts: [] }, true).level,
-    4,
+    hasUnbasedLevel(scan, withAllEvidence(scan, unattestedWithLevels, true)),
+    false,
   );
 });
 
@@ -200,19 +226,43 @@ test("applying the AI cites suggested facts, caps the level and explains why", (
   ];
   const { draft: next, hints } = applyProposal(c, draft, { team: "cũ" }, items);
   assert.deepEqual(next.python, { level: 3, evidence: false, facts: ["w1"] });
-  assert.match(hints.python, /chỉ cho phép tối đa mức 3/u);
+  assert.equal(
+    hints.python,
+    "AI đề xuất mức 5/5 nhưng bằng chứng hiện tại chỉ cho phép tối đa mức 3. Thêm bằng chứng về kinh nghiệm làm việc để dùng mức này.",
+  );
   assert.equal(next.database.level, null, "a level needs a basis");
-  assert.match(hints.database, /Chọn ít nhất một dữ kiện/u);
+  assert.equal(
+    hints.database,
+    "AI đề xuất mức 4/5. Chọn ít nhất một bằng chứng trong CV để dùng mức này.",
+  );
   assert.deepEqual(next.team, { level: null, evidence: false, facts: ["s1"] });
   assert.equal(hints.team, undefined, "Unknown clears an old hint");
 });
 
-test("without facts to cite, applying the AI attests the evidence", () => {
+test("without facts to cite, applying the AI never attests on the person's behalf", () => {
   const c = context({ facts: [], reviewable_facts: 0 });
-  const { draft } = applyProposal(c, draftFrom(c), {}, [
+  const unattested = applyProposal(c, draftFrom(c), {}, [
     { criterion_key: "python", level: 4, suggested_review_ids: [] },
   ]);
-  assert.deepEqual(draft.python, { level: 4, evidence: true, facts: [] });
+  assert.deepEqual(unattested.draft.python, {
+    level: null,
+    evidence: false,
+    facts: [],
+  });
+  assert.equal(isAttested(unattested.draft), false);
+  assert.ok(unattested.hints.python?.includes("Đánh dấu ô xác nhận"));
+
+  // Once the person ticks the box, applying the AI fills the level cleanly.
+  const attestedDraft = withAllEvidence(c, draftFrom(c), true);
+  const applied = applyProposal(c, attestedDraft, {}, [
+    { criterion_key: "python", level: 4, suggested_review_ids: [] },
+  ]);
+  assert.deepEqual(applied.draft.python, {
+    level: 4,
+    evidence: true,
+    facts: [],
+  });
+  assert.equal(applied.hints.python, undefined);
 });
 
 test("an override records the typed reason, else the revision reason, else the default", () => {
@@ -298,13 +348,15 @@ test("the preview mirrors the server total and never counts Unknown as 0", () =>
 });
 
 test("a fact reads as its kind, value and page", () => {
+  assert.equal(FACT_KIND.quantity, "Thời lượng, con số");
+  assert.equal(kindLabel(null), "Thông tin");
   assert.equal(
     factText(fact("w1", "work_period")),
     "Thời gian làm việc: Trích w1 (trang 2)",
   );
   assert.equal(
     factText({ ...fact("x", null), value: "3 năm", page: null }),
-    "Dữ kiện: 3 năm",
+    "Thông tin: 3 năm",
   );
 });
 
@@ -325,10 +377,11 @@ test("a fact's review buttons name the fact they act on", () => {
 });
 
 test("the notice before scoring is numbered only by the CV the screen shows", () => {
-  assert.equal(unreviewedText(41), "CV có 41 dữ kiện chưa được duyệt.");
+  assert.equal(unreviewedText(3), "CV có 3 thông tin chưa xem.");
+  assert.equal(unreviewedText(41), "CV có 41 thông tin chưa xem.");
   // Unknown or not read yet: no number, rather than the scope-wide total.
   for (const count of [null, 0])
-    assert.equal(unreviewedText(count), "CV có dữ kiện chưa được duyệt.");
+    assert.equal(unreviewedText(count), "CV có thông tin chưa xem.");
 });
 
 test("the level cap compares facts without their case as the server does, PDF ligatures too", () => {
@@ -364,12 +417,304 @@ test("the level cap compares facts without their case as the server does, PDF li
     ],
   });
   assert.equal(levelCap(c, ["w-lig", "w-ascii"]), 3);
-  assert.match(
+  assert.equal(
     capText(c, ["w-lig", "w-ascii"]),
-    /Tối đa mức 3 với 1 dữ kiện \(dữ kiện trùng nội dung chỉ tính một lần\)/u,
+    "Mới có 1 bằng chứng khác nhau nên chỉ chọn được tới mức 3. Thêm bằng chứng khác để chọn mức cao hơn. (Bằng chứng trùng nội dung chỉ tính một lần.)",
   );
   assert.equal(levelCap(c, ["w-sharp", "w-ss"]), 3);
   assert.equal(levelCap(c, ["w-sigma", "w-sigma-eq"]), 3);
   // Two genuinely distinct experience statements still unlock level 4.
   assert.equal(levelCap(c, ["w-lig", "w-sharp"]), 4);
+});
+
+test("N1: suggestedFacts and applyProposal match AI quotes to later-confirmed facts safely", () => {
+  const mkFact = (review_id, overrides = {}) => ({
+    review_id,
+    document_id: "doc-1",
+    kind: "work_period",
+    alias: null,
+    value: null,
+    quote: `Trích ${review_id}`,
+    page: 1,
+    ...overrides,
+  });
+
+  // Case 1: AI ran in batch with suggested_review_ids: [], staff confirmed facts afterwards;
+  // matches same document_id + same page + normalized containing quote (spaces/case/ligature ﬂ).
+  {
+    const c = context({
+      facts: [
+        mkFact("f-work", {
+          document_id: "doc-1",
+          page: 2,
+          kind: "work_period",
+          quote: "Xây dựng Work\uFB02ow Python   cho hệ thống thanh toán",
+        }),
+        mkFact("f-job", {
+          document_id: "doc-1",
+          page: 2,
+          kind: "job_text",
+          quote: "Tối ưu truy vấn PostgreSQL giảm 40% độ trễ",
+        }),
+      ],
+    });
+    const aiItem = {
+      criterion_key: "python",
+      level: 4,
+      suggested_review_ids: [],
+      quotes: [
+        { page: 2, text: "WORKFLOW python cho hệ thống thanh toán" },
+        { page: 2, text: "Tối ưu   truy vấn postgresql" },
+      ],
+    };
+    assert.deepEqual(suggestedFacts(c, aiItem, "doc-1"), ["f-work", "f-job"]);
+    const applied = applyProposal(c, draftFrom(c), {}, [aiItem], "doc-1");
+    assert.deepEqual(applied.draft.python, {
+      level: 4,
+      evidence: false,
+      facts: ["f-work", "f-job"],
+    });
+    assert.equal(applied.hints.python, undefined);
+  }
+
+  // Case 2: usable suggested_review_ids are preferred before quote fallback.
+  {
+    const c = context({
+      facts: [
+        mkFact("f-stored", { quote: "Kinh nghiệm Python tại Công ty A" }),
+        mkFact("f-quote", { quote: "Xây dựng API FastAPI 4 năm" }),
+      ],
+    });
+    const item = {
+      criterion_key: "python",
+      level: 3,
+      suggested_review_ids: ["f-stored", "f-gone"],
+      quotes: [{ page: 1, text: "Xây dựng API FastAPI 4 năm" }],
+    };
+    assert.deepEqual(suggestedFacts(c, item, "doc-1"), ["f-stored"]);
+  }
+
+  // Case 3: another CV version (different document_id) never matches.
+  {
+    const c = context({
+      facts: [
+        mkFact("f-v2", {
+          document_id: "doc-2",
+          page: 1,
+          quote: "Xây dựng API Python tại Công ty A",
+        }),
+      ],
+    });
+    assert.deepEqual(
+      suggestedFacts(
+        c,
+        {
+          suggested_review_ids: [],
+          quotes: [{ page: 1, text: "Xây dựng API Python tại Công ty A" }],
+        },
+        "doc-1",
+      ),
+      [],
+    );
+  }
+
+  // Case 4: another page never matches.
+  {
+    const c = context({
+      facts: [
+        mkFact("f-p2", {
+          document_id: "doc-1",
+          page: 2,
+          quote: "Xây dựng API Python tại Công ty A",
+        }),
+      ],
+    });
+    assert.deepEqual(
+      suggestedFacts(
+        c,
+        {
+          suggested_review_ids: [],
+          quotes: [{ page: 1, text: "Xây dựng API Python tại Công ty A" }],
+        },
+        "doc-1",
+      ),
+      [],
+    );
+  }
+
+  // Case 5: rejected/removed facts (absent from context.facts) never match by id or quote.
+  {
+    const c = context({ facts: [], reviewable_facts: 1 });
+    assert.deepEqual(
+      suggestedFacts(
+        c,
+        {
+          suggested_review_ids: ["f-rejected"],
+          quotes: [{ page: 1, text: "Xây dựng API Python" }],
+        },
+        "doc-1",
+      ),
+      [],
+    );
+  }
+
+  // Case 6: short skill names match whole words only (never substring or C++/C#/PostgreSQL/JavaScript).
+  {
+    const matchShort = (factQuote, aiQuote) =>
+      suggestedFacts(
+        context({
+          facts: [mkFact("f1", { kind: "skill", quote: factQuote })],
+        }),
+        {
+          suggested_review_ids: [],
+          quotes: [{ page: 1, text: aiQuote }],
+        },
+        "doc-1",
+      ).length === 1;
+
+    assert.equal(matchShort("Backend", "C"), false);
+    assert.equal(matchShort("C++", "C"), false);
+    assert.equal(matchShort("C#", "C"), false);
+    assert.equal(matchShort("C, Python", "C"), true);
+    assert.equal(matchShort("Proficient in C", "C"), true);
+    assert.equal(matchShort("PostgreSQL", "SQL"), false);
+    assert.equal(matchShort("SQL, Git", "SQL"), true);
+    assert.equal(matchShort("JavaScript", "Java"), false);
+    assert.equal(matchShort("Java backend", "Java"), true);
+  }
+
+  // Case 7: matches against original fact.quote, never edited fact.value.
+  {
+    const c = context({
+      facts: [
+        mkFact("f-orig", {
+          quote: "Phát triển dịch vụ Python",
+          value: "Lập trình Golang",
+        }),
+        mkFact("f-edited", {
+          quote: "Lập trình Rust",
+          value: "Phát triển dịch vụ Python",
+        }),
+      ],
+    });
+    assert.deepEqual(
+      suggestedFacts(
+        c,
+        {
+          suggested_review_ids: [],
+          quotes: [{ page: 1, text: "Phát triển dịch vụ Python" }],
+        },
+        "doc-1",
+      ),
+      ["f-orig"],
+    );
+  }
+
+  // Case 8: no matched facts keeps level null and explains with the N2 hint.
+  {
+    const c = context({
+      facts: [mkFact("f-other", { page: 3, quote: "Nội dung khác hẳn" })],
+    });
+    const { draft: next, hints } = applyProposal(
+      c,
+      draftFrom(c),
+      {},
+      [
+        {
+          criterion_key: "database",
+          level: 4,
+          suggested_review_ids: [],
+          quotes: [{ page: 1, text: "Không khớp mục nào trong CV" }],
+        },
+      ],
+      "doc-1",
+    );
+    assert.equal(next.database.level, null);
+    assert.deepEqual(next.database.facts, []);
+    assert.equal(
+      hints.database,
+      "AI đề xuất mức 4/5. Chọn ít nhất một bằng chứng trong CV để dùng mức này.",
+    );
+  }
+});
+
+test("whole-CV attestation syncs across criteria when there are no extracted facts to cite", () => {
+  const c = context({ facts: [], reviewable_facts: 0 });
+  const initial = draftFrom(c);
+  assert.equal(isAttested(initial), false);
+
+  const attested = withAllEvidence(c, initial, true);
+  assert.equal(isAttested(attested), true);
+  for (const key of ["python", "database", "team"]) {
+    assert.equal(attested[key].evidence, true);
+  }
+
+  const withLevels = {
+    ...attested,
+    python: { ...attested.python, level: 4 },
+    database: { ...attested.database, level: 3 },
+  };
+  const savedRatings = ratingsFor(c, withLevels, null, {}, "");
+  assert.deepEqual(
+    savedRatings.map((r) => [r.criterion_key, r.level, r.evidence_confirmed]),
+    [
+      ["python", 4, true],
+      ["database", 3, true],
+      ["team", null, true],
+    ],
+  );
+
+  // Unchecking clears evidence everywhere while keeping chosen levels so nothing is lost.
+  const unticked = withAllEvidence(c, withLevels, false);
+  assert.equal(isAttested(unticked), false);
+  assert.equal(hasUnbasedLevel(c, unticked), true);
+  assert.deepEqual(unticked.python, { level: 4, evidence: false, facts: [] });
+  assert.deepEqual(unticked.database, { level: 3, evidence: false, facts: [] });
+  assert.deepEqual(unticked.team, { level: null, evidence: false, facts: [] });
+
+  // Re-checking restores the basis with the previously selected levels still intact.
+  const reticked = withAllEvidence(c, unticked, true);
+  assert.equal(isAttested(reticked), true);
+  assert.equal(hasUnbasedLevel(c, reticked), false);
+  assert.equal(reticked.python.level, 4);
+  assert.equal(reticked.database.level, 3);
+
+  // draftFrom syncs evidence across all criteria if any saved criterion was attested.
+  const savedCtx = context({
+    facts: [],
+    reviewable_facts: 0,
+    current_revision: 1,
+    history: [
+      record([
+        rating("python", 4, [], true),
+        rating("database", null, [], false),
+        rating("team", null, [], false),
+      ]),
+    ],
+  });
+  const loaded = draftFrom(savedCtx);
+  assert.equal(isAttested(loaded), true);
+  assert.equal(loaded.python.level, 4);
+  assert.equal(loaded.python.evidence, true);
+  assert.equal(loaded.database.evidence, true);
+  assert.equal(loaded.team.evidence, true);
+
+  // applyProposal when !citing never ticks attestation for the user; it applies only when attested.
+  const { draft: unattestedApplied } = applyProposal(c, initial, {}, [
+    { criterion_key: "python", level: 4, suggested_review_ids: [] },
+    { criterion_key: "database", level: null, suggested_review_ids: [] },
+  ]);
+  assert.equal(isAttested(unattestedApplied), false);
+  assert.equal(unattestedApplied.python.level, null);
+  assert.equal(unattestedApplied.database.evidence, false);
+  assert.equal(unattestedApplied.team.evidence, false);
+
+  const { draft: attestedApplied } = applyProposal(c, attested, {}, [
+    { criterion_key: "python", level: 4, suggested_review_ids: [] },
+    { criterion_key: "database", level: null, suggested_review_ids: [] },
+  ]);
+  assert.equal(isAttested(attestedApplied), true);
+  assert.equal(attestedApplied.python.level, 4);
+  assert.equal(attestedApplied.database.level, null);
+  assert.equal(attestedApplied.team.evidence, true);
 });

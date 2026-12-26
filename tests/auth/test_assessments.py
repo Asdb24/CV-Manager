@@ -14,8 +14,9 @@ from cv_api.assessments import persistence_error
 from cv_api.errors import APPLICATION_ACCESS_DENIED
 from cv_foundation.database import _safe_error
 from network_fixture import network_workspace
+from psycopg import sql
 from psycopg.types.json import Jsonb
-from test_ai_proposal_sql import document_of, store_upload
+from test_ai_proposal_sql import document_of, ready_attempt, store_upload
 from test_applications import (
     APPLICATIONS,
     Recruitment,
@@ -375,6 +376,25 @@ def test_archived_application_refuses_new_writes_but_replays_a_committed_one(
     assert counts(r) == (1, 1)
 
 
+@pytest.mark.parametrize("parent", ["position", "company"])
+def test_an_application_of_an_archived_position_or_company_takes_no_assessment(
+    recruitment: Recruitment, parent: str
+) -> None:
+    r = recruitment
+    application = r.create()
+    with r.workspace.connect() as db:
+        db.execute(
+            sql.SQL("UPDATE cv.{} SET removed_at=clock_timestamp() WHERE id=%s").format(
+                sql.Identifier(parent)
+            ),
+            (application["application"][f"{parent}_id"],),
+        )
+    refusal(write(r, application, 4), 409, "APPLICATION_LIFECYCLE_CONFLICT")
+    context = checked(r.workspace.client.get(path(application), headers=r.recruiter.headers()))
+    assert context["archived"] is True and context["current_revision"] == 0
+    assert counts(r) == (0, 0)
+
+
 def test_concurrent_first_saves_commit_one_and_conflict_the_other(
     recruitment: Recruitment,
 ) -> None:
@@ -452,7 +472,9 @@ def test_runtime_cannot_bypass_the_evidence_rule_through_v1(recruitment: Recruit
 def reviewed_fact(r: Recruitment, application: dict[str, Any], decision: str = "confirmed") -> str:
     """A reviewed CV fact in the application's privacy scope, as Phase 16 would store it."""
     review = uuid4()
-    document = document_of(r, store_upload(r, application, "a" * 64))
+    intent = store_upload(r, application, "a" * 64)
+    ready_attempt(r, intent, "b" * 64)
+    document = document_of(r, intent)
     with r.workspace.connect() as db:
         db.execute(
             "INSERT INTO cv.fact_review(tenant_id,scope_id,id,document_id,content_digest,"
@@ -541,16 +563,8 @@ def test_unreviewed_extracted_facts_block_the_attestation(recruitment: Recruitme
     r = recruitment
     application = r.create()
     intent = store_upload(r, application, "c" * 64)
+    ready_attempt(r, intent, "d" * 64)
     with r.workspace.connect() as db:
-        db.execute(
-            "INSERT INTO cv.staff_pdf_parse_attempt(tenant_id,scope_id,instance_id,id,"
-            "document_id,document_revision,actor_id,session_id,definition_digest,deadline,"
-            "state,error_code,closed_at) "
-            "SELECT i.tenant_id,i.scope_id,i.storage_instance_id,%s,i.storage_document_id,"
-            "i.revision,%s,%s,%s,now()+interval '1 minute','ready',NULL,now() "
-            "FROM cv.file_intent i WHERE i.id=%s",
-            (uuid4(), r.recruiter.user, uuid4(), "d" * 64, intent),
-        )
         db.execute(
             "INSERT INTO cv.staff_pdf_extraction(tenant_id,scope_id,instance_id,content_digest,"
             "definition_digest,result_digest,result) "

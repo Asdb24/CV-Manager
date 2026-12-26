@@ -1,5 +1,10 @@
-import { useId, useState } from "react";
-import { IconLock, IconRefresh, IconUserCircle } from "@tabler/icons-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  IconCpu,
+  IconDatabaseExport,
+  IconLock,
+  IconUserCircle,
+} from "@tabler/icons-react";
 import type { ClientConfiguration } from "@cv/api-client/configuration";
 import type { StaffAccess } from "@cv/api-client/company";
 import { Button } from "@cv/ui/components/ui/button";
@@ -13,14 +18,23 @@ import {
 import { PasswordChangeDialog } from "../accounts/password-change-form";
 import type { AccessSnapshot, DesktopAccess } from "../companies/access";
 import { DefaultPoliciesPanel } from "../companies/default-policies";
-import { formatTimestamp } from "../format";
+import { FoldButton } from "../fold-button";
+import { formatDate, localDateOf } from "../format";
 import { DATA_REFRESH_MS } from "../refresh";
 import { backupAvailable } from "./backup";
-import { BackupPanel } from "./backup-panel";
+import { BackupPanel, type BackupPanelState } from "./backup-panel";
 import { modelsAvailable } from "./models";
-import { ModelsPanel } from "./models-panel";
+import { ModelsPanel, type ModelsPanelState } from "./models-panel";
 import { UpdatePanel } from "./update-panel";
 import { updatesAvailable } from "./updates";
+
+function backupSummaryLabel(loaded: boolean, created: string | null): string {
+  if (!loaded) return "Sao lưu và khôi phục";
+  if (!created) return "Sao lưu: chưa có bản nào";
+  const time = Date.parse(created);
+  if (!Number.isFinite(time)) return "Sao lưu: chưa có bản nào";
+  return `Sao lưu: lần gần nhất ${formatDate(localDateOf(new Date(time)))}`;
+}
 
 export function SettingsSection({
   access,
@@ -28,7 +42,6 @@ export function SettingsSection({
   snapshot,
   shellAccessValue,
   role,
-  connection,
   sessionId,
   passwordDialogOpen,
   onOpenPasswordDialog,
@@ -40,7 +53,6 @@ export function SettingsSection({
   snapshot: AccessSnapshot;
   shellAccessValue: StaffAccess | null;
   role: string;
-  connection: string;
   sessionId: string | undefined;
   passwordDialogOpen: boolean;
   onOpenPasswordDialog: () => void;
@@ -48,13 +60,70 @@ export function SettingsSection({
   onPasswordChanged: () => void;
 }) {
   const id = useId();
-  const [checked, setChecked] = useState("");
   const mandatorySessionId = sessionId ?? null;
   const isAdmin = snapshot.identity?.role === "admin";
   const showModels =
     isAdmin && configuration.profile === "standalone" && modelsAvailable();
   const showBackup =
     isAdmin && configuration.profile === "standalone" && backupAvailable();
+
+  const [modelsState, setModelsState] = useState<ModelsPanelState>({
+    loaded: false,
+    busy: false,
+    ready: false,
+    active: false,
+    hasResult: false,
+  });
+  const [modelsOpen, setModelsOpen] = useState(false);
+  const modelsCollapsible = modelsState.loaded && modelsState.ready;
+  const modelsAttention = modelsState.active || modelsState.hasResult;
+  const prevModelsAttention = useRef(false);
+
+  useEffect(() => {
+    if (modelsAttention && !prevModelsAttention.current) {
+      setModelsOpen(true);
+    }
+    prevModelsAttention.current = modelsAttention;
+  }, [modelsAttention]);
+
+  const handleModelsState = useCallback((next: ModelsPanelState) => {
+    setModelsState((prev) =>
+      prev.loaded === next.loaded &&
+      prev.busy === next.busy &&
+      prev.ready === next.ready &&
+      prev.active === next.active &&
+      prev.hasResult === next.hasResult
+        ? prev
+        : next,
+    );
+  }, []);
+
+  const [backupState, setBackupState] = useState<BackupPanelState>({
+    loaded: false,
+    lastCreated: null,
+    busy: false,
+    hasResult: false,
+    hasStale: false,
+  });
+  const [backupOpen, setBackupOpen] = useState(false);
+
+  useEffect(() => {
+    if (backupState.busy || backupState.hasResult || backupState.hasStale) {
+      setBackupOpen(true);
+    }
+  }, [backupState.busy, backupState.hasResult, backupState.hasStale]);
+
+  const handleBackupState = useCallback((next: BackupPanelState) => {
+    setBackupState((prev) =>
+      prev.loaded === next.loaded &&
+      prev.lastCreated === next.lastCreated &&
+      prev.busy === next.busy &&
+      prev.hasResult === next.hasResult &&
+      prev.hasStale === next.hasStale
+        ? prev
+        : next,
+    );
+  }, []);
 
   return (
     <div data-cv-screen="" className="min-w-0 space-y-5">
@@ -63,7 +132,7 @@ export function SettingsSection({
           {staffLabels.settings}
         </h1>
         <p className="m-0 text-sm text-muted-foreground">
-          Xem tài khoản, quyền và nơi lưu dữ liệu của phiên làm việc.
+          Tài khoản, AI, sao lưu và cập nhật.
         </p>
       </header>
 
@@ -78,7 +147,7 @@ export function SettingsSection({
                 className="size-4 text-[var(--brand-text)]"
                 aria-hidden="true"
               />
-              Phiên làm việc
+              Tài khoản của bạn
             </h2>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -109,40 +178,14 @@ export function SettingsSection({
                   {role}
                 </dd>
               </div>
-              <div className="rounded-[var(--radius)] border border-border bg-muted/45 p-3.5">
-                <dt className="text-xs font-semibold text-muted-foreground">
-                  Dữ liệu
-                </dt>
-                <dd className="mt-1 ml-0 text-sm font-semibold text-foreground">
-                  {connection}
-                </dd>
-              </div>
             </dl>
 
             <p className="m-0 text-sm text-muted-foreground">
               Tài khoản và vai trò do quản trị viên quản lý.
             </p>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setChecked("");
-                  void access.recheck().then((valid) => {
-                    const expires = access.snapshot().identity?.expires_at;
-                    if (valid && expires) {
-                      setChecked(
-                        `Phiên vẫn còn hiệu lực đến ${formatTimestamp(expires)}.`,
-                      );
-                    }
-                  });
-                }}
-              >
-                <IconRefresh className="size-4" aria-hidden="true" />
-                Kiểm tra lại phiên
-              </Button>
-              {access.session && (
+            {access.session && (
+              <div className="flex flex-wrap items-center gap-2.5">
                 <Button
                   type="button"
                   variant="outline"
@@ -151,25 +194,16 @@ export function SettingsSection({
                   <IconLock className="size-4" aria-hidden="true" />
                   Đổi mật khẩu
                 </Button>
-              )}
-            </div>
+              </div>
+            )}
 
-            {snapshot.message ? (
+            {snapshot.message && (
               <p
                 role="status"
                 className="m-0 rounded-[var(--radius)] border border-warning/45 bg-warning-soft px-3.5 py-2.5 text-sm font-medium text-foreground"
               >
                 {snapshot.message}
               </p>
-            ) : (
-              checked && (
-                <p
-                  role="status"
-                  className="m-0 rounded-[var(--radius)] border border-success/45 bg-success-soft px-3.5 py-2.5 text-sm font-medium text-success"
-                >
-                  {checked}
-                </p>
-              )
             )}
           </CardContent>
         </Card>
@@ -198,18 +232,83 @@ export function SettingsSection({
         />
       )}
 
-      {isAdmin && <DefaultPoliciesPanel access={access} />}
-      {showModels && <ModelsPanel />}
-      {showBackup && <BackupPanel />}
-      {configuration.profile === "standalone" && updatesAvailable() && (
-        <UpdatePanel />
-      )}
       {access.session && (
         <StaffAccounts
           session={access.session}
           blocked={!!snapshot.message}
           recheckMs={DATA_REFRESH_MS}
         />
+      )}
+
+      {isAdmin && <DefaultPoliciesPanel access={access} />}
+
+      {showModels && (
+        <div className="space-y-3">
+          {modelsCollapsible && (
+            <Card>
+              <div className="px-5 py-1.5">
+                <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
+                  <FoldButton
+                    open={modelsOpen}
+                    onToggle={() => {
+                      setModelsOpen((open) => !open);
+                    }}
+                    controls={`${id}-models`}
+                    className="w-full text-base font-semibold text-card-foreground"
+                  >
+                    <span className="flex items-center gap-2">
+                      <IconCpu
+                        className="size-4 text-[var(--brand-text)]"
+                        aria-hidden="true"
+                      />
+                      AI: đã cài
+                    </span>
+                  </FoldButton>
+                </h2>
+              </div>
+            </Card>
+          )}
+          <div id={`${id}-models`} hidden={modelsCollapsible && !modelsOpen}>
+            <ModelsPanel onState={handleModelsState} />
+          </div>
+        </div>
+      )}
+
+      {showBackup && (
+        <div className="space-y-3">
+          <Card>
+            <div className="px-5 py-1.5">
+              <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
+                <FoldButton
+                  open={backupOpen}
+                  onToggle={() => {
+                    setBackupOpen((open) => !open);
+                  }}
+                  controls={`${id}-backup`}
+                  className="w-full text-base font-semibold text-card-foreground"
+                >
+                  <span className="flex items-center gap-2">
+                    <IconDatabaseExport
+                      className="size-4 text-[var(--brand-text)]"
+                      aria-hidden="true"
+                    />
+                    {backupSummaryLabel(
+                      backupState.loaded,
+                      backupState.lastCreated,
+                    )}
+                  </span>
+                </FoldButton>
+              </h2>
+            </div>
+          </Card>
+          <div id={`${id}-backup`} hidden={!backupOpen}>
+            <BackupPanel onState={handleBackupState} />
+          </div>
+        </div>
+      )}
+
+      {configuration.profile === "standalone" && updatesAvailable() && (
+        <UpdatePanel />
       )}
     </div>
   );

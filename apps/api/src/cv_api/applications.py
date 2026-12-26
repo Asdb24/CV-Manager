@@ -25,10 +25,15 @@ from cv_api.authentication import Authentication
 from cv_api.errors import (
     APPLICATION_ACCESS_DENIED,
     APPLICATION_LIFECYCLE_CONFLICT,
+    DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
+    EDIT_CONFLICT_MESSAGE,
+    IDEMPOTENCY_CONFLICT_MESSAGE,
+    ROLE_COMMAND_RECONCILIATION_MESSAGE,
     STATUS_MESSAGES,
     classify,
     refusal_code,
     session_lost,
+    unavailable_message,
 )
 
 
@@ -42,9 +47,9 @@ class ApplicationError(RuntimeError):
 APPLICATION_ERRORS: dict[str, tuple[int, str, str | None]] = {
     "APPLICATION_INPUT_INVALID": (422, "Kiểm tra định dạng và giới hạn của yêu cầu.", None),
     "APPLICATION_ACCESS_DENIED": (*APPLICATION_ACCESS_DENIED, None),
-    "APPLICATION_REVISION_CONFLICT": (409, "Hồ sơ đã thay đổi. Đọc lại phiên bản hiện tại.", None),
+    "APPLICATION_REVISION_CONFLICT": (409, EDIT_CONFLICT_MESSAGE, None),
     "APPLICATION_DUPLICATE": (409, "Ứng viên đã có hồ sơ cho vị trí trong phạm vi này.", None),
-    "IDEMPOTENCY_CONFLICT": (409, "Khóa thao tác đã dùng cho nội dung khác.", None),
+    "IDEMPOTENCY_CONFLICT": (409, IDEMPOTENCY_CONFLICT_MESSAGE, None),
     "APPLICATION_BINDING_INVALID": (
         409,
         "Vị trí cần mô tả công việc và bộ tiêu chí hiện tại đã được duyệt.",
@@ -54,11 +59,7 @@ APPLICATION_ERRORS: dict[str, tuple[int, str, str | None]] = {
     "APPLICATION_NOT_FOUND": (404, "Không tìm thấy bản ghi trong phạm vi được phép.", None),
     "APPLICATION_LIFECYCLE_CONFLICT": (*APPLICATION_LIFECYCLE_CONFLICT, None),
     "STAGE_REASON_REQUIRED": (422, "Nhập lý do chuyển giai đoạn.", "reason"),
-    "ROLE_COMMAND_RECONCILIATION_REQUIRED": (
-        409,
-        "Thao tác cũ cần được đối soát trước khi gửi lại.",
-        None,
-    ),
+    "ROLE_COMMAND_RECONCILIATION_REQUIRED": (409, ROLE_COMMAND_RECONCILIATION_MESSAGE, None),
 }
 
 # The database refuses with one code both a member of staff who reopens a closed application
@@ -80,14 +81,14 @@ class Applications:
         )
 
     @contextmanager
-    def transaction(self, proof: str) -> Iterator[Transaction]:
+    def transaction(self, proof: str, *, writing: bool = False) -> Iterator[Transaction]:
         try:
             with self.authentication.staff(proof) as tx:
                 if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
                     raise ApplicationError(
                         "DATABASE_MIGRATIONS_REQUIRED",
                         503,
-                        "Cần hoàn tất migration trước khi dùng API.",
+                        DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
                     )
                 yield tx
         except PersistenceError as error:
@@ -98,11 +99,7 @@ class Applications:
                 status, message, field = APPLICATION_ERRORS[code]
                 raise ApplicationError(code, status, message, field) from None
             status, code = classify(error)
-            message = (
-                "Chưa xác nhận được kết quả. Kiểm tra kết nối và thử lại cùng khóa."
-                if status == 503
-                else STATUS_MESSAGES[status]
-            )
+            message = unavailable_message(writing) if status == 503 else STATUS_MESSAGES[status]
             raise ApplicationError(code, status, message) from None
 
     def limit(self, requested: int | None) -> int:
@@ -115,10 +112,16 @@ class Applications:
         return requested
 
     @staticmethod
-    def value(tx: Transaction, statement: str, parameters: tuple[Any, ...]) -> Any:
+    def value(
+        tx: Transaction,
+        statement: str,
+        parameters: tuple[Any, ...],
+        *,
+        writing: bool = False,
+    ) -> Any:
         row = tx.execute(statement, parameters).fetchone()
         if row is None or row[0] is None:
-            raise ApplicationError("DATABASE_UNAVAILABLE", 503, "Chưa xác nhận được kết quả.")
+            raise ApplicationError("DATABASE_UNAVAILABLE", 503, unavailable_message(writing))
         return row[0]
 
     def query(self, proof: str, query: ApplicationQuery) -> ApplicationPage:
@@ -155,12 +158,13 @@ class Applications:
             )
 
     def create(self, proof: str, key: UUID, body: ApplicationCreate) -> ApplicationResult:
-        with self.transaction(proof) as tx:
+        with self.transaction(proof, writing=True) as tx:
             return ApplicationResult.model_validate(
                 self.value(
                     tx,
                     "SELECT cv.application_create_v1(%s,%s,%s)",
                     (body.candidate_id, body.position_id, key),
+                    writing=True,
                 )
             )
 
@@ -180,7 +184,7 @@ class Applications:
         self, proof: str, key: UUID, application: UUID, body: ApplicationMove
     ) -> ApplicationResult:
         cap = self.constraints.reason_characters
-        with self.transaction(proof) as tx:
+        with self.transaction(proof, writing=True) as tx:
             if body.reason is not None and (
                 len(body.reason) > cap
                 or any(category(character) in {"Cc", "Cf", "Cs"} for character in body.reason)
@@ -196,5 +200,6 @@ class Applications:
                     tx,
                     "SELECT cv.application_move_v1(%s,%s,%s::cv.stage,%s,%s,%s)",
                     (application, body.expected_revision, body.target_stage, body.reason, key, cap),
+                    writing=True,
                 )
             )

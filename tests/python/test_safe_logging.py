@@ -264,7 +264,9 @@ class Crashing:
     """An evaluator whose batch and model task raise an error that quotes the CV text they
     were given."""
 
-    def __call__(self, leases: Sequence[Lease], on_done: Done) -> list[Outcome]:
+    def __call__(
+        self, leases: Sequence[Lease], on_done: Done, *, whole: bool = False
+    ) -> list[Outcome]:
         chained()
         return []
 

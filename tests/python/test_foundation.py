@@ -1,9 +1,11 @@
+import asyncio
 import json
 from pathlib import Path
 from typing import Any
 
 import pytest
 from cv_api.app import create_app
+from cv_api.auth_boundary import GUARDED_HEADERS, AuthenticationBoundary
 from cv_foundation.settings import (
     Component,
     Profile,
@@ -14,6 +16,7 @@ from cv_foundation.settings import (
 )
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from starlette.types import Message, Receive, Scope, Send
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -311,3 +314,134 @@ def test_canonical_and_ipv6_endpoint_projection() -> None:
     raw["network"]["ai_origin"] = raw["network"]["worker_origin"]
     with pytest.raises(ValidationError, match="OWNED_SERVICE_PORT_COLLISION"):
         Settings.model_validate(raw)
+
+
+def test_auth_boundary_early_refusals_set_guarded_headers_once() -> None:
+    config = load_settings(ROOT / "infra/config/test.json", Profile.TEST, Component.API)
+    fast_config = config.model_copy(
+        update={"network": config.network.model_copy(update={"request_timeout_ms": 20})}
+    )
+
+    async def inner(_scope: Scope, _receive: Receive, send: Send) -> None:
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 200,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"cache-control", b"public"),
+                    (b"x-content-type-options", b"nosniff"),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": b"{}", "more_body": False})
+
+    def make_scope(
+        method: str, path: str, headers: list[tuple[bytes, bytes]] | None = None
+    ) -> Scope:
+        return {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": method,
+            "scheme": "http",
+            "path": path,
+            "raw_path": path.encode("ascii"),
+            "query_string": b"",
+            "headers": headers or [],
+        }
+
+    async def call(
+        boundary: AuthenticationBoundary,
+        scope: Scope,
+        receive: Receive,
+    ) -> tuple[int, list[tuple[bytes, bytes]], dict[str, Any]]:
+        status = 0
+        raw_headers: list[tuple[bytes, bytes]] = []
+        body = bytearray()
+
+        async def send(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = int(message["status"])
+                raw_headers.extend(message.get("headers", []))
+            elif message["type"] == "http.response.body":
+                body.extend(message.get("body", b""))
+
+        await boundary(scope, receive, send)
+        data: dict[str, Any] = json.loads(body.decode("utf-8"))
+        return status, raw_headers, data
+
+    async def empty_receive() -> Message:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def big_receive() -> Message:
+        return {"type": "http.request", "body": b"x" * 32, "more_body": False}
+
+    async def slow_receive() -> Message:
+        await asyncio.sleep(1.0)
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    def assert_guarded_once(raw_headers: list[tuple[bytes, bytes]]) -> None:
+        for name, expected in GUARDED_HEADERS.items():
+            values = [value for key, value in raw_headers if key.lower() == name]
+            assert values == [expected], (name, raw_headers)
+
+    async def scenario() -> None:
+        boundary = AuthenticationBoundary(
+            inner, config, max_bytes=16, pdf_requests=asyncio.Semaphore(1)
+        )
+        for path, headers, expected_code in [
+            (
+                "/staff/v1/companies",
+                [(b"origin", b"https://synthetic-foreign.example.invalid")],
+                "ORIGIN_DENIED",
+            ),
+            ("/staff/v1/companies", [(b"cookie", b"session=1")], "COOKIE_AUTH_FORBIDDEN"),
+            (
+                "/public/jobs",
+                [(b"authorization", b"Bearer synthetic-token")],
+                "PUBLIC_AUTHORITY_ISOLATED",
+            ),
+            ("/staff/v1/companies", [(b"x-tenant-id", b"synthetic")], "CLIENT_SCOPE_FORBIDDEN"),
+        ]:
+            status, raw_headers, payload = await call(
+                boundary, make_scope("GET", path, headers), empty_receive
+            )
+            assert status == 403 and payload["code"] == expected_code
+            assert_guarded_once(raw_headers)
+
+        busy_sem = asyncio.Semaphore(1)
+        await busy_sem.acquire()
+        busy_boundary = AuthenticationBoundary(inner, config, max_bytes=16, pdf_requests=busy_sem)
+        busy_boundary.pdf_queue_size = 0
+        status, raw_headers, payload = await call(
+            busy_boundary,
+            make_scope("GET", "/staff/v1/candidates/c1/pdfs/d1/content"),
+            empty_receive,
+        )
+        assert status == 503 and payload["code"] == "PDF_UPLOAD_BUSY"
+        assert_guarded_once(raw_headers)
+
+        timeout_boundary = AuthenticationBoundary(
+            inner, fast_config, max_bytes=16, pdf_requests=asyncio.Semaphore(1)
+        )
+        status, raw_headers, payload = await call(
+            timeout_boundary, make_scope("POST", "/staff/v1/companies"), slow_receive
+        )
+        assert status == 408 and payload["code"] == "REQUEST_TIMEOUT"
+        assert_guarded_once(raw_headers)
+
+        status, raw_headers, payload = await call(
+            boundary, make_scope("POST", "/staff/v1/companies"), big_receive
+        )
+        assert status == 413 and payload["code"] == "REQUEST_LIMIT"
+        assert_guarded_once(raw_headers)
+
+        status, raw_headers, _ = await call(
+            boundary, make_scope("GET", "/staff/v1/companies"), empty_receive
+        )
+        assert status == 200
+        assert_guarded_once(raw_headers)
+
+    asyncio.run(scenario())

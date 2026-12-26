@@ -158,6 +158,28 @@ fn models_cancel(window: WebviewWindow, shell: tauri::State<'_, Shell>) -> Resul
     Ok(())
 }
 
+/// Opens the native Windows folder chooser modal to the application window and returns the
+/// chosen path, or None when cancelled. Only the application window may ask.
+#[tauri::command]
+async fn pick_folder(
+    window: WebviewWindow,
+    shell: tauri::State<'_, Shell>,
+    app: tauri::AppHandle,
+    title: String,
+) -> Result<Option<String>, String> {
+    shell.paths_for(&window, "FOLDER")?;
+    let owner = window.hwnd().map_or(0, |handle| handle.0 as isize);
+    // Off the async runtime's threads: the dialog waits for the person on the main thread.
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        backups::on_main(&app, "FOLDER_UNAVAILABLE", move || {
+            native::pick_folder(owner, &title)
+        })
+    })
+    .await
+    .map_err(|_| "FOLDER_UNAVAILABLE".to_string())??;
+    picked.map_err(|()| "FOLDER_UNAVAILABLE".to_string())
+}
+
 /// The one-time authority for the first-run screen. Only the application window may ask,
 /// and only an installed copy without an administrator gets one.
 #[tauri::command]
@@ -304,36 +326,85 @@ fn open_splash(app: &tauri::AppHandle, label: &str, page: &str) -> tauri::Result
     Ok(())
 }
 
-/// After the restore of this open: the ordinary splash, what happened, then the runtime on the
-/// restored data or on the data that was kept. The box is closed before the runtime starts,
-/// which may have an end of an interrupted restore of its own to tell.
+#[derive(Debug, PartialEq, Eq)]
+enum RestoreNotice {
+    Info(&'static str),
+    Error(String),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum AfterRestore {
+    Start(Option<RestoreNotice>),
+    Exit(String),
+}
+
+/// Decides what `after_restore` shows and whether the application opens or closes. When the
+/// request file is still on disk after a failure, the application closes so the user cannot
+/// work on data that the next open would overwrite.
+fn plan_after_restore(
+    outcome: &Result<serde_json::Value, String>,
+    still_requested: bool,
+    logs: &std::path::Path,
+) -> AfterRestore {
+    match outcome {
+        // Nothing was asked after all (the request went before this open read it).
+        Ok(result) if result["restored"].is_null() => AfterRestore::Start(None),
+        Ok(_) => AfterRestore::Start(Some(RestoreNotice::Info(backups::restored_text()))),
+        Err(code) => {
+            let text = restore_failure_text(code, still_requested, logs);
+            if still_requested {
+                AfterRestore::Exit(text)
+            } else {
+                AfterRestore::Start(Some(RestoreNotice::Error(text)))
+            }
+        }
+    }
+}
+
+/// After the restore of this open: if the request is still on disk after a failure, tell the
+/// person it was kept and close; otherwise open the ordinary splash, say what happened, then
+/// start the runtime on the restored data or on the data that was kept. The box is closed
+/// before the runtime starts, which may have an end of an interrupted restore of its own to
+/// tell.
 fn after_restore(
     app: &tauri::AppHandle,
     paths: Paths,
     outcome: &Result<serde_json::Value, String>,
 ) {
     let logs = paths.logs();
-    // The new splash first: with no window left the application would end.
-    if open_splash(app, SPLASH_WINDOW, "splash.html").is_err() {
-        fail(app, &logs, "WINDOW_UNAVAILABLE");
-        return;
+    let still_requested = outcome.is_err() && backups::restore_requested(&paths);
+    match plan_after_restore(outcome, still_requested, &logs) {
+        AfterRestore::Exit(error) => {
+            if let Some(window) = app.get_webview_window(RESTORE_WINDOW) {
+                let _ = window.hide();
+            }
+            native::error_box(TITLE, &error);
+            app.exit(1);
+        }
+        AfterRestore::Start(notice) => {
+            // The new splash first: with no window left the application would end.
+            if open_splash(app, SPLASH_WINDOW, "splash.html").is_err() {
+                fail(app, &logs, "WINDOW_UNAVAILABLE");
+                return;
+            }
+            if let Some(window) = app.get_webview_window(RESTORE_WINDOW) {
+                let _ = window.close();
+            }
+            match notice {
+                None => {}
+                Some(RestoreNotice::Info(text)) => native::info_box(0, TITLE, text),
+                Some(RestoreNotice::Error(text)) => native::error_box(TITLE, &text),
+            }
+            start_runtime(app, paths);
+        }
     }
-    if let Some(window) = app.get_webview_window(RESTORE_WINDOW) {
-        let _ = window.close();
-    }
-    match outcome {
-        // Nothing was asked after all (the request went before this open read it).
-        Ok(result) if result["restored"].is_null() => {}
-        Ok(_) => native::info_box(0, TITLE, backups::restored_text()),
-        Err(code) => native::error_box(TITLE, &restore_failure_text(code, &logs)),
-    }
-    start_runtime(app, paths);
 }
 
 /// A restore at this open that did not complete: what state it left, then why when the code
-/// says so. The application still opens, so nothing here may say that it could not start.
-fn restore_failure_text(code: &str, logs: &std::path::Path) -> String {
-    failure_message(backups::restore_failure_lead(code), code, logs)
+/// says so. When the request is still on disk the application closes instead of opening on the
+/// current data; otherwise it still opens, so nothing here may say that it could not start.
+fn restore_failure_text(code: &str, kept: bool, logs: &std::path::Path) -> String {
+    failure_message(backups::restore_failure_lead(code, kept), code, logs)
 }
 
 /// Notice shown once the application window opens, when `prepare` completed or undid an
@@ -403,6 +474,7 @@ fn main() {
         .manage(Shell::default())
         .invoke_handler(tauri::generate_handler![
             bootstrap_proof,
+            pick_folder,
             models_status,
             models_scan,
             models_scan_cancel,
@@ -474,7 +546,8 @@ mod tests {
     use super::backups;
     use super::runtime::{plain, Restored};
     use super::{
-        configuration_script, exact_connect_source, restore_failure_text, startup_restore_notice,
+        configuration_script, exact_connect_source, plan_after_restore, restore_failure_text,
+        startup_restore_notice, AfterRestore, RestoreNotice,
     };
     use std::path::PathBuf;
 
@@ -494,38 +567,43 @@ mod tests {
     #[test]
     fn a_failed_restore_at_open_says_what_state_it_left() {
         let logs = std::path::Path::new("logs");
-        let lead = |code: &str| {
-            restore_failure_text(code, logs)
+        let lead = |code: &str, kept: bool| {
+            restore_failure_text(code, kept, logs)
                 .split("\n\n")
                 .next()
                 .unwrap_or_default()
                 .to_string()
         };
         // The data was replaced: never "not restored", never "opens on the current data".
-        let unfinished = restore_failure_text("RESTORE_UNFINISHED", logs);
-        assert!(lead("RESTORE_UNFINISHED").starts_with("Dữ liệu đã được thay"));
+        let unfinished = restore_failure_text("RESTORE_UNFINISHED", false, logs);
+        assert!(lead("RESTORE_UNFINISHED", false).starts_with("Dữ liệu đã được thay"));
         assert!(!unfinished.contains("Chưa khôi phục được"));
         assert!(!unfinished.contains("mở tiếp"));
         assert!(unfinished.contains("Mã lỗi: RESTORE_UNFINISHED"));
         // Stopped half-way: the start undoes it; nothing says it opens as it was.
-        assert!(lead("RESTORE_ROLLBACK_FAILED").contains("dữ liệu cũ về"));
-        assert!(!restore_failure_text("RESTORE_ROLLBACK_FAILED", logs).contains("mở tiếp"));
+        let rollback = restore_failure_text("RESTORE_ROLLBACK_FAILED", false, logs);
+        assert!(lead("RESTORE_ROLLBACK_FAILED", false).contains("dữ liệu cũ về"));
+        assert!(!rollback.contains("mở tiếp"));
         // A code without its own sentence: the state it left, never a failed start.
-        let other = restore_failure_text("INTERNAL_ERROR", logs);
+        let other = restore_failure_text("INTERNAL_ERROR", false, logs);
         assert!(other.contains("Ứng dụng sẽ mở tiếp"));
         assert!(!other.contains("Không khởi động được"));
         assert!(other.contains("Mã lỗi: INTERNAL_ERROR"));
-        // Not run: the request waits for the next open.
+        // Not run (request still on disk): the request waits for the next open.
         for code in [
             "ALREADY_RUNNING",
             "API_ALREADY_RUNNING",
             "BACKUP_BUSY",
             "BACKUP_IN_PROGRESS",
             "RUNTIME_START_FAILED",
+            "DATA_DIRECTORY_UNAVAILABLE",
+            "INTERNAL_ERROR",
         ] {
-            assert!(lead(code).contains("được giữ lại"), "{code}");
+            let sentence = lead(code, true);
+            assert!(sentence.contains("được giữ lại"), "{code}");
+            assert!(!sentence.contains("mở tiếp"), "{code}");
         }
-        // Refused before the swap, or undone: the current data stays.
+        // Refused before the swap, or undone (request gone): the current data stays.
         for code in [
             "RESTORE_FAILED",
             "BACKUP_NOT_FOUND",
@@ -536,11 +614,54 @@ mod tests {
             "BACKUP_FROM_OTHER_INSTALLATION",
         ] {
             assert_eq!(
-                lead(code),
+                lead(code, false),
                 "Chưa khôi phục được từ bản sao lưu. Ứng dụng sẽ mở tiếp với dữ liệu hiện tại.",
                 "{code}"
             );
         }
+    }
+
+    #[test]
+    fn after_restore_closes_while_request_remains_and_starts_once_gone() {
+        let logs = std::path::Path::new("logs");
+        for code in [
+            "BACKUP_BUSY",
+            "ALREADY_RUNNING",
+            "RUNTIME_START_FAILED",
+            "DATA_DIRECTORY_UNAVAILABLE",
+            "INTERNAL_ERROR",
+        ] {
+            let outcome = Err(code.to_string());
+            let AfterRestore::Exit(text) = plan_after_restore(&outcome, true, logs) else {
+                panic!("{code} with kept request must exit");
+            };
+            assert!(text.contains("được giữ lại"), "{code}");
+            assert!(!text.contains("mở tiếp"), "{code}");
+            assert!(text.contains(&format!("Mã lỗi: {code}")), "{code}");
+        }
+        for code in ["RESTORE_UNFINISHED", "RESTORE_ROLLBACK_FAILED"] {
+            let outcome = Err(code.to_string());
+            let AfterRestore::Exit(text) = plan_after_restore(&outcome, true, logs) else {
+                panic!("{code} with kept request must exit");
+            };
+            assert!(!text.contains("mở tiếp"), "{code}");
+            assert!(!text.contains("Chưa chạy khôi phục"), "{code}");
+        }
+        let gone = plan_after_restore(&Err("BACKUP_NOT_FOUND".to_string()), false, logs);
+        let AfterRestore::Start(Some(RestoreNotice::Error(text))) = gone else {
+            panic!("consumed request must still start");
+        };
+        assert!(text.contains("Ứng dụng sẽ mở tiếp"));
+        let none = Ok(serde_json::json!({ "restored": null }));
+        assert_eq!(
+            plan_after_restore(&none, false, logs),
+            AfterRestore::Start(None)
+        );
+        let restored = Ok(serde_json::json!({ "restored": { "documents": 1 } }));
+        assert_eq!(
+            plan_after_restore(&restored, false, logs),
+            AfterRestore::Start(Some(RestoreNotice::Info(backups::restored_text())))
+        );
     }
 
     #[test]

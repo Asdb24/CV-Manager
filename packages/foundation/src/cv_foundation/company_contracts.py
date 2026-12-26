@@ -56,6 +56,46 @@ class CompanyArchive(ClosedModel):
     expected_revision: int = Field(gt=0, le=2147483647, strict=True)
 
 
+class CompanyDelete(ClosedModel):
+    expected_revision: int = Field(gt=0, le=2147483647, strict=True)
+    positions: int = Field(ge=0, le=2147483647, strict=True)
+    applications: int = Field(ge=0, le=2147483647, strict=True)
+
+
+class CompanyDeletePreviewRequest(ClosedModel):
+    company_ids: list[UUID] = Field(min_length=1)
+
+
+class CompanyDeleteItem(ClosedModel):
+    id: UUID
+    name: str
+    revision: int
+    positions: int
+    applications: int
+    unsupported: bool
+
+
+class CompanyDeleteTotals(ClosedModel):
+    positions: int
+    applications: int
+    screening_runs: int
+    assessments: int
+    ai_proposals: int
+    messages: int
+    people: int
+
+
+class CompanyDeleteLeaving(ClosedModel):
+    id: UUID
+    revision: int
+
+
+class CompanyDeletePreview(ClosedModel):
+    companies: list[CompanyDeleteItem]
+    totals: CompanyDeleteTotals
+    leaving: list[CompanyDeleteLeaving]
+
+
 class CompanyRecord(ClosedModel):
     # Reads preserve historical display values; input canonicalization belongs to writes.
     name: str

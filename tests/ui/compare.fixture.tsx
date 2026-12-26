@@ -2,6 +2,7 @@
 import { createRoot, type Root } from "react-dom/client";
 import { UIProvider } from "../../packages/ui/src/index";
 import { MemorySessionState } from "../../packages/api-client/src/session";
+import { parseCompareTarget } from "../../apps/desktop/src/compare/model";
 import { ComparePage } from "../../apps/desktop/src/compare/page";
 // The desktop shell's styles, so the layout checks measure the real columns.
 import "../../packages/ui/src/styles.css";
@@ -30,6 +31,36 @@ declare global {
 
 let root: Root | null = null;
 
+function render(positionId: string | null, applicationIds: string[]) {
+  const element = document.getElementById("root");
+  if (!element) throw new Error("COMPONENT_ROOT_MISSING");
+  root ??= createRoot(element);
+  root.render(
+    <UIProvider appearance="reference">
+      <main className="new-workspace live-workspace">
+        <ComparePage
+          key={`${positionId ?? ""}/${applicationIds.join(",")}`}
+          session={session}
+          positionId={positionId}
+          applicationIds={applicationIds}
+          onGoReview={() => {
+            window.location.hash = "review";
+          }}
+        />
+      </main>
+    </UIProvider>,
+  );
+}
+
+window.addEventListener("hashchange", () => {
+  const [name, encoded, rest] = window.location.hash
+    .replace(/^#/u, "")
+    .split("/");
+  if (name !== "compare") return;
+  const target = parseCompareTarget(encoded, rest);
+  render(target.positionId, target.applicationIds);
+});
+
 window.compareProbe = {
   mount(positionId, applicationIds) {
     session.accept(session.ticket(), {
@@ -46,20 +77,6 @@ window.compareProbe = {
       token: "synthetic-component-only-not-a-real-token",
       password_change_required: false,
     });
-    const element = document.getElementById("root");
-    if (!element) throw new Error("COMPONENT_ROOT_MISSING");
-    root ??= createRoot(element);
-    root.render(
-      <UIProvider appearance="reference">
-        <main className="new-workspace live-workspace">
-          <ComparePage
-            key={`${positionId ?? ""}/${applicationIds.join(",")}`}
-            session={session}
-            positionId={positionId}
-            applicationIds={applicationIds}
-          />
-        </main>
-      </UIProvider>,
-    );
+    render(positionId, applicationIds);
   },
 };

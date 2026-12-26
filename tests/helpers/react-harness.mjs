@@ -20,12 +20,42 @@ let currentInst = null;
 let idSeq = 0;
 let mountedRoots = 0;
 let savedGlobals = null;
+const mountedHostMaps = new Set();
+const animationFrames = new Map();
+let nextAnimationFrameId = 0;
+
+function harnessRequestAnimationFrame(callback) {
+  const id = ++nextAnimationFrameId;
+  const timer = setTimeout(() => {
+    animationFrames.delete(id);
+    callback(performance.now());
+  }, 0);
+  timer.unref?.();
+  animationFrames.set(id, timer);
+  return id;
+}
+
+function harnessCancelAnimationFrame(id) {
+  const timer = animationFrames.get(id);
+  if (timer === undefined) return;
+  animationFrames.delete(id);
+  clearTimeout(timer);
+}
+
+globalThis.requestAnimationFrame ??= harnessRequestAnimationFrame;
+globalThis.cancelAnimationFrame ??= harnessCancelAnimationFrame;
 
 class HostNode {
+  /** No layout runs here: every element has an empty box. */
+  getBoundingClientRect() {
+    return { height: 0, width: 0, top: 0, left: 0, right: 0, bottom: 0 };
+  }
+
   constructor(type, props) {
     this.type = type;
     this.props = props;
     this.children = [];
+    this.parent = null;
     this.isConnected = true;
     this.focused = false;
     this.offsetHeight = 0;
@@ -42,6 +72,15 @@ class HostNode {
   setAttribute(name, value) {
     this.attributes = { ...this.attributes, [name]: String(value) };
   }
+  contains(node) {
+    return (
+      node === this || this.children.some((child) => child?.contains?.(node))
+    );
+  }
+  /** The first host inside this one that `pred` accepts. */
+  find(pred) {
+    return collectHosts(this.children, pred)[0] ?? null;
+  }
   focus() {
     if (this.props?.disabled) return;
     this.focused = true;
@@ -49,16 +88,51 @@ class HostNode {
   }
   showModal() {}
   close() {}
-  querySelector() {
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] ?? null;
+  }
+  querySelectorAll(selector) {
+    return collectHosts(this.children, (node) => node.matches(selector));
+  }
+  closest(selector) {
+    let node = this;
+    while (node) {
+      if (node.matches(selector)) return node;
+      node = node.parent ?? null;
+    }
     return null;
   }
-  querySelectorAll() {
-    return [];
-  }
-  closest() {
-    return null;
+  matches(selector) {
+    const trimmed = String(selector ?? "").trim();
+    if (!trimmed) return false;
+    if (trimmed === ":disabled") return Boolean(this.props?.disabled);
+    let rest = trimmed;
+    const tagMatch = /^[a-z][a-z0-9-]*/iu.exec(rest);
+    if (tagMatch) {
+      if (this.type.toLowerCase() !== tagMatch[0].toLowerCase()) return false;
+      rest = rest.slice(tagMatch[0].length);
+    }
+    const attrPattern =
+      /^\[([a-zA-Z0-9_-]+)(?:(\^?=)(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]/u;
+    let matchedAny = Boolean(tagMatch);
+    while (rest.length > 0) {
+      const attrMatch = attrPattern.exec(rest);
+      if (!attrMatch) return false;
+      matchedAny = true;
+      const [, name, op, dq, sq, bare] = attrMatch;
+      const actual = this.getAttribute(name);
+      if (actual === null) return false;
+      if (op) {
+        const expected = dq ?? sq ?? bare ?? "";
+        if (op === "=" && actual !== expected) return false;
+        if (op === "^=" && !actual.startsWith(expected)) return false;
+      }
+      rest = rest.slice(attrMatch[0].length);
+    }
+    return matchedAny;
   }
   scrollTo() {}
+  scrollIntoView() {}
   getAttribute(name) {
     return this.props?.[name] == null ? null : String(this.props[name]);
   }
@@ -87,7 +161,7 @@ function createClassList() {
 
 /** The address bar and history stack: hash changes and steps announce; pushState/replaceState do not. */
 function createAddress(announce) {
-  const entries = [""];
+  const entries = [{ hash: "", state: null }];
   let index = 0;
   const asHash = (value) => {
     const name = String(value).replace(/^#/u, "");
@@ -97,40 +171,57 @@ function createAddress(announce) {
     const [, name = ""] = String(url ?? "").split("#");
     return asHash(name);
   };
+  const cloneState = (state) =>
+    state === undefined ? null : structuredClone(state);
   const step = (delta) => {
     const nextIndex = index + delta;
     if (nextIndex < 0 || nextIndex >= entries.length || nextIndex === index)
       return;
-    const before = entries[index];
+    const before = entries[index].hash;
     index = nextIndex;
-    if (entries[index] !== before) queueMicrotask(announce);
+    const hashChanged = entries[index].hash !== before;
+    queueMicrotask(() => {
+      announce("popstate", { state: entries[index].state });
+      if (hashChanged) announce("hashchange");
+    });
   };
   return {
     location: {
       pathname: "/",
       search: "",
       get hash() {
-        return entries[index];
+        return entries[index].hash;
       },
       set hash(value) {
         const next = asHash(value);
-        if (next === entries[index]) return;
+        if (next === entries[index].hash) return;
         entries.splice(index + 1);
-        entries.push(next);
+        entries.push({ hash: next, state: null });
         index = entries.length - 1;
-        queueMicrotask(announce);
+        queueMicrotask(() => {
+          announce("hashchange");
+        });
       },
     },
     history: {
       get length() {
         return entries.length;
       },
-      replaceState(_state, _title, url) {
-        entries[index] = hashFromUrl(url);
+      get state() {
+        return entries[index].state;
       },
-      pushState(_state, _title, url) {
+      replaceState(state, _title, url) {
+        entries[index] = {
+          hash: url === undefined ? entries[index].hash : hashFromUrl(url),
+          state: cloneState(state),
+        };
+      },
+      pushState(state, _title, url) {
         entries.splice(index + 1);
-        entries.push(hashFromUrl(url));
+        entries.push({
+          hash: url === undefined ? entries[index].hash : hashFromUrl(url),
+          state: cloneState(state),
+        });
         index = entries.length - 1;
       },
       back() {
@@ -153,6 +244,7 @@ function toggleGlobals(install) {
     savedGlobals = {
       window: globalThis.window,
       document: globalThis.document,
+      Element: globalThis.Element,
       HTMLElement: globalThis.HTMLElement,
       ResizeObserver: globalThis.ResizeObserver,
     };
@@ -161,6 +253,7 @@ function toggleGlobals(install) {
       observe() {}
       disconnect() {}
     };
+    globalThis.Element ??= HostNode;
     globalThis.HTMLElement ??= HostNode;
     globalThis.document ??= {
       querySelector: () => null,
@@ -170,7 +263,14 @@ function toggleGlobals(install) {
         classList: createClassList(),
         style: { colorScheme: "" },
       },
-      getElementById: () => null,
+      getElementById: (id) => {
+        for (const map of mountedHostMaps) {
+          for (const host of map.values()) {
+            if (host.isConnected && host.props?.id === id) return host;
+          }
+        }
+        return null;
+      },
     };
     globalThis.window ??= {
       document: globalThis.document,
@@ -178,13 +278,14 @@ function toggleGlobals(install) {
         (listeners.get(t) ?? listeners.set(t, new Set()).get(t)).add(fn),
       removeEventListener: (t, fn) => listeners.get(t)?.delete(fn),
       dispatchEvent: (e) => listeners.get(e.type)?.forEach((fn) => fn(e)),
-      ...createAddress(() =>
-        listeners
-          .get("hashchange")
-          ?.forEach((fn) => fn({ type: "hashchange" })),
+      ...createAddress((type, detail) =>
+        listeners.get(type)?.forEach((fn) => fn({ type, ...detail })),
       ),
       setTimeout: globalThis.setTimeout.bind(globalThis),
       clearTimeout: globalThis.clearTimeout.bind(globalThis),
+      requestAnimationFrame: (callback) =>
+        globalThis.requestAnimationFrame(callback),
+      cancelAnimationFrame: (id) => globalThis.cancelAnimationFrame(id),
     };
   } else if (--mountedRoots <= 0 && savedGlobals) {
     for (const [k, v] of Object.entries(savedGlobals))
@@ -209,6 +310,7 @@ function slot(init) {
 
 function useState(initial) {
   const root = activeRoot;
+  const owner = currentInst;
   const s = slot(() => ({
     value: typeof initial === "function" ? initial() : initial,
   }));
@@ -216,7 +318,8 @@ function useState(initial) {
     const value = typeof next === "function" ? next(s.value) : next;
     if (!Object.is(s.value, value)) {
       s.value = value;
-      root.schedule();
+      if (currentInst === owner) owner.setInRender = true;
+      else root.schedule();
     }
   };
   return [s.value, s.set];
@@ -361,6 +464,12 @@ const TabsContext = createContext({
   onValueChange: undefined,
 });
 const SelectContext = createContext({
+  value: undefined,
+  onValueChange: undefined,
+  disabled: false,
+});
+const ToggleGroupContext = createContext({
+  type: "single",
   value: undefined,
   onValueChange: undefined,
   disabled: false,
@@ -514,6 +623,68 @@ function createRadixMock() {
       ScrollDownButton: ({ children, ...rest }) =>
         jsx("div", { ...rest, children }),
       Separator: ({ ...rest }) => jsx("div", { role: "separator", ...rest }),
+    },
+    ToggleGroup: {
+      Root: ({
+        children,
+        type = "single",
+        value,
+        onValueChange,
+        disabled,
+        ...rest
+      }) =>
+        jsx(ToggleGroupContext.Provider, {
+          value: { type, value, onValueChange, disabled: Boolean(disabled) },
+          children: jsx("div", { role: "group", ...rest, children }),
+        }),
+      Item: function ToggleGroupItem({
+        children,
+        value,
+        disabled,
+        asChild,
+        ...rest
+      }) {
+        const ctx = useContext(ToggleGroupContext);
+        const isDisabled = Boolean(disabled || ctx.disabled);
+        const active =
+          ctx.type === "multiple"
+            ? Array.isArray(ctx.value) && ctx.value.includes(value)
+            : ctx.value === value;
+        const handleClick = (event) => {
+          rest.onClick?.(event);
+          if (isDisabled) return;
+          if (ctx.type === "multiple") {
+            const list = Array.isArray(ctx.value) ? ctx.value : [];
+            const nextValue = active
+              ? list.filter((item) => item !== value)
+              : [...list, value];
+            ctx.onValueChange?.(nextValue);
+          } else {
+            ctx.onValueChange?.(active ? "" : value);
+          }
+        };
+        const itemProps = {
+          ...(ctx.type === "single"
+            ? { role: "radio", "aria-checked": active }
+            : { "aria-pressed": active }),
+          "data-state": active ? "on" : "off",
+          disabled: isDisabled,
+          ...rest,
+          onClick: handleClick,
+        };
+        if (asChild && isValidElement(children)) {
+          return jsx(
+            children.type,
+            mergeSlotProps(itemProps, children.props),
+            children.key,
+          );
+        }
+        return jsx("button", {
+          type: "button",
+          ...itemProps,
+          children,
+        });
+      },
     },
     Dialog: {
       Root: function DialogRoot({ children, open, onOpenChange }) {
@@ -763,6 +934,7 @@ export function mount(Component, initialProps = {}) {
   let dirty = false;
   const instances = new Map();
   const hosts = new Map();
+  mountedHostMaps.add(hosts);
   const waiters = new Set();
 
   const root = {
@@ -823,14 +995,19 @@ export function mount(Component, initialProps = {}) {
       seenInst.add(seg);
       const prev = currentInst;
       currentInst = inst;
-      inst.cursor = 0;
-      inst.pendingEffects = [];
       let out;
       try {
-        out =
-          typeof type === "function"
-            ? type(elProps)
-            : type.render(elProps, elProps.ref ?? null);
+        // As in React, a component that sets its own state while rendering renders again at
+        // once, before its children and before any effect.
+        do {
+          inst.setInRender = false;
+          inst.cursor = 0;
+          inst.pendingEffects = [];
+          out =
+            typeof type === "function"
+              ? type(elProps)
+              : type.render(elProps, elProps.ref ?? null);
+        } while (inst.setInRender);
       } finally {
         currentInst = prev;
       }
@@ -840,7 +1017,14 @@ export function mount(Component, initialProps = {}) {
     if (typeof type === "string") {
       let host = hosts.get(seg);
       const isNew = !host || host.type !== type;
-      if (isNew) hosts.set(seg, (host = new HostNode(type, elProps)));
+      if (isNew) {
+        // Another element took this place: the one before it left the page.
+        if (host) {
+          host.isConnected = false;
+          setRef(host.props.ref, null);
+        }
+        hosts.set(seg, (host = new HostNode(type, elProps)));
+      }
       seenHost.add(seg);
       host.props = elProps;
       host.isConnected = true;
@@ -851,6 +1035,9 @@ export function mount(Component, initialProps = {}) {
         seenHost,
         effects,
       );
+      for (const child of host.children) {
+        if (child instanceof HostNode) child.parent = host;
+      }
       setRef(elProps.ref, host);
       if (isNew && elProps.autoFocus) host.focus();
       return [host];
@@ -922,10 +1109,12 @@ export function mount(Component, initialProps = {}) {
     },
     waitFor(predicate, timeoutMs = 2000) {
       if (predicate()) return Promise.resolve();
+      // Made here so that its stack names the wait that was not met.
+      const failure = new Error(`waitFor timed out after ${timeoutMs}ms`);
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           waiters.delete(check);
-          reject(new Error(`waitFor timed out after ${timeoutMs}ms`));
+          reject(failure);
         }, timeoutMs);
         function check() {
           if (!predicate()) return;
@@ -946,6 +1135,7 @@ export function mount(Component, initialProps = {}) {
         setRef(h.props.ref, null);
       });
       hosts.clear();
+      mountedHostMaps.delete(hosts);
       tree = [];
       waiters.clear();
       toggleGlobals(false);

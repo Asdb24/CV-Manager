@@ -1,9 +1,9 @@
 ﻿# Upgrade between two real installers, run by release.yml on a throwaway runner.
 #
-#     pwsh tests/installer-upgrade.ps1 -Installer <new setup.exe> -Payload <its built payload> `
+#     pwsh tests/installer-upgrade.ps1 -From 0.1.1 -Installer <new setup.exe> -Payload <its built payload> `
 #         -OlderShell <agency-cv-shell.exe> -PublicKey <the key OlderShell trusts>
 #
-# Installs the published 0.1.0, creates its administrator, enters synthetic data with CV files
+# Installs the published version named by -From, creates its administrator, enters synthetic data with CV files
 # (scripts/upgrade_data.py), runs the new installer over it, and shows that the program was
 # replaced whole while all of that stayed. Then OlderShell takes the place of the installed
 # program, offers the same installer as an update from this runner, and must end up replaced
@@ -12,6 +12,7 @@
 # Not covered: real AI models (a marker file stands in for them) and the pages of the
 # installer window, which a silent install skips.
 param(
+    [Parameter(Mandatory = $true)][ValidateSet('0.1.0', '0.1.1')][string]$From,
     [Parameter(Mandatory = $true)][string]$Installer,
     [Parameter(Mandatory = $true)][string]$Payload,
     [Parameter(Mandatory = $true)][string]$OlderShell,
@@ -20,10 +21,13 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'RUNNER_ONLY: this script deletes the data folder of the application' }
 
-$oldUrl = 'https://github.com/Asdb24/CV-Manager/releases/download/v0.1.0/CV-Manager_0.1.0_x64-setup.exe'
-$oldSha256 = '06eef568e135cb96b2922190778bb0fdc8811f61f3326df123c40437fdecd2b9'
+$publishedSha256 = @{
+    '0.1.0' = '06eef568e135cb96b2922190778bb0fdc8811f61f3326df123c40437fdecd2b9'
+    '0.1.1' = 'f412a8add29e852d7aacb94a94ff06a51e8985ddd97baa287eb104be38915613'
+}
+$oldUrl = "https://github.com/Asdb24/CV-Manager/releases/download/v$From/CV-Manager_${From}_x64-setup.exe"
 $closeMilliseconds = 180000
-$work = Join-Path $env:RUNNER_TEMP 'cv-upgrade'
+$work = Join-Path $env:RUNNER_TEMP "cv-upgrade-$From"
 $target = Join-Path $env:LOCALAPPDATA 'Ứng dụng nâng cấp\CV Manager'
 $data = Join-Path $env:LOCALAPPDATA 'org.coursework.agencycv'
 
@@ -75,12 +79,12 @@ $env:CV_SMOKE_PASSWORD = [Convert]::ToBase64String($bytes).Replace('+', 'a').Rep
 
 $old = Join-Path $work 'old-setup.exe'
 Invoke-WebRequest -UseBasicParsing -Uri $oldUrl -OutFile $old
-Assert ((Sha256 $old) -eq $oldSha256) 'OLD_INSTALLER_CHANGED'
+Assert ((Sha256 $old) -eq $publishedSha256[$From]) 'OLD_INSTALLER_CHANGED'
 Start-Process -Wait -FilePath $old -ArgumentList '/S', "/D=$target"
-Assert ((Installed-Version) -eq '0.1.0') 'OLD_VERSION_NOT_INSTALLED'
+Assert ((Installed-Version) -eq $From) 'OLD_VERSION_NOT_INSTALLED'
 Open-And-Close @() 'create'
 $before = Read-Installation 'before'
-New-Item -ItemType File "$target\payload\left-by-0.1.0.txt" | Out-Null
+New-Item -ItemType File "$target\payload\left-by-old.txt" | Out-Null
 New-Item -ItemType Directory -Force "$data\models" | Out-Null
 New-Item -ItemType File "$data\models\kept.txt" | Out-Null
 
@@ -92,7 +96,7 @@ $listed = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Un
     Where-Object { "$($_.InstallLocation)".Trim('"') -eq $target })
 Assert ($listed.Count -eq 1 -and $listed[0].DisplayVersion -eq $version) 'INSTALLED_APPS_ENTRY'
 Assert ((Sha256 "$target\payload\payload-manifest.json") -eq (Sha256 "$Payload\payload-manifest.json")) 'PAYLOAD_NOT_THE_BUILT_ONE'
-Assert (-not (Test-Path "$target\payload\left-by-0.1.0.txt")) 'OLD_PAYLOAD_LEFT'
+Assert (-not (Test-Path "$target\payload\left-by-old.txt")) 'OLD_PAYLOAD_LEFT'
 Assert (Test-Path "$data\models\kept.txt") 'MODELS_REMOVED'
 
 Open-And-Close @('-SignIn') 'check'
@@ -148,4 +152,4 @@ Start-Process -Wait -FilePath "$target\uninstall.exe" -ArgumentList '/S'
 Start-Sleep -Seconds 5
 Assert (-not (Test-Path "$target\agency-cv-shell.exe")) 'UNINSTALL_INCOMPLETE'
 Assert (Test-Path "$data\pg\PG_VERSION") 'DATA_REMOVED_BY_UNINSTALL'
-"UPGRADE_CHECKED: 0.1.0 -> $version by hand and from inside the application, schema $($before.schema_revision) -> $($after.schema_revision)"
+"UPGRADE_CHECKED: $From -> $version by hand and from inside the application, schema $($before.schema_revision) -> $($after.schema_revision)"

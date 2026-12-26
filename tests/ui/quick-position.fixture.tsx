@@ -12,21 +12,21 @@ import {
   PositionWorkspace,
   type PositionOpenRequest,
 } from "../../apps/desktop/src/positions/workspace";
-import { clearQuickPositionHandoff } from "../../apps/desktop/src/positions/quick-create-flow";
+import { QuickCreateLauncher } from "../../apps/desktop/src/positions/quick-create-launcher";
+import { clearQuickPositionHandoff } from "../../apps/desktop/src/positions/quick-create-handoff";
 
 // Explicit synthetic component fixture, never production settings/defaults.
 // All API requests to ORIGIN are intercepted by page.route in the Playwright spec.
 export const ORIGIN = "http://127.0.0.1:65531";
 
-export type QuickPositionAppearance = "authoring" | "reference";
 export type QuickPositionPermissions = StaffAccess["permissions"];
 export type QuickPositionRole = StaffAccess["identity"]["role"];
 
 export type QuickPositionMountOptions = {
   companyId: string;
   permissions: QuickPositionPermissions;
-  appearance?: QuickPositionAppearance;
   role?: QuickPositionRole;
+  startView?: "positions" | "overview";
 };
 
 export interface QuickPositionProbe {
@@ -42,28 +42,24 @@ declare global {
   }
 }
 
-type RouteState = {
-  companyId: string;
-  appearance: QuickPositionAppearance;
-};
+type FixtureRoute =
+  { view: "overview" } | { view: "positions"; companyId: string };
 
-function parseWorkspaceHash(hash: string, fallback: RouteState): RouteState {
+function parseFixtureHash(
+  hash: string,
+  fallbackCompanyId: string,
+): FixtureRoute {
   const cleaned = hash.replace(/^#/u, "");
   const [section, encodedId] = cleaned.split("/");
-  if (!encodedId) return fallback;
-  let decoded = encodedId;
+  if (section === "overview") return { view: "overview" };
+  if (section !== "positions" || !encodedId) {
+    return { view: "positions", companyId: fallbackCompanyId };
+  }
   try {
-    decoded = decodeURIComponent(encodedId);
+    return { view: "positions", companyId: decodeURIComponent(encodedId) };
   } catch {
-    return fallback;
+    return { view: "positions", companyId: fallbackCompanyId };
   }
-  if (section === "positions") {
-    return { companyId: decoded, appearance: "reference" };
-  }
-  if (section === "companies") {
-    return { companyId: decoded, appearance: "authoring" };
-  }
-  return fallback;
 }
 
 const session = new MemorySessionState({
@@ -81,12 +77,14 @@ let updatePermissionsRef:
 
 function Harness({
   initialRoute,
+  fallbackCompanyId,
   initialAccess,
 }: {
-  initialRoute: RouteState;
+  initialRoute: FixtureRoute;
+  fallbackCompanyId: string;
   initialAccess: StaffAccess;
 }) {
-  const [route, setRoute] = useState<RouteState>(initialRoute);
+  const [route, setRoute] = useState<FixtureRoute>(initialRoute);
   const [access, setAccess] = useState<StaffAccess>(initialAccess);
   const [openRequest, setOpenRequest] = useState<PositionOpenRequest | null>(
     null,
@@ -114,34 +112,65 @@ function Harness({
   useEffect(() => {
     const onHashChange = () => {
       setRoute((previous) =>
-        parseWorkspaceHash(window.location.hash, previous),
+        parseFixtureHash(
+          window.location.hash,
+          previous.view === "positions"
+            ? previous.companyId
+            : fallbackCompanyId,
+        ),
       );
     };
     window.addEventListener("hashchange", onHashChange);
     return () => {
       window.removeEventListener("hashchange", onHashChange);
     };
-  }, []);
+  }, [fallbackCompanyId]);
 
   const authority = staffAuthorityKey(session);
 
+  function openPosition(companyId: string, positionId: string) {
+    window.location.hash = `#positions/${encodeURIComponent(companyId)}`;
+    setRoute({ view: "positions", companyId });
+    setOpenRequest({ companyId, positionId });
+  }
+
   return (
-    <UIProvider
-      appearance={route.appearance === "reference" ? "reference" : "default"}
-    >
+    <UIProvider appearance="reference">
       <div className="company-workspace">
-        <PositionWorkspace
-          key={JSON.stringify([authority, route.companyId, route.appearance])}
-          session={session}
-          access={access}
-          companyId={route.companyId}
-          archived={false}
-          appearance={route.appearance}
-          openRequest={openRequest}
-          onOpenRequestTaken={() => {
-            setOpenRequest(null);
-          }}
-        />
+        {route.view === "overview" ? (
+          <main data-cv-screen="">
+            <h1 tabIndex={-1}>Tổng quan</h1>
+            <QuickCreateLauncher
+              session={session}
+              permissions={access.permissions}
+              onCreated={(created) => {
+                openPosition(created.companyId, created.positionId);
+              }}
+              onOpenCreatedCompany={(companyId) => {
+                window.location.hash = `#positions/${encodeURIComponent(companyId)}`;
+                setRoute({ view: "positions", companyId });
+              }}
+            />
+          </main>
+        ) : (
+          <PositionWorkspace
+            key={JSON.stringify([authority, route.companyId])}
+            session={session}
+            access={access}
+            companyId={route.companyId}
+            archived={false}
+            openRequest={openRequest}
+            onOpenRequestTaken={() => {
+              setOpenRequest(null);
+            }}
+            onOpenPosition={openPosition}
+            onOpenCompany={(companyId) => {
+              window.location.hash = `#positions/${encodeURIComponent(companyId)}`;
+              setRoute({ view: "positions", companyId });
+            }}
+            onOpenIntake={() => {}}
+          />
+        )}
       </div>
     </UIProvider>
   );
@@ -150,10 +179,11 @@ function Harness({
 window.quickPositionProbe = {
   mount(options: QuickPositionMountOptions) {
     clearQuickPositionHandoff();
-    const appearance: QuickPositionAppearance =
-      options.appearance ?? "reference";
-    const section = appearance === "reference" ? "positions" : "companies";
-    const targetHash = `#${section}/${encodeURIComponent(options.companyId)}`;
+    const startView = options.startView ?? "positions";
+    const targetHash =
+      startView === "overview"
+        ? "#overview"
+        : `#positions/${encodeURIComponent(options.companyId)}`;
     window.history.replaceState(null, "", `/${targetHash}`);
 
     const identity: StaffAccess["identity"] = {
@@ -196,9 +226,14 @@ window.quickPositionProbe = {
       root.unmount();
     }
     root = createRoot(element);
+    const initialRoute: FixtureRoute =
+      startView === "overview"
+        ? { view: "overview" }
+        : { view: "positions", companyId: options.companyId };
     root.render(
       <Harness
-        initialRoute={{ companyId: options.companyId, appearance }}
+        initialRoute={initialRoute}
+        fallbackCompanyId={options.companyId}
         initialAccess={access}
       />,
     );

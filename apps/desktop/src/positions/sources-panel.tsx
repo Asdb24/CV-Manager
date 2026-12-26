@@ -5,43 +5,35 @@ import { Button } from "@cv/ui/components/ui/button";
 import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
 import { formatTimestamp } from "../format";
+import { SOURCE_FIELDS } from "./jd-source";
 import type { SourceDraft } from "./workspace-store";
 
-const SOURCE_FIELDS = [
-  { key: "title", label: "Tên nguồn", rows: 2 },
-  { key: "content", label: "Nội dung nguồn", rows: 4 },
-  { key: "provenance", label: "Xuất xứ nguồn", rows: 2 },
-  { key: "license", label: "Giấy phép / quyền sử dụng", rows: 2 },
-] as const;
+/** The fold that holds the sources, and where the messages send staff to find it. */
+export const SOURCES_FOLD_LABEL = "Nâng cao: nguồn tham khảo";
+export const SOURCES_FOLD_PLACE = `mục “${SOURCES_FOLD_LABEL}” ở tab Tiêu chí`;
 
 export function SourcesDetails({
   sources,
-  sourceAfter,
   sourceDraft,
   sourceBase,
   bounds,
   disabled,
-  collapsible = true,
   onUseSource,
-  onMore,
   onDraftChange,
   onSave,
 }: {
   sources: JobSource[];
-  sourceAfter: number | null;
   sourceDraft: SourceDraft;
   sourceBase: string | null;
   bounds: Bounds | null;
   disabled: boolean;
-  collapsible?: boolean;
   onUseSource: (source: JobSource) => void;
-  onMore: () => void;
   onDraftChange: (patch: Partial<SourceDraft>) => void;
   onSave: (status: "draft" | "approved") => void;
 }) {
   const idPrefix = useId();
 
-  const content = (
+  return (
     <div className="grid min-w-0 gap-4">
       {sources.length === 0 ? (
         <p className="m-0 text-sm text-muted-foreground">
@@ -77,7 +69,7 @@ export function SourcesDetails({
               </p>
               <details className="rounded-[var(--radius,0.5rem)] border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
                 <summary className="flex min-h-9 cursor-pointer items-center font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring">
-                  Thông tin phiên bản nguồn {source.version}
+                  Chi tiết kỹ thuật
                 </summary>
                 <div className="mt-2 grid gap-1 [overflow-wrap:anywhere]">
                   <p className="m-0">
@@ -102,8 +94,14 @@ export function SourcesDetails({
                     .
                   </p>
                   <p className="m-0">
-                    Thời điểm ghi nhận: {formatTimestamp(source.created_at)}.
-                    Dấu nội dung:{" "}
+                    Thời điểm ghi nhận:{" "}
+                    <time
+                      dateTime={source.created_at}
+                      title={source.created_at}
+                    >
+                      {formatTimestamp(source.created_at)}
+                    </time>
+                    . Dấu nội dung:{" "}
                     <span className="font-mono">
                       {source.definition_digest}
                     </span>
@@ -126,14 +124,6 @@ export function SourcesDetails({
               </div>
             </article>
           ))}
-        </div>
-      )}
-
-      {sourceAfter !== null && (
-        <div>
-          <Button type="button" variant="outline" size="sm" onClick={onMore}>
-            Thêm lịch sử nguồn
-          </Button>
         </div>
       )}
 
@@ -185,21 +175,5 @@ export function SourcesDetails({
         </div>
       </fieldset>
     </div>
-  );
-
-  if (!collapsible) {
-    return content;
-  }
-
-  return (
-    <details className="rounded-[var(--radius-card,0.75rem)] border border-border bg-card p-4">
-      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring">
-        <span>Nguồn năng lực và kiến thức của vị trí</span>
-        <Badge variant="secondary" size="sm">
-          <span className="font-mono tabular-nums">{sources.length}</span> nguồn
-        </Badge>
-      </summary>
-      <div className="mt-3">{content}</div>
-    </details>
   );
 }

@@ -1,55 +1,66 @@
+import { useBlindScoring } from "./applications/review/blind-pane";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { IconPlus } from "@tabler/icons-react";
 import {
-  IconArrowRight,
-  IconClipboardCheck,
-  IconPlus,
-  IconUserPlus,
-} from "@tabler/icons-react";
-import {
+  BEFORE_ROWS_WITHOUT_TOTAL,
   ReportRepository,
   ReportRequestError,
-  type ReportCursor,
 } from "@cv/api-client/report";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { StaffRoute } from "@cv/ui";
-import { Button } from "@cv/ui/components/ui/button";
 import { InfoHint } from "@cv/ui/components/ui/info-hint";
+import { openUnfilteredCandidates } from "./candidates/list-memory";
 import {
   AnalyticsSection,
   MetricsStrip,
   type SummaryState,
 } from "./overview/metrics-strip";
-import {
-  PendingQueueCard,
-  isPendingRow,
-  type RowsState,
-} from "./overview/pending-queue";
+import { PendingQueueCard, type RowsState } from "./overview/pending-queue";
 import { WorkflowGuide } from "./overview/workflow-guide";
-
-/** The cursor just before the first row without a total. */
-const BEFORE_ROWS_WITHOUT_TOTAL: ReportCursor = {
-  id: "00000000-0000-0000-0000-000000000000",
-  total: null,
-};
+import {
+  canOpenQuickPosition,
+  type PermissionCollection,
+} from "./positions/quick-create-handoff";
+import { QuickCreateLauncher } from "./positions/quick-create-launcher";
+import type { ReportListState } from "./reports/list";
+import { isPendingRow } from "./reports/row-filter";
+import { rememberScreen } from "./screen-memory";
+import { REVIEW_LIST_MEMORY_KEY } from "./unavailable-views";
 
 export type OverviewDeskProps = {
   session: MemorySessionState | undefined;
+  permissions: PermissionCollection;
   navigate: (route: StaffRoute) => void;
   openReview: (applicationId: string) => void;
+  openPosition: (companyId: string, positionId: string) => void;
+  openCompany: (companyId: string) => void;
   onSummaryLoaded?: ((unassessedCount: number) => void) | undefined;
 };
 
+function isPermissionForbidden(error: unknown): boolean {
+  return (
+    error instanceof ReportRequestError &&
+    error.status === 403 &&
+    error.code === "ACCESS_DENIED"
+  );
+}
+
 /**
  * Staff Overview Dashboard shared across all roles: guided workflow, report-scoped KPIs,
- * stage/evaluation donuts, and pending review queue. Never fabricates 0 on 403 or Unknown.
+ * pending review queue, and stage/evaluation donuts. Never fabricates 0 on 403 or Unknown.
  */
 export function OverviewDesk({
   session,
+  permissions,
   navigate,
   openReview,
+  openPosition,
+  openCompany,
   onSummaryLoaded,
 }: OverviewDeskProps) {
   const [attempt, setAttempt] = useState(0);
+  /** Counts presses outside the launcher that ask for its dialog. */
+  const [createRequest, setCreateRequest] = useState(0);
   const [summaryState, setSummaryState] = useState<SummaryState>({
     kind: "loading",
   });
@@ -75,7 +86,7 @@ export function OverviewDesk({
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
-        if (error instanceof ReportRequestError && error.status === 403) {
+        if (isPermissionForbidden(error)) {
           setSummaryState({ kind: "forbidden" });
           onSummaryLoadedRef.current?.(0);
           return;
@@ -112,7 +123,7 @@ export function OverviewDesk({
         setRowsState({ kind: "ready", rows: [...rows.values()] });
       } catch (error: unknown) {
         if (controller.signal.aborted) return;
-        if (error instanceof ReportRequestError && error.status === 403) {
+        if (isPermissionForbidden(error)) {
           setRowsState({ kind: "forbidden" });
           return;
         }
@@ -136,13 +147,41 @@ export function OverviewDesk({
     () => (rowsState.kind === "ready" ? rowsState.rows : []),
     [rowsState],
   );
+  const blindOn = useBlindScoring();
   const pendingRows = useMemo(() => rows.filter(isPendingRow), [rows]);
-  const firstPending = pendingRows[0] ?? null;
   const bothForbidden =
     summaryState.kind === "forbidden" && rowsState.kind === "forbidden";
+  const isEmptyWorkspace =
+    summary !== null &&
+    summary.applications === 0 &&
+    summary.locked_by_consent === 0;
 
   const handleRetry = () => {
     setAttempt((value) => value + 1);
+  };
+
+  const handleOpenPending = () => {
+    const nextState: ReportListState = {
+      filter: "pending",
+      term: "",
+      blind: blindOn,
+    };
+    rememberScreen(session, REVIEW_LIST_MEMORY_KEY, nextState);
+    navigate("review");
+  };
+
+  const handleOpenCandidates = () => {
+    openUnfilteredCandidates(session, () => {
+      navigate("candidates");
+    });
+  };
+
+  const handleCreatePosition = () => {
+    if (session && canOpenQuickPosition(permissions)) {
+      setCreateRequest((value) => value + 1);
+    } else {
+      navigate("positions");
+    }
   };
 
   return (
@@ -160,60 +199,45 @@ export function OverviewDesk({
                 hồ sơ đang chờ xử lý.
               </p>
               <p className="m-0">
-                Nhân viên chấm hồ sơ theo bộ tiêu chí đã duyệt; đề xuất AI chỉ
-                để tham khảo và không được tính là điểm. Mức “Chưa rõ” không
-                được tính là 0.
+                Nhân viên chấm điểm theo bộ tiêu chí đã duyệt; đề xuất AI chỉ để
+                tham khảo và không được tính là điểm. Mức “Chưa rõ” không tính
+                là 0.
               </p>
             </div>
           </InfoHint>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            variant="outline"
-            onClick={() => {
-              navigate("positions");
-            }}
-          >
-            <IconPlus className="size-4" aria-hidden="true" />
-            Tạo vị trí
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              navigate("candidates");
-            }}
-          >
-            <IconUserPlus className="size-4" aria-hidden="true" />
-            Quản lý ứng viên
-          </Button>
-          <Button
-            onClick={() => {
-              if (firstPending) {
-                openReview(firstPending.application_id);
-              } else {
-                navigate("review");
-              }
-            }}
-          >
-            <IconClipboardCheck className="size-4" aria-hidden="true" />
-            Chấm hồ sơ
-            <IconArrowRight className="size-4" aria-hidden="true" />
-          </Button>
+          {session && (
+            <QuickCreateLauncher
+              session={session}
+              permissions={permissions}
+              openRequest={createRequest}
+              buttonIcon={<IconPlus className="size-4" aria-hidden="true" />}
+              onCreated={(created) => {
+                openPosition(created.companyId, created.positionId);
+              }}
+              onOpenCreatedCompany={openCompany}
+            />
+          )}
         </div>
       </header>
 
-      {/* Collapsible 4-Step Guided Workflow */}
-      <WorkflowGuide summary={summary} navigate={navigate} />
-
-      {/* Synchronized 4-Column Metric Strip */}
-      <MetricsStrip
-        summaryState={summaryState}
+      {/* Collapsible 3-Step Guided Workflow */}
+      <WorkflowGuide
+        summary={summary}
         navigate={navigate}
-        onRetry={handleRetry}
+        onCreatePosition={handleCreatePosition}
       />
 
-      {/* 12-Col Analytics Row: 6 cols Stage Donut + 6 cols Evaluation Donut */}
-      {summary && <AnalyticsSection summary={summary} />}
+      {/* Synchronized 4-Column Metric Strip (hidden on empty workspace) */}
+      {!isEmptyWorkspace && (
+        <MetricsStrip
+          summaryState={summaryState}
+          navigate={navigate}
+          onOpenPending={handleOpenPending}
+          onRetry={handleRetry}
+        />
+      )}
 
       {/* Pending Assessment Queue (hidden when both summary and rows are 403) */}
       {!bothForbidden && (
@@ -221,13 +245,16 @@ export function OverviewDesk({
           rowsState={rowsState}
           rows={rows}
           pendingRows={pendingRows}
-          counts={summary?.assessments ?? null}
-          aiCompleted={summary?.ai_jobs.completed ?? null}
+          summaryState={summaryState}
           navigate={navigate}
           openReview={openReview}
+          onOpenCandidates={handleOpenCandidates}
           onRetry={handleRetry}
         />
       )}
+
+      {/* 12-Col Analytics Row: 6 cols Stage Donut + 6 cols Evaluation Donut */}
+      {summary && !isEmptyWorkspace && <AnalyticsSection summary={summary} />}
     </div>
   );
 }

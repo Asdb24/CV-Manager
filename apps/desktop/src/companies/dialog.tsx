@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@cv/ui/components/ui/dialog";
+import { restoreDialogFocus } from "../focus";
 
 export function RestoreDialog({
   title,
@@ -18,9 +19,10 @@ export function RestoreDialog({
   children: ReactNode;
   onClose: () => void;
 }) {
-  const opener = useRef(
+  const opener = useRef<Element | null>(
     typeof document === "undefined" ? null : document.activeElement,
   );
+  const dialog = useRef<HTMLDivElement>(null);
   return (
     <Dialog
       open
@@ -29,16 +31,11 @@ export function RestoreDialog({
       }}
     >
       <DialogContent
+        ref={dialog}
         data-cv-screen=""
         className="company-dialog max-w-lg"
         onCloseAutoFocus={(event) => {
-          if (
-            opener.current instanceof HTMLElement &&
-            opener.current.isConnected
-          ) {
-            event.preventDefault();
-            opener.current.focus();
-          }
+          restoreDialogFocus(event, opener.current, dialog.current);
         }}
       >
         <DialogHeader>
@@ -62,9 +59,10 @@ export function CompanyDialog({
   onClose: () => void;
   pending: boolean;
 }) {
-  const opener = useRef(
+  const opener = useRef<Element | null>(
     typeof document === "undefined" ? null : document.activeElement,
   );
+  const dialog = useRef<HTMLDivElement>(null);
   return (
     <Dialog
       open
@@ -73,6 +71,7 @@ export function CompanyDialog({
       }}
     >
       <DialogContent
+        ref={dialog}
         data-cv-screen=""
         showCloseButton={false}
         className="company-dialog w-[min(44rem,calc(100vw-2rem))] max-w-none max-h-[calc(100dvh-2rem)]"
@@ -84,13 +83,7 @@ export function CompanyDialog({
           event.preventDefault();
         }}
         onCloseAutoFocus={(event) => {
-          if (
-            opener.current instanceof HTMLElement &&
-            opener.current.isConnected
-          ) {
-            event.preventDefault();
-            opener.current.focus();
-          }
+          restoreDialogFocus(event, opener.current, dialog.current);
         }}
       >
         <DialogHeader className="pr-0">

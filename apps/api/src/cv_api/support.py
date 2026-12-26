@@ -39,7 +39,13 @@ from cv_foundation.support_contracts import (
 )
 
 from cv_api.authentication import Authentication
-from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+from cv_api.errors import (
+    DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
+    IDEMPOTENCY_CONFLICT_MESSAGE,
+    STATUS_MESSAGES,
+    classify,
+    session_lost,
+)
 from cv_api.integrity import IntegrityError
 
 SUPPORT_FORBIDDEN = "SUPPORT_ACCESS_DENIED"
@@ -63,7 +69,7 @@ ERRORS: dict[str, tuple[int, str]] = {
         f"và nội dung (tối đa {ANNOUNCEMENT_BODY_CHARACTERS} ký tự).",
     ),
     "ANNOUNCEMENT_NOT_FOUND": (404, "Không tìm thấy thông báo, hoặc thông báo đã bị xóa."),
-    "IDEMPOTENCY_CONFLICT": (409, "Khóa thao tác đã dùng cho nội dung khác."),
+    "IDEMPOTENCY_CONFLICT": (409, IDEMPOTENCY_CONFLICT_MESSAGE),
     # The consent of an attached record ended while the request ran.
     "SCOPE_DENIED": (409, "Hồ sơ đính kèm vừa thay đổi; tải lại rồi thử lại."),
     SUPPORT_FORBIDDEN: (403, "Tài khoản hiện tại không có quyền với hộp thư này."),
@@ -95,7 +101,7 @@ class Support:
                     raise IntegrityError(
                         "DATABASE_MIGRATIONS_REQUIRED",
                         503,
-                        "Cần hoàn tất migration trước khi dùng API.",
+                        DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
                     )
                 yield tx
         except PersistenceError as error:

@@ -103,7 +103,7 @@ export function useCvTimeline(
 }
 
 /**
- * "Dòng thời gian", above the CV's facts: one row per kind of dated line, the gaps and the
+ * "Dòng thời gian", below the CV's facts: one row per kind of dated line, the gaps and the
  * jobs held at once shaded behind them, and the notes as plain questions for the interview.
  * A bar opens its line in the CV.
  */
@@ -322,7 +322,7 @@ export function TimelineSection({
 
   return (
     <section
-      className="mb-4 grid min-w-0 grid-cols-1 gap-2.5 border-b border-border pb-4"
+      className="mt-4 grid min-w-0 grid-cols-1 gap-2.5 border-t border-border pt-4"
       aria-label={TIMELINE_TITLE}
     >
       {heading}

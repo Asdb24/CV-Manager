@@ -1,6 +1,7 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
+import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { pdfUploadTimeoutMs } from "./timeouts";
+import { PDF_READING_TIMEOUT_MS, pdfUploadTimeoutMs } from "./timeouts";
 
 export type PdfRecord = components["schemas"]["PdfRecord"];
 export type PdfTarget = { candidate_id: string; revision: number };
@@ -15,18 +16,87 @@ export function viewablePdf(record: PdfRecord): boolean {
 
 type Result<T> = { data?: T; error?: unknown; response: Response };
 
-export class PdfRequestError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-  ) {
+export const PDF_FILE_UNREADABLE_MESSAGE =
+  "Không đọc được tệp trên máy. Tệp có thể đã bị xóa hoặc đổi; hãy chọn lại tệp.";
+
+export class PdfFileUnreadableError extends Error {
+  constructor(message = PDF_FILE_UNREADABLE_MESSAGE) {
     super(message);
+    this.name = "PdfFileUnreadableError";
+  }
+}
+
+export async function readPdfBytes(file: File): Promise<ArrayBuffer> {
+  let bytes: ArrayBuffer;
+  try {
+    bytes = await file.arrayBuffer();
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError")
+      throw error;
+    throw new PdfFileUnreadableError();
+  }
+  if (bytes.byteLength === 0) throw new PdfFileUnreadableError();
+  return bytes;
+}
+
+export type LocalPdf = Readonly<{
+  name: string;
+  bytes: ArrayBuffer;
+  digest: string;
+}>;
+
+export async function readLocalPdf(
+  file: File,
+  check: () => void,
+): Promise<LocalPdf> {
+  check();
+  const bytes = await readPdfBytes(file);
+  check();
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  check();
+  const digest = Array.from(new Uint8Array(hash), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  return { name: file.name, bytes, digest };
+}
+
+export function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const aborted = () =>
+      signal.reason instanceof Error
+        ? signal.reason
+        : new DOMException("Aborted", "AbortError");
+    if (signal.aborted) {
+      reject(aborted());
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(aborted());
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+export class PdfRequestError extends Error {
+  readonly code: string;
+  readonly refused: boolean;
+  constructor(code: string, message: string, refused = false) {
+    super(message);
+    this.code = code;
+    this.refused = refused;
     this.name = "PdfRequestError";
   }
 }
 
 function received<T>(result: Result<T>): T {
   if (result.data !== undefined && result.response.ok) return result.data;
+  const status = result.response.status;
+  const refused = status >= 400 && !outcomeUnknown(status);
   const error = result.error;
   if (
     typeof error === "object" &&
@@ -36,11 +106,12 @@ function received<T>(result: Result<T>): T {
     "message" in error &&
     typeof error.message === "string"
   ) {
-    throw new PdfRequestError(error.code, error.message);
+    throw new PdfRequestError(error.code, error.message, refused);
   }
   throw new PdfRequestError(
     "PDF_REQUEST_FAILED",
     "Chưa nhận được kết quả. Hãy thử lại.",
+    refused,
   );
 }
 
@@ -121,7 +192,7 @@ export async function changePdf(
 export async function uploadPdf(
   session: MemorySessionState,
   target: PdfTarget,
-  file: File,
+  content: Readonly<{ name: string; bytes: ArrayBuffer }>,
   digest: string,
   operation: string,
   duplicate: boolean,
@@ -130,12 +201,13 @@ export async function uploadPdf(
   progress: (loaded: number) => void,
 ) {
   const request = params(target);
+  const size = content.bytes.byteLength;
   received(
     await session.client().POST(`${base}/uploads`, {
       params: { ...request, header: { "Idempotency-Key": operation } },
       body: {
-        file_name: file.name.normalize("NFC"),
-        byte_count: file.size,
+        file_name: content.name.normalize("NFC"),
+        byte_count: size,
         content_digest: digest,
         allow_duplicate: duplicate,
       },
@@ -161,7 +233,7 @@ export async function uploadPdf(
           signal: pollSignal,
         });
       const count = result.data?.received_bytes ?? 0;
-      if (!cancelled() && count > observed && count <= file.size) {
+      if (!cancelled() && count > observed && count <= size) {
         observed = count;
         progress(count);
       }
@@ -175,12 +247,13 @@ export async function uploadPdf(
     return received(
       await session
         .client({
-          timeoutMs: pdfUploadTimeoutMs(file.size, session.context.timeoutMs),
+          timeoutMs: pdfUploadTimeoutMs(size, session.context.timeoutMs),
         })
         .PUT(`${base}/uploads/{operation}/bytes`, {
           params: paramsWithOperation,
           body: "",
-          bodySerializer: () => file,
+          bodySerializer: () =>
+            new Blob([content.bytes], { type: "application/pdf" }),
           headers: { "Content-Type": "application/pdf" },
           signal,
         }),
@@ -191,6 +264,8 @@ export async function uploadPdf(
   }
 }
 
+export type PdfReadingState =
+  components["schemas"]["ExtractionStatus"]["state"];
 export type FactList = components["schemas"]["FactList"];
 export type FactView = components["schemas"]["FactView"];
 export type FactReviewWrite = components["schemas"]["FactReviewWrite"];
@@ -200,6 +275,22 @@ const documentParams = (target: PdfTarget, document_id: string) => ({
   path: { candidate_id: target.candidate_id, document_id },
   query: { revision: target.revision },
 });
+
+/** Current parser reading state for one stored CV. */
+export async function pdfReadingState(
+  session: MemorySessionState,
+  target: PdfTarget,
+  documentId: string,
+  signal?: AbortSignal,
+): Promise<PdfReadingState> {
+  const status = received(
+    await session.client().GET(extraction, {
+      params: documentParams(target, documentId),
+      signal: signal ?? null,
+    }),
+  );
+  return status.state;
+}
 
 /** Facts of the current extraction; FACT_EXTRACTION_REQUIRED until one ran. */
 export async function pdfFacts(
@@ -220,11 +311,15 @@ export async function runPdfExtraction(
   session: MemorySessionState,
   target: PdfTarget,
   documentId: string,
+  signal?: AbortSignal,
 ) {
   return received(
-    await session.client().POST(extraction, {
-      params: documentParams(target, documentId),
-    }),
+    await session
+      .client({ timeoutMs: PDF_READING_TIMEOUT_MS })
+      .POST(extraction, {
+        params: documentParams(target, documentId),
+        signal: signal ?? null,
+      }),
   );
 }
 

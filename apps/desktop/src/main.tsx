@@ -40,6 +40,7 @@ import {
 import { PasswordChangeScreen } from "./accounts/password-change-form";
 import { staffLabel } from "./accounts/view";
 import { parseCompareTarget, type CompareTarget } from "./compare/model";
+import { reviewHash } from "./applications/review-route";
 import { useBlindScoring } from "./applications/review/blind-pane";
 import "@cv/ui/reference/staff.css";
 import "./reference-live.css";
@@ -51,6 +52,7 @@ import {
   useSupportUnread,
 } from "./support/unread-poller";
 import { staffRoleLabel } from "./format";
+import { focusScreenHeading } from "./focus";
 import { developmentProfile } from "./refresh";
 import { clientConfiguration } from "./client-configuration";
 import { buildNavGroups } from "./nav-groups";
@@ -62,10 +64,11 @@ import {
 } from "./shell-preferences";
 import {
   CandidateSection,
-  RouteHeading,
+  PositionsSection,
   SecondaryRouteContent,
 } from "./shell-workspace-routes";
 import { ReportRepository } from "@cv/api-client/report";
+import { clearScreenMemory } from "./screen-memory";
 import { useQuickSearch } from "./use-quick-search";
 import { useShellAccess } from "./use-shell-access";
 import { UnsavedDraftProvider, useGuardedRoute } from "./unsaved-guard";
@@ -89,6 +92,7 @@ type Navigation = {
   companyId: string | null;
   candidateId: string | null;
   applicationId: string | null;
+  reviewRunId: string | null;
   /** `#compare/<positionId>/<a,b,c>`; a bare `#compare` lists applications to pick. */
   compare: CompareTarget;
   runId: string | null;
@@ -103,19 +107,26 @@ function parseRoute(hash: string): Navigation {
       : name === "connection"
         ? "settings"
         : "overview";
-  let id: string | null = null;
-  try {
-    id = encoded ? decodeURIComponent(encoded) : null;
-  } catch {
-    /* Invalid deep link stays on the list. */
-  }
+  const decodePart = (part: string | undefined): string | null => {
+    if (!part) return null;
+    try {
+      const value = decodeURIComponent(part);
+      return value === "" ? null : value;
+    } catch {
+      /* Invalid deep link stays on the list. */
+      return null;
+    }
+  };
+  const id = decodePart(encoded);
   const candidateId = named === "candidates" || named === "profile" ? id : null;
+  const applicationId = named === "review" ? id : null;
   return {
     // A selected candidate is the profile view, however the link spelled it.
     page: named === "candidates" && candidateId ? "profile" : named,
     companyId: named === "companies" || named === "positions" ? id : null,
     candidateId,
-    applicationId: named === "review" ? id : null,
+    applicationId,
+    reviewRunId: named === "review" && applicationId ? decodePart(rest) : null,
     compare:
       named === "compare"
         ? parseCompareTarget(encoded, rest)
@@ -132,9 +143,7 @@ function candidateHash(id: string | null) {
 }
 /** After the next paint, when the new screen's heading is there. */
 function focusHeading() {
-  requestAnimationFrame(() =>
-    document.querySelector<HTMLElement>("main h1")?.focus(),
-  );
+  requestAnimationFrame(focusScreenHeading);
 }
 function ActiveShell() {
   useSyncExternalStore(access.subscribe, access.snapshot);
@@ -216,6 +225,7 @@ function Shell() {
   const previousSession = useRef(sessionId);
   useEffect(() => {
     if (previousSession.current !== sessionId) {
+      clearScreenMemory();
       setPasswordChangedNotice("");
       setPasswordDialogOpen(false);
       setUnassessedCount(0);
@@ -266,12 +276,23 @@ function Shell() {
     go(next, focusHeading);
   }
   function selectCompany(id: string | null) {
-    go(
-      companyHash(
-        navigation.page === "positions" ? "positions" : "companies",
-        id,
-      ),
-    );
+    if (navigation.page === "positions") {
+      go(companyHash("positions", id), focusHeading);
+      return;
+    }
+    go(companyHash("companies", id));
+  }
+  function openCompanyRoute(id: string | null) {
+    go(companyHash("companies", id), focusHeading);
+  }
+  function openPosition(companyId: string, positionId: string) {
+    go(companyHash("positions", companyId), () => {
+      setPositionRequest({ companyId, positionId });
+      focusHeading();
+    });
+  }
+  function openReview(applicationId: string, runId: string | null = null) {
+    go(reviewHash(applicationId, runId), focusHeading);
   }
   function selectCandidate(id: string | null) {
     go(candidateHash(id));
@@ -316,17 +337,10 @@ function Shell() {
       openCandidate: (candidateId) => {
         go(candidateHash(candidateId), focusHeading);
       },
-      openPosition: (companyId, positionId) => {
-        go(companyHash("positions", companyId), () => {
-          setPositionRequest({ companyId, positionId });
-          focusHeading();
-        });
-      },
-      openCompany: (companyId) => {
-        go(companyHash("companies", companyId), focusHeading);
-      },
+      openPosition,
+      openCompany: openCompanyRoute,
       openReview: (applicationId) => {
-        go(`review/${encodeURIComponent(applicationId)}`, focusHeading);
+        go(reviewHash(applicationId), focusHeading);
       },
     },
   });
@@ -442,7 +456,9 @@ function Shell() {
       statusLabel={
         snapshot.identity && passwordChangeRequired
           ? `Đổi mật khẩu cho ${staffLabel(snapshot.identity)}`
-          : undefined
+          : snapshot.state === "setup"
+            ? "Thiết lập lần đầu"
+            : undefined
       }
       role={role}
       connection={connection}
@@ -451,7 +467,7 @@ function Shell() {
         developmentBuild
           ? "Bản chạy thử · dữ liệu giả định"
           : // Every configuration is synthetic-only (settings.py), the installed copy too.
-            "Chỉ dùng dữ liệu tổng hợp"
+            "Bản thử: chỉ nhập dữ liệu giả"
       }
       navGroups={navGroups}
       searchHits={searchHits}
@@ -526,6 +542,7 @@ function Shell() {
               showIdentity={false}
               selectedId={navigation.companyId}
               onSelect={selectCompany}
+              onOpenPosition={openPosition}
             />
           )}
           {(page === "candidates" || page === "profile") && (
@@ -533,24 +550,24 @@ function Shell() {
               access={access}
               selectedId={navigation.candidateId}
               onSelect={selectCandidate}
+              onOpenPositions={() => {
+                navigate("positions");
+              }}
             />
           )}
           {page === "positions" && (
-            <>
-              <RouteHeading
-                route={page}
-                description="Chọn công ty để đọc và quản lý vị trí, mô tả công việc và bộ tiêu chí."
-              />
-              <CompanyArea
-                access={access}
-                showIdentity={false}
-                presentation="positions"
-                positionRequest={positionRequest}
-                onPositionRequestTaken={clearPositionRequest}
-                selectedId={navigation.companyId}
-                onSelect={selectCompany}
-              />
-            </>
+            <PositionsSection
+              access={access}
+              activeShellAccess={activeShellAccess}
+              blocked={!!snapshot.message}
+              companyId={navigation.companyId}
+              positionRequest={positionRequest}
+              onPositionRequestTaken={clearPositionRequest}
+              onSelectCompany={selectCompany}
+              onOpenCompanyRoute={openCompanyRoute}
+              onOpenPosition={openPosition}
+              onAccessRecheck={recheckAccess}
+            />
           )}
           {page === "overview" &&
             (showFirstRunModels ? (
@@ -563,9 +580,12 @@ function Shell() {
             ) : (
               <OverviewDesk
                 session={access.session}
+                permissions={activeShellAccess.value?.permissions ?? []}
                 navigate={navigate}
-                openReview={(applicationId) => {
-                  go(`review/${encodeURIComponent(applicationId)}`);
+                openReview={openReview}
+                openPosition={openPosition}
+                openCompany={(companyId) => {
+                  go(companyHash("positions", companyId), focusHeading);
                 }}
                 onSummaryLoaded={setUnassessedCount}
               />
@@ -577,7 +597,6 @@ function Shell() {
               snapshot={snapshot}
               shellAccessValue={activeShellAccess.value}
               role={role}
-              connection={connection}
               sessionId={sessionId}
               passwordDialogOpen={passwordDialogOpen}
               onOpenPasswordDialog={() => {
@@ -599,12 +618,15 @@ function Shell() {
             snapshot={snapshot}
             activeShellAccess={activeShellAccess}
             applicationId={navigation.applicationId}
+            reviewRunId={navigation.reviewRunId}
             runId={navigation.runId}
             compare={navigation.compare}
             supportThreadId={navigation.supportThreadId}
             unreadAnnouncementsCount={unread.announcements}
             livePollTick={livePollTick}
             navigate={navigate}
+            openReview={openReview}
+            onOpenPosition={openPosition}
             onSelectSupportThread={selectSupportThread}
             onAccessRecheck={recheckAccess}
             onUnreadChanged={refreshNow}

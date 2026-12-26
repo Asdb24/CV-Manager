@@ -1,6 +1,7 @@
 import type { StaffRoute } from "@cv/ui";
 
 export const SIDEBAR_COLLAPSED_STORAGE_KEY = "cv-manager-sidebar-collapsed";
+export const GUIDE_CLOSED_STORAGE_KEY = "cv-manager-guide-closed";
 
 function browserStorage(): Storage | null {
   if (typeof window === "undefined") return null;
@@ -11,29 +12,44 @@ function browserStorage(): Storage | null {
   }
 }
 
-export function loadSidebarCollapsed(
+export function loadFlag(
+  key: string,
   storage?: Pick<Storage, "getItem"> | null,
 ): boolean {
   const target = storage === undefined ? browserStorage() : storage;
   if (!target) return false;
   try {
-    return target.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true";
+    return target.getItem(key) === "true";
   } catch {
     return false;
   }
+}
+
+export function saveFlag(
+  key: string,
+  on: boolean,
+  storage?: Pick<Storage, "setItem"> | null,
+): void {
+  const target = storage === undefined ? browserStorage() : storage;
+  if (!target) return;
+  try {
+    target.setItem(key, on ? "true" : "false");
+  } catch {
+    // Restricted storage contexts keep the choice in memory only.
+  }
+}
+
+export function loadSidebarCollapsed(
+  storage?: Pick<Storage, "getItem"> | null,
+): boolean {
+  return loadFlag(SIDEBAR_COLLAPSED_STORAGE_KEY, storage);
 }
 
 export function saveSidebarCollapsed(
   collapsed: boolean,
   storage?: Pick<Storage, "setItem"> | null,
 ): void {
-  const target = storage === undefined ? browserStorage() : storage;
-  if (!target) return;
-  try {
-    target.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, collapsed ? "true" : "false");
-  } catch {
-    // Restricted storage contexts keep the choice in memory only.
-  }
+  saveFlag(SIDEBAR_COLLAPSED_STORAGE_KEY, collapsed, storage);
 }
 
 /**

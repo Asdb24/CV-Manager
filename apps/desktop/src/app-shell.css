@@ -179,7 +179,11 @@ html[data-reduced-motion="true"] .cv-shell-nav-indicator {
   );
 }
 
+:root {
+  --shell-sticky-top: 4.5rem;
+}
+
 /* The top bar is sticky: scrolled-to content stops below it. */
 html:has(.cv-shell) {
-  scroll-padding-top: 4.5rem;
+  scroll-padding-top: var(--shell-sticky-top);
 }

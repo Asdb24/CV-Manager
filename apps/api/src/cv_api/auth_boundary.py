@@ -3,12 +3,18 @@
 import asyncio
 import re
 
+from cv_foundation.assessment_contracts import EVIDENCE_PER_CRITERION_MAX
 from cv_foundation.settings import Profile, Resources, Settings
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from cv_api.pdf_validation import MAX_PDF_INPUT_BYTES
 
+# Set on every staff and public response, in place of what the route wrote.
+GUARDED_HEADERS = {b"cache-control": b"no-store", b"x-content-type-options": b"nosniff"}
+_EARLY_HEADERS = {
+    name.decode("ascii"): value.decode("ascii") for name, value in GUARDED_HEADERS.items()
+}
 PDF_CONTENT_PATH = re.compile(r"/staff/v1/candidates/[^/]+/pdfs/[^/]+/content\Z")
 PDF_BODY_PATH = re.compile(r"/staff/v1/candidates/[^/]+/pdfs/uploads/[^/]+/bytes\Z")
 # A dropped CV read in memory to prefill the batch intake; its route bounds the body itself.
@@ -19,15 +25,29 @@ PDF_EXTRACTION_PATH = re.compile(
 RUBRIC_DEFINITIONS_PATH = re.compile(
     r"/staff/v1/companies/[^/]+/positions/[^/]+/rubric-definitions\Z"
 )
+JD_VERSIONS_PATH = re.compile(r"/staff/v1/companies/[^/]+/positions/[^/]+/jd-versions\Z")
+JOB_SOURCES_PATH = re.compile(r"/staff/v1/companies/[^/]+/positions/[^/]+/job-source-versions\Z")
+ASSESSMENTS_PATH = re.compile(r"/staff/v1/applications/[^/]+/assessments\Z")
+# Requests that carry every company selected for deletion.
+COMPANY_SELECTION_PATH = re.compile(
+    r"/staff/v1/(?:companies/delete-preview|candidates/[^/]+/erasure)\Z"
+)
 UTF8_CHARACTER_BYTES = 4
 # The free texts of a rubric (title, engine profile) and of one criterion (title, description,
 # evidence requirement, five level descriptions); each is bounded by rubric_text_characters.
 RUBRIC_TEXTS = 2
 CRITERION_TEXTS = 8
-# A source id in a JSON list, with its quotes, comma and spacing.
-SOURCE_ID_BYTES = 40
+# The free texts of a job source version (title, content, provenance, license).
+SOURCE_TEXTS = 4
+# An id in a JSON list, with its quotes, comma and spacing.
+LISTED_ID_BYTES = 40
+# Body-size guard for a malformed company selection (enough for 100,000 ids); the contract
+# places no cap on the selection count.
+COMPANY_SELECTION_BODY_IDS = 100_000
 # What else one criterion or one policy interval holds: field names, keys, exact decimals.
 RUBRIC_ENTRY_BYTES = 4096
+# What else one assessment rating holds: field names, criterion key, booleans, level.
+ASSESSMENT_ENTRY_BYTES = 512
 
 
 def pdf_byte_limit(resources: Resources) -> int:
@@ -41,8 +61,29 @@ def rubric_byte_limit(resources: Resources) -> int:
     texts = RUBRIC_TEXTS + criteria * CRITERION_TEXTS
     return (
         texts * resources.rubric_text_characters * UTF8_CHARACTER_BYTES
-        + criteria * resources.rubric_source_limit * SOURCE_ID_BYTES
+        + criteria * resources.rubric_source_limit * LISTED_ID_BYTES
         + (criteria + resources.rubric_interval_limit) * RUBRIC_ENTRY_BYTES
+    )
+
+
+def jd_byte_limit(resources: Resources) -> int:
+    """Bytes the largest JD version the settings allow adds to an ordinary request."""
+    characters = resources.jd_content_characters + resources.jd_source_characters
+    return characters * UTF8_CHARACTER_BYTES
+
+
+def source_byte_limit(resources: Resources) -> int:
+    """Bytes the largest job source version the settings allow adds to an ordinary request."""
+    return SOURCE_TEXTS * resources.rubric_text_characters * UTF8_CHARACTER_BYTES
+
+
+def assessment_byte_limit(resources: Resources) -> int:
+    """Bytes the largest assessment the settings allow adds to an ordinary request."""
+    criteria = resources.rubric_criteria_limit
+    return (
+        1 + criteria
+    ) * resources.application_reason_characters * UTF8_CHARACTER_BYTES + criteria * (
+        EVIDENCE_PER_CRITERION_MAX * LISTED_ID_BYTES + ASSESSMENT_ENTRY_BYTES
     )
 
 
@@ -62,6 +103,10 @@ class AuthenticationBoundary:
         self.settings = settings
         self.max_bytes = max_bytes
         self.rubric_max_bytes = max_bytes + rubric_byte_limit(settings.resources)
+        self.jd_max_bytes = max_bytes + jd_byte_limit(settings.resources)
+        self.source_max_bytes = max_bytes + source_byte_limit(settings.resources)
+        self.assessment_max_bytes = max_bytes + assessment_byte_limit(settings.resources)
+        self.selection_max_bytes = max_bytes + COMPANY_SELECTION_BODY_IDS * LISTED_ID_BYTES
         self.pdf_requests = pdf_requests
         self.waiting_pdf_reads = 0
         self.pdf_queue_size = settings.resources.worker_queue_size
@@ -108,7 +153,7 @@ class AuthenticationBoundary:
             await JSONResponse(
                 {"code": code, "message": "Yêu cầu không có quyền truy cập hợp lệ."},
                 status_code=403,
-                headers={"Cache-Control": "no-store"},
+                headers=_EARLY_HEADERS,
             )(scope, receive, send)
             return
         pdf_upload = (scope["method"] == "PUT" and PDF_BODY_PATH.fullmatch(path) is not None) or (
@@ -150,11 +195,21 @@ class AuthenticationBoundary:
         await JSONResponse(
             {"code": "PDF_UPLOAD_BUSY", "message": "Đang xử lý tài liệu khác. Hãy thử lại."},
             status_code=503,
-            headers={"Cache-Control": "no-store"},
+            headers=_EARLY_HEADERS,
         )(scope, receive, send)
 
     def _body_limit(self, path: str) -> int:
-        return self.rubric_max_bytes if RUBRIC_DEFINITIONS_PATH.fullmatch(path) else self.max_bytes
+        if RUBRIC_DEFINITIONS_PATH.fullmatch(path):
+            return self.rubric_max_bytes
+        if JD_VERSIONS_PATH.fullmatch(path):
+            return self.jd_max_bytes
+        if JOB_SOURCES_PATH.fullmatch(path):
+            return self.source_max_bytes
+        if ASSESSMENTS_PATH.fullmatch(path):
+            return self.assessment_max_bytes
+        if COMPANY_SELECTION_PATH.fullmatch(path):
+            return self.selection_max_bytes
+        return self.max_bytes
 
     async def _dispatch(
         self,
@@ -182,7 +237,7 @@ class AuthenticationBoundary:
                     await JSONResponse(
                         {"code": "REQUEST_TIMEOUT", "message": "Hết thời gian nhận yêu cầu."},
                         status_code=408,
-                        headers={"Cache-Control": "no-store"},
+                        headers=_EARLY_HEADERS,
                     )(scope, receive, send)
                     return
                 if message["type"] == "http.disconnect":
@@ -192,7 +247,7 @@ class AuthenticationBoundary:
                     await JSONResponse(
                         {"code": "REQUEST_LIMIT", "message": "Yêu cầu vượt giới hạn kích thước."},
                         status_code=413,
-                        headers={"Cache-Control": "no-store"},
+                        headers=_EARLY_HEADERS,
                     )(scope, receive, send)
                     return
                 data.extend(chunk)
@@ -213,11 +268,15 @@ class AuthenticationBoundary:
 
         async def guarded_send(message: Message) -> None:
             if message["type"] == "http.response.start" and (private or public):
-                response_headers = list(message.get("headers", []))
-                response_headers.extend(
-                    [(b"cache-control", b"no-store"), (b"x-content-type-options", b"nosniff")]
-                )
-                message = {**message, "headers": response_headers}
+                message = {
+                    **message,
+                    "headers": [
+                        header
+                        for header in message.get("headers", [])
+                        if header[0].lower() not in GUARDED_HEADERS
+                    ]
+                    + list(GUARDED_HEADERS.items()),
+                }
             await send(message)
 
         await self.app(scope, replay, guarded_send)

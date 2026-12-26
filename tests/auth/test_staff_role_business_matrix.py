@@ -18,7 +18,7 @@ import pytest
 from conftest import AuthWorkspace, make_workspace
 from cv_api.candidates import CandidateError
 from cv_foundation.candidate_contracts import CandidateCreate, CandidateEdit
-from cv_foundation.database import PersistenceError
+from cv_foundation.database import SCHEMA_REVISION, PersistenceError
 from psycopg import sql
 from psycopg.types.json import Jsonb
 from role_business_fixture import (
@@ -115,7 +115,6 @@ def test_role_upgrade_populated_exact_history_and_states(
         upgrade(w)
         after = legacy_snapshot(w)
         assert after == before
-        select_head(monkeypatch)
         assert_business_ownership_acl(w)
         with w.connect() as db:
             assert db.execute("SELECT version_num FROM public.alembic_version").fetchone() == (
@@ -150,6 +149,8 @@ def test_role_upgrade_populated_exact_history_and_states(
             assert db.execute(
                 "SELECT count(*) FROM cv.candidate_profile_v2 WHERE candidate_id=%s", (shell,)
             ).fetchone() == (0,)
+        # The API serves only the current schema, so the old rows are read after the later upgrades.
+        upgrade(w, SCHEMA_REVISION)
         path = PREFIX + "/" + seed.candidate["id"]
         result = w.client.get(path, headers=headers(seed.session))
         assert result.status_code == 200, result.json().get("code")
@@ -756,8 +757,10 @@ def test_role_expired_consent_redacts_all_surfaces(matrix_workspace: AuthWorkspa
     assert not shell["eligibility"]["can_edit"] and not shell["eligibility"]["can_restore"]
     page = w.client.get(PREFIX, headers=headers(f.recruiter))
     assert page.status_code == 200 and page.json()["items"] == [shell]
-    search = w.client.get(PREFIX, headers=headers(f.recruiter), params={"q": f.body["email"]})
-    assert search.status_code == 200 and search.json()["items"] == []
+    # The whole email finds the masked row, so that its consent can be renewed; a part does not.
+    for term, found in ((f.body["email"], [shell]), (f.body["email"][:-1], [])):
+        search = w.client.get(PREFIX, headers=headers(f.recruiter), params={"q": term})
+        assert search.status_code == 200 and search.json()["items"] == found
     for suffix in ("/history", "/duplicates"):
         assert w.client.get(path + suffix, headers=headers(f.recruiter)).status_code == 403
     restore = w.client.post(

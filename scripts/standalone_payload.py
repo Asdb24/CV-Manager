@@ -41,4 +41,5 @@ def write_app(payload: Path) -> Path:
         shutil.copyfile(ROOT / "infra/config" / name, app / "config" / name)
     shutil.copyfile(ROOT / "infra/config/release-installed.json", payload / "release.json")
     (payload / "llama-cpu").mkdir()
+    (payload / "llama-vulkan").mkdir()
     return payload

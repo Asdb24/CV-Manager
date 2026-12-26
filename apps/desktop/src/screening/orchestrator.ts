@@ -72,14 +72,23 @@ export type IntakeRow = Readonly<{
 
 export type IntakeState = "waiting" | "running" | "failed" | "done";
 
-/** Stopped by a sign-out: the session ended between requests (INTAKE_STOPPED) or
- * the server ended it during one (AUTH_DENIED). Signing in again resumes it. */
-export function resumable(row: IntakeRow): boolean {
+/** Refusals that retrying the same row cannot fix; staff must act outside the queue. */
+const FINAL_CODES = new Set([
+  "INTAKE_FILE_UNREADABLE",
+  "PDF_EXTRACTION_UNREADABLE",
+  "PDF_UPLOAD_MISMATCH",
+  "SCREENING_CV_REPLACED",
+  "SCREENING_CANDIDATE_CORRECTED",
+  "SCREENING_PDF_LIST_TOO_LONG",
+]);
+
+/** Failed rows that can pass on a second try without editing the person or replacing the CV. */
+export function retryable(row: IntakeRow): boolean {
+  if (rowState(row) !== "failed" || row.failure === null) return false;
+  const { code } = row.failure;
+  if (refusesFile(code) || FINAL_CODES.has(code)) return false;
   return (
-    row.step !== "done" &&
-    !row.running &&
-    (row.failure?.code === "INTAKE_STOPPED" ||
-      row.failure?.code === "AUTH_DENIED")
+    !personEditable(row) || code === "AUTH_DENIED" || PASSING_CODES.has(code)
   );
 }
 
@@ -127,10 +136,20 @@ export interface IntakePorts {
   ): Promise<ExtractionState>;
   requestAi(applicationId: string, key: string): Promise<void>;
   /** Whether the application's newest AI job reads this CV. A job reads the
-   * newest CV of its scope when it is queued, which may not be the row's. */
-  aiReads(applicationId: string, documentId: string): Promise<boolean>;
+   * newest CV of its scope when it is queued, which may not be the row's. When
+   * `afterBusy` is true, only an active or completed job counts so a prior
+   * failed job does not mask another rubric's running job. */
+  aiReads(
+    applicationId: string,
+    documentId: string,
+    afterBusy?: boolean,
+  ): Promise<boolean>;
   /** The candidate's current revision, after a storage step was refused as stale. */
   reloadCandidate(candidateId: string): Promise<CandidateRef>;
+  /** Read the row's PDF once, before any record is made for it, and keep it for `upload`. */
+  prepareFile(file: File): Promise<void>;
+  /** Let go of the PDF kept by `prepareFile`. */
+  releaseFile(): void;
   sleep(ms: number): Promise<void>;
   now(): number;
   newKey(): string;
@@ -197,7 +216,10 @@ export function personEditable(row: IntakeRow): boolean {
   return (
     row.step === "candidate" &&
     !row.running &&
-    (row.failure === null || row.failure.refused)
+    (row.failure === null ||
+      (row.failure.refused &&
+        !refusesFile(row.failure.code) &&
+        !FINAL_CODES.has(row.failure.code)))
   );
 }
 
@@ -270,8 +292,8 @@ export function intakeFailure(error: unknown): IntakeFailure {
   };
 }
 
-async function untilFree<T>(
-  ports: IntakePorts,
+export async function untilFree<T>(
+  ports: Pick<IntakePorts, "sleep">,
   codes: readonly string[],
   call: () => Promise<T>,
   tries: number = intakeTiming.busyTries,
@@ -341,7 +363,7 @@ async function onCurrentRevision(
   }
 }
 
-const slotBusy = ["PDF_EXTRACTION_BUSY", "PDF_UPLOAD_BUSY"] as const;
+export const slotBusy = ["PDF_EXTRACTION_BUSY", "PDF_UPLOAD_BUSY"] as const;
 
 async function extract(
   row: IntakeRow,
@@ -418,13 +440,31 @@ export async function advance(
       return { ...row, step: "upload" };
     case "upload":
       return onCurrentRevision(row, ports, async (candidate) => {
-        const documentId = await untilFree(
-          ports,
-          ["PDF_UPLOAD_BUSY"],
-          () => ports.upload(candidate, row.file, row.keys.upload),
-          intakeTiming.uploadBusyTries,
-        );
-        return { ...row, documentId, step: "extract", uploadKeyFresh: false };
+        try {
+          const documentId = await untilFree(
+            ports,
+            ["PDF_UPLOAD_BUSY"],
+            () => ports.upload(candidate, row.file, row.keys.upload),
+            intakeTiming.uploadBusyTries,
+          );
+          return { ...row, documentId, step: "extract", uploadKeyFresh: false };
+        } catch (error) {
+          if (
+            error instanceof IntakeError &&
+            error.code === "STORAGE_UNAVAILABLE" &&
+            error.refused &&
+            !row.uploadKeyFresh
+          ) {
+            return {
+              ...row,
+              step: "upload",
+              documentId: null,
+              keys: { ...row.keys, upload: ports.newKey() },
+              uploadKeyFresh: true,
+            };
+          }
+          throw error;
+        }
       });
     case "extract":
       return onCurrentRevision(row, ports, (candidate) =>
@@ -447,7 +487,7 @@ export async function advance(
       // CV of the scope, which another run may have uploaded meanwhile: then
       // this row's CV is not the one the AI reads, and the row says so. The
       // same key replays the same job, so a retry gives the same answer.
-      if (await ports.aiReads(applicationId, documentId))
+      if (await ports.aiReads(applicationId, documentId, busy !== null))
         return { ...row, step: "done", parkedUntil: null };
       if (busy) throw busy;
       throw replaced;
@@ -471,41 +511,57 @@ export async function runRow(
     parkedUntil: null,
   };
   update(current);
-  while (current.step !== "done") {
-    if (stopped()) {
-      current = { ...current, running: false, failure: stoppedFailure };
+  let prepared = false;
+  try {
+    while (current.step !== "done") {
+      if (stopped()) {
+        current = {
+          ...current,
+          running: false,
+          failure: stoppedFailure,
+          uploadKeyFresh: false,
+        };
+        update(current);
+        return current;
+      }
+      try {
+        if (!prepared && current.documentId === null) {
+          await ports.prepareFile(current.file);
+          prepared = true;
+        }
+        current = { ...(await advance(current, ports)), running: true };
+      } catch (error) {
+        current =
+          error instanceof IntakeError &&
+          error.code === "AI_BUSY" &&
+          current.aiBusyCount + 1 < intakeTiming.aiBusyTries
+            ? {
+                ...current,
+                running: false,
+                parkedUntil: ports.now() + intakeTiming.aiBusyRetryMs,
+                aiBusyCount: current.aiBusyCount + 1,
+                uploadKeyFresh: false,
+              }
+            : {
+                ...current,
+                running: false,
+                failure:
+                  error instanceof IntakeError && error.code === "AI_BUSY"
+                    ? aiStillBusy
+                    : intakeFailure(error),
+                uploadKeyFresh: false,
+              };
+        update(current);
+        return current;
+      }
       update(current);
-      return current;
     }
-    try {
-      current = { ...(await advance(current, ports)), running: true };
-    } catch (error) {
-      current =
-        error instanceof IntakeError &&
-        error.code === "AI_BUSY" &&
-        current.aiBusyCount + 1 < intakeTiming.aiBusyTries
-          ? {
-              ...current,
-              running: false,
-              parkedUntil: ports.now() + intakeTiming.aiBusyRetryMs,
-              aiBusyCount: current.aiBusyCount + 1,
-            }
-          : {
-              ...current,
-              running: false,
-              failure:
-                error instanceof IntakeError && error.code === "AI_BUSY"
-                  ? aiStillBusy
-                  : intakeFailure(error),
-            };
-      update(current);
-      return current;
-    }
+    current = { ...current, running: false };
     update(current);
+    return current;
+  } finally {
+    ports.releaseFile();
   }
-  current = { ...current, running: false };
-  update(current);
-  return current;
 }
 
 export type QueueSnapshot = Readonly<{
@@ -574,7 +630,16 @@ export class IntakeQueue {
         if (!next) {
           const due = waiting.map((row) => row.parkedUntil ?? now);
           if (due.length === 0) break;
-          await this.#ports.sleep(Math.max(Math.min(...due) - now, 0));
+          try {
+            await this.#ports.sleep(Math.max(Math.min(...due) - now, 0));
+          } catch (error) {
+            if (
+              this.stopping() ||
+              (error instanceof DOMException && error.name === "AbortError")
+            )
+              break;
+            throw error;
+          }
           continue;
         }
         await runRow(
@@ -591,18 +656,21 @@ export class IntakeQueue {
     }
   }
 
+  #requeue(row: IntakeRow) {
+    this.#replace({ ...row, failure: null, aiBusyCount: 0 });
+  }
+
   /** Put a failed row back in line, from the step that failed, and run. */
   retry(id: string): Promise<void> {
     const row = this.#snapshot.rows.find((item) => item.id === id);
-    if (row && rowState(row) === "failed")
-      this.#replace({ ...row, failure: null, aiBusyCount: 0 });
+    if (row && rowState(row) === "failed") this.#requeue(row);
     return this.run();
   }
 
-  /** Put every row stopped by a sign-out or "stop" back in line, and run. */
+  /** Put every retryable row back in line, and run. */
   resume(): Promise<void> {
     for (const row of this.#snapshot.rows)
-      if (resumable(row)) this.#replace({ ...row, failure: null });
+      if (retryable(row)) this.#requeue(row);
     return this.run();
   }
 
@@ -674,12 +742,32 @@ export function runAiOutcome(
 /** How long a CV waits when the PDF slots are taken before it is read again. */
 export const READ_CV_BUSY_RETRY_MS = 15_000;
 
-/** Answers that pass by themselves: the PDF slots are taken, the candidate changed
- * between reading its revision and the reading (the next try reads it again), or the
- * stored PDF was not ready to read for a moment. */
-const READ_CV_LATER = new Set([
+/** Refusals of the PDF bytes: the upload refuses the same file for the same
+ * reason, so a row with one is never filed. */
+const PDF_REFUSALS = new Set([
+  "PDF_UPLOAD_LIMIT",
+  "PDF_MEDIA_TYPE_INVALID",
+  "PDF_CORRUPT",
+  "PDF_ENCRYPTED",
+  "PDF_UNSUPPORTED",
+  "PDF_PAGE_LIMIT",
+  "PDF_COMPLEXITY_LIMIT",
+  "PDF_SIGNATURE_INVALID",
+  "PDF_NO_TEXT",
+]);
+
+export function refusesFile(code: string): boolean {
+  return PDF_REFUSALS.has(code);
+}
+
+/** Answers that pass by themselves: the PDF slots are taken, an upload dropped or timed
+ * out, the candidate changed between reading its revision and the reading (the next try
+ * reads it again), or the stored PDF was not ready to read for a moment. */
+const PASSING_CODES = new Set([
   "PDF_EXTRACTION_BUSY",
   "PDF_UPLOAD_BUSY",
+  "PDF_UPLOAD_INTERRUPTED",
+  "PDF_UPLOAD_TIMEOUT",
   "STORAGE_CONFLICT",
   "STORAGE_UNAVAILABLE",
   "CANDIDATE_REVISION_CONFLICT",
@@ -696,7 +784,7 @@ export function readCvOutcome(
   unknownInARow: number,
 ): RunAiOutcome {
   if (error === null || error === undefined) return { kind: "queued" };
-  if (error instanceof IntakeError && READ_CV_LATER.has(error.code))
+  if (error instanceof IntakeError && PASSING_CODES.has(error.code))
     return { kind: "park", ms: READ_CV_BUSY_RETRY_MS };
   if (
     error instanceof IntakeError &&

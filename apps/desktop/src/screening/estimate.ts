@@ -21,26 +21,36 @@ function titles(notes: AiCoverage["unknown"]): string {
   return notes.map((note) => note.title).join(", ");
 }
 
-/** The notes under a partial estimate: on what it rests, and what is still Chưa rõ. */
-export function partialLines(coverage: AiCoverage): SpokenLine[] {
+/** One-line coverage summary under a partial estimate. */
+export function partialShare(coverage: AiCoverage): SpokenLine {
+  const percent = String(coverage.known_weight_percent);
   const known = String(coverage.known);
   const weighted = String(coverage.weighted);
-  const weight = `Đã rõ ${String(coverage.known_weight_percent)}% trọng số.${
-    coverage.unknown.length > 0 ? ` Chưa rõ: ${titles(coverage.unknown)}` : ""
-  }`;
-  return [
-    {
-      visible: `Ước tính trên các tiêu chí đã rõ (${known}/${weighted} tiêu chí) — chưa đủ`,
-      spoken: `Ước tính trên các tiêu chí đã rõ, ${known} trên ${weighted} tiêu chí, chưa đủ`,
-    },
-    { visible: weight, spoken: weight },
-  ];
+  return {
+    visible: `Đã rõ ${percent}% trọng số (${known}/${weighted} tiêu chí) — chưa đủ`,
+    spoken: `Đã rõ ${percent}% trọng số, ${known} trên ${weighted} tiêu chí, chưa đủ`,
+  };
+}
+
+/** Unknown weighted criteria titles for the details fold, or null when none. */
+export function unknownText(coverage: AiCoverage): string | null {
+  return coverage.unknown.length > 0
+    ? `Chưa rõ: ${titles(coverage.unknown)}`
+    : null;
 }
 
 /** Why a row the AI read has no estimate. */
-export function coverageText(coverage: AiCoverage): string {
-  if (coverage.known === 0) return "AI chưa rõ tiêu chí nào, chưa ước tính";
-  return `Chưa đủ để ước tính: AI mới rõ ${String(coverage.known)} trong ${String(coverage.weighted)} tiêu chí (${String(coverage.known_weight_percent)}% trọng số)`;
+export function coverageText(coverage: AiCoverage): SpokenLine {
+  if (coverage.known === 0) {
+    const text = "AI chưa rõ tiêu chí nào, chưa ước tính";
+    return { visible: text, spoken: text };
+  }
+  const known = String(coverage.known);
+  const weighted = String(coverage.weighted);
+  return {
+    visible: `AI mới rõ ${known}/${weighted} tiêu chí`,
+    spoken: `AI mới rõ ${known} trên ${weighted} tiêu chí`,
+  };
 }
 
 /** Notes on mandatory criteria. They change no number and no order: staff check them. */
@@ -73,6 +83,6 @@ export function bandTitle(band: EstimateBand, count: number): string {
     case 1:
       return `AI chưa rõ đủ tiêu chí để ước tính (${n})`;
     case 2:
-      return `Chưa có đề xuất AI dùng được theo bộ tiêu chí này (${n})`;
+      return `Chưa có gợi ý của AI (${n})`;
   }
 }

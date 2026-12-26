@@ -725,8 +725,12 @@ export class AnnouncementsController {
       if (this.isRunStale(ctrl.signal, authority)) return;
       this.markingId = null;
       this.mutationGen += 1;
+      const stillInList = this.items.some((x) => x.id === updated.id);
       this.items = this.items.map((x) => (x.id === updated.id ? updated : x));
       this.emit();
+      if (stillInList && updated.read_at !== null) {
+        this.deps.onFocusAnnouncement?.(updated.id);
+      }
       this.deps.onUnreadChanged?.();
     } catch (err) {
       if (isAbortError(err) || this.isRunStale(ctrl.signal, authority)) {

@@ -46,7 +46,9 @@ class Stepping:
         steps = self.report()
         self.seen.append({i: steps[job][0] for i, job in enumerate(self.jobs) if job in steps})
 
-    def __call__(self, leases: Sequence[Lease], on_done: Done) -> list[Outcome]:
+    def __call__(
+        self, leases: Sequence[Lease], on_done: Done, *, whole: bool = False
+    ) -> list[Outcome]:
         assert self.tell is not None
         for index, step in TOLD:
             self.tell(index, step)

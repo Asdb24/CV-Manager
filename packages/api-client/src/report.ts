@@ -1,4 +1,5 @@
 import type { components } from "./generated/staff";
+import { LARGE_OPERATION_TIMEOUT_MS } from "./company";
 import type { MemorySessionState } from "./session";
 
 export type ReportSummary = components["schemas"]["ReportSummary"];
@@ -16,6 +17,12 @@ export type RubricSampleStatus = RubricHealthReport["sample_status"];
 export type ReportScope = {
   companyId: string | null;
   positionId: string | null;
+};
+
+/** The cursor just before the first row without a total. */
+export const BEFORE_ROWS_WITHOUT_TOTAL: ReportCursor = {
+  id: "00000000-0000-0000-0000-000000000000",
+  total: null,
 };
 
 /** A refusal the server explained, or a lost response (status 0). */
@@ -135,7 +142,7 @@ export class ReportRepository {
     let result;
     try {
       result = await this.session
-        .client()
+        .client({ timeoutMs: LARGE_OPERATION_TIMEOUT_MS })
         .GET("/staff/v1/reports/applications.csv", {
           params: { query: { ...scopeQuery(scope), sort } },
           parseAs: "blob",
