@@ -702,7 +702,7 @@ phép xóa", hồ sơ đó gắn với một chính sách không cho xóa. Phiê
 đã gắn; ghi lại số hồ sơ và báo người phụ trách dự án. Các bước chi tiết
 ở [Hướng dẫn sử dụng, mục 17](HUONG_DAN_SU_DUNG.md#17-xóa-dữ-liệu-theo-yêu-cầu-và-hồ-sơ-hết-hạn-đồng-ý).
 Tóm tắt: hộp thoại **Xóa vĩnh viễn dữ liệu ứng viên** (hoặc **Xóa vĩnh viễn {n} ứng viên**) mở ra,
-gõ `XÓA` (hoặc `XOA`) vào ô **Nhập XÓA để xác nhận**, rồi bấm **Xóa vĩnh viễn** (hoặc **Xóa {n}
+gõ `XÓA` (`XOÁ` hoặc `XOA` cũng được) vào ô **Nhập XÓA để xác nhận**, rồi bấm **Xóa vĩnh viễn** (hoặc **Xóa {n}
 ứng viên**).
 
 ### Bị xóa những gì

@@ -26,10 +26,13 @@ export function multiEraseWarning(count: number): string {
 export const DUE_INTRO =
   "Các ứng viên đã hết hạn hoặc đã rút lại đồng ý, hoặc có chính sách đã hết hiệu lực: nội dung hồ sơ đang bị khóa. Hồ sơ chỉ hết hạn đồng ý mở lại được khi ứng viên đồng ý tiếp và nhân viên bấm Gia hạn đồng ý trong hồ sơ. Ứng dụng không tự xóa; quản trị viên xóa vĩnh viễn từng hồ sơ khi không còn cần giữ. Danh sách không hiện tên vì thông tin liên hệ đã bị khóa.";
 
-/** XÓA in any case; XOA too, for a keyboard without Vietnamese input. */
+/** The word with the tone mark in either usual place, or without marks. */
+const ACCEPTED_CONFIRMATIONS = new Set([ERASE_CONFIRMATION, "XOÁ", "XOA"]);
+
 export function confirmationMatches(typed: string): boolean {
-  const word = typed.trim().normalize("NFC").toLocaleUpperCase("vi-VN");
-  return word === ERASE_CONFIRMATION || word === "XOA";
+  return ACCEPTED_CONFIRMATIONS.has(
+    typed.trim().normalize("NFC").toLocaleUpperCase("vi-VN"),
+  );
 }
 
 /** A short label for a candidate no longer shown by name. */

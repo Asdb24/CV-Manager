@@ -364,7 +364,7 @@ bản đang sửa, hoặc **Áp dụng bản sửa của tôi** để ghi đè b
     có hồ sơ ở công ty khác không bị xóa.
   - Nếu đang có lượt nạp CV chạy, ứng dụng không cho xóa ("Đang nạp CV vào một lượt sàng lọc. Đợi
     nạp xong rồi xóa công ty."); hãy chờ nạp xong rồi xóa.
-  - Gõ `XÓA` (hoa hay thường, hoặc `XOA`) vào ô **Nhập XÓA để xác nhận**, rồi bấm **Xóa công ty**
+  - Gõ `XÓA` (hoa hay thường; `XOÁ` hoặc `XOA` cũng được) vào ô **Nhập XÓA để xác nhận**, rồi bấm **Xóa công ty**
     (hoặc **Xóa {n} công ty**). Nếu dữ liệu vừa thay đổi trong lúc bạn xem, ứng dụng tải lại số
     liệu và yêu cầu xem lại rồi xác nhận lại.
   - Khi xóa nhiều mục hoặc xóa 2 bước, bạn có thể bấm **Dừng** rồi bấm **Tiếp tục xóa** để làm
@@ -1344,7 +1344,7 @@ Các bước xác nhận trong hộp thoại **Xóa vĩnh viễn dữ liệu ứ
 viên**):
 
 1. Đọc cảnh báo và danh sách ứng viên sẽ bị xóa.
-2. Gõ `XÓA` (hoa hay thường, hoặc `XOA`) vào ô **Nhập XÓA để xác nhận**.
+2. Gõ `XÓA` (hoa hay thường; `XOÁ` hoặc `XOA` cũng được) vào ô **Nhập XÓA để xác nhận**.
 3. Bấm **Xóa vĩnh viễn** (hoặc **Xóa {n} ứng viên**). Khi xóa nhiều ứng viên, bạn có thể bấm
    **Dừng** rồi bấm **Tiếp tục xóa** sau; nếu có người chưa xóa được (ví dụ do chính sách xóa), hộp
    thoại liệt kê riêng kèm lý do. Chờ xong rồi bấm **Đóng**.

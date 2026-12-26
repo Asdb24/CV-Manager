@@ -30,7 +30,16 @@ function findButton(view, label) {
 }
 
 test("only XÓA unlocks the erase button", () => {
-  for (const typed of ["XÓA", "xóa", " Xóa ", "XOA", "xoa"])
+  for (const typed of [
+    "XÓA",
+    "xóa",
+    " Xóa ",
+    "xoá",
+    "xoá".normalize("NFD"),
+    "XOÁ",
+    "XOA",
+    "xoa",
+  ])
     assert.ok(confirmationMatches(typed), typed);
   for (const typed of ["", "XO", "XÓA DỮ LIỆU", "DELETE", "x ó a"])
     assert.ok(!confirmationMatches(typed), typed);
