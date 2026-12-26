@@ -168,6 +168,7 @@ function Harness({
               window.location.hash = `#positions/${encodeURIComponent(companyId)}`;
               setRoute({ view: "positions", companyId });
             }}
+            onOpenIntake={() => {}}
           />
         )}
       </div>

@@ -253,12 +253,14 @@ async function previewPdf(
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await call(() =>
-        session.client().POST("/staff/v1/intake/preview", {
-          body: "",
-          bodySerializer: () => file,
-          headers: { "Content-Type": "application/pdf" },
-          signal,
-        }),
+        session
+          .client({ timeoutMs: PDF_READING_TIMEOUT_MS })
+          .POST("/staff/v1/intake/preview", {
+            body: "",
+            bodySerializer: () => file,
+            headers: { "Content-Type": "application/pdf" },
+            signal,
+          }),
       );
     } catch (error) {
       if (

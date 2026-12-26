@@ -2497,6 +2497,7 @@ test("SSR PositionWorkspace enforces canRead && canQuickCreate gating and render
       access: writeOnly.access,
       companyId: "comp-1",
       archived: false,
+      onOpenIntake: () => {},
     }),
   );
   assert.ok(writeOnlyHtml.includes("Chưa có quyền xem vị trí tuyển dụng"));
@@ -2515,6 +2516,7 @@ test("SSR PositionWorkspace enforces canRead && canQuickCreate gating and render
       access: readOnly.access,
       companyId: "comp-1",
       archived: false,
+      onOpenIntake: () => {},
     }),
   );
   assert.equal(
@@ -2541,6 +2543,7 @@ test("SSR PositionWorkspace enforces canRead && canQuickCreate gating and render
       access: recruiter.access,
       companyId: "comp-1",
       archived: false,
+      onOpenIntake: () => {},
     }),
   );
   assert.ok(
@@ -2709,6 +2712,7 @@ test("SSR PositionWorkspace mounted again offers the kept quick position progres
       access,
       companyId: "comp-1",
       archived: false,
+      onOpenIntake: () => {},
     }),
   );
   assert.ok(
@@ -2727,6 +2731,7 @@ test("SSR PositionWorkspace mounted again offers the kept quick position progres
       access,
       companyId: "comp-2",
       archived: false,
+      onOpenIntake: () => {},
     }),
   );
   assert.equal(otherHtml.includes("Đang giữ tiến trình tạo vị trí"), false);
@@ -3342,6 +3347,7 @@ test("a run in flight is tracked for the same account and company until it settl
         access,
         companyId,
         archived: false,
+        onOpenIntake: () => {},
       }),
     );
   const html = render("comp-1");
@@ -3412,6 +3418,7 @@ test("a run that stopped away from its dialog leaves its reason for the workspac
         access,
         companyId,
         archived: false,
+        onOpenIntake: () => {},
       }),
     );
   const html = render("comp-1");

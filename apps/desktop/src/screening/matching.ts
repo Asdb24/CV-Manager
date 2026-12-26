@@ -123,6 +123,8 @@ export type DraftRow = Readonly<{
   /** Active candidates with the same email or phone, from the last finished check. */
   matches: readonly Candidate[] | null;
   check: DuplicateCheck;
+  /** Why the last duplicate check failed, if it failed. */
+  checkError: string | null;
   /** "" until chosen when there are matches, "new", or a matching candidate id. */
   choice: string;
   /** Why the preview could not prefill the row, if it could not. */
@@ -169,6 +171,7 @@ export function draftRow(
     person,
     matches: null,
     check: "running",
+    checkError: null,
     choice: "",
     note,
     blocked,
@@ -184,7 +187,14 @@ export function withPerson(row: DraftRow, person: IntakePerson): DraftRow {
     contactKey.phone(row.person.phone) === contactKey.phone(person.phone);
   return same
     ? { ...row, person }
-    : { ...row, person, matches: null, choice: "", check: "stale" };
+    : {
+        ...row,
+        person,
+        matches: null,
+        choice: "",
+        check: "stale",
+        checkError: null,
+      };
 }
 
 /** Another row of the batch that is the same person: through an exact email
@@ -252,7 +262,9 @@ export function rowProblem(
     return { text: "Nhập email hoặc số điện thoại.", at: "email" };
   if (row.check === "failed")
     return {
-      text: "Chưa kiểm tra được ứng viên trùng. Bấm Kiểm tra lại.",
+      text:
+        row.checkError ??
+        "Chưa kiểm tra được ứng viên trùng. Bấm Kiểm tra lại.",
       at: "check",
     };
   if (row.check === "running" || row.check === "stale") return null;
@@ -366,7 +378,12 @@ export function summarizeDrafts(
   trackedId: string | null = null,
 ): DraftSummary {
   if (rows.length === 0)
-    return { fix: 0, checking: 0, firstBlocking: null, trackedMessage: "" };
+    return {
+      fix: 0,
+      checking: 0,
+      firstBlocking: null,
+      trackedMessage: "",
+    };
   const conflicts = batchConflicts(rows);
   let fix = 0;
   let checking = 0;
@@ -515,10 +532,35 @@ function readableCv({ document }: BoardRow): boolean {
   );
 }
 
-/** Rows the AI has not read on the run's rubric yet and could read now: a
- * readable CV and no job on the run's rubric (a failed job waits for staff). */
+/** Whether an AI job is active or completed (not a prior failure). */
+export function aiJobActiveOrDone(
+  job: Pick<NonNullable<BoardRow["ai_job"]>, "state"> | null | undefined,
+): boolean {
+  return (
+    job?.state === "queued" ||
+    job?.state === "running" ||
+    job?.state === "completed"
+  );
+}
+
+/** The run's latest completed AI job read an earlier CV than the one currently stored. */
+function aiJobStaleForCv(row: BoardRow): boolean {
+  const job = row.ai_job;
+  return (
+    job?.state === "completed" &&
+    row.document.document_id !== null &&
+    job.source_document_id !== null &&
+    job.source_document_id !== row.document.document_id
+  );
+}
+
+/** Rows the AI has not read for the current CV on the run's rubric yet and could
+ * read now: an unconfirmed row with a readable CV and either no job on the run's
+ * rubric or a completed job from an earlier CV (a failed job waits for staff). */
 export function needsRunAi(row: BoardRow): boolean {
-  return !row.ai_job && readableCv(row);
+  return (
+    !row.confirmed && (!row.ai_job || aiJobStaleForCv(row)) && readableCv(row)
+  );
 }
 
 /** The rows staff sent to the AI together, by application, each with the AI job the
@@ -548,7 +590,7 @@ export function queueReads(
   scope: QueueScope,
   retrying: boolean,
 ): boolean {
-  if (scope.all && readableNow(row, retrying)) return true;
+  if (scope.all && !row.confirmed && readableNow(row, retrying)) return true;
   return (
     stillAsked(row, scope.asked) &&
     readableNow(row, retrying || row.document.extraction === "failed")
@@ -738,8 +780,46 @@ export function readableNow(row: BoardRow, retrying: boolean): boolean {
   const { document } = row;
   return (
     document.document_id !== null &&
-    (awaitsReading(row) || (retrying && document.upload === "ready"))
+    (awaitsReading(row) ||
+      (retrying &&
+        document.upload === "ready" &&
+        document.extraction === "failed"))
   );
+}
+
+/** Snapshot of a row's step when a row-level queue failure is recorded, so board
+ * refreshes clear the failure only once that step has moved past it. */
+export type QueueStepMark =
+  | Readonly<{ step: "read"; documentId: string | null }>
+  | Readonly<{ step: "ai"; jobId: string | null }>;
+
+/** Whether a CV reading step has reached a final state (or the CV changed/left),
+ * leaving `"failed"` and `"running"` open so neither real read failures nor
+ * in-flight reads are dropped early. */
+export function readStepSettled(
+  row: BoardRow | undefined,
+  documentId?: string | null,
+): boolean {
+  if (!row) return true;
+  const { document } = row;
+  if (document.upload !== "ready" || document.document_id === null) return true;
+  if (documentId !== undefined && document.document_id !== documentId)
+    return true;
+  return (
+    document.extraction === "complete" ||
+    document.extraction === "partial" ||
+    document.extraction === "unreadable"
+  );
+}
+
+/** Whether a recorded row-level queue failure is superseded by the current board row. */
+export function queueFailureSettled(
+  row: BoardRow | undefined,
+  mark: QueueStepMark,
+): boolean {
+  if (!row) return true;
+  if (mark.step === "read") return readStepSettled(row, mark.documentId);
+  return (row.ai_job?.id ?? null) !== mark.jobId || !readableCv(row);
 }
 
 // --- Polling ----------------------------------------------------------------------------
@@ -1052,7 +1132,13 @@ export class DraftRows {
     this.update((rows) =>
       rows.map((item) =>
         startedIds.has(item.id)
-          ? { ...item, matches: null, choice: "", check: "running" }
+          ? {
+              ...item,
+              matches: null,
+              choice: "",
+              check: "running",
+              checkError: null,
+            }
           : item,
       ),
     );
@@ -1069,12 +1155,18 @@ export class DraftRows {
     id: string,
     token: number,
     matches: readonly Candidate[] | null,
+    error: string | null = null,
   ): void {
     if (!this.newest(id, token)) return;
     this.update((rows) =>
       rows.map((item) =>
         item.id === id && item.check === "running"
-          ? { ...item, matches, check: matches === null ? "failed" : "done" }
+          ? {
+              ...item,
+              matches,
+              check: matches === null ? "failed" : "done",
+              checkError: matches === null ? error : null,
+            }
           : item,
       ),
     );

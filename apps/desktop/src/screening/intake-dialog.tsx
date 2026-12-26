@@ -229,16 +229,18 @@ export function IntakeDialog({
       )
         continue;
       let matches: DraftRow["matches"] = null;
+      let checkError: string | null = null;
       try {
         matches = await findDuplicates(session, item.person, limit, signal);
       } catch (error) {
         if (closed() || !drafts.newest(item.id, item.token)) continue;
-        setMessage(
-          failureText(error, "Chưa kiểm tra được ứng viên trùng. Thử lại sau."),
-        );
+        checkError =
+          error instanceof IntakeError && error.message !== ""
+            ? error.message
+            : null;
       }
       if (closed()) return;
-      drafts.endCheck(item.id, item.token, matches);
+      drafts.endCheck(item.id, item.token, matches, checkError);
     }
   }
 
@@ -440,36 +442,33 @@ export function IntakeDialog({
     }
   }
 
-  const {
-    fix: fixCount,
-    checking: checkingCount,
-    trackedMessage: blockingMessage,
-  } = useMemo(
+  const summary = useMemo(
     () => summarizeDrafts(rows, blockingRowId),
     [blockingRowId, rows],
   );
 
-  if (blockingRowId !== null && blockingMessage === "") setBlockingRowId(null);
-  if (waiting && checkingCount === 0) setWaiting(false);
+  if (blockingRowId !== null && summary.trackedMessage === "")
+    setBlockingRowId(null);
+  if (waiting && summary.checking === 0) setWaiting(false);
 
   // A duplicate check ran for the CVs of this batch.
-  const checkedNow = rows.length > 0 && (checked || checkingCount > 0);
+  const checkedNow = rows.length > 0 && (checked || summary.checking > 0);
   if (checkedNow !== checked) setChecked(checkedNow);
 
   const footerNote =
     rows.length === 0
       ? ""
-      : startNote({ fix: fixCount, checking: checkingCount });
+      : startNote({ fix: summary.fix, checking: summary.checking });
   const checkStatus =
-    checkingCount > 0
+    summary.checking > 0
       ? "Đang kiểm tra trùng CV."
       : checked
         ? footerNote || "Đã kiểm tra trùng xong."
         : "";
-  const errorMessage = blockingMessage || message;
+  const errorMessage = summary.trackedMessage || message;
   const waitingNotice =
-    waiting && checkingCount > 0
-      ? `${startNote({ fix: 0, checking: checkingCount })}. Bấm Bắt đầu lại khi kiểm tra xong.`
+    waiting && summary.checking > 0
+      ? `${startNote({ fix: 0, checking: summary.checking })}. Bấm Bắt đầu lại khi kiểm tra xong.`
       : "";
 
   return (

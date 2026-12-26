@@ -414,6 +414,7 @@ test("PositionWorkspace combines company name, Tất cả vị trí, and Tạo v
       companyId: "comp-1",
       archived: false,
       companyHeader,
+      onOpenIntake: noop,
     }),
   );
   assert.ok(referenceHtml.includes('data-cv-screen=""'));
@@ -442,6 +443,7 @@ test("PositionWorkspace combines company name, Tất cả vị trí, and Tạo v
       companyId: "comp-1",
       archived: false,
       companyHeader: { ...companyHeader, readOnly: true },
+      onOpenIntake: noop,
     }),
   );
   const readOnlyHeader =
@@ -464,6 +466,7 @@ test("PositionWorkspace combines company name, Tất cả vị trí, and Tạo v
       companyId: "comp-1",
       archived: false,
       companyHeader: { ...companyHeader, readOnly: true },
+      onOpenIntake: noop,
     }),
   );
   assert.ok(deniedHtml.includes('data-cv-screen=""'));
@@ -1215,6 +1218,7 @@ test("PositionWorkspace Hồ sơ tab shows one info notice and makes no screenin
       companyId: "comp-1",
       archived: companyArchived,
       openRequest: { companyId: "comp-1", positionId: archivedPosition.id },
+      onOpenIntake: noop,
     });
     try {
       await view.waitFor(
@@ -1937,6 +1941,7 @@ test("B2: PositionWorkspace fills keys on submit, keeps reviewed ticks for non-c
     companyId: "comp-1",
     archived: false,
     openRequest: { companyId: "comp-1", positionId: currentPosition.id },
+    onOpenIntake: noop,
   });
   try {
     await view.waitFor(
@@ -2118,6 +2123,7 @@ test("B2: PositionWorkspace fills keys on submit, keeps reviewed ticks for non-c
     access,
     companyId: "comp-1",
     archived: false,
+    onOpenIntake: noop,
   });
   try {
     await remounted.waitFor(
@@ -3306,6 +3312,7 @@ test("PositionWorkspace clears dirty after trimmed draft save and avoids collidi
     companyId: "comp-1",
     archived: false,
     openRequest: { companyId: "comp-1", positionId: currentPosition.id },
+    onOpenIntake: noop,
   });
   try {
     await view.waitFor(
@@ -4179,6 +4186,7 @@ test("B5: usePositionDraft drops removed reviewed warnings on report replacement
     companyId: "comp-1",
     archived: false,
     openRequest: { companyId: "comp-1", positionId: noRubricPos.id },
+    onOpenIntake: noop,
   });
   try {
     await wsView.waitFor(
@@ -5042,6 +5050,7 @@ test("C5: RubricSourceFromJd gating, validation, submission payload, and attachS
     companyId: "comp-1",
     archived: false,
     openRequest: { companyId: "comp-1", positionId: posState.id },
+    onOpenIntake: noop,
   });
   try {
     await wsView.waitFor(
@@ -5422,6 +5431,7 @@ test("Fix 2: invalid cut-off text '4,' survives remount in draftStore and asks c
     companyId: "comp-1",
     archived: false,
     openRequest: { companyId: "comp-1", positionId: pos1.id },
+    onOpenIntake: noop,
   });
   try {
     await firstView.waitFor(
@@ -5490,6 +5500,7 @@ test("Fix 2: invalid cut-off text '4,' survives remount in draftStore and asks c
     access,
     companyId: "comp-1",
     archived: false,
+    onOpenIntake: noop,
   });
   try {
     await remounted.waitFor(
@@ -6230,6 +6241,7 @@ test("Fix 10: RubricBar ignores JD save messages, hides stale draft success whil
     companyId: "comp-1",
     archived: false,
     openRequest: { companyId: "comp-1", positionId: currentPosition.id },
+    onOpenIntake: noop,
   });
   const stickyBar = () =>
     view.find(
@@ -6733,6 +6745,7 @@ test("Lỗi 2: approving a JD without opening Nâng cao defaults source to DEFAU
     access,
     companyId: "comp-1",
     archived: false,
+    onOpenIntake: noop,
   });
   try {
     await view.waitFor(() => view.text().includes(posState.title));
@@ -7099,6 +7112,7 @@ test("Lỗi 13: approved JD with no source keeps Nâng cao sources fold closed, 
     access,
     companyId: "comp-1",
     archived: false,
+    onOpenIntake: noop,
   });
   try {
     await view.waitFor(() => view.text().includes(posState.title));
@@ -7681,6 +7695,7 @@ test("vitri-1: saving approved JD, draft JD, or rename clears stale drafts so re
     companyId: "comp-1",
     archived: false,
     openRequest: { companyId: "comp-1", positionId: currentPosition.id },
+    onOpenIntake: noop,
   });
   try {
     await view.waitFor(
@@ -7757,6 +7772,7 @@ test("vitri-1: saving approved JD, draft JD, or rename clears stale drafts so re
     companyId: "comp-1",
     archived: false,
     openRequest: { companyId: "comp-1", positionId: currentPosition.id },
+    onOpenIntake: noop,
   });
   try {
     await remounted.waitFor(() => remounted.text().includes("JD bản 3 của B"));
@@ -7995,6 +8011,7 @@ test("vitri-2: in-place reload with unsaved edits raises conflict on revision ch
     companyId: "comp-1",
     archived: false,
     openRequest: { companyId: "comp-1", positionId: currentPosition.id },
+    onOpenIntake: noop,
   });
   try {
     await view.waitFor(() => view.text().includes("JD bản 1 ban đầu"));
@@ -8301,6 +8318,7 @@ test("vitri-4 + vitri-5 + vitri-11: workspace loads all pages of JDs, sources, a
       companyId: "comp-1",
       archived: false,
       openRequest: { companyId: "comp-1", positionId: "pos-21" },
+      onOpenIntake: noop,
     });
     try {
       await view.waitFor(
@@ -8536,6 +8554,7 @@ test("vitri-4 + vitri-5 + vitri-11: workspace loads all pages of JDs, sources, a
       companyId: "comp-1",
       archived: false,
       openRequest: { companyId: "comp-1", positionId: "pos-21" },
+      onOpenIntake: noop,
     });
     try {
       await view.waitFor(() => view.text().includes("Bộ tiêu chí bản 20"));
@@ -8926,6 +8945,7 @@ test("vitri-7: resuming a legacy draft rubric with policy.precedence = null pres
     companyId: "comp-1",
     archived: false,
     openRequest: { companyId: "comp-1", positionId: currentPosition.id },
+    onOpenIntake: noop,
   });
   try {
     await view.waitFor(
@@ -9084,6 +9104,7 @@ test("vitri-8: retryQuickSource receiving 422 clears PositionSourceRetryNotice a
     companyId: "comp-1",
     archived: false,
     openRequest: { companyId: "comp-1", positionId: pos.id },
+    onOpenIntake: noop,
   });
   try {
     // Shown while the position is still loading, and locked until it has loaded.
@@ -9211,6 +9232,7 @@ test("vitri-9: POSITION_ARCHIVED does not raise conflict, reload to archived cle
       companyId: "comp-1",
       archived: false,
       openRequest: { companyId: "comp-1", positionId: currentPosition.id },
+      onOpenIntake: noop,
     });
     try {
       await view.waitFor(
@@ -9350,6 +9372,7 @@ test("vitri-9: POSITION_ARCHIVED does not raise conflict, reload to archived cle
       companyId: "comp-1",
       archived: false,
       openRequest: { companyId: "comp-1", positionId: currentPosition.id },
+      onOpenIntake: noop,
     });
     try {
       await view.waitFor(
@@ -9491,6 +9514,7 @@ test("vitri-9: POSITION_ARCHIVED does not raise conflict, reload to archived cle
       companyId: "comp-1",
       archived: false,
       openRequest: { companyId: "comp-1", positionId: currentPosition.id },
+      onOpenIntake: noop,
     });
     try {
       await view.waitFor(
