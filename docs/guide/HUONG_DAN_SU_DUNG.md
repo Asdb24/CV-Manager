@@ -956,7 +956,7 @@ Hộp thoại kết quả nêu rõ ba trường hợp:
 - **{x} hồ sơ còn tiêu chí Chưa rõ nên chưa có tổng điểm**: danh sách tên ứng viên, mỗi tên là
   liên kết mở thẳng màn hình chấm để bạn kiểm tra và bổ sung.
 - **{y} hồ sơ chưa áp dụng được**: danh sách hồ sơ bị bỏ qua kèm lý do (ví dụ đã có người chấm, đề
-  xuất AI đã cũ hoặc ứng viên đã có CV mới). Nếu dừng giữa chừng hay mất kết nối, hộp thoại báo số
+  xuất AI đã cũ, ứng viên đã có CV mới hoặc CV thuộc diện nên đọc kỹ). Nếu dừng giữa chừng hay mất kết nối, hộp thoại báo số
   hồ sơ còn lại và giữ nguyên lựa chọn cho các hồ sơ đó.
 
 Khi AI đang chạy, trên bảng có thanh "AI đã xong {x}/{y} hồ sơ ({p}%)", tính cho đợt việc AI

@@ -8143,6 +8143,22 @@ function makeBulkRow(id, name, extra = {}) {
   };
 }
 
+/** The integrity report of one application: nothing to look at unless `extra` says so. */
+function integrityReply(applicationId, extra = {}) {
+  return {
+    response: { ok: true, status: 200 },
+    data: {
+      application_id: applicationId,
+      state: "ready",
+      document_id: `doc-${applicationId}`,
+      version_number: 1,
+      version: "ig-v1",
+      items: [],
+      ...extra,
+    },
+  };
+}
+
 function makeBulkContext(applicationId, extra = {}) {
   const docId = `doc-${applicationId}`;
   const jobId = `job-${applicationId}`;
@@ -8743,6 +8759,8 @@ test("ScreeningBoardPage bulk AI apply confirms unreviewed facts in order with c
           },
         };
       }
+      if (apiPath === "/staff/v1/applications/{application_id}/integrity")
+        return integrityReply(options.params.path.application_id);
       if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
         const appId = options.params.path.application_id;
         events.push(`context:${appId}`);
@@ -9062,7 +9080,7 @@ test("ScreeningBoardPage bulk AI apply confirms unreviewed facts in order with c
   }
 });
 
-test("ScreeningBoardPage bulk AI apply skips already-scored, stale-proposal, and replaced-CV rows without writing", async () => {
+test("ScreeningBoardPage bulk AI apply skips already-scored, stale-proposal, replaced-CV, close-reading, and unread rows without writing", async () => {
   const { ScreeningBoardPage: HarnessBoardPage } = loadTsxModule(
     "apps/desktop/src/screening/board.tsx",
   );
@@ -9075,7 +9093,14 @@ test("ScreeningBoardPage bulk AI apply skips already-scored, stale-proposal, and
     makeBulkRow("app-s1", "Nguyễn Đã Chấm"),
     makeBulkRow("app-s2", "Trần Đề Xuất Cũ"),
     makeBulkRow("app-s3", "Lê CV Mới"),
+    // The board had not worked its label out yet when it was chosen.
+    makeBulkRow("app-s4", "Phạm Nhãn Muộn"),
+    makeBulkRow("app-s5", "Võ Chưa Đọc Lại"),
   ];
+  const reports = {
+    "app-s4": { items: [{ code: "INSTRUCTION_LINE" }] },
+    "app-s5": { state: "unavailable" },
+  };
   session.client = () => ({
     GET: async (apiPath, options) => {
       if (apiPath === "/staff/v1/access") {
@@ -9108,6 +9133,11 @@ test("ScreeningBoardPage bulk AI apply skips already-scored, stale-proposal, and
           },
         };
       }
+      if (apiPath === "/staff/v1/applications/{application_id}/integrity")
+        return integrityReply(
+          options.params.path.application_id,
+          reports[options.params.path.application_id],
+        );
       if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
         const appId = options.params.path.application_id;
         if (appId === "app-s1") {
@@ -9127,6 +9157,10 @@ test("ScreeningBoardPage bulk AI apply skips already-scored, stale-proposal, and
           ctx.proposal.source.state = "replaced";
           return { response: { ok: true, status: 200 }, data: ctx };
         }
+        return {
+          response: { ok: true, status: 200 },
+          data: makeBulkContext(appId),
+        };
       }
       return { response: { ok: false, status: 404 }, error: {} };
     },
@@ -9147,19 +9181,19 @@ test("ScreeningBoardPage bulk AI apply skips already-scored, stale-proposal, and
     onOpenPosition: noop,
   });
   try {
-    await view.waitFor(() => view.text().includes("Chọn tất cả (3)"));
+    await view.waitFor(() => view.text().includes("Chọn tất cả (5)"));
     view
       .find(
         (n) =>
           n.props.role === "checkbox" &&
-          n.props["aria-label"] === "Chọn tất cả (3)",
+          n.props["aria-label"] === "Chọn tất cả (5)",
       )
       .props.onClick();
     await view.flush();
     view
       .find(
         (n) =>
-          n.type === "button" && n.text().trim() === "Áp dụng đề xuất AI (3)",
+          n.type === "button" && n.text().trim() === "Áp dụng đề xuất AI (5)",
       )
       .props.onClick();
     await view.flush();
@@ -9173,7 +9207,7 @@ test("ScreeningBoardPage bulk AI apply skips already-scored, stale-proposal, and
     ).props.onClick();
 
     await view.waitFor(() =>
-      dialog()?.text().includes("3 hồ sơ chưa áp dụng được:"),
+      dialog()?.text().includes("5 hồ sơ chưa áp dụng được:"),
     );
     assert.deepEqual(writeCalls, []);
     const text = dialog().text();
@@ -9182,6 +9216,14 @@ test("ScreeningBoardPage bulk AI apply skips already-scored, stale-proposal, and
     assert.ok(text.includes("Trần Đề Xuất Cũ: Đề xuất AI đã cũ"));
     assert.ok(
       text.includes("Lê CV Mới: Ứng viên đã có CV mới, hãy chạy lại AI"),
+    );
+    assert.ok(
+      text.includes(
+        "Phạm Nhãn Muộn: Nên đọc kỹ CV: Dòng giống câu ra lệnh cho phần mềm. Hãy mở hồ sơ để chấm.",
+      ),
+    );
+    assert.ok(
+      text.includes("Võ Chưa Đọc Lại: Chưa có kết quả đọc CV hiện tại."),
     );
   } finally {
     view.unmount();
@@ -9257,6 +9299,8 @@ test("ScreeningBoardPage bulk AI apply continues past 409, stops on connection l
           },
         };
       }
+      if (apiPath === "/staff/v1/applications/{application_id}/integrity")
+        return integrityReply(options.params.path.application_id);
       if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
         const appId = options.params.path.application_id;
         touched.push(appId);
@@ -9450,6 +9494,8 @@ test("ScreeningBoardPage bulk AI Dừng stops after current application, blocks 
           },
         };
       }
+      if (apiPath === "/staff/v1/applications/{application_id}/integrity")
+        return integrityReply(options.params.path.application_id);
       if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
         const appId = options.params.path.application_id;
         attempted.push(appId);
@@ -9758,6 +9804,8 @@ test("ScreeningBoardPage bulk AI checkboxes and dialog show only blind aliases w
           },
         };
       }
+      if (apiPath === "/staff/v1/applications/{application_id}/integrity")
+        return integrityReply(options.params.path.application_id);
       if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
         const appId = options.params.path.application_id;
         if (appId === "app-bl-1") {

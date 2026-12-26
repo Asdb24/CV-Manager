@@ -23,7 +23,12 @@ import {
   PdfRequestError,
   type PdfTarget,
 } from "../documents/client";
-import { showIntegrityBadge } from "../applications/integrity";
+import {
+  closeReadingReason,
+  getIntegrityReport,
+  IntegrityRequestError,
+  showIntegrityBadge,
+} from "../applications/integrity";
 import { candidateRevision, type BoardRow } from "./client";
 import { hasPendingBoardProposal } from "./matching";
 import { IntakeError } from "./orchestrator";
@@ -37,7 +42,8 @@ export const NO_EVIDENCE_OVERRIDE_REASON =
 const CONNECTION_LOST = "Chưa nhận được kết quả. Kiểm tra kết nối rồi thử lại.";
 
 /** Whether a row's proposal may be applied together with others. A CV staff are asked to
- * read closely is opened and scored on its own. */
+ * read closely is opened and scored on its own; the board works its labels out bit by bit,
+ * so `applyProposalForApplication` asks again before it writes. */
 export function canApplyInBatch(row: BoardRow): boolean {
   return hasPendingBoardProposal(row) && !showIntegrityBadge(row.integrity);
 }
@@ -124,10 +130,11 @@ function classifyError(error: unknown): ApplyOneOutcome {
   if (error instanceof AssessmentRequestError) {
     status = error.status;
     reason = status === 0 ? CONNECTION_LOST : error.detail;
-  } else if (error instanceof PdfRequestError) {
-    status = error.status;
-    reason = status === 0 ? CONNECTION_LOST : error.message;
-  } else if (error instanceof IntakeError) {
+  } else if (
+    error instanceof PdfRequestError ||
+    error instanceof IntakeError ||
+    error instanceof IntegrityRequestError
+  ) {
     status = error.status;
     reason = status === 0 ? CONNECTION_LOST : error.message;
   }
@@ -139,7 +146,7 @@ function classifyError(error: unknown): ApplyOneOutcome {
 
 /**
  * Applies the current AI proposal to one unassessed application using the same
- * evidence and scoring rules as manual review: confirm unreviewed CV facts on
+ * evidence and scoring rules as manual review: refuse a CV to read closely, confirm unreviewed CV facts on
  * the proposal's CV, build the draft through `applyProposal` and `ratingsFor`,
  * then write revision 1 with `expected_revision: 0`.
  */
@@ -153,6 +160,11 @@ export async function applyProposalForApplication(
     let context = await repository.context(target.application_id, signal);
     let check = usableProposal(context);
     if (!check.ok) return { kind: "skipped", reason: check.reason };
+
+    const closeReading = closeReadingReason(
+      await getIntegrityReport(session, target.application_id, signal),
+    );
+    if (closeReading !== null) return { kind: "skipped", reason: closeReading };
 
     if (context.reviewable_facts > 0) {
       const pdfTarget: PdfTarget = {
