@@ -20,6 +20,7 @@ import {
 } from "@cv/ui/components/ui/select";
 import { neighbourAfterRemoval } from "../focus";
 import { FoldButton } from "../fold-button";
+import { defaultApprovedSourceIds } from "./jd-source";
 import {
   CriterionAuthor,
   DEFAULT_EVIDENCE_REQUIREMENT,
@@ -504,13 +505,10 @@ export function RubricForm({
           variant="outline"
           disabled={disabled || value.criteria.length >= bounds.criteria_limit}
           onClick={() => {
-            const approvedSources = sources.filter(
-              (source) => source.status === "approved",
+            const defaultSources = defaultApprovedSourceIds(
+              sources,
+              bounds.source_limit,
             );
-            const singleApproved =
-              approvedSources.length === 1 && approvedSources[0]
-                ? [approvedSources[0].id]
-                : [];
             const addedCriterion = {
               key: "",
               title: "",
@@ -523,7 +521,7 @@ export function RubricForm({
                 duration: null,
               })),
               evidence_requirement: DEFAULT_EVIDENCE_REQUIREMENT,
-              source_ids: singleApproved,
+              source_ids: defaultSources,
               mandatory: null,
             };
             const next = [...value.criteria, addedCriterion];

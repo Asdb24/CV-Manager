@@ -123,6 +123,11 @@ export function PositionQuickProgressNotice({
     );
   }
 
+  const awaitingSource =
+    checkpoint.positionId !== null &&
+    checkpoint.jdSaved &&
+    !checkpoint.sourceSaved;
+
   if (quickRunFailure !== null) {
     return (
       <UiStateNotice
@@ -132,14 +137,15 @@ export function PositionQuickProgressNotice({
       >
         <p className="m-0 text-sm text-muted-foreground">{quickRunFailure}</p>
         <p className="mt-1 mb-0 text-sm text-muted-foreground">
-          {checkpoint.positionId !== null
-            ? "Vị trí đã được tạo nhưng mô tả công việc chưa lưu. "
-            : checkpoint.companyId !== null
-              ? "Công ty đã được tạo nhưng vị trí chưa được tạo. "
-              : ""}
-          Nội dung đã gửi vẫn được giữ. Để thử lại, mở Tạo vị trí và gửi đúng
-          nội dung đó: máy chủ có thể đã nhận lần trước, sửa nội dung có thể tạo
-          trùng.
+          {awaitingSource
+            ? "Vị trí và mô tả công việc đã được lưu nhưng chưa ghi được nguồn. Mở lại hộp thoại, kiểm tra hoặc sửa quyền sử dụng JD rồi bấm thử lại ghi nguồn mà không tạo trùng vị trí."
+            : `${
+                checkpoint.positionId !== null
+                  ? "Vị trí đã được tạo nhưng mô tả công việc chưa lưu. "
+                  : checkpoint.companyId !== null
+                    ? "Công ty đã được tạo nhưng vị trí chưa được tạo. "
+                    : ""
+              }Nội dung đã gửi vẫn được giữ. Để thử lại, mở Tạo vị trí và gửi đúng nội dung đó: máy chủ có thể đã nhận lần trước, sửa nội dung có thể tạo trùng.`}
         </p>
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           <Button
@@ -148,7 +154,7 @@ export function PositionQuickProgressNotice({
             aria-disabled={busy || uncertain || undefined}
             onClick={onOpenQuickCreate}
           >
-            Thử lại tạo vị trí
+            {awaitingSource ? "Thử lại ghi nguồn" : "Thử lại tạo vị trí"}
           </Button>
         </div>
       </UiStateNotice>
@@ -164,9 +170,11 @@ export function PositionQuickProgressNotice({
         title="Đang giữ tiến trình tạo vị trí"
       >
         <p className="m-0 text-sm text-muted-foreground">
-          {checkpoint.positionId !== null
-            ? "Vị trí đã được tạo nhưng mô tả công việc chưa lưu."
-            : "Công ty đã được tạo nhưng vị trí chưa được tạo."}{" "}
+          {awaitingSource
+            ? "Vị trí và mô tả công việc đã được lưu nhưng chưa ghi được nguồn."
+            : checkpoint.positionId !== null
+              ? "Vị trí đã được tạo nhưng mô tả công việc chưa lưu."
+              : "Công ty đã được tạo nhưng vị trí chưa được tạo."}{" "}
           Tiếp tục để hoàn tất mà không tạo trùng.
         </p>
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -176,7 +184,7 @@ export function PositionQuickProgressNotice({
             aria-disabled={busy || uncertain || undefined}
             onClick={onOpenQuickCreate}
           >
-            Tiếp tục tạo vị trí
+            {awaitingSource ? "Tiếp tục ghi nguồn" : "Tiếp tục tạo vị trí"}
           </Button>
         </div>
       </UiStateNotice>

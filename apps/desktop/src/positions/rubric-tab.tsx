@@ -13,7 +13,7 @@ import type {
 import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { FoldButton } from "../fold-button";
-import { canUseJdAsSource } from "./jd-source";
+import { canUseJdAsSource, resolvedJdSourceDraft } from "./jd-source";
 import type { QuickPositionSourceFailure } from "./quick-create-types";
 import { RubricAssistant } from "./rubric-assistant";
 import { RubricHistoryDetails } from "./rubric-history";
@@ -58,6 +58,7 @@ export function RubricTab({
   sourceRetry = null,
   rubrics,
   bounds,
+  detailLoaded = true,
   disabled,
   conflict,
   rubricEditor,
@@ -80,6 +81,8 @@ export function RubricTab({
   onToggleReviewed,
   onSaveRubric,
   onUseRubric,
+  jdSourceDraft,
+  onJdSourceDraftChange,
   onSubmitJdSource,
 }: {
   session: MemorySessionState;
@@ -93,6 +96,7 @@ export function RubricTab({
   sourceRetry?: QuickPositionSourceFailure | null | undefined;
   rubrics: Rubric[];
   bounds: Bounds | null;
+  detailLoaded?: boolean | undefined;
   disabled: boolean;
   conflict: boolean;
   rubricEditor: boolean;
@@ -111,6 +115,7 @@ export function RubricTab({
   onApplyAiDraft: (
     definition: Definition,
     result: RubricDraftResult,
+    options?: { preserveEmptySources?: boolean | undefined },
   ) => boolean;
   onReuseRubric: (rubric: Rubric, from: ReusedRubric) => unknown;
   onDefinitionChange: (next: Definition) => void;
@@ -118,6 +123,8 @@ export function RubricTab({
   onToggleReviewed: (ids: readonly string[], checked: boolean) => void;
   onSaveRubric: (status: "draft" | "approved") => void;
   onUseRubric: (rubric: Rubric) => void;
+  jdSourceDraft: Partial<SourceDraft> | null;
+  onJdSourceDraftChange: (jd: JD, next: SourceDraft) => void;
   onSubmitJdSource?: ((draft: SourceDraft) => Promise<void>) | undefined;
 }) {
   const idPrefix = useId();
@@ -238,10 +245,18 @@ export function RubricTab({
           positionId={position.id}
           jds={jds}
           sources={sources}
+          bounds={bounds}
           defaultJdId={currentJdId ?? jds.at(-1)?.id ?? ""}
+          detailLoaded={detailLoaded}
           disabled={disabled}
           onApply={(nextDefinition, nextResult, options) => {
-            const accepted = onApplyAiDraft(nextDefinition, nextResult);
+            const accepted = onApplyAiDraft(
+              nextDefinition,
+              nextResult,
+              options?.preserveEmptySources
+                ? { preserveEmptySources: true }
+                : undefined,
+            );
             if (accepted && options?.auto) {
               pendingAutoApplyRef.current = true;
             }
@@ -321,10 +336,12 @@ export function RubricTab({
 
       {jdSourceAvailable && currentJd !== null && (
         <RubricSourceFromJd
-          key={currentJd.id}
-          jd={currentJd}
           bounds={bounds}
           disabled={disabled}
+          draft={resolvedJdSourceDraft(currentJd, jdSourceDraft)}
+          onDraftChange={(next) => {
+            onJdSourceDraftChange(currentJd, next);
+          }}
           onSubmit={onSubmitJdSource}
         />
       )}

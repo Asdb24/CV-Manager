@@ -4,13 +4,13 @@ import { staffAuthorityKey } from "@cv/api-client/company";
 import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type {
+  Bounds,
   Definition,
   JD,
   JobSource,
   RubricDraftResult,
 } from "@cv/api-client/position";
 import { UiStateNotice } from "@cv/ui";
-import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import {
   Card,
@@ -30,7 +30,11 @@ import {
   isWaitingTurn,
   type AssistantTurn,
 } from "./assistant-status";
-import { qualityErrors } from "./quality";
+import {
+  RUBRIC_ASSIST_SOURCE_CEILING,
+  defaultApprovedSourceIds,
+} from "./jd-source";
+import { AssistantTurnItem } from "./rubric-assistant-draft";
 import {
   keepAssistantConversation,
   keptAssistantConversation,
@@ -68,88 +72,6 @@ function isUnavailableError(error: unknown): boolean {
   return value?.code === "RUBRIC_ASSIST_UNAVAILABLE";
 }
 
-function DraftSummary({
-  result,
-  applied,
-  disabled,
-  onApply,
-}: {
-  result: RubricDraftResult;
-  applied: boolean;
-  disabled: boolean;
-  onApply: () => void;
-}) {
-  const errors = qualityErrors(result.quality.issues, result.definition);
-  const warnings = result.quality.issues.filter(
-    (issue) => issue.severity === "warning",
-  );
-  return (
-    <div className="mt-2 grid gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-muted/30 p-3.5 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="m-0 font-semibold text-foreground">
-          Bản nháp lượt{" "}
-          <span className="font-mono tabular-nums">{result.turn}</span>:{" "}
-          <span className="font-mono tabular-nums">
-            {result.definition.criteria.length}
-          </span>{" "}
-          tiêu chí, tổng trọng số{" "}
-          <span className="font-mono tabular-nums">
-            {result.quality.weight_total}
-          </span>
-          .
-        </p>
-        <Badge variant="estimate">Đề xuất AI — cần duyệt</Badge>
-      </div>
-      <ul className="m-0 grid list-disc gap-1 pl-5 text-foreground">
-        {result.definition.criteria.map((criterion) => (
-          <li key={criterion.key}>
-            {criterion.title}: trọng số{" "}
-            <span className="font-mono tabular-nums">{criterion.weight}</span>
-            {criterion.mandatory ? ", bắt buộc" : ""}
-          </li>
-        ))}
-      </ul>
-      <p className="m-0 text-xs font-medium text-warning">
-        Trọng số AI gợi ý, khách hàng chưa xác nhận: sửa trong biểu mẫu nếu
-        khách hàng nêu khác.
-      </p>
-      {result.notes_vi && (
-        <p className="m-0 text-sm text-muted-foreground">
-          Ghi chú của AI: {result.notes_vi}
-        </p>
-      )}
-      {errors.length > 0 && (
-        <div
-          role="alert"
-          className="rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft p-3 text-sm text-destructive-soft-fg"
-        >
-          <p className="m-0 font-semibold">
-            {applied
-              ? "Bổ sung trong biểu mẫu trước khi duyệt:"
-              : "Bấm “Đưa vào biểu mẫu”, rồi bổ sung trong biểu mẫu trước khi duyệt:"}
-          </p>
-          <ul className="mt-1 mb-0 list-disc pl-5">
-            {errors.map(({ code, text }) => (
-              <li key={code}>{text}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {warnings.length > 0 && (
-        <p className="m-0 text-xs font-medium text-warning">
-          {warnings.length} cảnh báo cần nhân viên xem lại và xác nhận trong
-          biểu mẫu.
-        </p>
-      )}
-      <div>
-        <Button type="button" disabled={disabled} onClick={onApply}>
-          {applied ? "Đưa lại vào biểu mẫu" : "Đưa vào biểu mẫu"}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 /** A chat panel: staff describe what the position needs, the local AI drafts a rubric, and
  * staff put the draft into the rubric form to edit, save and approve it themselves. */
 export function RubricAssistant({
@@ -158,7 +80,9 @@ export function RubricAssistant({
   positionId,
   jds,
   sources,
+  bounds = null,
   defaultJdId,
+  detailLoaded = true,
   disabled,
   onApply,
   onAvailabilityChange,
@@ -168,12 +92,17 @@ export function RubricAssistant({
   positionId: string;
   jds: JD[];
   sources: JobSource[];
+  bounds?: Bounds | null | undefined;
   defaultJdId: string;
+  detailLoaded?: boolean | undefined;
   disabled: boolean;
   onApply: (
     definition: Definition,
     result: RubricDraftResult,
-    options?: { auto?: boolean | undefined },
+    options?: {
+      auto?: boolean | undefined;
+      preserveEmptySources?: boolean | undefined;
+    },
   ) => boolean;
   onAvailabilityChange?: ((available: boolean) => void) | undefined;
 }) {
@@ -200,20 +129,40 @@ export function RubricAssistant({
       ? (keptInitial?.turns.at(-1)?.draftId ?? null)
       : null,
   );
-  // Every approved source is sent by default; when two or more exist, staff can
-  // narrow them inside "Nâng cao".
+  const locked = disabled || !detailLoaded;
+  // Approved sources up to the configured limit are selected by default; when two or more
+  // exist, staff can narrow them inside "Nâng cao".
   const approvedSources = sources.filter(
     (source) => source.status === "approved",
   );
   const [pickedSources, setPickedSources] = useState<Record<string, boolean>>(
-    {},
+    () => keptInitial?.pickedSources ?? {},
   );
   const [sourcesOpen, setSourcesOpen] = useState(false);
-  const sourceIds = approvedSources
-    .filter((source) => pickedSources[source.id] ?? true)
+  const sourceLimit = bounds?.source_limit;
+  const maxSources =
+    sourceLimit !== undefined
+      ? Math.min(sourceLimit, RUBRIC_ASSIST_SOURCE_CEILING)
+      : RUBRIC_ASSIST_SOURCE_CEILING;
+  const defaultSelectedIds = new Set(
+    defaultApprovedSourceIds(approvedSources, maxSources),
+  );
+  const rawSourceIds = approvedSources
+    .filter(
+      (source) => pickedSources[source.id] ?? defaultSelectedIds.has(source.id),
+    )
     .map((source) => source.id);
-  const [text, setText] = useState(() =>
-    keptInitial && keptInitial.turns.length > 0 ? "" : DEFAULT_AI_REQUIREMENT,
+  const sourceIds =
+    rawSourceIds.length > maxSources
+      ? rawSourceIds.slice(-maxSources)
+      : rawSourceIds;
+  const atSourceLimit = sourceIds.length >= maxSources;
+  const [text, setText] = useState(
+    () =>
+      keptInitial?.draftText ??
+      (keptInitial && keptInitial.turns.length > 0
+        ? ""
+        : DEFAULT_AI_REQUIREMENT),
   );
   const [turns, setTurns] = useState<AssistantTurn[]>(
     () => keptInitial?.turns ?? [],
@@ -234,17 +183,39 @@ export function RubricAssistant({
     turnItems.current[index]?.focus();
   }, [turns.length]);
 
+  const defaultText = turns.length > 0 ? "" : DEFAULT_AI_REQUIREMENT;
+  const draftText = text !== defaultText ? text : undefined;
+  const hasPickedOverrides = Object.keys(pickedSources).length > 0;
+
   useEffect(() => {
     keepAssistantConversation(
       session,
       authority,
       companyId,
       positionId,
-      turns.length === 0 && conversationJdId === null
+      turns.length === 0 &&
+        conversationJdId === null &&
+        draftText === undefined &&
+        !hasPickedOverrides
         ? null
-        : { conversationJdId, turns },
+        : {
+            conversationJdId,
+            turns,
+            ...(draftText !== undefined ? { draftText } : {}),
+            ...(hasPickedOverrides ? { pickedSources } : {}),
+          },
     );
-  }, [session, authority, companyId, positionId, conversationJdId, turns]);
+  }, [
+    session,
+    authority,
+    companyId,
+    positionId,
+    conversationJdId,
+    turns,
+    draftText,
+    hasPickedOverrides,
+    pickedSources,
+  ]);
 
   const last = turns.at(-1);
   const waiting = isWaitingTurn(last);
@@ -256,7 +227,8 @@ export function RubricAssistant({
 
   useEffect(() => {
     const draftId = last?.draftId;
-    if (!waiting || !draftId) return;
+    const preserveEmptySources = last?.sourcesExcluded === true;
+    if (!waiting || !draftId || locked) return;
     const controller = new AbortController();
     let timer: number | undefined;
     const poll = async () => {
@@ -287,7 +259,12 @@ export function RubricAssistant({
               applied = onApplyRef.current(
                 structuredClone(state.result.definition),
                 state.result,
-                { auto: true },
+                {
+                  auto: true,
+                  ...(preserveEmptySources
+                    ? { preserveEmptySources: true }
+                    : {}),
+                },
               );
             }
           } else if (
@@ -340,7 +317,15 @@ export function RubricAssistant({
       controller.abort();
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [waiting, last?.draftId, session, companyId, positionId]);
+  }, [
+    waiting,
+    last?.draftId,
+    last?.sourcesExcluded,
+    locked,
+    session,
+    companyId,
+    positionId,
+  ]);
 
   useEffect(
     () => () => {
@@ -353,7 +338,9 @@ export function RubricAssistant({
 
   async function send() {
     const requirement = text.trim();
-    if (sendingRef.current || !requirement || !jdId) return;
+    if (sendingRef.current || locked || !requirement || !jdId) return;
+    const sourcesExcluded =
+      approvedSources.length > 0 && sourceIds.length === 0;
     sendingRef.current = true;
     sendAbortRef.current?.abort();
     const controller = new AbortController();
@@ -389,6 +376,7 @@ export function RubricAssistant({
             state: null,
             error: null,
             applied: false,
+            ...(sourcesExcluded ? { sourcesExcluded: true } : {}),
           },
         ]);
         setText("");
@@ -427,7 +415,13 @@ export function RubricAssistant({
   }
 
   function applyTurn(index: number, result: RubricDraftResult) {
-    if (!onApply(structuredClone(result.definition), result, { auto: false })) {
+    const preserveEmptySources = turns[index]?.sourcesExcluded === true;
+    if (
+      !onApply(structuredClone(result.definition), result, {
+        auto: false,
+        ...(preserveEmptySources ? { preserveEmptySources: true } : {}),
+      })
+    ) {
       return;
     }
     setTurns((old) =>
@@ -502,15 +496,22 @@ export function RubricAssistant({
                 className="border-t border-border p-3"
               >
                 <fieldset
-                  disabled={disabled}
+                  disabled={locked}
                   className="m-0 grid min-w-0 gap-2 border-0 p-0"
                 >
                   <legend className="mb-1 text-xs font-semibold text-foreground">
                     Nguồn gắn cho các tiêu chí của bản nháp
                   </legend>
+                  {approvedSources.length > maxSources && (
+                    <p className="m-0 text-xs text-muted-foreground">
+                      Chọn tối đa {String(maxSources)} nguồn (mặc định lấy{" "}
+                      {String(maxSources)} bản đã duyệt mới nhất).
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-3">
                     {approvedSources.map((source) => {
                       const boxId = `${idPrefix}-src-${source.id}`;
+                      const checked = sourceIds.includes(source.id);
                       return (
                         <div
                           key={source.id}
@@ -518,13 +519,24 @@ export function RubricAssistant({
                         >
                           <Checkbox
                             id={boxId}
-                            disabled={disabled}
-                            checked={sourceIds.includes(source.id)}
-                            onCheckedChange={(checked) => {
-                              setPickedSources((old) => ({
-                                ...old,
-                                [source.id]: checked === true,
-                              }));
+                            disabled={locked || (!checked && atSourceLimit)}
+                            checked={checked}
+                            onCheckedChange={(nextState) => {
+                              const nextChecked = nextState === true;
+                              if (nextChecked && atSourceLimit) return;
+                              setPickedSources((old) => {
+                                if (
+                                  nextChecked ===
+                                  defaultSelectedIds.has(source.id)
+                                ) {
+                                  return Object.fromEntries(
+                                    Object.entries(old).filter(
+                                      ([id]) => id !== source.id,
+                                    ),
+                                  );
+                                }
+                                return { ...old, [source.id]: nextChecked };
+                              });
                             }}
                           />
                           <Label
@@ -554,71 +566,17 @@ export function RubricAssistant({
               aria-label="Cuộc trao đổi"
             >
               {turns.map((turn, index) => (
-                <li
+                <AssistantTurnItem
                   key={index}
-                  tabIndex={-1}
-                  ref={(item) => {
+                  turn={turn}
+                  disabled={locked}
+                  itemRef={(item) => {
                     turnItems.current[index] = item;
                   }}
-                  className="rounded-[var(--radius,0.5rem)] border border-border bg-card p-3.5 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  <p className="m-0 text-sm text-foreground">
-                    <strong>Bạn:</strong> {turn.requirement}
-                  </p>
-                  {turn.error && (
-                    <UiStateNotice
-                      kind="error"
-                      className="mt-2 mb-0"
-                      title={turn.error}
-                    />
-                  )}
-                  {turn.draftId && turn.state === null && !turn.error && (
-                    <UiStateNotice
-                      kind="loading"
-                      live={false}
-                      className="mt-2 mb-0"
-                      title="Đã gửi yêu cầu cho AI."
-                    />
-                  )}
-                  {turn.state?.state === "queued" && (
-                    <UiStateNotice
-                      kind="loading"
-                      live={false}
-                      className="mt-2 mb-0"
-                      title={`Đang chờ lượt chạy AI (còn ${String(turn.state.queue_ahead)} việc trước).`}
-                    />
-                  )}
-                  {turn.state?.state === "running" && (
-                    <UiStateNotice
-                      kind="loading"
-                      live={false}
-                      className="mt-2 mb-0"
-                      title="AI đang soạn bản nháp; việc này có thể mất vài phút."
-                    />
-                  )}
-                  {(turn.state?.state === "failed" ||
-                    turn.state?.state === "expired") && (
-                    <UiStateNotice
-                      kind="error"
-                      className="mt-2 mb-0"
-                      title={
-                        turn.state.message ?? "AI chưa soạn được bản nháp."
-                      }
-                    />
-                  )}
-                  {turn.state?.state === "completed" && turn.state.result && (
-                    <DraftSummary
-                      result={turn.state.result}
-                      applied={turn.applied === true}
-                      disabled={disabled}
-                      onApply={() => {
-                        if (turn.state?.result) {
-                          applyTurn(index, turn.state.result);
-                        }
-                      }}
-                    />
-                  )}
-                </li>
+                  onApply={(result) => {
+                    applyTurn(index, result);
+                  }}
+                />
               ))}
             </ol>
           )}
@@ -636,7 +594,7 @@ export function RubricAssistant({
               rows={3}
               value={text}
               maxLength={REQUIREMENT_MAX}
-              disabled={disabled || waiting || sending}
+              disabled={locked || waiting || sending}
               onChange={(event) => {
                 setText(event.target.value);
               }}
@@ -647,7 +605,7 @@ export function RubricAssistant({
             <Button
               type="button"
               disabled={
-                disabled || waiting || sending || !text.trim() || jdId === ""
+                locked || waiting || sending || !text.trim() || jdId === ""
               }
               onClick={() => {
                 void send();
@@ -665,6 +623,7 @@ export function RubricAssistant({
                 resumedDraftIdRef.current = null;
                 setTurns([]);
                 setText(DEFAULT_AI_REQUIREMENT);
+                setPickedSources({});
                 setConversationJdId(null);
                 // This button is disabled once the conversation is empty: the next step is typing.
                 requirementBox.current?.focus();

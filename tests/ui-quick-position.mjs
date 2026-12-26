@@ -125,6 +125,9 @@ const { QuickPositionDialog } =
 const { QuickPositionFormContent } =
   await import("../apps/desktop/src/positions/quick-create-form.tsx");
 
+const { PositionQuickProgressNotice } =
+  await import("../apps/desktop/src/positions/workspace-notices.tsx");
+
 // Minimal browser/build-time global shims required only because workspace.tsx
 // transitively imports screening/store.ts (top-level window listener) and
 // screening/entry.tsx (Vite-defined __CLIENT_CONFIGURATION__).
@@ -3669,4 +3672,160 @@ test("vitri-8: jdUsageRight length and hidden control chars are rejected before 
   assert.equal(handedOff.sourceSaved, false);
   assert.ok(handedOff.sourceFailure);
   assert.equal(handedOff.sourceFailure.message, "Máy chủ tạm bận.");
+});
+
+test("2/vitri-7: PositionQuickProgressNotice and QuickPositionFormContent handle positionId && jdSaved && !sourceSaved accurately", () => {
+  const step4Checkpoint = {
+    ...createQuickCreateCheckpoint(makeKeyGenerator("v7s")),
+    companyId: "comp-1",
+    companyName: "Công ty Mẫu Alpha",
+    positionId: "pos-1",
+    positionRevision: 2,
+    jdId: "jd-1",
+    jdVersion: 1,
+    jdSource: "Nội bộ",
+    jdSaved: true,
+    sourceSaved: false,
+  };
+
+  // 1. quickRunFailure !== null with jdSaved === true shows source-step copy & retry button (never advises not editing).
+  const failedAwayHtml = renderWithUi(
+    React.createElement(PositionQuickProgressNotice, {
+      canQuickCreate: true,
+      quickRunPending: false,
+      quickRunFailure: "Quyền sử dụng JD vượt quá giới hạn.",
+      checkpoint: step4Checkpoint,
+      droppedQuickProgress: null,
+      busy: false,
+      uncertain: false,
+      onOpenQuickCreate: () => {},
+    }),
+  );
+  assert.ok(
+    failedAwayHtml.includes(
+      "Vị trí và mô tả công việc đã được lưu nhưng chưa ghi được nguồn.",
+    ),
+  );
+  assert.ok(failedAwayHtml.includes("Thử lại ghi nguồn"));
+  assert.equal(
+    failedAwayHtml.includes("mô tả công việc chưa lưu"),
+    false,
+    "must not claim JD is unsaved when jdSaved is true",
+  );
+  assert.equal(
+    failedAwayHtml.includes("sửa nội dung có thể tạo trùng"),
+    false,
+    "must not warn against editing jdUsageRight after step-4 failure",
+  );
+
+  // 2. Kept progress banner (quickRunFailure === null) with jdSaved === true shows source-step copy & continue button.
+  const keptHtml = renderWithUi(
+    React.createElement(PositionQuickProgressNotice, {
+      canQuickCreate: true,
+      quickRunPending: false,
+      quickRunFailure: null,
+      checkpoint: step4Checkpoint,
+      droppedQuickProgress: null,
+      busy: false,
+      uncertain: false,
+      onOpenQuickCreate: () => {},
+    }),
+  );
+  assert.ok(
+    keptHtml.includes(
+      "Vị trí và mô tả công việc đã được lưu nhưng chưa ghi được nguồn.",
+    ),
+  );
+  assert.ok(keptHtml.includes("Tiếp tục ghi nguồn"));
+  assert.equal(keptHtml.includes("mô tả công việc chưa lưu"), false);
+
+  // 3. QuickPositionFormContent shows 'Tiếp tục ghi nguồn' + kept notice when error cleared, and accurate close confirm.
+  const formKeptHtml = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({
+        checkpoint: step4Checkpoint,
+        error: null,
+        closeConfirmVisible: true,
+      }),
+    ),
+  );
+  assert.ok(formKeptHtml.includes("Tiếp tục ghi nguồn"));
+  assert.ok(
+    formKeptHtml.includes("Đang giữ tiến trình ghi nguồn cho vị trí đã tạo"),
+  );
+  assert.ok(
+    formKeptHtml.includes(
+      "Vị trí và mô tả công việc đã được lưu nhưng chưa ghi được nguồn.",
+    ),
+  );
+  assert.equal(formKeptHtml.includes("mô tả công việc chưa lưu"), false);
+
+  const formErrHtml = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({
+        checkpoint: step4Checkpoint,
+        error: { step: "source", message: "Quyền sử dụng JD vượt giới hạn." },
+      }),
+    ),
+  );
+  assert.ok(formErrHtml.includes("Thử lại ghi nguồn"));
+  assert.ok(formErrHtml.includes(QUICK_CREATE_SOURCE_INCOMPLETE_TITLE));
+});
+
+test("2r2/10: QuickPositionFormContent and QuickPositionFeedbackNotices have no dead sourceStale branch", () => {
+  const step4Checkpoint = {
+    ...createQuickCreateCheckpoint(makeKeyGenerator("r2-10")),
+    companyId: "comp-1",
+    companyName: "Công ty Mẫu Alpha",
+    positionId: "pos-1",
+    positionRevision: 2,
+    jdId: "jd-1",
+    jdVersion: 1,
+    jdSource: "Nội bộ",
+    jdSaved: true,
+    sourceSaved: false,
+  };
+  const submitOf = (html) =>
+    extractElementsByTag(html, "button").find(
+      (el) => el.attrs.type === "submit",
+    );
+
+  const html = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({
+        checkpoint: step4Checkpoint,
+        error: {
+          step: "source",
+          message: "Quyền sử dụng JD không hợp lệ.",
+          stale: true,
+        },
+      }),
+    ),
+  );
+  assert.notEqual(
+    submitOf(html)?.attrs["aria-disabled"],
+    "true",
+    "step-4 source errors stay retryable in the dialog without a dead sourceStale disable",
+  );
+  assert.equal(
+    html.includes("thử lại cũng không ghi được nguồn"),
+    false,
+    "dead sourceStale copy must be removed",
+  );
+  assert.ok(html.includes("Kiểm tra lại quyền sử dụng JD"));
+
+  // Without jdSaved, field-less step=source cannot happen; no generic fallback block renders.
+  const noJdHtml = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({
+        checkpoint: createQuickCreateCheckpoint(makeKeyGenerator("r2-10b")),
+        error: { step: "source", message: "Lỗi nguồn không chạm tới." },
+      }),
+    ),
+  );
+  assert.equal(noJdHtml.includes("Lỗi nguồn không chạm tới."), false);
 });

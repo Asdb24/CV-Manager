@@ -11,6 +11,7 @@ import { ScreeningEntry, type IntakeTarget } from "../screening/entry";
 import { withoutRenamedKeys } from "./criterion-key";
 import { JdComposerFieldset, JdHistoryDetails } from "./jd-editor";
 import { canUseJdAsSource } from "./jd-source";
+import { reportAfterEdit } from "./quality";
 import { QuickPositionDialog } from "./quick-create";
 import { readyForApplications } from "./readiness";
 import { LivePositionDetails } from "./reference-details";
@@ -244,26 +245,19 @@ export function PositionWorkspace({
       .flatMap((rubric) => rubric.definition.criteria.map(({ key }) => key)),
   );
   const handleDefinitionChange = (next: Definition) => {
-    const before = ws.definition.criteria;
+    const before = ws.definition;
     // Criteria reused within the same client keep the keys they are compared by.
     const criteria =
       ws.reused?.companyName === null
         ? next.criteria
-        : withoutRenamedKeys(before, next.criteria, approvedKeys);
-    ws.setDefinition({ ...next, criteria });
-    const cleared = new Set(
-      before
-        .filter((_, index) => criteria[index]?.key === "")
-        .map(({ key }) => key),
-    );
-    if (
-      ws.report?.issues.some(
-        ({ criterion_key: key }) => key && cleared.has(key),
-      )
-    ) {
-      ws.setReport(null);
+        : withoutRenamedKeys(before.criteria, next.criteria, approvedKeys);
+    const updated: Definition = { ...next, criteria };
+    ws.setDefinition(updated);
+    const nextReport = reportAfterEdit(ws.report, before, updated);
+    if (nextReport !== ws.report) {
+      ws.setReport(nextReport);
     }
-    if (!equalContent(before, criteria)) {
+    if (!equalContent(before.criteria, criteria)) {
       ws.setReviewed([]);
     }
   };
@@ -347,7 +341,7 @@ export function PositionWorkspace({
       <PositionSourceRetryNotice
         retry={ws.sourceRetry}
         busy={ws.busy}
-        disabled={ws.disabled || activePosition === null}
+        disabled={ws.disabled || !ws.detailLoaded || activePosition === null}
         onRetry={ws.retryQuickSource}
       />
       {ws.uncertain && (
@@ -542,6 +536,7 @@ export function PositionWorkspace({
               sourceRetry={ws.sourceRetry}
               rubrics={ws.rubrics}
               bounds={ws.bounds}
+              detailLoaded={ws.detailLoaded}
               disabled={ws.disabled}
               conflict={ws.conflict}
               rubricEditor={ws.rubricEditor}
@@ -564,6 +559,8 @@ export function PositionWorkspace({
               onToggleReviewed={handleToggleReviewed}
               onSaveRubric={ws.submitRubric}
               onUseRubric={ws.useRubric}
+              jdSourceDraft={ws.jdSourceDraft}
+              onJdSourceDraftChange={ws.setJdSourceDraft}
               onSubmitJdSource={ws.submitJdSource}
             />
           ) : null

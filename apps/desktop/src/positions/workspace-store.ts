@@ -13,6 +13,7 @@ import {
 } from "@cv/api-client/position";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import type { AssistantTurn } from "./assistant-status";
+import type { JdDraftFields } from "./jd-source";
 import {
   clearQuickPositionHandoff,
   saveQuickPositionHandoff,
@@ -138,6 +139,8 @@ export type Pending = {
   active: boolean;
   kind: "write" | "rename" | "restore" | "rubric";
   attachSource?: boolean | undefined;
+  observer?:
+    ((command: Pending, outcome: Completion) => void) | null | undefined;
 };
 
 // Memory-only commands stay bound to the exact session generation and company/record authority.
@@ -171,18 +174,59 @@ export const blankSource = {
 
 export type SourceDraft = typeof blankSource;
 
+export type JdStart = {
+  jdId: string;
+  fields: JdDraftFields;
+};
+
+export type SourceStart = {
+  base: string;
+  draft: SourceDraft;
+};
+
+export type DraftDirtyAreas = {
+  title: boolean;
+  jd: boolean;
+  source: boolean;
+  jdSource: boolean;
+  rubric: boolean;
+};
+
+export type DetachedCommandOutcome =
+  | {
+      kind: "success";
+      message: string;
+      rubricResult: RubricCommandResult | null;
+      restoredResult: {
+        id: string;
+        summary: PositionRestoreCommand["restore"];
+      } | null;
+    }
+  | {
+      kind: "error";
+      message: string;
+      rubricResult: RubricCommandResult | null;
+      quality: Quality | null;
+      conflict: boolean;
+      restoreConflict: boolean;
+    };
+
 export type DraftSnapshot = {
   authority: string | null;
   ticket: SessionTicket;
   selected: string | null;
   position: Position | null;
   dirty: boolean;
+  dirtyAreas: DraftDirtyAreas;
   title: string;
   jdContent: string;
   jdSource: string;
   referenceDate: string;
+  jdStart: JdStart | null;
   sourceDraft: SourceDraft;
   sourceBase: string | null;
+  sourceStart: SourceStart | null;
+  jdSourceDraft: Partial<SourceDraft> | null;
   definition: Definition;
   definitionBase: string | null;
   definitionStart: Definition | null;
@@ -201,62 +245,94 @@ export type DraftSnapshot = {
 // this exact in-memory session/scope; logout/expiry removes all cached drafts.
 const drafts = new WeakMap<MemorySessionState, Map<string, DraftSnapshot>>();
 
-type KeptQuickPositionProgress = QuickPositionProgress & {
+type SessionEntry<T> = {
   authority: string;
   ticket: SessionTicket;
+  value: T;
 };
 
 const quickProgress = new WeakMap<
   MemorySessionState,
-  Map<string, KeptQuickPositionProgress>
+  Map<string, SessionEntry<QuickPositionProgress>>
 >();
-
-type QuickPositionRun = {
-  authority: string;
-  ticket: SessionTicket;
-  settled: Promise<QuickPositionCreated | null>;
-};
 
 const quickRuns = new WeakMap<
   MemorySessionState,
-  Map<string, QuickPositionRun>
+  Map<string, SessionEntry<Promise<QuickPositionCreated | null>>>
 >();
-
-type QuickPositionFailure = {
-  authority: string;
-  ticket: SessionTicket;
-  message: string;
-};
 
 const quickFailures = new WeakMap<
   MemorySessionState,
-  Map<string, QuickPositionFailure>
+  Map<string, SessionEntry<string>>
 >();
-
-type KeptPendingSourceRetry = QuickPositionSourceFailure & {
-  authority: string;
-  ticket: SessionTicket;
-};
 
 const pendingSourceRetries = new WeakMap<
   MemorySessionState,
-  Map<string, KeptPendingSourceRetry>
+  Map<string, SessionEntry<QuickPositionSourceFailure>>
+>();
+
+const detachedCommandOutcomes = new WeakMap<
+  MemorySessionState,
+  Map<string, SessionEntry<DetachedCommandOutcome>>
 >();
 
 export type AssistantConversation = {
   conversationJdId: string | null;
   turns: AssistantTurn[];
-};
-
-type KeptAssistantConversation = AssistantConversation & {
-  authority: string;
-  ticket: SessionTicket;
+  draftText?: string | undefined;
+  pickedSources?: Record<string, boolean> | undefined;
 };
 
 const assistantConversations = new WeakMap<
   MemorySessionState,
-  Map<string, KeptAssistantConversation>
+  Map<string, SessionEntry<AssistantConversation>>
 >();
+
+function writeSessionEntry<T>(
+  maps: WeakMap<MemorySessionState, Map<string, SessionEntry<T>>>,
+  session: MemorySessionState,
+  authority: string | null,
+  key: string,
+  value: T | null,
+): SessionEntry<T> | null {
+  if (authority === null || staffAuthorityKey(session) !== authority) {
+    return null;
+  }
+  draftStore(session);
+  let store = maps.get(session);
+  if (!store) {
+    store = new Map();
+    maps.set(session, store);
+  }
+  if (value === null) {
+    store.delete(key);
+    return null;
+  }
+  const entry: SessionEntry<T> = { authority, ticket: session.ticket(), value };
+  store.set(key, entry);
+  return entry;
+}
+
+function readSessionEntry<T>(
+  maps: WeakMap<MemorySessionState, Map<string, SessionEntry<T>>>,
+  session: MemorySessionState,
+  keyFor: (authority: string) => string,
+  consume = false,
+): T | null {
+  const authority = staffAuthorityKey(session);
+  if (authority === null) return null;
+  const store = maps.get(session);
+  if (!store) return null;
+  const key = keyFor(authority);
+  const kept = store.get(key);
+  if (!kept) return null;
+  if (!session.isCurrent(kept.ticket) || kept.authority !== authority) {
+    store.delete(key);
+    return null;
+  }
+  if (consume) store.delete(key);
+  return kept.value;
+}
 
 export function equalContent(left: unknown, right: unknown): boolean {
   const stable = (value: unknown): unknown => {
@@ -292,24 +368,15 @@ export function keepQuickPositionProgress(
   companyId: string,
   progress: QuickPositionProgress | null,
 ): void {
-  if (authority === null || staffAuthorityKey(session) !== authority) return;
-  draftStore(session);
-  let store = quickProgress.get(session);
-  if (!store) {
-    store = new Map();
-    quickProgress.set(session, store);
-  }
-  const key = JSON.stringify([authority, companyId]);
-  if (progress === null || !hasQuickPositionProgress(progress)) {
-    store.delete(key);
-    return;
-  }
-  store.set(key, {
+  writeSessionEntry(
+    quickProgress,
+    session,
     authority,
-    ticket: session.ticket(),
-    checkpoint: progress.checkpoint,
-    draft: progress.draft,
-  });
+    JSON.stringify([authority, companyId]),
+    progress === null || !hasQuickPositionProgress(progress)
+      ? null
+      : { checkpoint: progress.checkpoint, draft: progress.draft },
+  );
 }
 
 /** The progress kept for this company by the session's current account, if any. */
@@ -317,17 +384,10 @@ export function keptQuickPositionProgress(
   session: MemorySessionState,
   companyId: string,
 ): QuickPositionProgress | null {
-  const authority = staffAuthorityKey(session);
-  if (authority === null) return null;
-  const store = quickProgress.get(session);
-  const key = JSON.stringify([authority, companyId]);
-  const kept = store?.get(key);
-  if (!kept) return null;
-  if (!session.isCurrent(kept.ticket) || kept.authority !== authority) {
-    store?.delete(key);
-    return null;
-  }
-  return { checkpoint: kept.checkpoint, draft: kept.draft };
+  const kept = readSessionEntry(quickProgress, session, (authority) =>
+    JSON.stringify([authority, companyId]),
+  );
+  return kept ? { checkpoint: kept.checkpoint, draft: kept.draft } : null;
 }
 
 /**
@@ -340,20 +400,13 @@ export function trackQuickPositionRun(
   companyId: string,
   settled: Promise<QuickPositionCreated | null>,
 ): void {
-  if (authority === null || staffAuthorityKey(session) !== authority) return;
-  draftStore(session);
-  let store = quickRuns.get(session);
-  if (!store) {
-    store = new Map();
-    quickRuns.set(session, store);
-  }
-  const captured = store;
   const key = JSON.stringify([authority, companyId]);
-  const run = { authority, ticket: session.ticket(), settled };
-  captured.set(key, run);
+  const entry = writeSessionEntry(quickRuns, session, authority, key, settled);
+  if (entry === null) return;
+  const captured = quickRuns.get(session);
   quickFailures.get(session)?.delete(key);
   const forget = () => {
-    if (captured.get(key) === run) captured.delete(key);
+    if (captured?.get(key) === entry) captured.delete(key);
   };
   settled.then(forget, forget);
 }
@@ -363,17 +416,9 @@ export function pendingQuickPositionRun(
   session: MemorySessionState,
   companyId: string,
 ): Promise<QuickPositionCreated | null> | null {
-  const authority = staffAuthorityKey(session);
-  if (authority === null) return null;
-  const store = quickRuns.get(session);
-  const key = JSON.stringify([authority, companyId]);
-  const run = store?.get(key);
-  if (!run) return null;
-  if (!session.isCurrent(run.ticket) || run.authority !== authority) {
-    store?.delete(key);
-    return null;
-  }
-  return run.settled;
+  return readSessionEntry(quickRuns, session, (authority) =>
+    JSON.stringify([authority, companyId]),
+  );
 }
 
 /**
@@ -387,19 +432,13 @@ export function keepQuickPositionFailure(
   companyId: string,
   message: string | null,
 ): void {
-  if (authority === null || staffAuthorityKey(session) !== authority) return;
-  draftStore(session);
-  let store = quickFailures.get(session);
-  if (!store) {
-    store = new Map();
-    quickFailures.set(session, store);
-  }
-  const key = JSON.stringify([authority, companyId]);
-  if (message === null) {
-    store.delete(key);
-    return;
-  }
-  store.set(key, { authority, ticket: session.ticket(), message });
+  writeSessionEntry(
+    quickFailures,
+    session,
+    authority,
+    JSON.stringify([authority, companyId]),
+    message,
+  );
 }
 
 /** Why the last run of this company stopped away from its dialog, if it did. */
@@ -407,17 +446,9 @@ export function quickPositionFailure(
   session: MemorySessionState,
   companyId: string,
 ): string | null {
-  const authority = staffAuthorityKey(session);
-  if (authority === null) return null;
-  const store = quickFailures.get(session);
-  const key = JSON.stringify([authority, companyId]);
-  const failure = store?.get(key);
-  if (!failure) return null;
-  if (!session.isCurrent(failure.ticket) || failure.authority !== authority) {
-    store?.delete(key);
-    return null;
-  }
-  return failure.message;
+  return readSessionEntry(quickFailures, session, (authority) =>
+    JSON.stringify([authority, companyId]),
+  );
 }
 
 /**
@@ -431,23 +462,13 @@ export function keepPendingSourceRetry(
   positionId: string,
   retry: QuickPositionSourceFailure | null,
 ): void {
-  if (authority === null || staffAuthorityKey(session) !== authority) return;
-  draftStore(session);
-  let store = pendingSourceRetries.get(session);
-  if (!store) {
-    store = new Map();
-    pendingSourceRetries.set(session, store);
-  }
-  const key = JSON.stringify([authority, companyId, positionId]);
-  if (retry === null) {
-    store.delete(key);
-    return;
-  }
-  store.set(key, {
-    ...retry,
+  writeSessionEntry(
+    pendingSourceRetries,
+    session,
     authority,
-    ticket: session.ticket(),
-  });
+    JSON.stringify([authority, companyId, positionId]),
+    retry === null ? null : { ...retry },
+  );
 }
 
 /** Pending step-4 source retry for this position by the current account, if any. */
@@ -456,21 +477,47 @@ export function pendingSourceRetry(
   companyId: string,
   positionId: string | null,
 ): QuickPositionSourceFailure | null {
-  const authority = staffAuthorityKey(session);
-  if (authority === null || positionId === null) return null;
-  const store = pendingSourceRetries.get(session);
-  const key = JSON.stringify([authority, companyId, positionId]);
-  const kept = store?.get(key);
-  if (!kept) return null;
-  if (!session.isCurrent(kept.ticket) || kept.authority !== authority) {
-    store?.delete(key);
-    return null;
-  }
-  return {
-    message: kept.message,
-    checkpoint: kept.checkpoint,
-    input: kept.input,
-  };
+  if (positionId === null) return null;
+  const kept = readSessionEntry(pendingSourceRetries, session, (authority) =>
+    JSON.stringify([authority, companyId, positionId]),
+  );
+  return kept ? { ...kept } : null;
+}
+
+/**
+ * Keeps (or, with null, forgets) the settled outcome of a command that finished
+ * while its workspace was unmounted, so returning to that position shows it once.
+ */
+export function keepDetachedCommandOutcome(
+  session: MemorySessionState,
+  authority: string | null,
+  companyId: string,
+  positionId: string | null,
+  outcome: DetachedCommandOutcome | null,
+): void {
+  if (positionId === null) return;
+  writeSessionEntry(
+    detachedCommandOutcomes,
+    session,
+    authority,
+    JSON.stringify([authority, companyId, positionId]),
+    outcome,
+  );
+}
+
+/** Consumes and returns a detached command outcome for this position, if any. */
+export function takeDetachedCommandOutcome(
+  session: MemorySessionState,
+  companyId: string,
+  positionId: string | null,
+): DetachedCommandOutcome | null {
+  if (positionId === null) return null;
+  return readSessionEntry(
+    detachedCommandOutcomes,
+    session,
+    (authority) => JSON.stringify([authority, companyId, positionId]),
+    true,
+  );
 }
 
 /**
@@ -484,27 +531,32 @@ export function keepAssistantConversation(
   positionId: string,
   conversation: AssistantConversation | null,
 ): void {
-  if (authority === null || staffAuthorityKey(session) !== authority) return;
-  draftStore(session);
-  let store = assistantConversations.get(session);
-  if (!store) {
-    store = new Map();
-    assistantConversations.set(session, store);
-  }
-  const key = JSON.stringify([authority, companyId, positionId]);
-  if (
+  const hasDraftText = conversation?.draftText !== undefined;
+  const hasPickedSources =
+    conversation?.pickedSources !== undefined &&
+    Object.keys(conversation.pickedSources).length > 0;
+  const empty =
     conversation === null ||
-    (conversation.turns.length === 0 && conversation.conversationJdId === null)
-  ) {
-    store.delete(key);
-    return;
-  }
-  store.set(key, {
+    (conversation.turns.length === 0 &&
+      conversation.conversationJdId === null &&
+      !hasDraftText &&
+      !hasPickedSources);
+  writeSessionEntry(
+    assistantConversations,
+    session,
     authority,
-    ticket: session.ticket(),
-    conversationJdId: conversation.conversationJdId,
-    turns: conversation.turns,
-  });
+    JSON.stringify([authority, companyId, positionId]),
+    empty
+      ? null
+      : {
+          conversationJdId: conversation.conversationJdId,
+          turns: conversation.turns,
+          ...(hasDraftText ? { draftText: conversation.draftText } : {}),
+          ...(hasPickedSources
+            ? { pickedSources: { ...conversation.pickedSources } }
+            : {}),
+        },
+  );
 }
 
 /** The rubric assistant conversation kept for this position by the current account, if any. */
@@ -513,19 +565,17 @@ export function keptAssistantConversation(
   companyId: string,
   positionId: string,
 ): AssistantConversation | null {
-  const authority = staffAuthorityKey(session);
-  if (authority === null) return null;
-  const store = assistantConversations.get(session);
-  const key = JSON.stringify([authority, companyId, positionId]);
-  const kept = store?.get(key);
+  const kept = readSessionEntry(assistantConversations, session, (authority) =>
+    JSON.stringify([authority, companyId, positionId]),
+  );
   if (!kept) return null;
-  if (!session.isCurrent(kept.ticket) || kept.authority !== authority) {
-    store?.delete(key);
-    return null;
-  }
   return {
     conversationJdId: kept.conversationJdId,
     turns: kept.turns,
+    ...(kept.draftText !== undefined ? { draftText: kept.draftText } : {}),
+    ...(kept.pickedSources !== undefined
+      ? { pickedSources: { ...kept.pickedSources } }
+      : {}),
   };
 }
 
@@ -577,6 +627,26 @@ export function quickPositionProgressStore(
   };
 }
 
+type PrunableSessionMap = Iterable<
+  [string, { authority: string | null; ticket: SessionTicket }]
+> & { delete(key: string): boolean };
+
+function pruneSessionMap(
+  session: MemorySessionState,
+  map: PrunableSessionMap | undefined,
+  currentAuthority: string | null,
+): void {
+  if (!map) return;
+  for (const [key, item] of map) {
+    if (
+      !session.isCurrent(item.ticket) ||
+      item.authority !== currentAuthority
+    ) {
+      map.delete(key);
+    }
+  }
+}
+
 export function draftStore(
   session: MemorySessionState,
 ): Map<string, DraftSnapshot> {
@@ -592,79 +662,18 @@ export function draftStore(
         clearQuickPositionHandoff();
         lastAuthority = currentAuthority;
       }
-      for (const [key, draft] of captured) {
-        if (
-          !session.isCurrent(draft.ticket) ||
-          draft.authority !== currentAuthority
-        ) {
-          captured.delete(key);
-        }
-      }
-      const kept = quickProgress.get(session);
-      if (kept) {
-        for (const [key, progress] of kept) {
-          if (
-            !session.isCurrent(progress.ticket) ||
-            progress.authority !== currentAuthority
-          ) {
-            kept.delete(key);
-          }
-        }
-      }
-      const runs = quickRuns.get(session);
-      if (runs) {
-        for (const [key, run] of runs) {
-          if (
-            !session.isCurrent(run.ticket) ||
-            run.authority !== currentAuthority
-          ) {
-            runs.delete(key);
-          }
-        }
-      }
-      const failures = quickFailures.get(session);
-      if (failures) {
-        for (const [key, failure] of failures) {
-          if (
-            !session.isCurrent(failure.ticket) ||
-            failure.authority !== currentAuthority
-          ) {
-            failures.delete(key);
-          }
-        }
-      }
-      const retries = pendingSourceRetries.get(session);
-      if (retries) {
-        for (const [key, retry] of retries) {
-          if (
-            !session.isCurrent(retry.ticket) ||
-            retry.authority !== currentAuthority
-          ) {
-            retries.delete(key);
-          }
-        }
-      }
-      const conversations = assistantConversations.get(session);
-      if (conversations) {
-        for (const [key, conversation] of conversations) {
-          if (
-            !session.isCurrent(conversation.ticket) ||
-            conversation.authority !== currentAuthority
-          ) {
-            conversations.delete(key);
-          }
-        }
-      }
-      const pending = commands.get(session);
-      if (pending) {
-        for (const [key, command] of pending) {
-          if (
-            !session.isCurrent(command.ticket) ||
-            command.authority !== currentAuthority
-          ) {
-            pending.delete(key);
-          }
-        }
+      const maps: (PrunableSessionMap | undefined)[] = [
+        captured,
+        quickProgress.get(session),
+        quickRuns.get(session),
+        quickFailures.get(session),
+        pendingSourceRetries.get(session),
+        detachedCommandOutcomes.get(session),
+        assistantConversations.get(session),
+        commands.get(session),
+      ];
+      for (const map of maps) {
+        pruneSessionMap(session, map, currentAuthority);
       }
     });
   }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { PositionTab } from "./use-position-tab";
-import type { DraftSnapshot, PositionOpenRequest } from "./workspace-store";
+import type { PositionOpenRequest } from "./workspace-store";
 import type { OpenedPositionFocus } from "./next-step-focus";
 
 /**
@@ -15,7 +15,6 @@ export function usePositionOpenRequest({
   selected,
   loading,
   dirty,
-  restoredRef,
   focusOpenedRef,
   handoffHandledPositionRef,
   onOpen,
@@ -29,7 +28,6 @@ export function usePositionOpenRequest({
   selected: string | null;
   loading: boolean;
   dirty: boolean;
-  restoredRef: RefObject<DraftSnapshot | undefined>;
   focusOpenedRef: RefObject<OpenedPositionFocus | null>;
   handoffHandledPositionRef?: RefObject<string | null> | undefined;
   onOpen: (positionId: string, tab: PositionTab | null) => void;
@@ -65,10 +63,8 @@ export function usePositionOpenRequest({
     }
     setRefusedOn(null);
     if (openRequest.positionId !== selected) {
-      // Until the saved records are read, only the restored snapshot knows whether the draft is saved.
-      const unsaved = restoredRef.current?.dirty ?? dirty;
       if (
-        unsaved &&
+        dirty &&
         !window.confirm("Nội dung chưa lưu. Bạn muốn rời phần đang sửa?")
       ) {
         return;

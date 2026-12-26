@@ -1,13 +1,9 @@
-import { useId, useState } from "react";
-import type { Bounds, JD } from "@cv/api-client/position";
+import { useId } from "react";
+import type { Bounds } from "@cv/api-client/position";
 import { Button } from "@cv/ui/components/ui/button";
 import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
-import {
-  C5_JD_USAGE_RIGHT,
-  SOURCE_FIELDS,
-  sourceDraftFromJd,
-} from "./jd-source";
+import { SOURCE_FIELDS } from "./jd-source";
 import type { SourceDraft } from "./workspace-store";
 
 /**
@@ -18,20 +14,19 @@ import type { SourceDraft } from "./workspace-store";
  * approved source and attach it to criteria without a source.
  */
 export function RubricSourceFromJd({
-  jd,
   bounds,
   disabled,
+  draft,
+  onDraftChange,
   onSubmit,
 }: {
-  jd: JD;
   bounds: Bounds | null;
   disabled: boolean;
+  draft: SourceDraft;
+  onDraftChange: (next: SourceDraft) => void;
   onSubmit: (draft: SourceDraft) => Promise<void>;
 }) {
   const idPrefix = useId();
-  const [draft, setDraft] = useState<SourceDraft>(() =>
-    sourceDraftFromJd(jd, C5_JD_USAGE_RIGHT),
-  );
 
   const hasBlankField =
     draft.title.trim() === "" ||
@@ -62,10 +57,10 @@ export function RubricSourceFromJd({
               value={draft[field.key]}
               maxLength={bounds?.text_characters}
               onChange={(event) => {
-                setDraft((old) => ({
-                  ...old,
+                onDraftChange({
+                  ...draft,
                   [field.key]: event.target.value,
-                }));
+                });
               }}
             />
           </div>

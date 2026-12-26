@@ -111,6 +111,8 @@ export function QuickPositionFormContent({
   const positionPartialFailure =
     companyLocked && !positionLocked && error?.step === "position";
   const jdPartialFailure = positionLocked && !jdLocked && error?.step === "jd";
+  const sourcePartialFailure =
+    positionLocked && jdLocked && !sourceLocked && error?.step === "source";
   // The created position was archived, removed or changed elsewhere: the same
   // JD request keeps failing, so only opening it or starting over helps.
   const jdStale = jdPartialFailure && error.stale === true;
@@ -169,17 +171,21 @@ export function QuickPositionFormContent({
 
   const submitLabel = pending
     ? "Đang lưu…"
-    : jdPartialFailure
-      ? "Thử lại lưu JD"
-      : positionPartialFailure
-        ? "Thử lại tạo vị trí"
-        : positionLocked && !jdLocked
-          ? "Tiếp tục lưu JD"
-          : companyLocked && !positionLocked
-            ? "Tiếp tục tạo vị trí"
-            : error !== null
-              ? "Thử lại"
-              : "Tạo vị trí";
+    : sourcePartialFailure
+      ? "Thử lại ghi nguồn"
+      : jdPartialFailure
+        ? "Thử lại lưu JD"
+        : positionPartialFailure
+          ? "Thử lại tạo vị trí"
+          : positionLocked && jdLocked && !sourceLocked
+            ? "Tiếp tục ghi nguồn"
+            : positionLocked && !jdLocked
+              ? "Tiếp tục lưu JD"
+              : companyLocked && !positionLocked
+                ? "Tiếp tục tạo vị trí"
+                : error !== null
+                  ? "Thử lại"
+                  : "Tạo vị trí";
 
   return (
     <div className="grid min-w-0 gap-4">

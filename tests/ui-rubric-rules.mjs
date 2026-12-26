@@ -82,6 +82,8 @@ const {
 } = await import("../apps/desktop/src/positions/rubric-policy.ts");
 const { reusedKeys, withCriterionKeys } =
   await import("../apps/desktop/src/positions/criterion-key.ts");
+const { rubricProblems } =
+  await import("../apps/desktop/src/positions/rubric-problems.ts");
 
 function makeDefinition(criteria) {
   return {
@@ -482,4 +484,31 @@ test("weightTotal and suggestedImportance normalize decimal commas while isExact
   assert.deepEqual(suggestedImportance(["30,5", "69.5"]), ["nice", "very"]);
   assert.equal(isExactDecimal("50 ", 12), false);
   assert.equal(isExactDecimal("30,5", 12), false);
+});
+
+test("2/vitri-5: rubricProblems flags criteria whose source_ids exceed bounds.source_limit", () => {
+  const bounds = {
+    text_characters: 2000,
+    decimal_characters: 12,
+    criteria_limit: 20,
+    source_limit: 32,
+    interval_limit: 10,
+    page_size: 20,
+    max_page_size: 100,
+  };
+  const makeSources = (count) =>
+    Array.from({ length: count }, (_, idx) => `src-${String(idx + 1)}`);
+  const atLimit = makeDefinition([{ key: "python", title: "Python" }]);
+  atLimit.criteria[0].weight = "100";
+  atLimit.criteria[0].source_ids = makeSources(32);
+  assert.deepEqual(rubricProblems(atLimit, bounds), []);
+
+  const overLimit = makeDefinition([{ key: "python", title: "Python" }]);
+  overLimit.criteria[0].weight = "100";
+  overLimit.criteria[0].source_ids = makeSources(33);
+  const problems = rubricProblems(overLimit, bounds);
+  assert.equal(problems.length, 1);
+  assert.equal(problems[0].criterion, 0);
+  assert.ok(problems[0].text.includes("Python"));
+  assert.ok(problems[0].text.includes("32"));
 });

@@ -8,6 +8,7 @@ export type AssistantTurn = {
   state: RubricDraftState | null;
   error: string | null;
   applied?: boolean | undefined;
+  sourcesExcluded?: boolean | undefined;
 };
 
 /** True while a sent turn is still queued or running on the server. */
