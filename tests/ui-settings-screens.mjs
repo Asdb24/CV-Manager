@@ -139,6 +139,9 @@ const { BackupPanel } =
   await import("../apps/desktop/src/settings/backup-panel.tsx");
 const { StaffAccounts } =
   await import("../apps/desktop/src/accounts/workspace.tsx");
+const { StaffAccountsCard } =
+  await import("../apps/desktop/src/accounts/table-view.tsx");
+const { formatTimestamp } = await import("../apps/desktop/src/format.ts");
 const { PasswordChangeScreen } =
   await import("../apps/desktop/src/accounts/password-change-form.tsx");
 const { SupportWorkspaceView } =
@@ -517,6 +520,8 @@ test("Accounts screens and dialogs preserve data-cv-screen, focus/escape rules, 
     assert.ok(dialog);
     assert.equal(dialog.props["data-cv-screen"], "");
     assert.ok(editorView.text().includes("Xác nhận vô hiệu hóa tài khoản này"));
+    assert.ok(editorView.text().includes("Cho phép đăng nhập"));
+    assert.equal(editorView.text().includes("Tài khoản hoạt động"), false);
     assert.ok(
       editorView
         .text()
@@ -637,6 +642,90 @@ test("Accounts screens and dialogs preserve data-cv-screen, focus/escape rules, 
     sessionServer.closeAllConnections();
     await new Promise((resolve) => sessionServer.close(resolve));
   }
+
+  const signedInAt = "2026-12-20T08:00:00Z";
+  const signedOutAt = "2026-12-19T14:30:00Z";
+  const fourStatusRows = [
+    {
+      user_id: "00000000-0000-4000-8000-000000000013",
+      login_name: "admin.linh",
+      display_name: "Phạm Thùy Linh",
+      role: "admin",
+      active: true,
+      revision: 1,
+      signed_in: true,
+      last_sign_in_at: signedInAt,
+    },
+    {
+      user_id: "00000000-0000-4000-8000-000000000021",
+      login_name: "minh.tran",
+      display_name: "Trần Minh",
+      role: "recruiter",
+      active: true,
+      revision: 2,
+      signed_in: false,
+      last_sign_in_at: signedOutAt,
+    },
+    {
+      user_id: "00000000-0000-4000-8000-000000000022",
+      login_name: "hoa.le",
+      display_name: "Lê Hoa",
+      role: "recruiter",
+      active: true,
+      revision: 1,
+      signed_in: false,
+      last_sign_in_at: null,
+    },
+    {
+      user_id: "00000000-0000-4000-8000-000000000023",
+      login_name: "cuong.pham",
+      display_name: "Phạm Cường",
+      role: "recruiter",
+      active: false,
+      revision: 3,
+      signed_in: false,
+      last_sign_in_at: signedOutAt,
+    },
+  ];
+  const tableHtml = render(
+    h(StaffAccountsCard, {
+      access: sampleAccess,
+      rows: fourStatusRows,
+      ownId: sampleAccess.identity.user_id,
+      more: false,
+      reading: false,
+      locked: false,
+      blocked: false,
+      stale: false,
+      success: "",
+      error: "",
+      pendingCommand: null,
+      onCreate: noop,
+      onEdit: noop,
+      onOpenSessions: noop,
+      onOpenReset: noop,
+      onRetryCommand: noop,
+      onReload: noop,
+      onLoadMore: noop,
+    }),
+  );
+  assert.equal(tableHtml.includes("Đang hoạt động"), false);
+  assert.ok(tableHtml.includes('data-variant="success"'));
+  assert.ok(tableHtml.includes("Đang đăng nhập"));
+  assert.ok(tableHtml.includes(`Từ ${formatTimestamp(signedInAt)}`));
+  assert.ok(tableHtml.includes("Đã đăng xuất"));
+  assert.ok(tableHtml.includes(`Lần gần nhất ${formatTimestamp(signedOutAt)}`));
+  assert.ok(tableHtml.includes("Chưa đăng nhập"));
+  assert.ok(tableHtml.includes("Không có lần nào trong 7 ngày qua"));
+  assert.ok(tableHtml.includes('data-variant="destructive"'));
+  assert.ok(tableHtml.includes("Đã vô hiệu hóa"));
+  assert.equal(
+    tableHtml.match(
+      /<small class="mt-1 block text-xs text-muted-foreground">/gu,
+    )?.length,
+    3,
+  );
+  assertNoVietnameseInFontMono(tableHtml, "StaffAccountsCard");
 });
 
 test("Support and Announcements views and dialogs preserve data-cv-screen, responsive mobile layout, states, and ARIA", () => {

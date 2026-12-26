@@ -13,8 +13,8 @@ import {
 } from "@cv/ui/components/ui/table";
 import { staffRoleLabel } from "../format";
 import { AccessNotice } from "./access-notice";
-import type { PendingAccount, StaffAccess, StaffRecord } from "./commands";
-import { staffLabel } from "./view";
+import type { PendingAccount, StaffAccess, StaffListed } from "./commands";
+import { staffLabel, staffStatus } from "./view";
 
 export function StaffAccountsErrorCard({
   intervalValid,
@@ -108,7 +108,7 @@ export function StaffAccountsCard({
   onLoadMore,
 }: {
   access: StaffAccess;
-  rows: readonly StaffRecord[];
+  rows: readonly StaffListed[];
   ownId: string | null;
   more: boolean;
   reading: boolean;
@@ -119,9 +119,9 @@ export function StaffAccountsCard({
   error: string;
   pendingCommand: PendingAccount | null;
   onCreate: () => void;
-  onEdit: (row: StaffRecord) => void;
-  onOpenSessions: (row: StaffRecord) => void;
-  onOpenReset: (row: StaffRecord) => void;
+  onEdit: (row: StaffListed) => void;
+  onOpenSessions: (row: StaffListed) => void;
+  onOpenReset: (row: StaffListed) => void;
   onRetryCommand: () => void;
   onReload: () => void;
   onLoadMore: () => void;
@@ -212,74 +212,82 @@ export function StaffAccountsCard({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.user_id}>
-                <TableCell>
-                  <strong className="font-semibold text-foreground">
-                    {row.login_name}
-                  </strong>
-                </TableCell>
-                <TableCell>{row.display_name ?? "Chưa đặt"}</TableCell>
-                <TableCell>
-                  <Badge
-                    className="whitespace-nowrap"
-                    variant={row.role === "admin" ? "accent" : "secondary"}
-                  >
-                    {staffRoleLabel(row.role)}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    className="whitespace-nowrap"
-                    variant={row.active ? "success" : "destructive"}
-                  >
-                    {row.active ? "Đang hoạt động" : "Đã vô hiệu hóa"}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Chỉnh sửa tài khoản ${row.login_name}`}
-                      disabled={actionsLocked}
-                      onClick={() => {
-                        onEdit(row);
-                      }}
+            {rows.map((row) => {
+              const status = staffStatus(row);
+              return (
+                <TableRow key={row.user_id}>
+                  <TableCell>
+                    <strong className="font-semibold text-foreground">
+                      {row.login_name}
+                    </strong>
+                  </TableCell>
+                  <TableCell>{row.display_name ?? "Chưa đặt"}</TableCell>
+                  <TableCell>
+                    <Badge
+                      className="whitespace-nowrap"
+                      variant={row.role === "admin" ? "accent" : "secondary"}
                     >
-                      Chỉnh sửa
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Xem các lần đăng nhập của ${staffLabel(row)}`}
-                      disabled={actionsLocked}
-                      onClick={() => {
-                        onOpenSessions(row);
-                      }}
+                      {staffRoleLabel(row.role)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      className="whitespace-nowrap"
+                      variant={status.variant}
                     >
-                      Các lần đăng nhập
-                    </Button>
-                    {row.user_id !== ownId && (
+                      {status.label}
+                    </Badge>
+                    {status.detail && (
+                      <small className="mt-1 block text-xs text-muted-foreground">
+                        {status.detail}
+                      </small>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
-                        aria-label={`Đặt lại mật khẩu cho ${staffLabel(row)}`}
+                        aria-label={`Chỉnh sửa tài khoản ${row.login_name}`}
                         disabled={actionsLocked}
                         onClick={() => {
-                          onOpenReset(row);
+                          onEdit(row);
                         }}
                       >
-                        Đặt lại mật khẩu
+                        Chỉnh sửa
                       </Button>
-                    )}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Xem các lần đăng nhập của ${staffLabel(row)}`}
+                        disabled={actionsLocked}
+                        onClick={() => {
+                          onOpenSessions(row);
+                        }}
+                      >
+                        Các lần đăng nhập
+                      </Button>
+                      {row.user_id !== ownId && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Đặt lại mật khẩu cho ${staffLabel(row)}`}
+                          disabled={actionsLocked}
+                          onClick={() => {
+                            onOpenReset(row);
+                          }}
+                        >
+                          Đặt lại mật khẩu
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
 

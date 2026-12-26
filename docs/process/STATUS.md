@@ -54,7 +54,9 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   `XOÁ` và `XOA`; nút mở hồ sơ ghi **Xem đề xuất** khi AI đọc xong; chữ giải thích trên giao diện
   được rút gọn; bảng lượt sàng lọc chọn được nhiều hồ sơ rồi **Áp dụng đề xuất AI** một lần (nhân viên
   đánh dấu một ô xác nhận; tiêu chí "Chưa rõ" giữ nguyên; hồ sơ đã chấm không bị ghi đè; CV "Nên đọc
-  kỹ" phải mở riêng); không đổi cơ sở dữ liệu (vẫn `0074_settled_work`). Số phiên bản
+  kỹ" phải mở riêng); cột **Trạng thái** ở bảng tài khoản nhân viên hiện đúng tình trạng đăng nhập
+  (đang đăng nhập, đã đăng xuất, chưa đăng nhập trong 7 ngày qua, hoặc đã vô hiệu hóa) và ô bật/tắt
+  đổi nhãn thành **Cho phép đăng nhập**; không đổi cơ sở dữ liệu (vẫn `0074_settled_work`). Số phiên bản
   do chủ dự án chọn, nên bản sau phải lớn hơn 1.1.4.
 
 - **Bản 0.1.2 (26/12/2026), đã đăng:** [v0.1.2](https://github.com/Asdb24/CV-Manager/releases/tag/v0.1.2)

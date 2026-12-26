@@ -18,12 +18,13 @@ from uuid import uuid4
 import pytest
 from cv_api import app as api_app
 from cv_api.app import create_app
-from cv_api.authentication import Authentication, AuthenticationError
+from cv_api.authentication import Authentication, AuthenticationError, staff_session_summary
 from cv_foundation import safe_logging
 from cv_foundation.auth_contracts import (
     LoginResult,
     StaffCreate,
     StaffIdentity,
+    StaffListed,
     StaffPasswordChange,
     StaffPasswordReset,
     StaffRecord,
@@ -170,6 +171,71 @@ def test_the_session_list_is_closed() -> None:
         StaffSessionRecord.model_validate({**item, "end_reason": "password_change"}).end_reason
         == "password_change"
     )
+
+
+def test_staff_session_summary_and_staff_listed_contract() -> None:
+    user_id = uuid4()
+    t1 = datetime(2026, 12, 20, 8, 0, tzinfo=UTC)
+    t2 = datetime(2026, 12, 22, 10, 30, tzinfo=UTC)
+    t3 = datetime(2026, 12, 24, 14, 15, tzinfo=UTC)
+
+    def make_session(created_at: datetime, state: str) -> StaffSessionRecord:
+        ended_at = None if state == "active" else created_at + timedelta(hours=1)
+        end_reason = "logout" if state == "ended" else None
+        return StaffSessionRecord.model_validate(
+            {
+                "session_id": uuid4(),
+                "created_at": created_at,
+                "expires_at": created_at + timedelta(hours=12),
+                "state": state,
+                "ended_at": ended_at,
+                "end_reason": end_reason,
+                "current": False,
+            }
+        )
+
+    def make_list(*items: StaffSessionRecord) -> StaffSessionList:
+        return StaffSessionList(user_id=user_id, sessions=list(items), as_of=t3)
+
+    # No sessions in the 7-day window.
+    assert staff_session_summary(make_list()) == (False, None)
+
+    # Only ended/expired sessions: signed_in is False and last_sign_in_at is the max created_at.
+    only_closed = make_list(
+        make_session(t1, "ended"),
+        make_session(t3, "expired"),
+        make_session(t2, "ended"),
+    )
+    assert staff_session_summary(only_closed) == (False, t3)
+
+    # Active session present: signed_in is True; last_sign_in_at is still the max created_at.
+    assert staff_session_summary(make_list(make_session(t2, "active"))) == (True, t2)
+    mixed_older_active = make_list(make_session(t1, "active"), make_session(t3, "ended"))
+    assert staff_session_summary(mixed_older_active) == (True, t3)
+    mixed_newer_active = make_list(make_session(t3, "active"), make_session(t1, "ended"))
+    assert staff_session_summary(mixed_newer_active) == (True, t3)
+
+    base = {
+        "user_id": user_id,
+        "login_name": "synthetic-user",
+        "role": "recruiter",
+        "active": True,
+        "revision": 1,
+    }
+    listed = StaffListed.model_validate({**base, "signed_in": True, "last_sign_in_at": t3})
+    assert listed.signed_in is True and listed.last_sign_in_at == t3
+    never = StaffListed.model_validate({**base, "signed_in": False, "last_sign_in_at": None})
+    assert never.signed_in is False and never.last_sign_in_at is None
+    for bad in (
+        base,
+        {**base, "signed_in": False},
+        {**base, "last_sign_in_at": None},
+        {**base, "signed_in": True, "last_sign_in_at": t3, "ip": "127.0.0.1"},
+    ):
+        with pytest.raises(ValidationError):
+            StaffListed.model_validate(bad)
+    with pytest.raises(ValidationError):
+        StaffRecord.model_validate({**base, "signed_in": False, "last_sign_in_at": None})
 
 
 def test_the_password_change_body_hides_both_secrets_and_stays_closed() -> None:

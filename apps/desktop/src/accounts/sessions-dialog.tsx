@@ -43,6 +43,7 @@ export function SessionsDialog({
   reloadToken,
   notice,
   onRevokeAll,
+  onRevoked,
   onRetry,
   onClose,
 }: {
@@ -55,6 +56,7 @@ export function SessionsDialog({
   reloadToken: number;
   notice: { text: string; alert: boolean } | null;
   onRevokeAll: () => void;
+  onRevoked?: (() => void) | undefined;
   onRetry: () => void;
   onClose: () => void;
 }) {
@@ -70,6 +72,8 @@ export function SessionsDialog({
   const alive = useRef(true);
   const blockedRef = useRef(blocked);
   blockedRef.current = blocked;
+  const onRevokedRef = useRef(onRevoked);
+  onRevokedRef.current = onRevoked;
   const generation = useRef(0);
   const abort = useRef<AbortController | null>(null);
   const reloadRef = useRef<HTMLButtonElement>(null);
@@ -216,6 +220,7 @@ export function SessionsDialog({
       if (result.response.ok) {
         focusAfter.current =
           neighbourAfterRemoval(ids, item.session_id) ?? "reload";
+        onRevokedRef.current?.();
       }
     } catch {
       if (alive.current) setStatus(revokeOneText(null));
