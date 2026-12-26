@@ -238,6 +238,7 @@ export function QuickPositionFeedbackNotices({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 aria-disabled={pending || undefined}
                 onClick={() => {
                   if (pending) return;
@@ -249,6 +250,7 @@ export function QuickPositionFeedbackNotices({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 aria-disabled={pending || undefined}
                 onClick={() => {
                   if (pending) return;

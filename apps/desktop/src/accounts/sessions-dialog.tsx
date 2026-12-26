@@ -295,6 +295,7 @@ export function SessionsDialog({
                 <Button
                   type="button"
                   variant="outline"
+                  size="sm"
                   disabled={blocked}
                   aria-disabled={pending || blocked}
                   onClick={() => {
@@ -407,6 +408,7 @@ export function SessionsDialog({
                 ref={confirmRef}
                 type="button"
                 variant="destructive"
+                size="sm"
                 disabled={locked}
                 onClick={() => {
                   setConfirming(false);
@@ -420,6 +422,7 @@ export function SessionsDialog({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 onClick={() => {
                   restoreRevokeAll.current = true;
                   setConfirming(false);

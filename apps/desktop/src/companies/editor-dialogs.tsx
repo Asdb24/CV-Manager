@@ -32,7 +32,7 @@ function NewVersionNotice({
       <p className="m-0 text-foreground">
         Công ty đã có phiên bản mới. Đọc lại trạng thái trước khi xác nhận.
       </p>
-      <Button variant="outline" disabled={pending} onClick={onReload}>
+      <Button variant="outline" size="sm" disabled={pending} onClick={onReload}>
         Tải lại
       </Button>
     </div>
@@ -105,6 +105,7 @@ export function CompanyEditorDialogs({
           <div>
             <Button
               variant="outline"
+              size="sm"
               disabled={pending}
               onClick={onReloadCompany}
             >

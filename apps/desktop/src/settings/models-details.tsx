@@ -106,6 +106,7 @@ export function ModelsDetailsFold({
                 <Button
                   type="button"
                   variant="outline"
+                  size="sm"
                   disabled={busy || checking}
                   onClick={onToggleScan}
                 >
@@ -115,6 +116,7 @@ export function ModelsDetailsFold({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={busy || checking || scanning || !status}
                 onClick={onCheck}
               >

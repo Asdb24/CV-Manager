@@ -440,6 +440,7 @@ function PdfFactsView({
         <p className={MUTED_SM}>CV này chưa được đọc.</p>
         {canWrite && (
           <Button
+            size="sm"
             disabled={busy}
             onClick={() => {
               void state.extract();

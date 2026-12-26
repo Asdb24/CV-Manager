@@ -122,7 +122,7 @@ export function CandidateEditorDialog({
             Bản nháp chưa được lưu. Tải lại hồ sơ rồi mở lại từ bản mới.
           </p>
           <div className="mt-3">
-            <Button variant="outline" onClick={onReloadConflict}>
+            <Button variant="outline" size="sm" onClick={onReloadConflict}>
               Tải lại
             </Button>
           </div>
@@ -140,7 +140,12 @@ export function CandidateEditorDialog({
           </p>
           {onRetryPdfCheck && (
             <div className="mt-3">
-              <Button type="button" variant="outline" onClick={onRetryPdfCheck}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onRetryPdfCheck}
+              >
                 Thử lại
               </Button>
             </div>

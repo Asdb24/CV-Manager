@@ -444,6 +444,7 @@ export function AccountEditorDialog({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={blocked}
                 aria-disabled={command.active || blocked}
                 onClick={() => {
@@ -465,6 +466,7 @@ export function AccountEditorDialog({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={reading || blocked}
                 onClick={onReloadList}
               >
@@ -474,6 +476,7 @@ export function AccountEditorDialog({
                 <Button
                   type="button"
                   variant="outline"
+                  size="sm"
                   disabled={reading || blocked}
                   onClick={onLoadMore}
                 >
@@ -486,6 +489,7 @@ export function AccountEditorDialog({
                   <Button
                     type="button"
                     variant="outline"
+                    size="sm"
                     onClick={() => {
                       onUseLatest(latest);
                     }}

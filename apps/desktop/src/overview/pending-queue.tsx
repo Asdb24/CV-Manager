@@ -168,6 +168,7 @@ export function PendingQueueCard({
           </div>
           <Button
             variant="outline"
+            size="sm"
             onClick={() => {
               navigate("review");
             }}

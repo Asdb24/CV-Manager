@@ -113,7 +113,7 @@ export function AiStatus({
           <span className="text-sm font-medium text-foreground">
             {left} hồ sơ chưa có gợi ý của AI.
           </span>
-          <Button type="button" onClick={onAskAll}>
+          <Button type="button" size="sm" onClick={onAskAll}>
             Chạy AI cho {left} hồ sơ
           </Button>
         </div>
@@ -125,7 +125,12 @@ export function AiStatus({
           title={`Tạm dừng gửi hồ sơ cho AI của lượt này: ${queue.paused}`}
         >
           <div className="mt-2.5">
-            <Button type="button" variant="outline" onClick={queue.resume}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={queue.resume}
+            >
               Tiếp tục gửi cho AI
             </Button>
           </div>

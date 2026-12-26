@@ -121,7 +121,7 @@ export function CandidateWorkspaceBanners({
           }
         >
           <div className="mt-3">
-            <Button variant="outline" onClick={onReloadAll}>
+            <Button variant="outline" size="sm" onClick={onReloadAll}>
               Tải lại
             </Button>
           </div>
@@ -141,6 +141,7 @@ export function CandidateWorkspaceBanners({
           <div className="mt-3">
             <Button
               variant="outline"
+              size="sm"
               disabled={pending || blocked || !canWrite}
               onClick={onResume}
             >
@@ -156,7 +157,7 @@ export function CandidateWorkspaceBanners({
         >
           {conflict && onReloadConflict && (
             <div className="mt-3">
-              <Button variant="outline" onClick={onReloadConflict}>
+              <Button variant="outline" size="sm" onClick={onReloadConflict}>
                 Tải lại
               </Button>
             </div>
@@ -183,6 +184,7 @@ export function CandidateWorkspaceBanners({
           <div className="mt-3">
             <Button
               variant="outline"
+              size="sm"
               disabled={accessLoading}
               onClick={onReloadAccess}
             >

@@ -145,6 +145,7 @@ function UpdateChoices({
         {update.phase === "offered" && (
           <Button
             type="button"
+            size="sm"
             disabled={busy}
             onClick={() => void act(updateClient.download)}
           >
@@ -155,6 +156,7 @@ function UpdateChoices({
           <Button
             type="button"
             variant="outline"
+            size="sm"
             disabled={busy}
             onClick={() => void act(updateClient.cancel)}
           >
@@ -164,6 +166,7 @@ function UpdateChoices({
         {update.phase === "ready" && (
           <Button
             type="button"
+            size="sm"
             disabled={busy}
             onClick={() => void act(updateClient.install)}
           >
@@ -172,7 +175,12 @@ function UpdateChoices({
         )}
         {onPostpone &&
           (update.phase === "offered" || update.phase === "ready") && (
-            <Button type="button" variant="ghost" onClick={onPostpone}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onPostpone}
+            >
               Để sau
             </Button>
           )}

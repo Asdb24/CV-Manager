@@ -150,6 +150,7 @@ export function FactsTab({
         {canWrite && (
           <div>
             <Button
+              size="sm"
               disabled={busy}
               onClick={() => {
                 void facts.extract();

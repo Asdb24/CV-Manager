@@ -455,6 +455,7 @@ export function ScreeningBoardPage({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 onClick={() => {
                   onOpenPosition(board.run.company_id, board.run.position_id);
                 }}
@@ -463,7 +464,7 @@ export function ScreeningBoardPage({
                 Về vị trí tuyển dụng
               </Button>
             ) : (
-              <Button variant="outline" asChild>
+              <Button variant="outline" size="sm" asChild>
                 <a href="#positions">
                   <IconArrowLeft className="size-4" aria-hidden="true" />
                   Về vị trí tuyển dụng
@@ -489,6 +490,7 @@ export function ScreeningBoardPage({
             <Button
               type="button"
               variant="outline"
+              size="sm"
               onClick={() => {
                 setAttempt((value) => value + 1);
                 retryAccess();

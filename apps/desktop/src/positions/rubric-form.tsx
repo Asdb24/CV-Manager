@@ -491,6 +491,7 @@ export function RubricForm({
           ref={addCriterionButton}
           type="button"
           variant="outline"
+          size="sm"
           disabled={disabled || value.criteria.length >= bounds.criteria_limit}
           onClick={() => {
             const defaultSources = defaultApprovedSourceIds(

@@ -172,6 +172,7 @@ export function LivePositionDetails({
         <Button
           type="button"
           variant="outline"
+          size="sm"
           disabled={disabled || loading}
           onClick={onRefresh}
         >

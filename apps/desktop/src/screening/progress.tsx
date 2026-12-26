@@ -201,6 +201,7 @@ export function IntakeProgress({
             <Button
               type="button"
               variant="outline"
+              size="sm"
               onClick={() => {
                 const queue = intakeFor(session, runId);
                 const used: string[] = [];

@@ -24,7 +24,9 @@ export function SelectTrigger({
       data-size={size}
       className={cn(
         "flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-[var(--radius,0.5rem)] border border-input bg-[var(--input-bg,var(--background))] px-3 py-2 text-sm font-medium text-foreground shadow-[var(--shadow-xs,0_1px_2px_rgb(14_20_43/0.08))] transition-colors select-none focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none data-[placeholder]:text-muted-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-65 [&>span]:min-w-0 [&>span]:truncate [&>span]:text-left",
-        size === "sm" ? "min-h-[44px] py-1.5 text-xs" : "min-h-11",
+        size === "sm"
+          ? "relative min-h-9 py-1 text-[0.8125rem] after:content-[''] after:absolute after:-inset-x-[1px] after:-inset-y-[5px]"
+          : "min-h-11",
         className,
       )}
       {...props}

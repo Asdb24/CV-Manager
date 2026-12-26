@@ -280,6 +280,7 @@ export function RubricTab({
           <Button
             type="button"
             variant="default"
+            size="sm"
             data-next-step-target=""
             disabled={disabled}
             onClick={() => {

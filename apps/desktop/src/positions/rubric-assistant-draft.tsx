@@ -83,7 +83,7 @@ export function DraftSummary({
         </p>
       )}
       <div>
-        <Button type="button" disabled={disabled} onClick={onApply}>
+        <Button type="button" size="sm" disabled={disabled} onClick={onApply}>
           {applied ? "Đưa lại vào biểu mẫu" : "Đưa vào biểu mẫu"}
         </Button>
       </div>

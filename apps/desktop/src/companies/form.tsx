@@ -284,6 +284,7 @@ export function CompanyForm({
             <Button
               type="button"
               variant="outline"
+              size="sm"
               disabled={pending}
               onClick={onReload}
             >
@@ -292,6 +293,7 @@ export function CompanyForm({
             <Button
               type="button"
               variant="default"
+              size="sm"
               disabled={pending}
               onClick={onReapply}
             >

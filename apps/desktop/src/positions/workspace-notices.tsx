@@ -42,6 +42,7 @@ export function PositionSourceRetryNotice({
         <Button
           type="button"
           variant="outline"
+          size="sm"
           disabled={disabled}
           onClick={onRetry}
         >
@@ -79,6 +80,7 @@ export function PositionDeferredQuickNotice({
         <Button
           type="button"
           variant="outline"
+          size="sm"
           aria-disabled={selectionLocked || undefined}
           onClick={() => {
             if (selectionLocked) return;
@@ -150,6 +152,7 @@ export function PositionQuickProgressNotice({
           <Button
             type="button"
             variant="outline"
+            size="sm"
             aria-disabled={busy || uncertain || undefined}
             onClick={onOpenQuickCreate}
           >
@@ -175,6 +178,7 @@ export function PositionQuickProgressNotice({
           <Button
             type="button"
             variant="outline"
+            size="sm"
             aria-disabled={busy || uncertain || undefined}
             onClick={onOpenQuickCreate}
           >
@@ -226,6 +230,7 @@ export function PositionConflictNotice({
         <Button
           type="button"
           variant="outline"
+          size="sm"
           disabled={busy}
           onClick={onRefresh}
         >
@@ -234,6 +239,7 @@ export function PositionConflictNotice({
         <Button
           type="button"
           variant="default"
+          size="sm"
           disabled={busy || loading}
           onClick={onReapply}
         >

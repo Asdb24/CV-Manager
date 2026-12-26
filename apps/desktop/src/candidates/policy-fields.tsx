@@ -251,6 +251,7 @@ export function CandidatePolicyFields({
                   <Button
                     type="button"
                     variant="outline"
+                    size="sm"
                     disabled={policiesPending}
                     onClick={onPoliciesMore}
                   >
