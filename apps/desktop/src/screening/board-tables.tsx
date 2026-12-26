@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import {
@@ -32,10 +32,8 @@ import {
   coverageText,
   mandatoryNotes,
   PARTIAL_LABEL,
-  partialRuleText,
   partialShare,
   unknownText,
-  type PartialRule,
 } from "./estimate";
 import {
   GROUP_PAGE_SIZE,
@@ -130,10 +128,6 @@ export function ConfirmedTable({
   return (
     <div ref={containerRef} className="grid min-w-0 gap-2">
       <Table aria-label="Hồ sơ đã chấm">
-        <TableCaption>
-          Sắp xếp theo tổng điểm nhân viên đã chấm. Hồ sơ chưa đủ dữ liệu để
-          tính tổng nằm cuối bảng.
-        </TableCaption>
         <TableHeader>
           <TableRow>
             <TableHead scope="col" className="px-3 py-2.5 min-w-[12rem]">
@@ -356,13 +350,10 @@ function RubricNotes({ row }: { row: BoardRow }) {
 
 export function PendingTable({
   groups,
-  runVersion,
-  partialRule,
   working,
   onRerun,
   onRead,
   changes,
-  sourceTitle,
   now,
   openGroups,
   onToggleGroup,
@@ -371,8 +362,6 @@ export function PendingTable({
   runId,
 }: {
   groups: readonly PendingGroup[];
-  runVersion: number;
-  partialRule: PartialRule;
   /** The application whose CV or AI run is being asked for. */
   working: string | null;
   onRerun: (row: BoardRow) => void;
@@ -380,7 +369,6 @@ export function PendingTable({
   changes: Map<string, RankChange> | null;
   /** When the board was last read: a running step's elapsed time counts to it. */
   now: number;
-  sourceTitle: string | null;
   openGroups: ReadonlyMap<EstimateBand, boolean>;
   onToggleGroup: (band: EstimateBand) => void;
   bandLimits: Partial<Record<EstimateBand, number>>;
@@ -389,8 +377,6 @@ export function PendingTable({
 }) {
   const blindOn = useBlindScoring();
   const idPrefix = useId();
-  const rulePanelId = `${idPrefix}-ranking-rule`;
-  const [ruleOpen, setRuleOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const limitKey = `${String(bandLimits[0] ?? GROUP_PAGE_SIZE)}:${String(bandLimits[1] ?? GROUP_PAGE_SIZE)}:${String(bandLimits[2] ?? GROUP_PAGE_SIZE)}`;
   const focusMore = useMoreFocus(containerRef, limitKey);
@@ -581,37 +567,9 @@ export function PendingTable({
           );
         })}
       </Table>
-      <div className="rounded-[var(--radius,0.5rem)] border border-border bg-card px-3.5 py-1">
-        <FoldButton
-          open={ruleOpen}
-          onToggle={() => {
-            setRuleOpen((was) => !was);
-          }}
-          controls={rulePanelId}
-          className="w-full text-xs"
-        >
-          Cách xếp thứ tự
-        </FoldButton>
-        <div
-          id={rulePanelId}
-          hidden={!ruleOpen}
-          className="pb-2.5 text-xs text-muted-foreground"
-        >
-          <p className="m-0">
-            Thứ tự theo ước tính của AI, chưa phải điểm. Ước tính chưa đủ chỉ
-            tính các tiêu chí AI đã rõ; “Chưa rõ” không được tính là 0.{" "}
-            {partialRuleText(partialRule)}; hồ sơ còn lại xếp sau theo phần đã
-            rõ, và thiếu thông tin không có nghĩa là hồ sơ yếu. Nhân viên mở
-            từng hồ sơ để chấm và xác nhận.
-            {groups.some((group) =>
-              group.items.some(({ row }) => !row.rubric_matches_run),
-            ) &&
-              ` Hồ sơ gắn bộ tiêu chí phiên bản khác vẫn được chấm theo phiên bản đó: ước tính theo phiên bản ${String(runVersion)} ở đây chỉ để so thứ tự; muốn có đề xuất AI để chấm, chọn Chấm điểm rồi chạy AI ở đó.`}
-            {changes &&
-              ` Cột thứ tự so với lượt “${sourceTitle ?? "trước"}” chỉ xét các hồ sơ có ước tính AI (đủ hoặc chưa đủ tiêu chí) ở cả hai lượt.`}
-          </p>
-        </div>
-      </div>
+      <p className="m-0 text-xs text-muted-foreground">
+        Xếp theo ước tính của AI, chưa phải điểm.
+      </p>
     </div>
   );
 }

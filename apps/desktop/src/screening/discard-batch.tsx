@@ -65,7 +65,7 @@ export function DiscardBatch({
           <AlertDialogTitle>Bỏ lô gồm {String(count)} CV?</AlertDialogTitle>
           <AlertDialogDescription>
             {runUnknown
-              ? "Lượt sàng lọc có thể đã được mở nhưng chưa có CV nào. Ở lại và bấm Bắt đầu lại để tiếp tục đúng lượt đó."
+              ? "Lượt sàng lọc có thể đã được tạo. Ở lại và bấm Bắt đầu để dùng lại lượt đó."
               : "Chưa có gì được lưu."}
           </AlertDialogDescription>
         </AlertDialogHeader>

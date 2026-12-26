@@ -50,8 +50,7 @@ export function FileDrop({
         }}
       >
         <p className="m-0 text-sm text-muted-foreground">
-          Thả các tệp PDF vào đây. CV chỉ được đọc tạm để điền sẵn; chưa lưu gì
-          cho đến khi bạn bấm Bắt đầu.
+          Thả tệp PDF vào đây, chưa lưu cho đến khi bấm Bắt đầu.
         </p>
         {/* The native picker shows the browser's English text: hide it and
             open it from a Vietnamese button. The input keeps its label. */}
@@ -85,8 +84,7 @@ export function FileDrop({
       </div>
 
       <p className="m-0 text-xs text-muted-foreground">
-        AI đọc lần lượt từng CV. Lô nhiều CV có thể mất nhiều giờ; bạn vẫn dùng
-        ứng dụng bình thường trong lúc chờ, chỉ cần đừng tắt ứng dụng.
+        Lô nhiều CV có thể mất nhiều giờ, đừng tắt ứng dụng khi đang chờ.
       </p>
 
       <p role="status" aria-live="polite" className="sr-only">

@@ -70,8 +70,7 @@ export function RubricMismatch({
   return (
     <div className="compare-mismatch">
       <p role="alert" className="m-0 text-sm font-medium text-foreground">
-        {RUBRIC_MISMATCH}. Các hồ sơ đã chọn được chấm theo những phiên bản khác
-        nhau; chọn một nhóm bên dưới.
+        {RUBRIC_MISMATCH}. Chọn một nhóm bên dưới.
       </p>
       <ul
         className="mt-3 mb-0 grid list-none grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-3 p-0"

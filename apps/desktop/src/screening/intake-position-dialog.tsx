@@ -6,7 +6,6 @@ import { Button } from "@cv/ui/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -153,6 +152,7 @@ export function IntakePositionDialog({
     >
       <DialogContent
         data-cv-screen=""
+        aria-describedby={undefined}
         className="max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] overflow-y-auto font-sans text-sm leading-[1.6]"
         onCloseAutoFocus={(event) => {
           if (proceedingRef.current) {
@@ -170,10 +170,6 @@ export function IntakePositionDialog({
       >
         <DialogHeader>
           <DialogTitle>Chọn vị trí để nạp CV</DialogTitle>
-          <DialogDescription>
-            Chọn một vị trí đang nhận được CV. Vị trí chưa đủ điều kiện vẫn hiển
-            thị cùng lý do.
-          </DialogDescription>
         </DialogHeader>
 
         {blocked ? (
@@ -182,8 +178,7 @@ export function IntakePositionDialog({
             className="my-0"
             title="Chưa xác nhận được phiên"
           >
-            Đang giữ bộ lọc và vị trí đã chọn. Hộp thoại mở lại khi kết nối ổn
-            định.
+            Hộp thoại tự mở lại khi có kết nối.
           </UiStateNotice>
         ) : accessFailed ? (
           <UiStateNotice
@@ -203,8 +198,7 @@ export function IntakePositionDialog({
               ) : undefined
             }
           >
-            Đang giữ bộ lọc và vị trí đã chọn. Kiểm tra kết nối rồi bấm Kiểm tra
-            lại quyền.
+            Kiểm tra kết nối rồi thử lại.
           </UiStateNotice>
         ) : null}
 
@@ -297,8 +291,7 @@ export function IntakePositionDialog({
                   </Button>
                 }
               >
-                Mở màn hình Vị trí tuyển dụng để tạo vị trí hoặc duyệt mô tả
-                công việc và bộ tiêu chí.
+                Tạo vị trí hoặc duyệt mô tả và bộ tiêu chí để bắt đầu.
               </UiStateNotice>
             )}
 
@@ -333,7 +326,7 @@ export function IntakePositionDialog({
                 className="my-0"
                 title={
                   pickedMissingOnOtherPage
-                    ? "Vị trí đã chọn không còn ở trang hiện tại. Tìm theo tên hoặc chọn vị trí khác để tiếp tục."
+                    ? "Vị trí đã chọn không còn ở trang hiện tại. Tìm hoặc chọn vị trí khác."
                     : "Vị trí đã chọn không còn nhận CV. Chọn một vị trí khác để tiếp tục."
                 }
               />

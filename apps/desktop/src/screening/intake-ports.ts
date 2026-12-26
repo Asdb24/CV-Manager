@@ -205,7 +205,7 @@ export function intakePorts(
         if (stored === null)
           throw new IntakeError(
             "SCREENING_PDF_LIST_TOO_LONG",
-            "Ứng viên có quá nhiều CV đã lưu để kiểm tra. Mở hồ sơ ứng viên để xử lý.",
+            "Ứng viên có quá nhiều CV đã lưu. Mở hồ sơ ứng viên để xử lý.",
             true,
           );
         const choice = pdfChoice(stored, digest);

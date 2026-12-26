@@ -8,7 +8,6 @@ import {
 } from "@cv/api-client/report";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { StaffRoute } from "@cv/ui";
-import { InfoHint } from "@cv/ui/components/ui/info-hint";
 import { openUnfilteredCandidates } from "./candidates/list-memory";
 import {
   AnalyticsSection,
@@ -96,7 +95,7 @@ export function OverviewDesk({
           message:
             error instanceof ReportRequestError
               ? error.detail
-              : "Chưa đọc được số liệu. Kiểm tra kết nối hoặc mở mục Báo cáo để thử lại.",
+              : "Chưa đọc được số liệu. Kiểm tra kết nối rồi thử lại.",
         });
       },
     );
@@ -188,24 +187,9 @@ export function OverviewDesk({
     <div data-cv-screen="" className="cv-shell-view-enter space-y-5">
       {/* Compact Header */}
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-2">
-          <h1 tabIndex={-1} className="text-2xl font-bold text-foreground">
-            Tổng quan
-          </h1>
-          <InfoHint label="Nguyên tắc chấm điểm và thông tin trang Tổng quan">
-            <div className="space-y-1.5">
-              <p className="m-0">
-                Xem số lượng hồ sơ theo từng giai đoạn, kết quả đã chấm và các
-                hồ sơ đang chờ xử lý.
-              </p>
-              <p className="m-0">
-                Nhân viên chấm điểm theo bộ tiêu chí đã duyệt; đề xuất AI chỉ để
-                tham khảo và không được tính là điểm. Mức “Chưa rõ” không tính
-                là 0.
-              </p>
-            </div>
-          </InfoHint>
-        </div>
+        <h1 tabIndex={-1} className="text-2xl font-bold text-foreground">
+          Tổng quan
+        </h1>
         <div className="flex flex-wrap items-center gap-2.5">
           {session && (
             <QuickCreateLauncher

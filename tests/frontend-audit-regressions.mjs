@@ -4935,9 +4935,7 @@ test("nap-9 (access 503 and 403): IntakePositionDialog offers access retry on 50
         (dialog()?.text() ?? "").includes("Chưa kiểm tra được quyền hiện tại"),
       );
       assert.equal(
-        (dialog()?.text() ?? "").includes(
-          "Hộp thoại mở lại khi kết nối ổn định",
-        ),
+        (dialog()?.text() ?? "").includes("Hộp thoại tự mở lại khi có kết nối"),
         false,
       );
       assert.equal(searchInput()?.props.value, "Backend");

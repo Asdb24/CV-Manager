@@ -599,8 +599,8 @@ export function IntakeDialog({
               />
             )}
             <p className="m-0 text-xs text-muted-foreground">
-              Nguồn, chính sách và sự đồng ý trên áp dụng cho từng ứng viên mới
-              của lô; mỗi ứng viên vẫn được ghi nhận đồng ý riêng.
+              Áp dụng cho ứng viên mới trong lô, mỗi ứng viên được ghi nhận đồng
+              ý riêng.
             </p>
           </div>
 

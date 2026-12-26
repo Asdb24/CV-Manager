@@ -86,11 +86,6 @@ export function ScreeningEntry({
                   </Badge>
                 )}
               </div>
-              <p className="m-0 text-sm text-muted-foreground">
-                Thả nhiều CV một lần: ứng dụng tạo ứng viên, hồ sơ ứng tuyển,
-                đọc CV và xếp hàng cho AI đọc từng hồ sơ. Nhân viên vẫn chấm và
-                quyết định.
-              </p>
             </div>
             {canIntake && (
               <div className="flex flex-wrap items-center gap-2.5">

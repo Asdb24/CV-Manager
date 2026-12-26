@@ -147,9 +147,8 @@ function RescoreDialog({
         }}
       >
         <p className="m-0 text-sm text-foreground">
-          AI đọc lại {String(board.items.length)} hồ sơ theo bộ tiêu chí mới và
-          xếp thứ tự trong một lượt riêng. Điểm bạn đã chấm không đổi, lượt này
-          giữ nguyên.
+          AI sẽ đọc lại {String(board.items.length)} hồ sơ theo bộ tiêu chí mới
+          trong lượt riêng.
         </p>
         <fieldset
           disabled={pending}

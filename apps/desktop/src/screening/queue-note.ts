@@ -7,7 +7,7 @@ export type AiQueueOrder = ClientConfiguration["screening"]["ai_queue_order"];
  * with no score, rank or matched word. It does not name the rule either: with the rule
  * told, the rows that already have an AI proposal mid-run would read as a keyword rank. */
 export const AI_QUEUE_NOTE =
-  "Thứ tự AI đọc hồ sơ có thể khác thứ tự nạp; mọi hồ sơ đều được đọc và thứ tự trên bảng không đổi.";
+  "AI có thể đọc khác thứ tự nạp, mọi hồ sơ đều được đọc.";
 
 export function aiQueueNote(order: AiQueueOrder): string | null {
   return order === "keyword" ? AI_QUEUE_NOTE : null;

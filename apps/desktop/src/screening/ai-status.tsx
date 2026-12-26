@@ -42,7 +42,7 @@ function etaText(board: ScreeningBoard, now: number): string | null {
   const { jobs, ms } = aiRemainingMs(board, now);
   if (jobs === 0) return null;
   return ms === null
-    ? `${String(jobs)} hồ sơ đang chờ AI. Chưa có lượt AI nào trước đây để ước tính thời gian.`
+    ? `${String(jobs)} hồ sơ đang chờ AI.`
     : `${String(jobs)} hồ sơ đang chờ AI, còn khoảng ${durationText(ms)}.`;
 }
 
@@ -133,20 +133,18 @@ export function AiStatus({
       )}
       {sending && !queue.paused && queue.waiting > 0 && (
         <p role="status" className="m-0 text-sm font-medium text-foreground">
-          Đang gửi hồ sơ cho AI: còn {queue.waiting} hồ sơ. Giữ màn hình này mở
-          tới khi gửi xong.
+          Đang gửi {queue.waiting} hồ sơ cho AI, giữ màn hình này mở.
         </p>
       )}
       {note && <p className="m-0 text-sm text-muted-foreground">{note}</p>}
       {sending && !queue.paused && queue.reading > 0 && (
         <p role="status" className="m-0 text-sm font-medium text-foreground">
-          Đang đọc lại CV theo bộ đọc hiện tại: còn {queue.reading} hồ sơ. Đọc
-          xong hồ sơ nào thì hồ sơ đó được gửi cho AI.
+          Đang đọc lại {queue.reading} CV trước khi gửi AI.
         </p>
       )}
       {sending && queue.failures.size > 0 && (
         <p role="status" className="m-0 text-sm text-muted-foreground">
-          {queue.failures.size} hồ sơ chưa gửi được cho AI; lý do ghi ở từng
+          {queue.failures.size} hồ sơ chưa gửi được cho AI, xem lý do ở từng
           dòng.
         </p>
       )}
