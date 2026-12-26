@@ -35,6 +35,14 @@ type Phase =
   | "cancelled"
   | "failed"
   | "duplicate";
+
+const ACTIVE_PHASES: ReadonlySet<Phase> = new Set([
+  "waiting",
+  "hashing",
+  "sending",
+  "validating",
+  "reading",
+]);
 export type UploadItem = {
   id: string;
   target: PdfTarget;
@@ -90,12 +98,21 @@ class UploadQueue {
       this.items.map((item) => (item.id === id ? { ...item, ...value } : item)),
     );
   }
-  add(target: PdfTarget, files: FileList, maxBytes: number, queueSize: number) {
-    if (!this.session?.identity()) return;
+  private available(queueSize: number): number {
+    const active = this.items.filter((item) => ACTIVE_PHASES.has(item.phase));
+    return Math.max(0, queueSize - active.length);
+  }
+  add(
+    target: PdfTarget,
+    files: FileList,
+    maxBytes: number,
+    queueSize: number,
+  ): number {
+    if (!this.session?.identity()) return 0;
     const existing = this.items.filter((item) => item.phase !== "complete");
-    const available = Math.max(0, queueSize - existing.length);
-    const accepted = Array.from(files)
-      .slice(0, available)
+    const incoming = Array.from(files);
+    const accepted = incoming
+      .slice(0, this.available(queueSize))
       .map((file): UploadItem => {
         const valid = file.size > 0 && file.size <= maxBytes;
         return {
@@ -115,6 +132,7 @@ class UploadQueue {
       });
     this.update([...existing, ...accepted]);
     void this.advance();
+    return incoming.length - accepted.length;
   }
   cancel(id: string) {
     if (this.active?.id === id) this.active.abort.abort();

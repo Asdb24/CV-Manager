@@ -2952,6 +2952,149 @@ test("R21: SupportWorkspace unlocks composer and sends on direct #support/<lan_i
   });
 });
 
+test("2/khung-5: SupportWorkspace attaches ResizeObserver for a recruiter after resolvedAccess transitions from loading to ready", async () => {
+  const { SupportWorkspace } = loadTsxModule(
+    "apps/desktop/src/support/workspace.tsx",
+  );
+  const recruiterIdentity = {
+    instance_id: "inst-1",
+    tenant_id: "tenant-1",
+    user_id: "u-staff",
+    session_id: "sess-recruiter",
+    login_name: "recruiter.one",
+    role: "recruiter",
+    expires_at: "2099-01-01T00:00:00Z",
+    password_change_required: false,
+  };
+  const accessSnapshot = {
+    identity: recruiterIdentity,
+    permissions: ["support.read", "support.write"],
+    constraints: { page_size: 50, staff_limit: 500 },
+  };
+  const ticket = { generation: 1, instanceId: "inst-1" };
+  const session = {
+    context: {
+      realmKey: "local",
+      mode: "standalone",
+      origin: "http://127.0.0.1:8000",
+      instanceId: "inst-1",
+      timeoutMs: 5000,
+    },
+    identity: () => recruiterIdentity,
+    ticket: () => ticket,
+    isCurrent: (candidate) => candidate === ticket,
+    client: () => ({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/support/threads/{staff_user_id}/messages") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              staff_user_id: "u-staff",
+              items: [makeMsg()],
+              has_more: false,
+              next_before: null,
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      POST: async () => ({ response: { ok: true, status: 200 }, data: {} }),
+    }),
+  };
+
+  const observers = [];
+  const prevResizeObserver = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class FakeResizeObserver {
+    constructor(callback) {
+      this.callback = callback;
+      this.observed = [];
+      this.disconnected = false;
+      observers.push(this);
+    }
+    observe(el) {
+      this.observed.push(el);
+    }
+    disconnect() {
+      this.disconnected = true;
+    }
+  };
+
+  try {
+    await withVisibleDocument(async () => {
+      const baseProps = {
+        session,
+        selectedThreadId: null,
+        onSelectThread: () => {},
+        blocked: false,
+        onAccessRecheck: async () => true,
+      };
+      const view = mount(SupportWorkspace, {
+        ...baseProps,
+        accessSnapshot: null,
+        accessState: "loading",
+      });
+      try {
+        assert.equal(
+          observers.flatMap((obs) => obs.observed).length,
+          0,
+          "must not observe stream before resolvedAccess is ready",
+        );
+
+        view.rerender({
+          ...baseProps,
+          accessSnapshot,
+          accessState: "ready",
+        });
+        await view.waitFor(() =>
+          view.text().includes("Xin chào quản trị viên"),
+        );
+
+        assert.equal(observers.length, 1);
+        assert.equal(observers[0].observed.length, 1);
+        assert.equal(observers[0].disconnected, false);
+        const streamEl = observers[0].observed[0];
+        streamEl.clientHeight = 300;
+        streamEl.scrollHeight = 1200;
+        streamEl.scrollTop = 700;
+        observers[0].callback([]);
+        assert.equal(streamEl.scrollTop, 1200);
+
+        // Moving ready -> denied disconnects the observer; returning to ready attaches to the new DOM element.
+        view.rerender({
+          ...baseProps,
+          accessSnapshot: null,
+          accessState: "denied",
+        });
+        await view.flush();
+        assert.equal(observers[0].disconnected, true);
+
+        view.rerender({
+          ...baseProps,
+          accessSnapshot,
+          accessState: "ready",
+        });
+        await view.waitFor(() =>
+          view.text().includes("Xin chào quản trị viên"),
+        );
+        assert.equal(observers.length, 2);
+        assert.equal(observers[1].observed.length, 1);
+        assert.equal(observers[1].disconnected, false);
+        const nextStreamEl = observers[1].observed[0];
+        nextStreamEl.clientHeight = 300;
+        nextStreamEl.scrollHeight = 1500;
+        nextStreamEl.scrollTop = 900;
+        observers[1].callback([]);
+        assert.equal(nextStreamEl.scrollTop, 1500);
+      } finally {
+        view.unmount();
+      }
+    });
+  } finally {
+    if (prevResizeObserver === undefined) delete globalThis.ResizeObserver;
+    else globalThis.ResizeObserver = prevResizeObserver;
+  }
+});
+
 test("2/khung-4: SupportPickerDialog moves focus to h2 while verifying a new chat, then into composer once ready, and clears pending focus on error or pre-close completion", async () => {
   const { SupportWorkspace } = loadTsxModule(
     "apps/desktop/src/support/workspace.tsx",

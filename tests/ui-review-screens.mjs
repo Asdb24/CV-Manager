@@ -4069,6 +4069,46 @@ test("ReportRepository.csv forwards AbortSignal and rethrows abort errors withou
   assert.equal(seen[2].options.signal, liveController.signal);
 });
 
+test("ReportRepository.csv passes LARGE_OPERATION_TIMEOUT_MS exceeding the server statement timeout", async () => {
+  const { ReportRepository: HarnessReportRepository } = loadTsxModule(
+    "packages/api-client/src/report.ts",
+  );
+  const { LARGE_OPERATION_TIMEOUT_MS } = loadTsxModule(
+    "packages/api-client/src/company.ts",
+  );
+  const [, limit] = /LARGE_OPERATION_TIMEOUT_MS = ([\d_]+)/u.exec(
+    readFileSync(
+      path.join(REPO_ROOT, "apps/api/src/cv_api/time_limits.py"),
+      "utf8",
+    ),
+  );
+  const serverLimit = Number(limit.replaceAll("_", ""));
+  const seenOptions = [];
+  const session = {
+    client: (options) => {
+      seenOptions.push(options);
+      return {
+        GET: async () => ({
+          response: {
+            ok: true,
+            status: 200,
+            headers: new Headers({
+              "Content-Disposition": 'attachment; filename="company-a.csv"',
+            }),
+          },
+          data: new Blob(["a,b\n"]),
+        }),
+      };
+    },
+  };
+  const repo = new HarnessReportRepository(session);
+  const result = await repo.csv({ companyId: "comp-a", positionId: null });
+  assert.equal(result.fileName, "company-a.csv");
+  assert.equal(seenOptions.length, 1);
+  assert.equal(seenOptions[0]?.timeoutMs, LARGE_OPERATION_TIMEOUT_MS);
+  assert.ok(seenOptions[0].timeoutMs > serverLimit);
+});
+
 test("ReportsPage clears stale CSV status on filter change and aborts pending CSV exports on filter change or unmount", async () => {
   const { ReportsPage: HarnessReportsPage } = loadTsxModule(
     "apps/desktop/src/reports/page.tsx",
@@ -4548,6 +4588,530 @@ test("ReportsPage resets a remembered scope when the server returns 404 REPORT_F
   } finally {
     view.unmount();
     view2?.unmount();
+    clearScreenMemory();
+    session.clear();
+  }
+});
+
+test("ReportsPage retries failed company and position filters when retrying a failed report", async () => {
+  const { ReportsPage: HarnessReportsPage } = loadTsxModule(
+    "apps/desktop/src/reports/page.tsx",
+  );
+  const { clearScreenMemory, rememberScreen } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  let failAll = true;
+  let companyCalls = 0;
+  let positionCalls = 0;
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/companies") {
+        companyCalls += 1;
+        if (failAll) {
+          return {
+            response: { ok: false, status: 503 },
+            error: { code: "UNAVAILABLE", message: "Tạm gián đoạn." },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              { id: "comp-1", name: "Công ty A" },
+              { id: "comp-2", name: "Công ty B" },
+            ],
+            next_after: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+        positionCalls += 1;
+        if (failAll) {
+          return {
+            response: { ok: false, status: 503 },
+            error: { code: "UNAVAILABLE", message: "Tạm gián đoạn." },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              { id: "pos-1", title: "Kỹ sư Backend" },
+              { id: "pos-2", title: "Chuyên viên QA" },
+            ],
+            next_after: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/summary") {
+        if (failAll) {
+          return {
+            response: { ok: false, status: 503 },
+            error: { code: "REPORT_UNAVAILABLE", message: "Tạm gián đoạn." },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            filter: {
+              company_id: "comp-1",
+              company_name: "Công ty A",
+              position_id: "pos-1",
+              position_title: "Kỹ sư Backend",
+            },
+            applications: 1,
+            rubric_versions: [2],
+            stages: {
+              received: 0,
+              evaluating: 1,
+              interview: 0,
+              hired: 0,
+              not_continuing: 0,
+            },
+            assessments: {
+              scored: 1,
+              not_assessed: 0,
+              total_unknown: 0,
+              ai_assisted: 1,
+            },
+            recommendations: { tot: 1, xem_xet: 0, pending: 0, loai: 0 },
+            mandatory: { pass: 1, fail: 0, unknown: 0, not_required: 0 },
+            ai_jobs: {
+              completed: 1,
+              queued: 0,
+              running: 0,
+              none: 0,
+              failed: 0,
+            },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/applications") {
+        if (failAll) {
+          return {
+            response: { ok: false, status: 503 },
+            error: { code: "REPORT_UNAVAILABLE", message: "Tạm gián đoạn." },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            sort: "total_desc",
+            limit: 25,
+            next_after: null,
+            constraints: { page_size: 25, max_page_size: 100 },
+            items: [sampleRow()],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  clearScreenMemory();
+  rememberScreen(session, "reports.scope", {
+    companyId: "comp-1",
+    positionId: "pos-1",
+  });
+  const view = mount(HarnessReportsPage, { session, blocked: false });
+  try {
+    await view.waitFor(
+      () =>
+        companyCalls === 1 &&
+        positionCalls === 1 &&
+        view.find((n) => n.props.role === "alert") !== null,
+    );
+
+    failAll = false;
+    const retryBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Thử lại",
+    );
+    assert.ok(retryBtn);
+    retryBtn.props.onClick();
+    await view.flush();
+
+    await view.waitFor(
+      () =>
+        companyCalls === 2 &&
+        positionCalls === 2 &&
+        view.text().includes("Công ty B") &&
+        view.text().includes("Chuyên viên QA"),
+    );
+    const optionValues = view
+      .findAll((n) => n.props.role === "option")
+      .map((n) => n.props["data-value"]);
+    assert.ok(optionValues.includes("comp-1"));
+    assert.ok(optionValues.includes("comp-2"));
+    assert.ok(optionValues.includes("pos-1"));
+    assert.ok(optionValues.includes("pos-2"));
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+  } finally {
+    view.unmount();
+    clearScreenMemory();
+    session.clear();
+  }
+});
+
+test("ReportsPage shows filter alert with retry and fallback scope labels when only filter endpoints fail", async () => {
+  const { ReportsPage: HarnessReportsPage } = loadTsxModule(
+    "apps/desktop/src/reports/page.tsx",
+  );
+  const { clearScreenMemory, rememberScreen } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  let filtersFail = true;
+  let companyCalls = 0;
+  let positionCalls = 0;
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/companies") {
+        companyCalls += 1;
+        if (filtersFail) {
+          return {
+            response: { ok: false, status: 503 },
+            error: { code: "UNAVAILABLE", message: "Tạm gián đoạn." },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              { id: "comp-1", name: "Công ty A" },
+              { id: "comp-2", name: "Công ty B" },
+            ],
+            next_after: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+        positionCalls += 1;
+        if (filtersFail) {
+          return {
+            response: { ok: false, status: 503 },
+            error: { code: "UNAVAILABLE", message: "Tạm gián đoạn." },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              { id: "pos-1", title: "Kỹ sư Backend" },
+              { id: "pos-2", title: "Chuyên viên QA" },
+            ],
+            next_after: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/summary") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            filter: {
+              company_id: "comp-1",
+              company_name: "Công ty A",
+              position_id: "pos-1",
+              position_title: "Kỹ sư Backend",
+            },
+            applications: 1,
+            rubric_versions: [2],
+            stages: {
+              received: 0,
+              evaluating: 1,
+              interview: 0,
+              hired: 0,
+              not_continuing: 0,
+            },
+            assessments: {
+              scored: 1,
+              not_assessed: 0,
+              total_unknown: 0,
+              ai_assisted: 1,
+            },
+            recommendations: { tot: 1, xem_xet: 0, pending: 0, loai: 0 },
+            mandatory: { pass: 1, fail: 0, unknown: 0, not_required: 0 },
+            ai_jobs: {
+              completed: 1,
+              queued: 0,
+              running: 0,
+              none: 0,
+              failed: 0,
+            },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            sort: "total_desc",
+            limit: 25,
+            next_after: null,
+            constraints: { page_size: 25, max_page_size: 100 },
+            items: [sampleRow()],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  clearScreenMemory();
+  rememberScreen(session, "reports.scope", {
+    companyId: "comp-1",
+    positionId: "pos-1",
+  });
+  const view = mount(HarnessReportsPage, { session, blocked: false });
+  try {
+    await view.waitFor(
+      () =>
+        view.text().includes(REAL_NAME) &&
+        view.find((n) => n.props.role === "alert") !== null,
+    );
+    const fallbackCompany = view.find(
+      (n) => n.props.role === "option" && n.props["data-value"] === "comp-1",
+    );
+    const fallbackPosition = view.find(
+      (n) => n.props.role === "option" && n.props["data-value"] === "pos-1",
+    );
+    assert.equal(fallbackCompany?.text(), "Công ty A");
+    assert.equal(fallbackPosition?.text(), "Kỹ sư Backend");
+
+    filtersFail = false;
+    const retryBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Thử lại",
+    );
+    assert.ok(retryBtn);
+    retryBtn.props.onClick();
+    await view.flush();
+
+    await view.waitFor(
+      () =>
+        companyCalls === 2 &&
+        positionCalls === 2 &&
+        view.find((n) => n.props.role === "alert") === null,
+    );
+    const optionValues = view
+      .findAll((n) => n.props.role === "option")
+      .map((n) => n.props["data-value"]);
+    assert.ok(optionValues.includes("comp-1"));
+    assert.ok(optionValues.includes("comp-2"));
+    assert.ok(optionValues.includes("pos-1"));
+    assert.ok(optionValues.includes("pos-2"));
+  } finally {
+    view.unmount();
+    clearScreenMemory();
+    session.clear();
+  }
+});
+
+test("ReportsPage filter retry keeps alert and keyboard focus while reloading or failing again, then moves focus to the company filter on success", async () => {
+  const { ReportsPage: HarnessReportsPage } = loadTsxModule(
+    "apps/desktop/src/reports/page.tsx",
+  );
+  const { clearScreenMemory, rememberScreen } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const deferred = () => {
+    let resolve;
+    const promise = new Promise((done) => {
+      resolve = done;
+    });
+    return { promise, resolve };
+  };
+  let filtersFail = true;
+  let companyCalls = 0;
+  let positionCalls = 0;
+  let pendingCompanies = null;
+  let pendingPositions = null;
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/companies") {
+        companyCalls += 1;
+        if (pendingCompanies) await pendingCompanies.promise;
+        if (filtersFail) {
+          return {
+            response: { ok: false, status: 503 },
+            error: { code: "UNAVAILABLE", message: "Tạm gián đoạn." },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              { id: "comp-1", name: "Công ty A" },
+              { id: "comp-2", name: "Công ty B" },
+            ],
+            next_after: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+        positionCalls += 1;
+        if (pendingPositions) await pendingPositions.promise;
+        if (filtersFail) {
+          return {
+            response: { ok: false, status: 503 },
+            error: { code: "UNAVAILABLE", message: "Tạm gián đoạn." },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              { id: "pos-1", title: "Kỹ sư Backend" },
+              { id: "pos-2", title: "Chuyên viên QA" },
+            ],
+            next_after: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/summary") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            filter: {
+              company_id: "comp-1",
+              company_name: "Công ty A",
+              position_id: "pos-1",
+              position_title: "Kỹ sư Backend",
+            },
+            applications: 1,
+            rubric_versions: [2],
+            stages: {
+              received: 0,
+              evaluating: 1,
+              interview: 0,
+              hired: 0,
+              not_continuing: 0,
+            },
+            assessments: {
+              scored: 1,
+              not_assessed: 0,
+              total_unknown: 0,
+              ai_assisted: 1,
+            },
+            recommendations: { tot: 1, xem_xet: 0, pending: 0, loai: 0 },
+            mandatory: { pass: 1, fail: 0, unknown: 0, not_required: 0 },
+            ai_jobs: {
+              completed: 1,
+              queued: 0,
+              running: 0,
+              none: 0,
+              failed: 0,
+            },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            sort: "total_desc",
+            limit: 25,
+            next_after: null,
+            constraints: { page_size: 25, max_page_size: 100 },
+            items: [sampleRow()],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  clearScreenMemory();
+  rememberScreen(session, "reports.scope", {
+    companyId: "comp-1",
+    positionId: "pos-1",
+  });
+  const view = mount(HarnessReportsPage, { session, blocked: false });
+  try {
+    await view.waitFor(
+      () =>
+        view.text().includes(REAL_NAME) &&
+        view.find((n) => n.props.role === "alert") !== null,
+    );
+    const companyLabel = view.find(
+      (n) => n.type === "label" && n.text().trim() === "Công ty",
+    );
+    assert.ok(companyLabel);
+    const companyTrigger = view.find(
+      (n) => n.type === "button" && n.props.id === companyLabel.props.htmlFor,
+    );
+    assert.ok(companyTrigger);
+    const retryBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Thử lại",
+    );
+    assert.ok(retryBtn);
+
+    retryBtn.focus();
+    assert.equal(globalThis.document.activeElement, retryBtn);
+
+    // 1. Retry while in flight and failing again keeps the alert mounted and focused.
+    pendingCompanies = deferred();
+    pendingPositions = deferred();
+    retryBtn.props.onClick();
+    await view.flush();
+    assert.equal(companyCalls, 2);
+    assert.equal(positionCalls, 2);
+    assert.ok(view.find((n) => n.props.role === "alert"));
+    assert.equal(retryBtn.isConnected, true);
+    assert.equal(globalThis.document.activeElement, retryBtn);
+
+    pendingCompanies.resolve();
+    pendingPositions.resolve();
+    pendingCompanies = null;
+    pendingPositions = null;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await view.flush();
+    assert.ok(view.find((n) => n.props.role === "alert"));
+    assert.equal(retryBtn.isConnected, true);
+    assert.equal(globalThis.document.activeElement, retryBtn);
+
+    // 2. Retry succeeding keeps alert until all filter lists finish, then moves focus to the company filter.
+    filtersFail = false;
+    pendingCompanies = deferred();
+    pendingPositions = deferred();
+    retryBtn.props.onClick();
+    await view.flush();
+    assert.equal(companyCalls, 3);
+    assert.equal(positionCalls, 3);
+    assert.ok(view.find((n) => n.props.role === "alert"));
+    assert.equal(retryBtn.isConnected, true);
+    assert.equal(globalThis.document.activeElement, retryBtn);
+
+    pendingCompanies.resolve();
+    pendingCompanies = null;
+    await view.waitFor(() => view.text().includes("Công ty B"));
+    assert.ok(view.find((n) => n.props.role === "alert"));
+    assert.equal(retryBtn.isConnected, true);
+    assert.equal(globalThis.document.activeElement, retryBtn);
+
+    pendingPositions.resolve();
+    pendingPositions = null;
+    await view.waitFor(
+      () => view.find((n) => n.props.role === "alert") === null,
+    );
+    const optionValues = view
+      .findAll((n) => n.props.role === "option")
+      .map((n) => n.props["data-value"]);
+    assert.ok(optionValues.includes("comp-1"));
+    assert.ok(optionValues.includes("comp-2"));
+    assert.ok(optionValues.includes("pos-1"));
+    assert.ok(optionValues.includes("pos-2"));
+    assert.equal(globalThis.document.activeElement, companyTrigger);
+  } finally {
+    pendingCompanies?.resolve();
+    pendingPositions?.resolve();
+    view.unmount();
     clearScreenMemory();
     session.clear();
   }
@@ -5090,6 +5654,171 @@ test("FactsTab allows correcting NFD facts when blind scoring is OFF and still l
         ),
       false,
     );
+  } finally {
+    view.unmount();
+    setHarnessBlind(false);
+  }
+});
+
+test("FactsTab clears stale correction note when switching directly to edit another fact without canceling", async () => {
+  const { FactsTab: HarnessFactsTab } = loadTsxModule(
+    "apps/desktop/src/applications/review/facts-tab.tsx",
+  );
+  const { usePdfFacts: useHarnessPdfFacts } = loadTsxModule(
+    "apps/desktop/src/documents/facts.tsx",
+  );
+  const { BlindNameProvider: HarnessBlindNameProvider } = loadTsxModule(
+    "apps/desktop/src/applications/review/blind-pane.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+
+  const posted = [];
+  const makeFact = (item, alias, quote, history) => ({
+    item,
+    assertion: {
+      section: "work",
+      kind: "job_text",
+      polarity: "asserted",
+      locator: {
+        namespace: "candidate_pdf",
+        content_digest: "d",
+        page: 1,
+        start: item * 10,
+        end: item * 10 + 9,
+        quote_digest: `q${String(item)}`,
+      },
+      quote,
+      alias,
+      quantity: null,
+      period: null,
+      normalized_value: null,
+    },
+    history,
+  });
+  const historyOne = [
+    {
+      revision: 1,
+      decision: "confirmed",
+      value: null,
+      note: null,
+      actor_login_name: "nv.1",
+      created_at: "2026-12-20T09:00:00Z",
+    },
+  ];
+  const session = {
+    client: () => ({
+      GET: async (apiPath) => {
+        if (
+          apiPath ===
+          "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              document_id: "doc-note-1",
+              version_number: 1,
+              facts: [
+                makeFact(1, "Kỹ năng A", "Kinh nghiệm A", historyOne),
+                makeFact(2, "Kỹ năng B", "Kinh nghiệm B", []),
+                makeFact(3, "Kỹ năng C", "Kinh nghiệm C", historyOne),
+              ],
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      POST: async (apiPath, options) => {
+        if (
+          apiPath ===
+          "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts/{item}"
+        ) {
+          posted.push({
+            item: options.params.path.item,
+            body: options.body,
+          });
+          return { response: { ok: true, status: 200 }, data: {} };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    }),
+  };
+
+  function Wrapper() {
+    const facts = useHarnessPdfFacts({
+      session,
+      target: { candidate_id: "cand-1", revision: 1 },
+      documentId: "doc-note-1",
+      onChanged: () => {},
+    });
+    return HarnessReact.createElement(
+      HarnessBlindNameProvider,
+      { value: REAL_NAME },
+      HarnessReact.createElement(HarnessFactsTab, {
+        facts,
+        canWrite: true,
+        goTo: () => {},
+        headingLevel: 3,
+      }),
+    );
+  }
+
+  const findEdit = (mounted, alias) =>
+    mounted.find(
+      (n) =>
+        n.type === "button" &&
+        String(n.props["aria-label"] ?? "").startsWith("Sửa:") &&
+        String(n.props["aria-label"] ?? "").includes(alias),
+    );
+
+  setHarnessBlind(false);
+  const view = mount(Wrapper, {});
+  try {
+    await view.waitFor(() => findEdit(view, "Kỹ năng A") !== null);
+
+    // 1. Switching directly from reviewed fact A to reviewed fact C clears the note textarea.
+    findEdit(view, "Kỹ năng A").props.onClick();
+    await view.flush();
+    const noteA = view.find((n) => n.type === "textarea");
+    assert.ok(noteA);
+    noteA.props.onChange({ target: { value: "Ghi chú của A" } });
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.type === "textarea")?.props.value,
+      "Ghi chú của A",
+    );
+
+    findEdit(view, "Kỹ năng C").props.onClick();
+    await view.flush();
+    assert.equal(view.find((n) => n.type === "textarea")?.props.value, "");
+
+    // 2. Switching directly from reviewed fact A to unreviewed fact B does not leak note into POST payload.
+    findEdit(view, "Kỹ năng A").props.onClick();
+    await view.flush();
+    view
+      .find((n) => n.type === "textarea")
+      .props.onChange({ target: { value: "Ghi chú của A" } });
+    await view.flush();
+
+    findEdit(view, "Kỹ năng B").props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.type === "textarea"),
+      null,
+    );
+    view
+      .find((n) => n.type === "input")
+      .props.onChange({ target: { value: "Giá trị đúng cho B" } });
+    await view.flush();
+    view.find((n) => n.type === "button" && n.text() === "Lưu").props.onClick();
+    await view.waitFor(() => posted.length === 1);
+
+    assert.equal(posted[0].item, 2);
+    assert.equal(posted[0].body.expected_revision, 0);
+    assert.equal(posted[0].body.decision, "corrected");
+    assert.equal(posted[0].body.value, "Giá trị đúng cho B");
+    assert.equal(posted[0].body.note, null);
   } finally {
     view.unmount();
     setHarnessBlind(false);

@@ -37,6 +37,14 @@ export type OverviewDeskProps = {
   onSummaryLoaded?: ((unassessedCount: number) => void) | undefined;
 };
 
+function isPermissionForbidden(error: unknown): boolean {
+  return (
+    error instanceof ReportRequestError &&
+    error.status === 403 &&
+    error.code === "ACCESS_DENIED"
+  );
+}
+
 /**
  * Staff Overview Dashboard shared across all roles: guided workflow, report-scoped KPIs,
  * pending review queue, and stage/evaluation donuts. Never fabricates 0 on 403 or Unknown.
@@ -78,7 +86,7 @@ export function OverviewDesk({
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
-        if (error instanceof ReportRequestError && error.status === 403) {
+        if (isPermissionForbidden(error)) {
           setSummaryState({ kind: "forbidden" });
           onSummaryLoadedRef.current?.(0);
           return;
@@ -115,7 +123,7 @@ export function OverviewDesk({
         setRowsState({ kind: "ready", rows: [...rows.values()] });
       } catch (error: unknown) {
         if (controller.signal.aborted) return;
-        if (error instanceof ReportRequestError && error.status === 403) {
+        if (isPermissionForbidden(error)) {
           setRowsState({ kind: "forbidden" });
           return;
         }

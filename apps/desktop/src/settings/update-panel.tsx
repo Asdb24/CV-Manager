@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { IconRefresh } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent, CardHeader } from "@cv/ui/components/ui/card";
@@ -24,21 +24,40 @@ let postponed: UpdatePhase | null = null;
 function useUpdate() {
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [message, setMessage] = useState("");
+  const [acting, setActing] = useState(false);
+  const actingRef = useRef(false);
+  const stateEpoch = useRef(0);
 
   useEffect(() => {
     let live = true;
     // Listen first, and keep what was heard: a change while the first answer is on its way
     // would otherwise be missed.
     let heard: UpdateState | null = null;
+    let last: UpdateState | null = null;
     const listening = updateClient.listen((update) => {
+      if (!live) return;
+      const previous = last;
+      last = update;
       heard = update;
+      if (
+        previous !== null &&
+        (previous.phase !== update.phase ||
+          previous.version !== update.version ||
+          update.code !== null)
+      ) {
+        stateEpoch.current += 1;
+        setMessage("");
+      }
       setStatus((before) => before && { ...before, update });
     });
     void listening
       .then(() => updateClient.status())
       .then(
         (found) => {
-          if (live) setStatus(heard ? { ...found, update: heard } : found);
+          if (!live) return;
+          const next = heard ? { ...found, update: heard } : found;
+          last = next.update;
+          setStatus(next);
         },
         () => undefined,
       );
@@ -52,13 +71,27 @@ function useUpdate() {
 
   /** True when the shell did it; its refusal is shown otherwise. */
   async function run(action: () => Promise<unknown>): Promise<boolean> {
+    const epoch = stateEpoch.current;
     setMessage("");
     try {
       await action();
       return true;
     } catch (error) {
-      setMessage(updateMessage((error as Error).message));
+      if (stateEpoch.current === epoch)
+        setMessage(updateMessage((error as Error).message));
       return false;
+    }
+  }
+
+  async function act(action: () => Promise<unknown>): Promise<void> {
+    if (actingRef.current) return;
+    actingRef.current = true;
+    setActing(true);
+    try {
+      await run(action);
+    } finally {
+      actingRef.current = false;
+      setActing(false);
     }
   }
 
@@ -67,18 +100,20 @@ function useUpdate() {
       setStatus((before) => before && { ...before, automatic });
   }
 
-  return { status, message, run, setAutomatic };
+  return { status, message, acting, run, act, setAutomatic };
 }
 
 function UpdateChoices({
   status,
   message,
-  run,
+  busy,
+  act,
   onPostpone,
 }: {
   status: UpdateStatus;
   message: string;
-  run: (action: () => Promise<unknown>) => Promise<boolean>;
+  busy: boolean;
+  act: (action: () => Promise<unknown>) => Promise<void>;
   onPostpone?: () => void;
 }) {
   const { update, current } = status;
@@ -111,7 +146,11 @@ function UpdateChoices({
       )}
       <div className="flex flex-wrap items-center gap-2.5">
         {update.phase === "offered" && (
-          <Button type="button" onClick={() => void run(updateClient.download)}>
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={() => void act(updateClient.download)}
+          >
             Cập nhật ngay
           </Button>
         )}
@@ -119,13 +158,18 @@ function UpdateChoices({
           <Button
             type="button"
             variant="outline"
-            onClick={() => void run(updateClient.cancel)}
+            disabled={busy}
+            onClick={() => void act(updateClient.cancel)}
           >
             Dừng tải
           </Button>
         )}
         {update.phase === "ready" && (
-          <Button type="button" onClick={() => void run(updateClient.install)}>
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={() => void act(updateClient.install)}
+          >
             Cài và mở lại
           </Button>
         )}
@@ -142,7 +186,7 @@ function UpdateChoices({
 
 /** Above every screen of an installed copy, once a newer version is found. */
 export function UpdateNotice() {
-  const { status, message, run } = useUpdate();
+  const { status, message, acting, act } = useUpdate();
   const [later, setLater] = useState(postponed);
   const automatic = status?.automatic === true;
 
@@ -161,7 +205,8 @@ export function UpdateNotice() {
       <UpdateChoices
         status={status}
         message={message}
-        run={run}
+        busy={acting}
+        act={act}
         onPostpone={() => {
           postponed = phase;
           setLater(phase);
@@ -173,7 +218,7 @@ export function UpdateNotice() {
 
 export function UpdatePanel() {
   const id = useId();
-  const { status, message, run, setAutomatic } = useUpdate();
+  const { status, message, acting, run, act, setAutomatic } = useUpdate();
   const [checking, setChecking] = useState(false);
   const [checked, setChecked] = useState(false);
   if (!status) return null;
@@ -199,7 +244,12 @@ export function UpdatePanel() {
             Phiên bản đang dùng: <strong>{status.current}</strong>
           </p>
           {phase !== "none" && (
-            <UpdateChoices status={status} message={message} run={run} />
+            <UpdateChoices
+              status={status}
+              message={message}
+              busy={acting}
+              act={act}
+            />
           )}
           {phase === "none" && (message || checked) && (
             <p role="status" className="m-0 text-sm text-foreground">

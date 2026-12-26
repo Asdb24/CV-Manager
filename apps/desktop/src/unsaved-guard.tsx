@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@cv/ui/components/ui/dialog";
+import { focusLost, focusScreenHeading } from "./focus";
 
 type UnsavedDraftGuard = {
   report: (id: string, dirty: boolean) => void;
@@ -102,7 +103,7 @@ export function UnsavedDraftProvider({ children }: { children: ReactNode }) {
               target.focus();
               return;
             }
-            document.querySelector<HTMLElement>("main h1")?.focus();
+            focusScreenHeading();
           }}
         >
           <DialogHeader>
@@ -200,12 +201,29 @@ export function useGuardedRoute<T>(parse: (hash: string) => T): {
   const shown = useRef(window.location.hash);
   const posRef = useRef(readHistoryPos(window.history.state) ?? 0);
   const [route, setRoute] = useState(() => parse(shown.current));
+  const previousRoute = useRef(route);
 
   useEffect(() => {
     if (readHistoryPos(window.history.state) === null) {
       replaceAddress(shown.current, posRef.current);
     }
   }, []);
+
+  useEffect(() => {
+    if (Object.is(previousRoute.current, route)) return;
+    previousRoute.current = route;
+    if (typeof requestAnimationFrame !== "function") return;
+    let cancelled = false;
+    const frame = requestAnimationFrame(() => {
+      if (!cancelled && focusLost(document.activeElement, document.body))
+        focusScreenHeading();
+    });
+    return () => {
+      cancelled = true;
+      if (typeof cancelAnimationFrame === "function")
+        cancelAnimationFrame(frame);
+    };
+  }, [route]);
 
   const show = useCallback(
     (hash: string) => {
@@ -217,7 +235,9 @@ export function useGuardedRoute<T>(parse: (hash: string) => T): {
   const replace = useCallback(
     (next: string) => {
       const hash = asHash(next);
-      replaceAddress(hash, posRef.current);
+      const pos = readHistoryPos(window.history.state) ?? posRef.current;
+      posRef.current = pos;
+      replaceAddress(hash, pos);
       show(hash);
     },
     [show],
@@ -226,10 +246,13 @@ export function useGuardedRoute<T>(parse: (hash: string) => T): {
     (next: string, then?: () => void) => {
       const hash = asHash(next);
       const move = () => {
+        const basePos = readHistoryPos(window.history.state) ?? posRef.current;
         if (window.location.hash !== hash) {
-          const nextPos = posRef.current + 1;
+          const nextPos = basePos + 1;
           pushAddress(hash, nextPos);
           posRef.current = nextPos;
+        } else {
+          posRef.current = basePos;
         }
         show(hash);
         then?.();
@@ -241,9 +264,17 @@ export function useGuardedRoute<T>(parse: (hash: string) => T): {
   );
 
   useEffect(() => {
+    const syncSameHashPos = () => {
+      if (window.location.hash !== shown.current) return;
+      const statePos = readHistoryPos(window.history.state);
+      if (statePos !== null) posRef.current = statePos;
+    };
     const onHashChange = () => {
       const { hash } = window.location;
-      if (hash === shown.current) return;
+      if (hash === shown.current) {
+        syncSameHashPos();
+        return;
+      }
       const statePos = readHistoryPos(window.history.state);
       const nextPos = statePos ?? posRef.current + 1;
       if (statePos === null) {
@@ -283,9 +314,11 @@ export function useGuardedRoute<T>(parse: (hash: string) => T): {
       event.preventDefault();
       open(next);
     };
+    window.addEventListener("popstate", syncSameHashPos);
     window.addEventListener("hashchange", onHashChange);
     window.addEventListener("click", onClick);
     return () => {
+      window.removeEventListener("popstate", syncSameHashPos);
       window.removeEventListener("hashchange", onHashChange);
       window.removeEventListener("click", onClick);
     };

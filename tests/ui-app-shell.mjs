@@ -45,6 +45,7 @@ const { focusScreenHeading } = loadTsxModule("apps/desktop/src/focus.ts");
 const { PendingQueueCard } = loadTsxModule(
   "apps/desktop/src/overview/pending-queue.tsx",
 );
+const { ReportTable } = loadTsxModule("apps/desktop/src/reports/table.tsx");
 const {
   UnsavedDraftProvider,
   useGuardedRoute,
@@ -873,6 +874,7 @@ function queryShellTree(view, selector) {
 /** The shell around one screen that can hold a draft, routed by the address bar. */
 function mountGuardedShell() {
   const opened = [];
+  let openRoute = () => {};
   let replaceRoute = () => {};
   const routeOf = (hash) => hash.replace(/^#/u, "") || "overview";
   function Screen({ dirty }) {
@@ -881,6 +883,7 @@ function mountGuardedShell() {
   }
   function Shell({ dirty }) {
     const { route, open, replace } = useGuardedRoute(routeOf);
+    openRoute = open;
     replaceRoute = replace;
     return HarnessReact.createElement(
       AppShell,
@@ -985,6 +988,10 @@ function mountGuardedShell() {
       window.location.hash = hash;
       await view.flush();
     },
+    async open(next) {
+      openRoute(next);
+      await view.flush();
+    },
     async replace(next) {
       replaceRoute(next);
       await view.flush();
@@ -995,6 +1002,10 @@ function mountGuardedShell() {
     },
     async forward() {
       window.history.forward();
+      await view.flush();
+    },
+    async go(delta) {
+      window.history.go(delta);
       await view.flush();
     },
   };
@@ -1625,6 +1636,88 @@ test("khung-3: Back, Forward, branched history, hash links, and address edits ke
   }
 });
 
+test("2/cham-7: same-hash popstate (Back after replace or non-adjacent jump) keeps history position synced when blocking dirty leave", async () => {
+  // (a) Logout-like flow via open() and via follow(): "" -> #review -> replace("") -> Back (same hash "") -> #review/app-1 -> dirty -> Back.
+  for (const mode of ["open", "follow"]) {
+    const { view, route, dialogs, press, open, follow, replace, back } =
+      mountGuardedShell();
+    try {
+      assert.equal(route(), "overview");
+      assert.equal(window.location.hash, "");
+      await open("review");
+      assert.equal(route(), "review");
+      assert.equal(window.location.hash, "#review");
+
+      await replace("");
+      assert.equal(route(), "overview");
+      assert.equal(window.location.hash, "");
+
+      // Back to Entry 0 with the same hash "" fires popstate without hashchange.
+      await back();
+      assert.equal(route(), "overview");
+      assert.equal(window.location.hash, "");
+
+      if (mode === "open") {
+        await open("review/app-1");
+      } else {
+        await follow("#review/app-1");
+      }
+      assert.equal(route(), "review/app-1");
+      assert.equal(window.location.hash, "#review/app-1");
+
+      view.rerender({ dirty: true });
+      await view.flush();
+
+      await back();
+      assert.equal(dialogs().length, 1);
+      assert.equal(route(), "review/app-1");
+      assert.equal(window.location.hash, "#review/app-1");
+
+      await press("Ở lại tiếp tục chấm");
+      assert.equal(dialogs().length, 0);
+      assert.equal(route(), "review/app-1");
+      assert.equal(window.location.hash, "#review/app-1");
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // (b) Non-adjacent jump between two entries sharing "#review/app-1".
+  {
+    const { view, route, dialogs, press, open, back, go } = mountGuardedShell();
+    try {
+      await open("review/app-1");
+      await open("candidates");
+      await open("review/app-1");
+      assert.equal(route(), "review/app-1");
+      assert.equal(window.location.hash, "#review/app-1");
+
+      await go(-2);
+      assert.equal(route(), "review/app-1");
+      assert.equal(window.location.hash, "#review/app-1");
+
+      await open("review/app-2");
+      assert.equal(route(), "review/app-2");
+      assert.equal(window.location.hash, "#review/app-2");
+
+      view.rerender({ dirty: true });
+      await view.flush();
+
+      await back();
+      assert.equal(dialogs().length, 1);
+      assert.equal(route(), "review/app-2");
+      assert.equal(window.location.hash, "#review/app-2");
+
+      await press("Ở lại tiếp tục chấm");
+      assert.equal(dialogs().length, 0);
+      assert.equal(route(), "review/app-2");
+      assert.equal(window.location.hash, "#review/app-2");
+    } finally {
+      view.unmount();
+    }
+  }
+});
+
 test("khung-4: refusing sidebar navigation with an unsaved draft keeps sidebar-active-indicator on the active route", async () => {
   const { view, route, dialogs, press, follow } = mountGuardedShell();
   try {
@@ -1926,6 +2019,194 @@ test("khung-10: opening Review from Overview PendingQueueCard focuses main h1 in
     document.querySelector = prevQuery;
     if (prevRaf === undefined) delete globalThis.requestAnimationFrame;
     else globalThis.requestAnimationFrame = prevRaf;
+    view.unmount();
+  }
+});
+
+test("2/khung-3: hash links and Back/Forward restore keyboard focus to main h1 without stealing self-focused targets", async () => {
+  const reportRow = {
+    application_id: "app-1",
+    candidate_id: "cand-1",
+    candidate_name: "Nguyễn Văn A",
+    company_id: "comp-1",
+    company_name: "Công ty Alpha",
+    position_id: "pos-1",
+    position_title: "Kỹ sư kiểm thử",
+    stage: "evaluating",
+    stage_label: "Đang đánh giá",
+    score_group: "unassessed",
+    assessment: null,
+    ai_job_state: null,
+    rubric_version: 1,
+    application_revision: 1,
+  };
+  const session = fakeSession(async () => ({
+    response: { ok: true, status: 200 },
+    data: {},
+  }));
+  const routeOf = (hash) => hash.replace(/^#/u, "") || "review";
+
+  function CandidateAutoFocus() {
+    const nameRef = HarnessReact.useRef(null);
+    HarnessReact.useEffect(() => {
+      nameRef.current?.focus();
+    }, []);
+    return HarnessReact.createElement(
+      "section",
+      null,
+      HarnessReact.createElement("h1", { tabIndex: -1 }, "Ứng viên"),
+      HarnessReact.createElement(
+        "h2",
+        { ref: nameRef, tabIndex: -1 },
+        "Nguyễn Văn A",
+      ),
+    );
+  }
+
+  function HashFocusShell() {
+    const { route, open } = useGuardedRoute(routeOf);
+    return HarnessReact.createElement(
+      AppShell,
+      defaultShellProps({
+        route: route.split("/")[0],
+        onNavigate: (next) => {
+          open(next);
+        },
+      }),
+      route === "review"
+        ? HarnessReact.createElement(
+            "div",
+            { key: "review-list" },
+            HarnessReact.createElement(
+              "h1",
+              { tabIndex: -1 },
+              "Danh sách chấm điểm",
+            ),
+            HarnessReact.createElement(ReportTable, {
+              rows: [reportRow],
+              showPosition: true,
+              label: "Hồ sơ chờ chấm",
+            }),
+          )
+        : route === "review/app-1"
+          ? HarnessReact.createElement(ReviewHeader, {
+              key: "review-detail",
+              session,
+              loaded: null,
+              runId: null,
+              blocked: false,
+              blindOn: false,
+              timelineReport: null,
+              integrityReport: null,
+              reportsLoading: false,
+              onOpenIntegrity: () => {},
+              onMoved: () => {},
+              onAccessLost: () => {},
+            })
+          : HarnessReact.createElement(CandidateAutoFocus, {
+              key: "candidate-detail",
+            }),
+    );
+  }
+
+  const frames = new Map();
+  let nextFrame = 0;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCancelRaf = globalThis.cancelAnimationFrame;
+  globalThis.requestAnimationFrame = (cb) => {
+    const id = ++nextFrame;
+    frames.set(id, cb);
+    return id;
+  };
+  globalThis.cancelAnimationFrame = (id) => {
+    frames.delete(id);
+  };
+  const drainFrames = () => {
+    while (frames.size > 0) {
+      const [id, cb] = frames.entries().next().value;
+      frames.delete(id);
+      cb(0);
+    }
+  };
+
+  const view = mount(
+    () =>
+      HarnessReact.createElement(
+        UnsavedDraftProvider,
+        null,
+        HarnessReact.createElement(HashFocusShell, null),
+      ),
+    {},
+  );
+  const prevQuery = document.querySelector;
+  document.querySelector = (selector) => queryShellTree(view, selector);
+  try {
+    // 1. From clean #review, following ReportTable's <a href="#review/app-1"> focuses new main h1.
+    const reportLink = view.find(
+      (n) => n.type === "a" && n.props.href === "#review/app-1",
+    );
+    assert.ok(reportLink, "ReportTable must render review link");
+    reportLink.focus();
+    assert.equal(document.activeElement, reportLink);
+
+    window.location.hash = reportLink.props.href;
+    await view.flush();
+    assert.equal(reportLink.isConnected, false);
+    drainFrames();
+    assert.equal(document.activeElement?.type, "h1");
+    assert.equal(document.activeElement?.text(), "Chấm điểm");
+    assert.equal(document.activeElement?.isConnected, true);
+
+    // 2. From clean #review/app-1, following ReviewHeader's <a href="#review"> focuses list main h1.
+    const backLink = view.find(
+      (n) => n.type === "a" && n.props.href === "#review",
+    );
+    assert.ok(backLink, "ReviewHeader must render back link");
+    backLink.focus();
+    assert.equal(document.activeElement, backLink);
+
+    window.location.hash = backLink.props.href;
+    await view.flush();
+    assert.equal(backLink.isConnected, false);
+    drainFrames();
+    assert.equal(document.activeElement?.type, "h1");
+    assert.equal(document.activeElement?.text(), "Danh sách chấm điểm");
+    assert.equal(document.activeElement?.isConnected, true);
+
+    // 3. Browser Back while focus is inside the outgoing view restores focus to the restored screen's main h1.
+    const listLinkAgain = view.find(
+      (n) => n.type === "a" && n.props.href === "#review/app-1",
+    );
+    assert.ok(listLinkAgain);
+    listLinkAgain.focus();
+    assert.equal(document.activeElement, listLinkAgain);
+
+    window.history.back();
+    await view.flush();
+    assert.equal(listLinkAgain.isConnected, false);
+    drainFrames();
+    assert.equal(document.activeElement?.type, "h1");
+    assert.equal(document.activeElement?.text(), "Chấm điểm");
+    assert.equal(document.activeElement?.isConnected, true);
+
+    // 4. Does not steal focus when the destination screen already focused a connected element before rAF runs.
+    const headerLink = view.find(
+      (n) => n.type === "a" && n.props.href === "#review",
+    );
+    assert.ok(headerLink);
+    headerLink.focus();
+    window.location.hash = "#candidates/cand-1";
+    await view.flush();
+    drainFrames();
+    assert.equal(document.activeElement?.type, "h2");
+    assert.equal(document.activeElement?.text(), "Nguyễn Văn A");
+    assert.equal(document.activeElement?.isConnected, true);
+  } finally {
+    document.querySelector = prevQuery;
+    if (prevRaf === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = prevRaf;
+    if (prevCancelRaf === undefined) delete globalThis.cancelAnimationFrame;
+    else globalThis.cancelAnimationFrame = prevCancelRaf;
     view.unmount();
   }
 });
