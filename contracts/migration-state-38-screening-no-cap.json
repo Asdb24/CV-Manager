@@ -267,7 +267,7 @@
     "apps/api/migrations/versions/0067_consent_renewal.sql": "17d771b890ae0ababe3154e1e94e1248f5709728f68675de968a5f436b537903",
     "apps/api/migrations/versions/0067_consent_renewal_down.sql": "8e9d23d2f8de3471221dac486e4471ff1a1229538e024608b7aeffd86d9c5f26",
     "apps/api/migrations/versions/0068_screening_no_cap.py": "7b2f44b7af2cb704a4adc407133ad65bd876bf6bada751939614dceb63335953",
-    "apps/api/migrations/versions/0068_screening_no_cap.sql": "89322b9e7c68d698f327221b5a795be4b86265d2b18f2241b7943bb31873f731",
+    "apps/api/migrations/versions/0068_screening_no_cap.sql": "6560ced62bb45b3166bbf1a3215dacfa02bdbdc8e0db6f6555bf251f102611d3",
     "apps/api/migrations/versions/0068_screening_no_cap_down.sql": "c8c40ff8525fd264be8218c24702e0324323c0f0eee4d81892076aa6cefd3121"
   },
   "head": "0068_screening_no_cap",

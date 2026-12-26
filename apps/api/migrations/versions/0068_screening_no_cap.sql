@@ -25,6 +25,9 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_NOT_FOUND' USING ERRCODE='P1208'; END IF;
  fingerprint:=cv.canonical_digest_v1(jsonb_build_array(run,a.scope_id,target));
  prior:=cv.phase12_command_begin_v1('evaluation.screening_item',key,fingerprint);
+ -- The company first, as its deletion does: an application held while waiting for the company deadlocks.
+ PERFORM 1 FROM cv.company c WHERE (c.tenant_id,c.id)=(t,
+  (SELECT p.company_id FROM cv.position p WHERE (p.tenant_id,p.id)=(t,a.position_id))) FOR SHARE;
  PERFORM cv.lock_scope_v2(a.scope_id);
  SELECT * INTO a FROM cv.application WHERE (tenant_id,id)=(t,target) FOR SHARE;
  IF NOT cv.application_candidate_v1(a) THEN

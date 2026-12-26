@@ -1526,13 +1526,31 @@ def test_consent_dates_come_only_with_visible_rows(recruitment: Recruitment) -> 
         staff_call(r, "SELECT cv.screening_consent_v1(%s)", (run,))
 
 
-@pytest.mark.parametrize("reader", ["screening_board_v4", "screening_item_state_v1"])
-def test_company_deletion_and_board_never_deadlock(recruitment: Recruitment, reader: str) -> None:
+@pytest.mark.parametrize(
+    "call",
+    [
+        "screening_board_v4",
+        "screening_item_state_v1",
+        "screening_item_add_v2",
+        "ai_job_create_v2",
+    ],
+)
+def test_company_deletion_and_screening_never_deadlock(recruitment: Recruitment, call: str) -> None:
     r = recruitment
     company = str(r.position["company_id"])
     run = checked(open_run(r), 201)["run"]["id"]
     application = apply(r, "Lê Văn Không Kẹt Khóa (hư cấu)")
     checked(add(r, run, application))
+    # The deletion stops here holding the company but, for a write, not yet the application.
+    writes = call in ("screening_item_add_v2", "ai_job_create_v2")
+    held = (
+        (
+            "SELECT 1 FROM cv.ai_assessment_job WHERE id=%s FOR SHARE",
+            create_job(r, application)["job"]["id"],
+        )
+        if writes
+        else ("SELECT 1 FROM cv.application WHERE id=%s FOR SHARE", app_id(application))
+    )
     company_record = checked(
         r.workspace.client.get(f"/staff/v1/companies/{company}", headers=r.admin.headers())
     )
@@ -1558,19 +1576,20 @@ def test_company_deletion_and_board_never_deadlock(recruitment: Recruitment, rea
         assert deleted is not None
         return deleted[0]
 
-    def read_board() -> Any:
+    def screening() -> Any:
         with runtime(r, r.recruiter.token) as db:
             row = db.execute("SELECT pg_backend_pid()").fetchone()
             assert row is not None
             pid2.put(int(row[0]))
-            if reader == "screening_board_v4":
-                found = db.execute(
-                    "SELECT cv.screening_board_v4(%s,%s::cv.digest)", (run, definition)
-                ).fetchone()
-            else:
-                found = db.execute(
-                    "SELECT cv.screening_item_state_v1(%s,%s)", (run, app_id(application))
-                ).fetchone()
+            values: dict[str, tuple[Any, ...]] = {
+                "screening_board_v4": (run, definition),
+                "screening_item_state_v1": (run, app_id(application)),
+                "screening_item_add_v2": (run, app_id(application), uuid4()),
+                "ai_job_create_v2": (app_id(application), run, uuid4(), uuid4(), "0" * 64),
+            }
+            found = db.execute(
+                f"SELECT cv.{call}({','.join(['%s'] * len(values[call]))})", values[call]
+            ).fetchone()
             db.execute("SET CONSTRAINTS ALL IMMEDIATE")
             db.execute("SELECT cv.auth_validate_transaction()")
         assert found is not None
@@ -1605,27 +1624,32 @@ def test_company_deletion_and_board_never_deadlock(recruitment: Recruitment, rea
     observer = r.workspace.connect()
     observer.autocommit = True
     try:
-        conn0.execute("SELECT 1 FROM cv.application WHERE id=%s FOR SHARE", (app_id(application),))
+        conn0.execute(held[0], (held[1],))
         with ThreadPoolExecutor(max_workers=2) as pool:
             try:
                 f_delete = pool.submit(delete_company)
                 delete_pid = wait_pid(pid1, f_delete)
                 assert wait_locked(observer, delete_pid, f_delete), (
-                    "company_delete_v2 did not block on application lock"
+                    "company_delete_v2 did not block on the held row"
                 )
 
-                f_read = pool.submit(read_board)
+                f_read = pool.submit(screening)
                 read_pid = wait_pid(pid2, f_read)
                 assert wait_locked(observer, read_pid, f_read), (
-                    f"{reader} did not block on company lock"
+                    f"{call} did not block on company lock"
                 )
             finally:
                 conn0.rollback()
             deleted = f_delete.result(timeout=wait_s)
             assert deleted == {"id": company, "replayed": False}
-            with pytest.raises(psycopg.Error, match="SCREENING_NOT_FOUND") as missing:
+            code, state = (
+                ("APPLICATION_ACCESS_DENIED", "P1202")
+                if writes
+                else ("SCREENING_NOT_FOUND", "P1902")
+            )
+            with pytest.raises(psycopg.Error, match=code) as missing:
                 f_read.result(timeout=wait_s)
-            assert missing.value.sqlstate == "P1902"
+            assert missing.value.sqlstate == state
     finally:
         conn0.rollback()
         conn0.close()
