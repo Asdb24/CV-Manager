@@ -202,9 +202,7 @@ export function CompanyForm({
         />
       )}
       {uncertain && (
-        <UiStateNotice kind="info" title="Chưa xác nhận kết quả lưu">
-          Chọn “Thử lại thao tác” để tiếp tục lần lưu đang chờ xác nhận.
-        </UiStateNotice>
+        <UiStateNotice kind="info" title="Chưa xác nhận kết quả lưu" />
       )}
       {conflict && (
         <section
@@ -215,9 +213,8 @@ export function CompanyForm({
             Có bản cập nhật mới
           </h3>
           <p className="m-0 text-sm text-muted-foreground">
-            Kiểm tra bản mới bên dưới. “Tải lại bản mới” bỏ nội dung bạn đang
-            sửa; “Áp dụng bản sửa của tôi” ghi đè bản mới bằng toàn bộ nội dung
-            trong biểu mẫu.
+            Tải lại sẽ bỏ phần bạn đang sửa, hoặc áp dụng bản sửa của bạn để ghi
+            đè.
           </p>
           <dl className="m-0 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div className="rounded-[var(--radius)] border border-border bg-card p-2.5">

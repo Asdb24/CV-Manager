@@ -410,8 +410,8 @@ export function DeleteCompaniesDialog({
                 <div className="space-y-2">
                   <ErrorNote>
                     {unsupportedCompanies.length === 1
-                      ? `${unsupportedCompanies[0]?.name ?? ""} không xóa được và không tính vào số liệu xóa: ${UNSUPPORTED_COMPANY_REASON}`
-                      : `${String(unsupportedCompanies.length)} công ty sau không xóa được và không tính vào số liệu xóa: ${UNSUPPORTED_COMPANY_REASON}`}
+                      ? `${unsupportedCompanies[0]?.name ?? ""} không xóa được: ${UNSUPPORTED_COMPANY_REASON}`
+                      : `${String(unsupportedCompanies.length)} công ty không xóa được: ${UNSUPPORTED_COMPANY_REASON}`}
                   </ErrorNote>
                   {unsupportedCompanies.length > 1 && (
                     <DeleteTargetList
@@ -432,9 +432,7 @@ export function DeleteCompaniesDialog({
                     ? targets.length === 1
                       ? "Công ty đã chọn không còn tồn tại."
                       : "Các công ty đã chọn không còn tồn tại."
-                    : missingIds.length === 1
-                      ? "1 công ty đã chọn không còn tồn tại nên không tính vào lần xóa này."
-                      : `${String(missingIds.length)} công ty đã chọn không còn tồn tại nên không tính vào lần xóa này.`}
+                    : `${String(missingIds.length)} công ty đã chọn không còn tồn tại.`}
                 </p>
               ) : null;
             if (deletableCompanies.length === 0) {
@@ -481,8 +479,8 @@ export function DeleteCompaniesDialog({
                 {emptyCompany ? (
                   <p className="m-0 text-sm text-foreground">
                     {single
-                      ? "Công ty này chưa có vị trí nào. Lịch sử thay đổi của công ty cũng bị xóa."
-                      : "Các công ty đã chọn chưa có vị trí nào. Lịch sử thay đổi của công ty cũng bị xóa."}
+                      ? "Công ty này chưa có vị trí nào. Lịch sử thay đổi cũng bị xóa."
+                      : "Các công ty đã chọn chưa có vị trí nào. Lịch sử thay đổi cũng bị xóa."}
                   </p>
                 ) : (
                   <div className="space-y-2.5">
@@ -522,8 +520,7 @@ export function DeleteCompaniesDialog({
                           </span>
                         </label>
                         <p className="m-0 pl-8 text-xs text-muted-foreground">
-                          Xóa cả tệp CV, thông tin liên hệ và điểm của họ. Người
-                          có hồ sơ ở công ty khác không bị xóa.
+                          Xóa cả tệp CV, thông tin liên hệ và điểm của họ.
                         </p>
                       </div>
                     )}
@@ -608,7 +605,7 @@ export function DeleteCompaniesDialog({
                 {!finished(companyRun)
                   ? "Chưa xóa ứng viên nào vì chưa xóa hết công ty."
                   : hasDeletedCompany
-                    ? "Đã xử lý hết công ty, chưa xóa ứng viên nào. Bấm Tiếp tục xóa để xóa ứng viên."
+                    ? "Đã xử lý hết công ty, chưa xóa ứng viên. Bấm Tiếp tục xóa."
                     : "Không xóa được công ty nào nên không xóa ứng viên nào."}
               </p>
             )}

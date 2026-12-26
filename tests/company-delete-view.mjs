@@ -527,7 +527,7 @@ test("stopping during the last company halts before people erasures until Tiếp
         view
           .text()
           .includes(
-            "Đã xử lý hết công ty, chưa xóa ứng viên nào. Bấm Tiếp tục xóa để xóa ứng viên.",
+            "Đã xử lý hết công ty, chưa xóa ứng viên. Bấm Tiếp tục xóa.",
           ) &&
         findButton(view, "Tiếp tục xóa") !== null,
     );
@@ -1299,7 +1299,7 @@ test("intake starting during company step holds people step with finished-compan
         view
           .text()
           .includes(
-            "Đã xử lý hết công ty, chưa xóa ứng viên nào. Bấm Tiếp tục xóa để xóa ứng viên.",
+            "Đã xử lý hết công ty, chưa xóa ứng viên. Bấm Tiếp tục xóa.",
           ) && view.text().includes(INTAKE_RUNNING_NOTICE),
     );
     const resumeButtons = view.findAll(
@@ -1805,7 +1805,7 @@ test("nguoi-8: DeleteCompaniesDialog Step 2 reports pending CV files when resume
   const c1 = "11111111-1111-4111-8111-111111111111";
   const c2 = "22222222-2222-4222-8222-222222222222";
   const filesWarning =
-    "Một số tệp CV trên máy chưa xóa xong. Mở màn Ứng viên để ứng dụng xóa tiếp; mục “Hồ sơ hết hạn đồng ý” cho biết còn bao nhiêu lần xóa đang chờ.";
+    "Một số tệp CV trên máy chưa xóa xong. Mở mục Ứng viên để xóa tiếp.";
   const preview = makePreview();
   const erasures = [];
   let c1Attempts = 0;

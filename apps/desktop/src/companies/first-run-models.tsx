@@ -28,7 +28,7 @@ export function FirstRunModels({ onContinue }: { onContinue: () => void }) {
       ? "Bắt đầu sử dụng"
       : "Dùng ngay, thêm AI sau";
   const note = state.busy
-    ? "Giữ ứng dụng mở cho tới khi xong. Lỡ đóng thì vào Cài đặt > Mô hình AI để làm tiếp."
+    ? "Giữ ứng dụng mở tới khi xong, hoặc tiếp tục sau ở Cài đặt > Mô hình AI."
     : state.ready
       ? null
       : "Có thể thêm sau ở Cài đặt > Mô hình AI.";
@@ -46,7 +46,7 @@ export function FirstRunModels({ onContinue }: { onContinue: () => void }) {
         <p className="m-0 max-w-[68ch] text-sm leading-relaxed text-muted-foreground">
           {state.ready
             ? "Hai mô hình AI đã có trên máy này."
-            : "Phần mềm đã sẵn sàng để chấm tay. Muốn AI đọc CV và đề xuất mức thì thêm hai tệp mô hình, khoảng 5,6 GB. Cần khoảng 6,2 GB ổ trống và từ 16 GB RAM."}
+            : "Bạn có thể chấm tay ngay. Cài AI cần tải 5,6 GB, 6,2 GB ổ trống và từ 16 GB RAM."}
         </p>
       </header>
       <ModelsPanel autoScan onState={handleState} />

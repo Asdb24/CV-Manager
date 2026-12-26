@@ -23,14 +23,16 @@ export function RouteHeading({
   description,
 }: {
   route: StaffRoute;
-  description: string;
+  description?: string | undefined;
 }) {
   return (
     <header data-cv-screen="" className="mb-5 min-w-0 space-y-1 pt-2">
       <h1 tabIndex={-1} className="m-0 text-2xl font-bold text-foreground">
         {staffLabels[route]}
       </h1>
-      <p className="m-0 text-sm text-muted-foreground">{description}</p>
+      {description && (
+        <p className="m-0 text-sm text-muted-foreground">{description}</p>
+      )}
     </header>
   );
 }
@@ -110,10 +112,7 @@ export function PositionsSection({
   }
   return (
     <>
-      <RouteHeading
-        route="positions"
-        description="Đọc và quản lý vị trí, mô tả công việc và bộ tiêu chí."
-      />
+      <RouteHeading route="positions" />
       <CompanyArea
         access={access}
         showIdentity={false}
@@ -184,10 +183,7 @@ export function SecondaryRouteContent({
       />
     ) : (
       <>
-        <RouteHeading
-          route={page}
-          description="Đọc CV bên cạnh bảng chấm theo tiêu chí và đề xuất AI của hồ sơ ứng tuyển."
-        />
+        <RouteHeading route={page} />
         <ReviewStart
           session={access.session}
           openCandidates={() => {
@@ -223,10 +219,7 @@ export function SecondaryRouteContent({
   if (page === "compare") {
     return (
       <>
-        <RouteHeading
-          route={page}
-          description="Đặt 2–4 hồ sơ cùng vị trí cạnh nhau theo từng tiêu chí của cùng bộ tiêu chí."
-        />
+        <RouteHeading route={page} />
         {access.session && (
           <ComparePage
             key={`${compare.positionId ?? ""}/${compare.applicationIds.join(",")}`}
@@ -245,10 +238,7 @@ export function SecondaryRouteContent({
   if (page === "reports") {
     return (
       <>
-        <RouteHeading
-          route={page}
-          description="Xem có bao nhiêu hồ sơ, đã chấm tới đâu và tải bảng về máy."
-        />
+        <RouteHeading route={page} />
         {access.session && (
           <ReportsPage session={access.session} blocked={!!snapshot.message} />
         )}
@@ -259,10 +249,7 @@ export function SecondaryRouteContent({
   if (page === "support") {
     return (
       <>
-        <RouteHeading
-          route={page}
-          description="Nhắn riêng giữa nhân viên và quản trị viên. Tin được lưu trên máy này."
-        />
+        <RouteHeading route={page} />
         {access.session && (
           <SupportWorkspace
             session={access.session}
@@ -284,10 +271,7 @@ export function SecondaryRouteContent({
   if (page === "announcements") {
     return (
       <>
-        <RouteHeading
-          route={page}
-          description="Thông báo của quản trị viên cho mọi nhân viên."
-        />
+        <RouteHeading route={page} />
         {access.session && (
           <AnnouncementsWorkspace
             session={access.session}

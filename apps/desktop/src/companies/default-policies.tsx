@@ -63,10 +63,7 @@ export function DefaultPoliciesPanel({ access }: { access: DesktopAccess }) {
               </h2>
               {!standalone && (
                 <InfoHint label="Thông tin Chính sách riêng tư mặc định">
-                  Mỗi hồ sơ ứng viên gắn với năm chính sách: nguồn, đồng ý, lưu
-                  giữ, xóa và giới hạn tài nguyên. Bản cài tạo sẵn chúng, có
-                  hiệu lực một năm. Bấm lại khi sắp hết hạn để có phiên bản mới;
-                  hồ sơ cũ giữ phiên bản đã gắn.
+                  Chính sách có hiệu lực một năm. Bấm gia hạn khi sắp hết hạn.
                 </InfoHint>
               )}
             </div>
@@ -97,8 +94,7 @@ export function DefaultPoliciesPanel({ access }: { access: DesktopAccess }) {
               role="alert"
               className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-2.5 text-sm font-medium text-destructive-soft-fg"
             >
-              Chưa tạo được chính sách mặc định, nên chưa thêm được ứng viên.
-              Thử lại.
+              Chưa tạo được chính sách mặc định nên chưa thêm được ứng viên.
             </p>
           )}
 

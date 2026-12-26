@@ -159,13 +159,13 @@ export function SupportPickerDialog({
         if (!nextOpen) onClose();
       }}
     >
-      <DialogContent data-cv-screen="" onCloseAutoFocus={onCloseAutoFocus}>
+      <DialogContent
+        data-cv-screen=""
+        aria-describedby={undefined}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogHeader>
           <DialogTitle>Nhắn cho nhân viên</DialogTitle>
-          <DialogDescription>
-            Chọn tài khoản nhân viên tuyển dụng đang hoạt động để mở khung soạn
-            tin.
-          </DialogDescription>
         </DialogHeader>
 
         {status === "loading" && (

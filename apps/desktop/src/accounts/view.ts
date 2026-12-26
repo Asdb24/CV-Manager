@@ -22,6 +22,30 @@ export type PasswordLimits = {
   password_max_characters: number;
 };
 
+export const DEFAULT_PASSWORD_LIMITS: PasswordLimits = {
+  password_min_characters: 15,
+  password_max_characters: 128,
+};
+
+export const PASSWORD_POLICY_REFUSAL =
+  "Mật khẩu chưa đúng quy định. Kiểm tra độ dài và bỏ ký tự điều khiển.";
+
+export const STAFF_FORBIDDEN_TEXT =
+  "Bạn chưa có quyền thực hiện thao tác này. Liên hệ quản trị viên.";
+
+export const SESSION_EXPIRED_TEXT =
+  "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục.";
+
+export function passwordPolicyText(
+  limits: PasswordLimits,
+  includeControlHint = false,
+): string {
+  const range = `Mật khẩu từ ${String(limits.password_min_characters)} đến ${String(limits.password_max_characters)} ký tự`;
+  return includeControlHint
+    ? `${range}, không có ký tự điều khiển.`
+    : `${range}.`;
+}
+
 /** The name a person is shown by: their display name when set, else their login name. */
 export function staffLabel(person: {
   display_name?: string | null;
@@ -36,7 +60,7 @@ export function staffLabel(person: {
 const REFUSED =
   /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}]|[\p{Mn}\p{Me}]{5}/u;
 export const DISPLAY_NAME_PROBLEM =
-  "Tên hiển thị tối đa 80 ký tự, một dòng, không có ký tự điều khiển hay ký tự không hiển thị.";
+  "Tên hiển thị tối đa 80 ký tự, một dòng, không có ký tự ẩn.";
 
 /** The display name the server would store for `raw`: NFC and trimmed; empty means none. */
 export function displayNameDraft(raw: string): {
@@ -66,7 +90,7 @@ export function passwordProblem(
     count < limits.password_min_characters ||
     count > limits.password_max_characters
   )
-    return `Mật khẩu cần từ ${String(limits.password_min_characters)} đến ${String(limits.password_max_characters)} ký tự hợp lệ.`;
+    return passwordPolicyText(limits);
   if (password !== repeat) return "Hai mật khẩu chưa khớp.";
   return null;
 }
@@ -98,7 +122,7 @@ export function revocable(session: SessionView): boolean {
 }
 
 export function resetDoneText(label: string): string {
-  return `Đã đặt lại mật khẩu cho ${label}. Mọi lần đăng nhập của người này đã đăng xuất.`;
+  return `Đã đặt lại mật khẩu và đăng xuất ${label}.`;
 }
 
 export function revokedText(count: number, label: string): string {
@@ -120,9 +144,9 @@ export function staffRefusalText(
   if (action === "reset" && code === "REVISION_CONFLICT")
     return "Tài khoản đã thay đổi. Tải lại danh sách rồi mở lại hộp thoại.";
   if (action === "reset" && (code === "PASSWORD_POLICY" || status === 422))
-    return "Mật khẩu mới chưa đúng chính sách hiện tại. Kiểm tra độ dài và bỏ ký tự điều khiển.";
+    return PASSWORD_POLICY_REFUSAL;
   if (action === "save" && code === "PASSWORD_POLICY")
-    return "Mật khẩu chưa đúng chính sách hiện tại. Kiểm tra độ dài và bỏ ký tự điều khiển.";
+    return PASSWORD_POLICY_REFUSAL;
   if (
     action === "save" &&
     (code === "STAFF_INPUT_INVALID" || code === "INPUT_INVALID")
@@ -138,11 +162,9 @@ export function sessionsReadProblem(
 ): string {
   if (status === 404 || code === "STAFF_NOT_FOUND")
     return "Không tìm thấy tài khoản này. Tải lại danh sách.";
-  if (status === 403)
-    return "Bạn chưa có quyền xem các lần đăng nhập của tài khoản này. Kiểm tra lại quyền hoặc liên hệ quản trị viên.";
-  if (status === 401)
-    return "Lần đăng nhập của bạn không còn hiệu lực. Đăng nhập lại để tiếp tục.";
-  return "Chưa tải được danh sách các lần đăng nhập. Kiểm tra kết nối rồi chọn “Tải lại”.";
+  if (status === 403) return STAFF_FORBIDDEN_TEXT;
+  if (status === 401) return SESSION_EXPIRED_TEXT;
+  return "Chưa tải được danh sách. Kiểm tra kết nối rồi bấm Tải lại.";
 }
 
 /** What a single "Đăng xuất lần này" left on the screen, by the answer it got (null: none). */
@@ -159,7 +181,7 @@ export function revokeOneText(status: number | null): {
     };
   if (status === null || status >= 500)
     return {
-      text: "Chưa xác nhận được kết quả. Chọn “Tải lại” để xem lần đăng nhập này còn mở không.",
+      text: "Chưa xác nhận được kết quả. Bấm Tải lại để kiểm tra.",
       alert: true,
     };
   return {
@@ -170,7 +192,7 @@ export function revokeOneText(status: number | null): {
 
 /** The sentence under an unconfirmed "Đăng xuất khỏi mọi nơi". */
 export const REVOKE_ALL_UNCERTAIN =
-  "Chưa xác nhận được kết quả đăng xuất. Chọn “Thử lại thao tác” (cùng yêu cầu) hoặc “Tải lại” để xem các lần đăng nhập còn mở không.";
+  "Chưa xác nhận được kết quả đăng xuất. Bấm “Thử lại thao tác” hoặc “Tải lại”.";
 
 /** Labels and status copy for the sessions dialog, defined once. */
 export const SESSIONS_DIALOG_TEXT = {
@@ -188,12 +210,12 @@ export const SESSIONS_DIALOG_TEXT = {
 /** What the reset dialog says before the administrator sets a password. */
 export function resetWarnings(role: "admin" | "recruiter"): string[] {
   const warnings = [
-    "Mọi lần đăng nhập đang mở của người này sẽ đăng xuất ngay. Hãy báo mật khẩu mới cho họ qua kênh an toàn; ứng dụng không hiện lại mật khẩu.",
-    "Ở lần đăng nhập tiếp theo, người này sẽ bắt buộc phải đặt mật khẩu mới trước khi tiếp tục sử dụng ứng dụng.",
+    "Người này sẽ đăng xuất ngay. Ghi lại mật khẩu mới vì ứng dụng không hiện lại.",
+    "Lần đăng nhập tới, người này bắt buộc đổi mật khẩu mới.",
   ];
   if (role === "admin")
     warnings.push(
-      "Người này là quản trị viên. Chỉ đặt lại khi họ không đăng nhập được, và báo cho họ biết.",
+      "Đây là quản trị viên. Chỉ đặt lại khi họ không đăng nhập được và báo cho họ.",
     );
   return warnings;
 }

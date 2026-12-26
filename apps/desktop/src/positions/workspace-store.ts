@@ -43,7 +43,7 @@ export type PositionOpenRequest = {
 
 export interface PositionCompanyHeader {
   name: string;
-  hint: string;
+  hint?: string | undefined;
   readOnly: boolean;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onChangeCompany: () => void;

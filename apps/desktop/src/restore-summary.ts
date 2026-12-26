@@ -12,5 +12,5 @@ export function describeRestore(
   const related =
     summary.archived_related_kind === "position" ? "vị trí" : "hồ sơ ứng tuyển";
   const prefix = summary.archived_related_has_more ? "Còn ít nhất" : "Còn";
-  return `${lead} ${prefix} ${count} ${related} đang lưu trữ, khôi phục riêng nếu cần.`;
+  return `${lead} ${prefix} ${count} ${related} vẫn đang lưu trữ.`;
 }

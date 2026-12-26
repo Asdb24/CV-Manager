@@ -93,9 +93,11 @@ export function PositionWorkspace({
             >
               {companyHeader.name}
             </h2>
-            <InfoHint label={`Thông tin mục ${companyHeader.name}`}>
-              {companyHeader.hint}
-            </InfoHint>
+            {companyHeader.hint && (
+              <InfoHint label={`Thông tin mục ${companyHeader.name}`}>
+                {companyHeader.hint}
+              </InfoHint>
+            )}
             {companyHeader.readOnly && (
               <Badge variant="secondary" size="sm">
                 <IconEye className="size-3.5" aria-hidden="true" />
