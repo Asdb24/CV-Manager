@@ -37,8 +37,7 @@ export function SourcesDetails({
     <div className="grid min-w-0 gap-4">
       {sources.length === 0 ? (
         <p className="m-0 text-sm text-muted-foreground">
-          Vị trí chưa có nguồn năng lực và kiến thức nào. Thêm nguồn bên dưới để
-          gắn vào tiêu chí đánh giá.
+          Chưa có nguồn tham khảo. Thêm nguồn ở bên dưới.
         </p>
       ) : (
         <div className="grid gap-3">

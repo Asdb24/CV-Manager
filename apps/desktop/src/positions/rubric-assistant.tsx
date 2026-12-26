@@ -446,15 +446,14 @@ export function RubricAssistant({
             Trợ lý AI soạn bộ tiêu chí
           </CardTitle>
           <CardDescription>
-            Mô tả điều vị trí cần; AI trên máy này soạn bản nháp để bạn sửa và
-            tự duyệt. AI không lưu và không duyệt bộ tiêu chí.
+            Nhập yêu cầu để AI soạn bản nháp. AI không lưu, không duyệt.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
           <div className="grid gap-1.5 text-sm">
             <p className="m-0 text-muted-foreground">
               {jdId === ""
-                ? "Vị trí chưa có JD. Soạn và duyệt JD ở thẻ Mô tả trước khi dùng trợ lý."
+                ? "Chưa có JD. Duyệt JD ở thẻ Mô tả để dùng trợ lý."
                 : activeJd
                   ? jdChanged
                     ? `Trợ lý đọc JD bản ${String(activeJd.version)}.`
@@ -468,8 +467,8 @@ export function RubricAssistant({
                 className="my-0"
                 title={
                   currentJd
-                    ? `JD đang dùng đã đổi sang bản ${String(currentJd.version)}. Bấm “Bắt đầu cuộc trao đổi mới” để trợ lý đọc bản này.`
-                    : "JD đang dùng đã đổi. Bấm “Bắt đầu cuộc trao đổi mới” để trợ lý đọc bản này."
+                    ? `Đã đổi sang JD bản ${String(currentJd.version)}. Bấm “Bắt đầu cuộc trao đổi mới” để đọc bản này.`
+                    : "JD đang dùng đã đổi. Bấm “Bắt đầu cuộc trao đổi mới” để đọc bản mới."
                 }
               />
             )}

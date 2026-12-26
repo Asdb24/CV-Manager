@@ -140,15 +140,14 @@ export function jdLengthProblem(
 ): string | null {
   const length = content.trim().length;
   return limit && length > limit
-    ? `Nội dung mô tả công việc tối đa ${String(limit)} ký tự, đang có ${String(length)}. Rút gọn rồi thử lại.`
+    ? `Mô tả công việc tối đa ${String(limit)} ký tự, hiện có ${String(length)}. Rút gọn rồi thử lại.`
     : null;
 }
 
 export const QUICK_CREATE_JD_USAGE_RIGHT =
   "Khách hàng cung cấp JD này để tuyển dụng, chỉ dùng nội bộ.";
 
-export const C5_JD_USAGE_RIGHT =
-  "Khách hàng cung cấp mô tả công việc này để tuyển dụng; dùng nội bộ để soạn tiêu chí và chấm hồ sơ.";
+export const C5_JD_USAGE_RIGHT = QUICK_CREATE_JD_USAGE_RIGHT;
 
 export const SOURCE_FIELDS = [
   { key: "title", label: "Tên nguồn", rows: 2 },
@@ -212,7 +211,7 @@ function sourceFieldsFromJd(jd: {
   const version = String(jd.version);
   return {
     title: `JD bản ${version}`,
-    content: `Yêu cầu tuyển dụng trong mô tả công việc (JD) bản ${version} đã duyệt của vị trí này. Toàn văn xem ở thẻ Mô tả.`,
+    content: `Yêu cầu tuyển dụng trong JD bản ${version} đã duyệt. Xem toàn văn ở thẻ Mô tả.`,
     provenance: (jd.source ?? "").trim(),
   };
 }

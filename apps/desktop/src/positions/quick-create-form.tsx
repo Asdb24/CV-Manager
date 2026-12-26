@@ -87,7 +87,6 @@ export function QuickPositionFormContent({
   const titleId = titleIdProp ?? `${idPrefix}-dialog-title`;
   const descriptionId = descriptionIdProp ?? `${idPrefix}-dialog-description`;
   const positionTitleId = `${idPrefix}-position-title`;
-  const positionTitleHintId = `${idPrefix}-position-title-hint`;
   const positionTitleErrorId = `${idPrefix}-position-title-error`;
   const jdContentId = `${idPrefix}-jd-content`;
   const jdContentHintId = `${idPrefix}-jd-content-hint`;
@@ -289,11 +288,7 @@ export function QuickPositionFormContent({
             maxLength={constraints?.titleMaxLength}
             aria-invalid={positionFieldError || undefined}
             aria-describedby={
-              positionFieldError
-                ? positionTitleErrorId
-                : positionLocked
-                  ? positionTitleHintId
-                  : undefined
+              positionFieldError ? positionTitleErrorId : undefined
             }
             placeholder="Ví dụ: Kỹ sư Backend, Kế toán tổng hợp"
             onChange={(event) => {
@@ -301,15 +296,6 @@ export function QuickPositionFormContent({
               onTitleChange?.(event.target.value);
             }}
           />
-          {positionLocked && (
-            <p
-              id={positionTitleHintId}
-              className="m-0 text-xs text-muted-foreground"
-            >
-              Đã tạo vị trí; giữ nguyên tên để không tạo trùng khi thử lại bước
-              sau.
-            </p>
-          )}
           {positionFieldError && (
             <p
               id={positionTitleErrorId}
@@ -350,7 +336,7 @@ export function QuickPositionFormContent({
           <p id={jdContentHintId} className="m-0 text-xs text-muted-foreground">
             {jdLocked
               ? "Đã duyệt mô tả công việc."
-              : "Bấm Tạo vị trí là duyệt luôn nội dung này. Có thể để trống và bổ sung sau."}
+              : "Có thể để trống, bấm Tạo vị trí sẽ duyệt luôn."}
           </p>
           {jdContentError && (
             <p

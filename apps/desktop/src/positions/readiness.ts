@@ -44,8 +44,8 @@ export function positionReadinessReason(
   const next = positionNextStep(readiness);
   if (next === null) return null;
   return next.tab === "description"
-    ? "Vị trí chưa có mô tả công việc được duyệt. Mở thẻ Mô tả để lưu và duyệt."
-    : "Vị trí chưa có bộ tiêu chí được duyệt cho mô tả công việc hiện hành. Mở thẻ Tiêu chí để duyệt.";
+    ? "Chưa có mô tả công việc được duyệt. Mở thẻ Mô tả để duyệt."
+    : "Chưa có bộ tiêu chí cho JD hiện tại. Mở thẻ Tiêu chí để duyệt.";
 }
 
 /** True when an active position has an approved JD and an approved rubric for that JD. */

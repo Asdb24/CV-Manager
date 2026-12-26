@@ -47,7 +47,7 @@ import {
 } from "./workspace-store";
 
 const REPLACE_RUBRIC_CONFIRM =
-  "Biểu mẫu bộ tiêu chí đang có nội dung chưa lưu. Thay bằng bộ tiêu chí khác và bỏ phần đang soạn?";
+  "Bộ tiêu chí có nội dung chưa lưu. Thay bằng bộ khác và bỏ phần đang soạn?";
 
 export function attachSourceToDefinition(
   definition: Definition,

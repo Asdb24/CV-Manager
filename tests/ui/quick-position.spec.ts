@@ -973,7 +973,7 @@ test("case 2: 4-step create company + position + approved JD + approved source o
     previous_id: null,
     title: "JD bản 1",
     content:
-      "Yêu cầu tuyển dụng trong mô tả công việc (JD) bản 1 đã duyệt của vị trí này. Toàn văn xem ở thẻ Mô tả.",
+      "Yêu cầu tuyển dụng trong JD bản 1 đã duyệt. Xem toàn văn ở thẻ Mô tả.",
     provenance: "Nhân viên nhập trực tiếp",
     license: "Khách hàng cung cấp JD này để tuyển dụng, chỉ dùng nội bộ.",
     status: "approved",
@@ -2145,7 +2145,7 @@ test("resuming from the kept-progress notice returns focus, and a stale JD step 
     ),
   ).toBeVisible();
   await expect(
-    dialog.getByText(/thử lại cũng không lưu được mô tả công việc/u),
+    dialog.getByText(/Vị trí đã đổi hoặc bị lưu trữ, không thử lại được\./u),
   ).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: "Thử lại lưu JD", exact: true }),
@@ -2331,7 +2331,7 @@ test("kept progress after only the company step resumes without a second company
     .click();
   await expect(keptNotice).toBeVisible();
   await expect(
-    page.getByText("Công ty đã được tạo nhưng vị trí chưa được tạo.", {
+    page.getByText("Công ty đã tạo nhưng chưa tạo vị trí.", {
       exact: false,
     }),
   ).toBeVisible();
@@ -2957,7 +2957,7 @@ test("leaving by Back while the position is sent keeps the finished step, and co
     page.getByText("Máy chủ tạm thời quá tải khi lưu JD.", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("Vị trí đã được tạo nhưng mô tả công việc chưa lưu.", {
+    page.getByText("Vị trí đã tạo nhưng chưa lưu JD.", {
       exact: false,
     }),
   ).toBeVisible();
@@ -3132,10 +3132,9 @@ test("a run that fails after Back is shown on return, and retrying the same text
     }),
   ).toBeVisible();
   await expect(
-    page.getByText(
-      "Kết quả sẽ hiện ở đây khi có. Nút Tạo vị trí tạm khóa đến lúc đó để không tạo trùng.",
-      { exact: true },
-    ),
+    page.getByText("Nút Tạo vị trí tạm khóa cho đến khi có kết quả.", {
+      exact: true,
+    }),
   ).toBeVisible();
 
   position.release();
@@ -3146,7 +3145,10 @@ test("a run that fails after Back is shown on return, and retrying the same text
     page.getByText("Máy chủ tạm thời quá tải khi tạo vị trí.", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("Nội dung đã gửi vẫn được giữ.", { exact: false }),
+    page.getByText(
+      "Mở Tạo vị trí và gửi lại đúng nội dung cũ để tránh tạo trùng.",
+      { exact: false },
+    ),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Thử lại tạo vị trí", exact: true })
@@ -4526,9 +4528,7 @@ test("Lỗi 10: Overview dialog loads field limits and blocks an over-length JD 
   await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
 
   await expect(
-    dialog.getByText(
-      /^Nội dung mô tả công việc tối đa 20000 ký tự, đang có 20001\./u,
-    ),
+    dialog.getByText(/^Mô tả công việc tối đa 20000 ký tự, hiện có 20001\./u),
   ).toBeVisible();
   await expect(jdBox).toHaveAttribute("aria-invalid", "true");
   expect(backend.seen.filter((req) => req.method === "POST")).toHaveLength(0);

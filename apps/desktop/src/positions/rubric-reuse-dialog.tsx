@@ -302,19 +302,9 @@ function RubricPreview({
           kind="info"
           live={false}
           className="my-0"
-          title="Bộ này của công ty khác: đọc lại từng tiêu chí và bỏ tên khách hàng cũ trước khi duyệt."
+          title="Bộ của công ty khác. Xóa tên khách hàng cũ trước khi duyệt."
         />
       )}
-      <div className="grid gap-1 text-xs text-muted-foreground">
-        <p className="m-0">
-          Sẽ chép: tên, yêu cầu, các mức, cách ghi nhận bằng chứng, trọng số,
-          điều kiện bắt buộc và chính sách khuyến nghị.
-        </p>
-        <p className="m-0">
-          Không chép: mô tả công việc, nguồn, tên bộ tiêu chí và mã cấu hình
-          chấm điểm. Biểu mẫu dùng mô tả và nguồn đã duyệt của vị trí đang mở.
-        </p>
-      </div>
     </div>
   );
 }
@@ -480,8 +470,7 @@ function RubricReuseDialog({
         <DialogHeader>
           <DialogTitle>Dùng lại bộ tiêu chí của vị trí khác</DialogTitle>
           <DialogDescription>
-            Chọn một vị trí đã có bộ tiêu chí được duyệt. Nội dung chỉ được chép
-            vào biểu mẫu để bạn đọc, sửa rồi tự lưu và duyệt.
+            Chọn vị trí có bộ tiêu chí đã duyệt để chép vào biểu mẫu.
           </DialogDescription>
         </DialogHeader>
 
@@ -575,7 +564,7 @@ function RubricReuseDialog({
             kind="info"
             live={false}
             className="my-0"
-            title="Biểu mẫu đang có nội dung chưa lưu. Đưa bộ tiêu chí này vào sẽ thay nội dung đó."
+            title="Biểu mẫu có nội dung chưa lưu và sẽ bị thay thế."
           />
         )}
 
@@ -645,8 +634,7 @@ export function RubricReuse({
       </div>
       {noJd && (
         <p id={noJdId} className="m-0 text-sm text-muted-foreground">
-          Vị trí cần có mô tả công việc trước khi dùng lại bộ tiêu chí. Lưu mô
-          tả ở thẻ Mô tả.
+          Lưu mô tả công việc ở thẻ Mô tả trước khi dùng lại bộ tiêu chí.
         </p>
       )}
       {open && !noJd && (

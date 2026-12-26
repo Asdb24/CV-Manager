@@ -50,14 +50,14 @@ export function rubricProblems(
     });
     if (badDuration) {
       problems.push({
-        text: `Khoảng tháng của “${name}” chưa hợp lệ: nhập số không âm và mốc kết thúc lớn hơn mốc bắt đầu.`,
+        text: `Khoảng tháng của “${name}” chưa hợp lệ. Nhập số từ 0 và mốc cuối lớn hơn mốc đầu.`,
         criterion: index,
       });
     }
 
     if (criterion.source_ids.length > bounds.source_limit) {
       problems.push({
-        text: `Tiêu chí “${name}” đang gắn ${String(criterion.source_ids.length)} nguồn, tối đa ${String(bounds.source_limit)} nguồn.`,
+        text: `Tiêu chí “${name}” gắn ${String(criterion.source_ids.length)}/${String(bounds.source_limit)} nguồn, hãy bỏ bớt.`,
         criterion: index,
       });
     }

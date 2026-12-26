@@ -170,8 +170,7 @@ export function RubricHistoryDetails({
                       {policySentence(rubric.definition.policy)}
                     </p>
                     <p className="m-0 text-xs text-muted-foreground">
-                      Thiếu chính sách hoặc chưa rõ bằng chứng có trọng số /
-                      điều kiện bắt buộc: chờ xác minh.
+                      Thiếu chính sách hoặc chưa rõ bằng chứng: chờ xác minh.
                     </p>
                   </section>
                 ) : (
@@ -281,8 +280,8 @@ export function RubricHistoryDetails({
                         </ol>
                         <p className="m-0">
                           {rubric.definition.policy.precedence
-                            ? "Thứ tự đã khai báo: thiếu chính sách → chưa rõ bằng chứng → không đạt điều kiện bắt buộc → khoảng điểm chính xác."
-                            : "Phiên bản phát triển này chưa khai báo thứ tự xử lý; cần soạn phiên bản mới trước khi duyệt lại."}
+                            ? "Thứ tự xử lý: thiếu chính sách → chưa rõ → không đạt bắt buộc → khoảng điểm."
+                            : "Chưa khai báo thứ tự xử lý, cần soạn bản mới trước khi duyệt."}
                         </p>
                       </div>
                     )}

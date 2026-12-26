@@ -17,6 +17,28 @@ export const QUICK_CREATE_SOURCE_INCOMPLETE_TITLE =
 
 export const QUICK_CREATE_SOURCE_ERROR = `${QUICK_CREATE_SOURCE_INCOMPLETE_TITLE}.`;
 
+export function partialQuickCreateStatus(
+  checkpoint: Pick<
+    QuickCreateCheckpoint,
+    "companyId" | "positionId" | "jdSaved" | "sourceSaved"
+  >,
+): string {
+  if (
+    checkpoint.positionId !== null &&
+    checkpoint.jdSaved &&
+    !checkpoint.sourceSaved
+  ) {
+    return "Vị trí và JD đã lưu nhưng chưa ghi nguồn.";
+  }
+  if (checkpoint.positionId !== null && !checkpoint.jdSaved) {
+    return "Vị trí đã tạo nhưng chưa lưu JD.";
+  }
+  if (checkpoint.companyId !== null && checkpoint.positionId === null) {
+    return "Công ty đã tạo nhưng chưa tạo vị trí.";
+  }
+  return "";
+}
+
 // resources.rubric_text_characters of the shipped configuration; used before position
 // constraints are loaded so step 4 never fails validation after steps 1–3 succeed.
 export const DEFAULT_RUBRIC_TEXT_CHARACTERS = 4000;
@@ -416,8 +438,7 @@ export function validateQuickCreateInput(
       return {
         step: "source",
         field: "jdUsageRight",
-        message:
-          "Quyền sử dụng JD chứa ký tự điều khiển hoặc định dạng ẩn không hợp lệ.",
+        message: "Quyền sử dụng JD có ký tự ẩn không hợp lệ. Xóa rồi nhập lại.",
       };
     }
   }

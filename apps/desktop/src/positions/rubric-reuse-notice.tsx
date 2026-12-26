@@ -28,12 +28,8 @@ export function ReusedRubricNotice({
         <div className="grid gap-1 text-sm">
           <p className="m-0">
             {reused.companyName !== null
-              ? `Chép từ vị trí “${reused.positionTitle}” của ${reused.companyName}, bộ tiêu chí bản ${String(reused.version)}.`
-              : `Chép từ vị trí “${reused.positionTitle}”, bộ tiêu chí bản ${String(reused.version)}.`}
-          </p>
-          <p className="m-0">
-            Đọc và sửa từng tiêu chí, mức, trọng số và chính sách khuyến nghị
-            cho đúng mô tả công việc của vị trí này.
+              ? `Chép từ “${reused.positionTitle}” của ${reused.companyName}, bản ${String(reused.version)}.`
+              : `Chép từ “${reused.positionTitle}”, bản ${String(reused.version)}.`}
           </p>
           {reused.companyName !== null && (
             <p className="m-0">
@@ -42,8 +38,8 @@ export function ReusedRubricNotice({
           )}
           {missingSource && (
             <p className="m-0">
-              Có tiêu chí chưa gắn nguồn của vị trí này. Duyệt nguồn ở{" "}
-              {SOURCES_FOLD_PLACE}, rồi đánh dấu nguồn ở từng tiêu chí.
+              Có tiêu chí chưa gắn nguồn. Duyệt nguồn ở {SOURCES_FOLD_PLACE} rồi
+              chọn lại.
             </p>
           )}
         </div>

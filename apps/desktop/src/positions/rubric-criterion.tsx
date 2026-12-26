@@ -18,7 +18,7 @@ import { CriterionDuration } from "./rubric-duration";
 import { IMPORTANCE_OPTIONS, type Importance } from "./rubric-weights";
 
 export const DEFAULT_EVIDENCE_REQUIREMENT =
-  "Tìm dự án, công việc hoặc kết quả cụ thể trong CV; nếu CV không nêu rõ thì để Chưa rõ.";
+  "Tìm dự án, công việc hoặc kết quả cụ thể trong CV, thiếu thì để Chưa rõ.";
 
 export function CriterionAuthor({
   index,
@@ -127,10 +127,6 @@ export function CriterionAuthor({
                 }
               }}
             />
-            <p className="m-0 text-xs text-muted-foreground">
-              Có thể dùng dấu phẩy hoặc dấu chấm cho phần thập phân. Tổng phải
-              đúng 100.
-            </p>
           </div>
         )}
 

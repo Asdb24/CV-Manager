@@ -65,13 +65,13 @@ export function rubricApprovalBlocker(
   const jdSteps =
     selectedJd && selectedJd.status !== "approved"
       ? [
-          `JD bản ${String(selectedJd.version)} còn là bản nháp: duyệt JD ở thẻ Mô tả, hoặc mở “Nâng cao” và chọn JD “đã duyệt, hiện hành”.`,
+          `JD bản ${String(selectedJd.version)} còn là nháp. Duyệt ở thẻ Mô tả hoặc chọn bản đã duyệt trong “Nâng cao”.`,
         ]
       : hasCurrentJd &&
           definition.jd_id.trim() !== "" &&
           definition.jd_id !== currentJdId
         ? [
-            `Bộ tiêu chí đang gắn với ${selectedJd ? `JD bản ${String(selectedJd.version)}` : "JD cũ"}, không phải JD đang dùng${currentJd ? ` (bản ${String(currentJd.version)})` : ""}: bấm “${currentJd ? `Dùng JD bản ${String(currentJd.version)} đang dùng` : "Dùng JD đang dùng của vị trí"}” ở đầu biểu mẫu${currentJd?.status === "draft" ? " và duyệt JD ở thẻ Mô tả" : ""} trước khi duyệt.`,
+            `Đang gắn ${selectedJd ? `JD bản ${String(selectedJd.version)}` : "JD cũ"}, chưa khớp JD hiện tại. Bấm “${currentJd ? `Dùng JD bản ${String(currentJd.version)} đang dùng` : "Dùng JD đang dùng của vị trí"}”${currentJd?.status === "draft" ? " rồi duyệt JD ở thẻ Mô tả" : ""}.`,
           ]
         : [];
   const steps = [
@@ -80,7 +80,7 @@ export function rubricApprovalBlocker(
       .filter((source) => cited.has(source.id) && source.status !== "approved")
       .map(
         (source) =>
-          `Nguồn “${source.title}” (bản ${String(source.version)}) còn là bản nháp: mở từng tiêu chí, mở mục “Nâng cao”, bỏ chọn bản này và chọn bản đã duyệt (chưa có thì duyệt nguồn ở ${SOURCES_FOLD_PLACE} trước).`,
+          `Nguồn “${source.title}” bản ${String(source.version)} còn là nháp. Chọn bản đã duyệt ở tiêu chí hoặc duyệt ở ${SOURCES_FOLD_PLACE}.`,
       ),
     ...(canUseJdSource &&
     definition.criteria.some((criterion) => criterion.source_ids.length === 0)
@@ -164,7 +164,7 @@ export function RubricEditorBlock({
 
   const firstProblem = problems[0];
   const sendBlocker = conflict
-    ? "Dữ liệu đã thay đổi: chọn “Tải lại” và “Áp dụng lại” ở đầu trang trước khi lưu hoặc duyệt."
+    ? "Dữ liệu đã đổi. Bấm “Tải lại” rồi “Áp dụng lại” ở đầu trang."
     : firstProblem
       ? problems.length > 1
         ? `${firstProblem.text} Còn ${String(problems.length - 1)} mục khác cần sửa.`
