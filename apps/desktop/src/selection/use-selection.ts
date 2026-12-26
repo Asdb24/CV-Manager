@@ -8,14 +8,20 @@ type SelectionAll =
   | { kind: "ready"; items: readonly DeleteTarget[] }
   | { kind: "failed" };
 
+type CountAllResult =
+  | { status: "ready"; targets: DeleteTarget[] }
+  | { status: "failed" }
+  | { status: "aborted" };
+
 export type ListSelection = {
   selection: Selection;
+  hasOffPage: boolean;
   toggle: (items: readonly DeleteTarget[], selected: boolean) => void;
   clear: () => void;
   remove: (ids: readonly string[]) => void;
   targets: () => DeleteTarget[];
   all: SelectionAll;
-  countAll: () => void;
+  countAll: () => Promise<CountAllResult>;
   selectAll: () => void;
 };
 
@@ -26,7 +32,34 @@ type AllCountController = {
   controller: AbortController;
   scopeKey: string;
   page: readonly DeleteTarget[] | null;
+  promise: Promise<CountAllResult>;
 };
+
+function reconcileSelection(
+  selection: Selection,
+  items: readonly DeleteTarget[],
+): { selection: Selection; changed: boolean } {
+  if (selection.size === 0) return { selection, changed: false };
+  const byId = new Map(items.map((item) => [item.id, item]));
+  let changed = false;
+  const next = new Map(selection);
+  for (const [id, existing] of selection) {
+    const fresh = byId.get(id);
+    if (!fresh) {
+      next.delete(id);
+      changed = true;
+    } else if (
+      existing.label !== fresh.label ||
+      existing.revision !== fresh.revision
+    ) {
+      next.set(id, fresh);
+      changed = true;
+    }
+  }
+  return changed
+    ? { selection: next, changed: true }
+    : { selection, changed: false };
+}
 
 export function useSelection(
   scopeKey: string,
@@ -50,7 +83,17 @@ export function useSelection(
     allState.scopeKey === scopeKey && allState.page === page
       ? allState.value
       : IDLE_ALL;
+  const hasOffPage = useMemo(() => {
+    if (page === null || selection.size === 0) return false;
+    const pageIds = new Set(page.map((item) => item.id));
+    for (const id of selection.keys()) {
+      if (!pageIds.has(id)) return true;
+    }
+    return false;
+  }, [page, selection]);
 
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const readPageRef = useRef(readPage);
   readPageRef.current = readPage;
   const scopeKeyRef = useRef(scopeKey);
@@ -183,79 +226,116 @@ export function useSelection(
     return [...selection.values()];
   }, [selection]);
 
-  const countAll = useCallback(() => {
+  const countAll = useCallback((): Promise<CountAllResult> => {
     const expectedScope = scopeKey;
     const expectedPage = pageRef.current;
     if (
-      (controllerRef.current !== null &&
-        controllerRef.current.scopeKey === expectedScope &&
-        controllerRef.current.page === expectedPage) ||
-      allRef.current.kind === "ready"
-    )
-      return;
+      controllerRef.current !== null &&
+      controllerRef.current.scopeKey === expectedScope &&
+      controllerRef.current.page === expectedPage
+    ) {
+      return controllerRef.current.promise;
+    }
+    if (allRef.current.kind === "ready") {
+      const currentSelection =
+        stateRef.current.scopeKey === expectedScope
+          ? stateRef.current.selection
+          : EMPTY_SELECTION;
+      const reconciled = reconcileSelection(
+        currentSelection,
+        allRef.current.items,
+      );
+      return Promise.resolve({
+        status: "ready",
+        targets: [...reconciled.selection.values()],
+      });
+    }
     controllerRef.current?.controller.abort();
     const controller = new AbortController();
-    const entry: AllCountController = {
-      controller,
-      scopeKey: expectedScope,
-      page: expectedPage,
-    };
-    controllerRef.current = entry;
-    setAllState({
-      scopeKey: expectedScope,
-      page: expectedPage,
-      value: { kind: "counting" },
-    });
-    void readAll(readPageRef.current, controller.signal).then(
-      (items) => {
-        if (controllerRef.current === entry) controllerRef.current = null;
+    const promise: Promise<CountAllResult> = readAll(
+      readPageRef.current,
+      controller.signal,
+    ).then(
+      (items): CountAllResult => {
+        if (controllerRef.current?.controller === controller)
+          controllerRef.current = null;
         if (
           controller.signal.aborted ||
           !aliveRef.current ||
           scopeKeyRef.current !== expectedScope ||
           pageRef.current !== expectedPage
-        )
-          return;
+        ) {
+          return { status: "aborted" };
+        }
+        const currentSelection =
+          stateRef.current.scopeKey === expectedScope
+            ? stateRef.current.selection
+            : EMPTY_SELECTION;
+        const reconciled = reconcileSelection(currentSelection, items);
+        setState((prev) => {
+          if (prev.scopeKey !== expectedScope || prev.selection.size === 0)
+            return prev;
+          const next = reconcileSelection(prev.selection, items);
+          return next.changed
+            ? { scopeKey: expectedScope, selection: next.selection }
+            : prev;
+        });
         setAllState({
           scopeKey: expectedScope,
           page: expectedPage,
           value: { kind: "ready", items },
         });
+        return {
+          status: "ready",
+          targets: [...reconciled.selection.values()],
+        };
       },
-      () => {
-        if (controllerRef.current === entry) controllerRef.current = null;
+      (): CountAllResult => {
+        if (controllerRef.current?.controller === controller)
+          controllerRef.current = null;
         if (
           controller.signal.aborted ||
           !aliveRef.current ||
           scopeKeyRef.current !== expectedScope ||
           pageRef.current !== expectedPage
-        )
-          return;
+        ) {
+          return { status: "aborted" };
+        }
         setAllState({
           scopeKey: expectedScope,
           page: expectedPage,
           value: { kind: "failed" },
         });
+        return { status: "failed" };
       },
     );
+    controllerRef.current = {
+      controller,
+      scopeKey: expectedScope,
+      page: expectedPage,
+      promise,
+    };
+    setAllState({
+      scopeKey: expectedScope,
+      page: expectedPage,
+      value: { kind: "counting" },
+    });
+    return promise;
   }, [scopeKey]);
 
   const selectAll = useCallback(() => {
     const currentAll = allRef.current;
     if (currentAll.kind !== "ready") return;
-    setState((prev) => ({
+    setState({
       scopeKey,
-      selection: withItems(
-        prev.scopeKey === scopeKey ? prev.selection : EMPTY_SELECTION,
-        currentAll.items,
-        true,
-      ),
-    }));
+      selection: new Map(currentAll.items.map((item) => [item.id, item])),
+    });
   }, [scopeKey]);
 
   return useMemo(
     () => ({
       selection,
+      hasOffPage,
       toggle,
       clear,
       remove,
@@ -264,6 +344,16 @@ export function useSelection(
       countAll,
       selectAll,
     }),
-    [selection, toggle, clear, remove, targets, all, countAll, selectAll],
+    [
+      selection,
+      hasOffPage,
+      toggle,
+      clear,
+      remove,
+      targets,
+      all,
+      countAll,
+      selectAll,
+    ],
   );
 }

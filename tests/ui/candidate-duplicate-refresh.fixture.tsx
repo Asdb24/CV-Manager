@@ -62,11 +62,25 @@ const metadata: StaffAccess = {
   },
 };
 // Fetch stays in this isolated document; no API or database exists for this test.
-window.fetch = (input: RequestInfo | URL) => {
-  const url = new URL(input instanceof Request ? input.url : String(input));
-  if (url.pathname !== "/staff/v1/access")
-    return Promise.reject(new Error("UNEXPECTED_COMPONENT_HTTP_REQUEST"));
-  return Promise.resolve(Response.json(metadata));
+window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+  const request = input instanceof Request ? input : null;
+  const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
+  const url = new URL(input instanceof Request ? input.url : input);
+  if (method === "GET" && url.pathname === "/staff/v1/access")
+    return Promise.resolve(Response.json(metadata));
+  if (
+    method === "GET" &&
+    /^\/staff\/v1\/candidates\/[^/]+\/pdfs$/u.test(url.pathname)
+  )
+    return Promise.resolve(Response.json({ items: [], next_after: null }));
+  if (
+    method === "GET" &&
+    /^\/staff\/v1\/candidates\/[^/]+\/pdfs\/limits$/u.test(url.pathname)
+  )
+    return Promise.resolve(
+      Response.json({ max_bytes: 10_000_000, queue_size: 10 }),
+    );
+  return Promise.reject(new Error("UNEXPECTED_COMPONENT_HTTP_REQUEST"));
 };
 const access = new DesktopAccess({
   profile: "test",

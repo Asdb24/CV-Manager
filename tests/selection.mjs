@@ -785,3 +785,330 @@ test("useSelection drops items that leave the current pageKey while preserving s
     multiView.unmount();
   }
 });
+
+test("nguoi-1: SelectionBar reconciles off-page selections once on Delete without extra paging/refresh calls, handles failure/retry and joins in-flight countAll", async () => {
+  const c1 = { id: "c1", label: "Nguyễn Văn 1", revision: 1 };
+  const c2 = { id: "c2", label: "Nguyễn Văn 2", revision: 1 };
+  const c3 = { id: "c3", label: "Nguyễn Văn 3", revision: 1 };
+  const c4 = { id: "c4", label: "Nguyễn Văn 4", revision: 1 };
+  const c5 = { id: "c5", label: "Nguyễn Thị Ẩn", revision: 1 };
+  const c6 = { id: "c6", label: "Công ty Mới 6", revision: 1 };
+
+  let allResults = [c1, c2, c3, c4, c5];
+  let readCalls = 0;
+  let deferRead = false;
+  let failNext = false;
+  let releaseRead = null;
+  let listApi = null;
+  const deletedBatches = [];
+
+  function Probe({ page, pageKey, hasMorePages }) {
+    const list = useSelection(
+      "scope-nguoi-1",
+      async () => {
+        readCalls += 1;
+        if (deferRead) {
+          await new Promise((resolve) => {
+            releaseRead = resolve;
+          });
+        }
+        if (failNext) {
+          failNext = false;
+          throw new Error("COUNT_ALL_FAILED");
+        }
+        return { items: allResults, next_after: null };
+      },
+      page,
+      pageKey,
+    );
+    listApi = list;
+    const pageSelected =
+      page !== null &&
+      page.length > 0 &&
+      pageState(list.selection, page) === true;
+    return h(SelectionBar, {
+      list,
+      noun: "ứng viên",
+      pageSelected,
+      hasMorePages,
+      disabled: false,
+      onDelete: (targets) => {
+        deletedBatches.push(targets);
+      },
+    });
+  }
+
+  const deleteButton = (view) =>
+    view.find(
+      (n) =>
+        n.type === "button" &&
+        (n.text().trim().startsWith("Xóa ") ||
+          n.text().trim() === "Đang kiểm tra…"),
+    );
+
+  const view = mount(Probe, {
+    page: [c1, c2],
+    pageKey: null,
+    hasMorePages: true,
+  });
+  try {
+    // 1. Partial off-page selection: tick c1 on page 1, move to page 2 and tick c3.
+    //    Paging and background refresh make 0 countAll calls; pressing Delete reconciles once.
+    listApi.toggle([c1], true);
+    await view.flush();
+    view.rerender({ page: null, pageKey: "cursor-2", hasMorePages: true });
+    await view.flush();
+    view.rerender({ page: [c3, c4], pageKey: "cursor-2", hasMorePages: true });
+    await view.flush();
+    listApi.toggle([c3], true);
+    await view.flush();
+    assert.equal(readCalls, 0);
+
+    // Background refresh on page 2 while c1's consent expires and becomes masked on the server.
+    allResults = [
+      { id: "c1", label: "Hồ sơ #C1000000", revision: 1 },
+      c2,
+      c3,
+      c4,
+      c5,
+    ];
+    view.rerender({
+      page: [{ ...c3 }, { ...c4 }],
+      pageKey: "cursor-2",
+      hasMorePages: true,
+    });
+    await view.flush();
+    assert.equal(readCalls, 0);
+
+    deferRead = true;
+    deleteButton(view).props.onClick();
+    await view.flush();
+    assert.equal(readCalls, 1);
+    assert.equal(deletedBatches.length, 0);
+    assert.equal(deleteButton(view)?.text().trim(), "Đang kiểm tra…");
+    assert.equal(deleteButton(view)?.props.disabled, true);
+
+    deferRead = false;
+    releaseRead();
+    releaseRead = null;
+    await view.waitFor(() => deletedBatches.length === 1);
+    assert.deepEqual(
+      deletedBatches[0].map((item) => item.id),
+      ["c1", "c3"],
+    );
+    assert.equal(
+      deletedBatches[0].find((item) => item.id === "c1")?.label,
+      "Hồ sơ #C1000000",
+    );
+    assert.equal(
+      listApi.targets().some((item) => item.label === "Nguyễn Văn 1"),
+      false,
+    );
+
+    // 2. Select all 5, untick one row, background refresh (0 calls), then press Delete -> reconciles once.
+    allResults = [c1, c2, c3, c4, c5];
+    listApi.clear();
+    await view.flush();
+    view.rerender({ page: [c1, c2], pageKey: null, hasMorePages: true });
+    await view.flush();
+    listApi.toggle([c1, c2], true);
+    await view.flush();
+    await view.waitFor(() => view.text().includes("Chọn tất cả 5 kết quả"));
+    assert.equal(readCalls, 2);
+
+    view
+      .find(
+        (n) =>
+          n.type === "button" && n.text().trim() === "Chọn tất cả 5 kết quả",
+      )
+      .props.onClick();
+    await view.flush();
+    listApi.toggle([c1], false);
+    await view.flush();
+
+    allResults = [
+      c1,
+      c2,
+      c3,
+      { id: "c5", label: "Hồ sơ #C5000000", revision: 1 },
+    ];
+    view.rerender({
+      page: [{ ...c1 }, { ...c2 }],
+      pageKey: null,
+      hasMorePages: true,
+    });
+    await view.flush();
+    assert.equal(readCalls, 2);
+
+    deleteButton(view).props.onClick();
+    await view.flush();
+    await view.waitFor(() => deletedBatches.length === 2);
+    assert.equal(readCalls, 3);
+    assert.deepEqual(
+      deletedBatches[1].map((item) => item.id),
+      ["c2", "c3", "c5"],
+    );
+    assert.equal(
+      deletedBatches[1].find((item) => item.id === "c5")?.label,
+      "Hồ sơ #C5000000",
+    );
+
+    // 3. List shrinks to a single page while off-page items remain selected -> Delete reconciles once.
+    allResults = [c1, c2];
+    view.rerender({
+      page: [{ ...c1 }, { ...c2 }],
+      pageKey: null,
+      hasMorePages: false,
+    });
+    await view.flush();
+    assert.equal(readCalls, 3);
+
+    deleteButton(view).props.onClick();
+    await view.flush();
+    await view.waitFor(() => deletedBatches.length === 3);
+    assert.equal(readCalls, 4);
+    assert.deepEqual(
+      deletedBatches[2].map((item) => item.id),
+      ["c2"],
+    );
+
+    // 4. Failed reconciliation on Delete reports error with Retry and does not open dialog; Retry opens reconciled dialog.
+    view.rerender({ page: [c3, c4], pageKey: "cursor-2", hasMorePages: true });
+    await view.flush();
+    allResults = [{ id: "c2", label: "Hồ sơ #C2000000", revision: 2 }, c3, c4];
+    failNext = true;
+
+    deleteButton(view).props.onClick();
+    await view.flush();
+    await view.waitFor(() =>
+      view.text().includes("Chưa kiểm tra được các mục đã chọn."),
+    );
+    assert.equal(readCalls, 5);
+    assert.equal(deletedBatches.length, 3);
+
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Thử lại")
+      .props.onClick();
+    await view.flush();
+    await view.waitFor(() => deletedBatches.length === 4);
+    assert.equal(readCalls, 6);
+    assert.deepEqual(deletedBatches[3], [
+      { id: "c2", label: "Hồ sơ #C2000000", revision: 2 },
+    ]);
+
+    // 5. When full-page auto countAll is already in flight, pressing Delete joins it without a duplicate call.
+    listApi.toggle([c3, c4], true);
+    await view.flush();
+    deferRead = true;
+    allResults = [c3, c4, c6];
+    view.rerender({
+      page: [{ ...c3 }, { ...c4 }],
+      pageKey: "cursor-2",
+      hasMorePages: true,
+    });
+    await view.flush();
+    assert.equal(listApi.all.kind, "counting");
+    assert.equal(readCalls, 7);
+    assert.equal(deleteButton(view)?.props.disabled, false);
+
+    deleteButton(view).props.onClick();
+    await view.flush();
+    assert.equal(readCalls, 7);
+    assert.equal(deleteButton(view)?.text().trim(), "Đang kiểm tra…");
+    assert.equal(deleteButton(view)?.props.disabled, true);
+    assert.equal(deletedBatches.length, 4);
+
+    deferRead = false;
+    releaseRead();
+    releaseRead = null;
+    await view.waitFor(() => deletedBatches.length === 5);
+    assert.deepEqual(
+      deletedBatches[4].map((item) => item.id),
+      ["c3", "c4"],
+    );
+
+    // 6. If all selected off-page items vanished, Delete reconciles them away and does not open the dialog.
+    listApi.clear();
+    await view.flush();
+    view.rerender({ page: [c1, c2], pageKey: null, hasMorePages: true });
+    await view.flush();
+    listApi.toggle([c1], true);
+    await view.flush();
+    view.rerender({ page: [c3, c4], pageKey: "cursor-2", hasMorePages: true });
+    await view.flush();
+    allResults = [c3, c4];
+
+    deleteButton(view).props.onClick();
+    await view.flush();
+    await view.waitFor(() => listApi.all.kind === "ready");
+    assert.equal(listApi.selection.size, 0);
+    assert.equal(deletedBatches.length, 5);
+  } finally {
+    releaseRead?.();
+    view.unmount();
+  }
+});
+
+test("nguoi-2: useSelection preserves page 1 selection across null loading transitions to page 2 and back", async () => {
+  let listApi = null;
+  function Probe({ page, pageKey }) {
+    const list = useSelection(
+      "scope-nguoi-2",
+      async () => ({ items: [], next_after: null }),
+      page,
+      pageKey,
+    );
+    listApi = list;
+    return h(
+      "div",
+      null,
+      list
+        .targets()
+        .map((item) => item.id)
+        .join(","),
+    );
+  }
+
+  const c1 = { id: "c1", label: "Ứng viên 1", revision: 1 };
+  const c2 = { id: "c2", label: "Ứng viên 2", revision: 1 };
+  const c3 = { id: "c3", label: "Ứng viên 3", revision: 1 };
+  const c4 = { id: "c4", label: "Ứng viên 4", revision: 1 };
+
+  const view = mount(Probe, { page: [c1, c2], pageKey: null });
+  try {
+    listApi.toggle([c1, c2], true);
+    await view.flush();
+    assert.deepEqual(
+      listApi.targets().map((item) => item.id),
+      ["c1", "c2"],
+    );
+
+    // Step 1: page 2 loading (page=null paired with new pageKey).
+    view.rerender({ page: null, pageKey: "cursor-2" });
+    await view.flush();
+    assert.deepEqual(
+      listApi.targets().map((item) => item.id),
+      ["c1", "c2"],
+    );
+
+    // Step 2: page 2 loaded.
+    view.rerender({ page: [c3, c4], pageKey: "cursor-2" });
+    await view.flush();
+    assert.deepEqual(
+      listApi.targets().map((item) => item.id),
+      ["c1", "c2"],
+    );
+
+    // Step 3: returning to page 1 (loading then loaded).
+    view.rerender({ page: null, pageKey: null });
+    await view.flush();
+    view.rerender({ page: [c1, c2], pageKey: null });
+    await view.flush();
+    assert.deepEqual(
+      listApi.targets().map((item) => item.id),
+      ["c1", "c2"],
+    );
+  } finally {
+    view.unmount();
+  }
+});

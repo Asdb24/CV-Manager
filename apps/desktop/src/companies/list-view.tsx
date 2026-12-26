@@ -190,6 +190,7 @@ export function CompanyListView({
                         <div className="min-w-0">
                           <a
                             href={`#companies/${encodeURIComponent(item.id)}`}
+                            data-company-id={item.id}
                             className="font-semibold text-[var(--brand-text)] underline-offset-4 hover:underline"
                             onClick={(event) => {
                               event.preventDefault();
@@ -260,24 +261,28 @@ export function CompanyListView({
                   : "Liên hệ quản trị viên nếu cần thêm công ty."}
             </UiStateNotice>
           ))}
-        {page && (
-          <ListPager
-            status={`${String(page.items.length)} công ty trong trang này`}
-            hasPrevious={query.before.length > 0}
-            hasNext={Boolean(page.next_after)}
-            loading={loading}
-            onFirst={() => {
-              onQueryChange(firstPage(query));
-            }}
-            onPrevious={() => {
-              onQueryChange(previousPage(query));
-            }}
-            onNext={() => {
-              if (page.next_after)
-                onQueryChange(nextPage(query, page.next_after));
-            }}
-          />
-        )}
+        <ListPager
+          status={
+            loading
+              ? "Đang tải công ty…"
+              : page
+                ? `${String(page.items.length)} công ty trong trang này`
+                : ""
+          }
+          hasPrevious={page !== null && query.before.length > 0}
+          hasNext={Boolean(page?.next_after)}
+          loading={loading}
+          onFirst={() => {
+            onQueryChange(firstPage(query));
+          }}
+          onPrevious={() => {
+            onQueryChange(previousPage(query));
+          }}
+          onNext={() => {
+            if (page?.next_after)
+              onQueryChange(nextPage(query, page.next_after));
+          }}
+        />
       </CardContent>
     </Card>
   );

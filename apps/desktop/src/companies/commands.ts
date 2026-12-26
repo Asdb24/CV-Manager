@@ -7,6 +7,7 @@ import type {
   CompanyRestoreCommand,
 } from "@cv/api-client/company";
 import type { MemorySessionState, SessionTicket } from "@cv/api-client/session";
+import { describeRestore } from "../restore-summary";
 import type { CompanyDraft } from "./form";
 import { staffAuthorityKey } from "@cv/api-client/company";
 
@@ -99,7 +100,7 @@ export function newCompanyCommand(
   };
 }
 
-export async function executeCompanyCommand(
+async function executeCompanyCommand(
   repository: CompanyRepository,
   operation: PendingCompanyCommand,
   signal: AbortSignal,
@@ -128,4 +129,42 @@ export async function executeCompanyCommand(
     operation.key,
     signal,
   );
+}
+
+export function startCompanyCommand(
+  repository: CompanyRepository,
+  operation: PendingCompanyCommand,
+): NonNullable<PendingCompanyCommand["completion"]> {
+  if (!operation.completion) {
+    operation.active = true;
+    // The session transport still bounds time and cancels on logout. Form
+    // disposal must not abort a command whose server outcome may be committed.
+    const signal = new AbortController().signal;
+    operation.completion = executeCompanyCommand(
+      repository,
+      operation,
+      signal,
+    ).then(
+      (value) => {
+        operation.active = false;
+        return { ok: true as const, value };
+      },
+      (error: unknown) => {
+        operation.active = false;
+        return { ok: false as const, error };
+      },
+    );
+  }
+  return operation.completion;
+}
+
+export function describeCompanySuccess(
+  result: CompanyCommand | CompanyRestoreCommand,
+  kind: PendingCompanyCommand["kind"],
+): string {
+  if ("restore" in result)
+    return describeRestore(result.restore, result.company.archived_at !== null);
+  if (kind === "create") return "Đã tạo công ty.";
+  if (kind === "archive") return "Đã lưu trữ công ty.";
+  return "Đã cập nhật công ty.";
 }

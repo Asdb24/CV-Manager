@@ -621,7 +621,7 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
       onSelect: noop,
       onHistoryMore: noop,
       disabled: false,
-      editLocked: true,
+      pdfPresence: "present",
       documents: h(
         "section",
         { "aria-label": "Slot tài liệu" },
@@ -8356,8 +8356,16 @@ test("the candidate list keeps its search and page after a profile was opened", 
       view1.find(
         (n) => n.type === "button" && n.text().trim() === "Trang tiếp",
       );
-    await view1.waitFor(() => nextPageButton() !== null);
+    await view1.waitFor(() => {
+      const btn = nextPageButton();
+      return (
+        btn !== null &&
+        !btn.props.disabled &&
+        btn.props["aria-disabled"] === undefined
+      );
+    });
     nextPageButton().props.onClick();
+    await view1.flush();
     await view1.waitFor(() => view1.text().includes("Nguyễn An Trang 2"));
 
     view1.unmount();

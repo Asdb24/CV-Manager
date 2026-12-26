@@ -24,6 +24,7 @@ import {
   policyOwnerRoleLabel,
 } from "../format";
 import { CandidateDuplicateReview } from "./duplicate-review";
+import type { PdfPresence } from "./use-pdf-presence";
 
 export const actionLabels = {
   create: "Tạo hồ sơ",
@@ -67,7 +68,8 @@ export function CandidateDetail({
   onSelect,
   onHistoryMore,
   disabled,
-  editLocked = false,
+  pdfPresence,
+  onRetryPdfCheck,
   documents,
   applications,
   erasure,
@@ -80,8 +82,9 @@ export function CandidateDetail({
   onSelect: (id: string) => void;
   onHistoryMore: () => void;
   disabled: boolean;
-  /** The record already has a CV: an edit would move it to a new data scope and hide the CV. */
-  editLocked?: boolean;
+  /** Current CV list check state; only `"empty"` enables direct profile editing. */
+  pdfPresence: PdfPresence;
+  onRetryPdfCheck?: (() => void) | undefined;
   documents?: ReactNode;
   applications?: ReactNode;
   erasure?: ReactNode;
@@ -250,7 +253,7 @@ export function CandidateDetail({
       <Card>
         <CardContent className="space-y-3 pt-5">
           <div className="candidate-actions flex flex-wrap items-center gap-2.5">
-            {!editLocked && record.eligibility.can_edit && (
+            {pdfPresence === "empty" && record.eligibility.can_edit && (
               <Button variant="default" disabled={disabled} onClick={onEdit}>
                 <IconEdit className="size-4" aria-hidden="true" />
                 Sửa hồ sơ
@@ -268,13 +271,36 @@ export function CandidateDetail({
               Gia hạn đồng ý
             </Button>
           </div>
-          {editLocked && record.eligibility.can_edit && (
+          {record.eligibility.can_edit && pdfPresence === "present" && (
             <p className="m-0 text-sm text-muted-foreground">
               Hồ sơ đã có CV nên không sửa trực tiếp được. Nếu sai tên hoặc liên
               hệ: gỡ hồ sơ này khỏi danh sách rồi nạp lại CV với thông tin đúng.
               Điểm đã chấm không chuyển sang hồ sơ mới. Nếu chỉ cần kéo dài thời
               hạn, dùng Gia hạn đồng ý.
             </p>
+          )}
+          {record.eligibility.can_edit && pdfPresence === "loading" && (
+            <p role="status" className="m-0 text-sm text-muted-foreground">
+              Đang kiểm tra danh sách CV nên tạm khóa sửa hồ sơ.
+            </p>
+          )}
+          {record.eligibility.can_edit && pdfPresence === "failed" && (
+            <div className="flex flex-wrap items-center gap-2.5 text-sm text-muted-foreground">
+              <p className="m-0">
+                Chưa kiểm tra được danh sách CV nên tạm khóa sửa hồ sơ. Thử lại
+                hoặc bấm Tải lại ở mục Tài liệu CV.
+              </p>
+              {onRetryPdfCheck && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onRetryPdfCheck}
+                >
+                  Thử lại
+                </Button>
+              )}
+            </div>
           )}
           <div className="border-t border-border pt-2">
             <FoldButton

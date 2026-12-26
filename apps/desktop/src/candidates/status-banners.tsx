@@ -31,6 +31,7 @@ export function CandidateWorkspaceBanners({
   onReloadAll,
   onResume,
   onReloadAccess,
+  onReloadConflict,
 }: {
   selectedId: string | null;
   pending: boolean;
@@ -55,6 +56,7 @@ export function CandidateWorkspaceBanners({
   onReloadAll: () => void;
   onResume: () => void;
   onReloadAccess: () => void;
+  onReloadConflict?: (() => void) | undefined;
 }) {
   return (
     <>
@@ -153,7 +155,15 @@ export function CandidateWorkspaceBanners({
         <UiStateNotice
           kind={conflict ? "conflict" : "error"}
           title={formFailure.message}
-        />
+        >
+          {conflict && onReloadConflict && (
+            <div className="mt-3">
+              <Button variant="outline" onClick={onReloadConflict}>
+                Tải lại
+              </Button>
+            </div>
+          )}
+        </UiStateNotice>
       )}
       {!canRead && !blocked && (
         <UiStateNotice

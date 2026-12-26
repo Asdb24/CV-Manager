@@ -44,6 +44,7 @@ export function CandidateWorkspace({
   const {
     roleAccess,
     accessLoading,
+    accessFailed,
     authority,
     canRead,
     canWrite,
@@ -64,7 +65,7 @@ export function CandidateWorkspace({
     stale,
     syntheticAttestation,
     editor,
-    setEditor,
+    closeEditor,
     draft,
     setDraft,
     reason,
@@ -74,8 +75,9 @@ export function CandidateWorkspace({
     command,
     pending,
     policiesPending,
-    hasPdf,
-    onHasPdf,
+    pdfPresence,
+    editPdfCheck,
+    onPdfPresence,
     busy,
     load,
     loadAccess,
@@ -90,7 +92,6 @@ export function CandidateWorkspace({
   } = useCandidateWorkspace({
     session,
     client,
-    access,
     selectedId,
     onSelect,
     blocked,
@@ -114,11 +115,29 @@ export function CandidateWorkspace({
     intakeState && intakeState.authority === authority
       ? intakeState.step
       : null;
+  const [pdfRetry, setPdfRetry] = useState(0);
   const canIntake =
     canWrite &&
     !blocked &&
     (roleAccess?.permissions.includes("position.read") ?? false);
-  const keepIntakeOpen = roleAccess === null || canIntake || blocked;
+  const keepIntakeState = blocked || accessLoading || canIntake || accessFailed;
+
+  useEffect(() => {
+    if (intake !== null && !keepIntakeState) setIntakeState(null);
+  }, [intake, keepIntakeState]);
+
+  const reloadConflict = () => {
+    closeEditor();
+    void load();
+  };
+  const retryPdfCheck = () => {
+    if (detail === null || detail.id !== selectedId) {
+      void load();
+      return;
+    }
+    onPdfPresence("loading");
+    setPdfRetry((value) => value + 1);
+  };
 
   function openDelete(targets: readonly DeleteTarget[]) {
     if (!targets.length || !authority) return;
@@ -241,6 +260,7 @@ export function CandidateWorkspace({
         onReloadAccess={() => {
           void loadAccess();
         }}
+        onReloadConflict={reloadConflict}
       />
       {canRead && roleAccess && (
         <>
@@ -250,7 +270,8 @@ export function CandidateWorkspace({
               history={history}
               duplicates={duplicates}
               disabled={busy}
-              editLocked={hasPdf}
+              pdfPresence={pdfPresence}
+              onRetryPdfCheck={retryPdfCheck}
               onEdit={() => {
                 open("edit");
               }}
@@ -266,11 +287,12 @@ export function CandidateWorkspace({
                     visibleDetail.id,
                     String(visibleDetail.revision),
                     visibleDetail.privacy_epoch,
+                    String(pdfRetry),
                   ].join(":")}
                   session={session}
                   candidate={visibleDetail}
                   canWrite={canWrite}
-                  onHasPdf={onHasPdf}
+                  onPdfPresence={onPdfPresence}
                 />
               }
               applications={
@@ -355,19 +377,23 @@ export function CandidateWorkspace({
           onReload={refreshAfterKept}
         />
       )}
-      {editor && metadata && (blocked || canWrite) && (
+      {editor && metadata && (blocked || accessLoading || canWrite) && (
         <CandidateEditorDialog
           editor={editor}
           metadata={metadata}
-          blocked={blocked}
+          blocked={blocked || accessLoading}
           stale={stale}
           conflict={conflict}
+          editPdfCheck={editPdfCheck}
+          onRetryPdfCheck={retryPdfCheck}
           draft={draft}
           onDraftChange={setDraft}
           reason={reason}
           onReasonChange={setReason}
           syntheticAttestation={syntheticAttestation}
-          formBusy={pending || !!command || conflict || blocked}
+          formBusy={
+            pending || !!command || conflict || blocked || accessLoading
+          }
           pending={pending}
           resuming={!!command}
           formFailure={formFailure}
@@ -377,18 +403,18 @@ export function CandidateWorkspace({
           onPoliciesMore={() => {
             void morePolicies();
           }}
-          onReloadConflict={() => {
-            setEditor(null);
-            void load();
-          }}
-          onClose={() => {
-            if (!pending) setEditor(null);
-          }}
+          onReloadConflict={reloadConflict}
+          onClose={closeEditor}
         />
       )}
-      {intake?.kind === "pick" && canIntake && (
+      {intake?.kind === "pick" && keepIntakeState && (
         <IntakePositionDialog
           session={session}
+          blocked={blocked || accessLoading}
+          accessFailed={accessFailed}
+          onRetryAccess={() => {
+            void loadAccess();
+          }}
           onClose={() => {
             setIntakeState(null);
           }}
@@ -409,7 +435,7 @@ export function CandidateWorkspace({
           }}
         />
       )}
-      {intake?.kind === "intake" && keepIntakeOpen && (
+      {intake?.kind === "intake" && (blocked || accessLoading || canIntake) && (
         <IntakeDialog
           session={session}
           positionId={intake.positionId}

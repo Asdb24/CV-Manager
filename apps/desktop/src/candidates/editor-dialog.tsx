@@ -12,6 +12,7 @@ import { actionLabels } from "./detail";
 import { CandidateDialog } from "./dialog";
 import { CandidateForm, type CandidateDraft } from "./form";
 import { RenewalForm } from "./renewal-form";
+import type { EditPdfCheck } from "./use-pdf-presence";
 
 export function CandidateEditorDialog({
   editor,
@@ -19,6 +20,8 @@ export function CandidateEditorDialog({
   blocked,
   stale,
   conflict,
+  editPdfCheck = "ready",
+  onRetryPdfCheck,
   draft,
   onDraftChange,
   reason,
@@ -40,6 +43,8 @@ export function CandidateEditorDialog({
   blocked: boolean;
   stale: boolean;
   conflict: boolean;
+  editPdfCheck?: EditPdfCheck | undefined;
+  onRetryPdfCheck?: (() => void) | undefined;
   draft: CandidateDraft;
   onDraftChange: (next: CandidateDraft) => void;
   reason: string;
@@ -66,6 +71,7 @@ export function CandidateEditorDialog({
     ? reasonLength > 0 && !reasonTooLong
     : !reasonTooLong;
   const canResume = resuming && !pending && !blocked && !!onResume;
+  const editBusy = formBusy || editPdfCheck !== "ready";
 
   return (
     <CandidateDialog
@@ -99,6 +105,27 @@ export function CandidateEditorDialog({
           </div>
         </UiStateNotice>
       )}
+      {!blocked && !conflict && !resuming && editPdfCheck === "loading" && (
+        <UiStateNotice kind="loading" title="Đang kiểm tra danh sách CV">
+          Bản nháp vẫn được giữ. Tạm khóa lưu cho tới khi xác nhận hồ sơ chưa có
+          CV.
+        </UiStateNotice>
+      )}
+      {!blocked && !conflict && !resuming && editPdfCheck === "failed" && (
+        <UiStateNotice kind="error" title="Chưa kiểm tra được danh sách CV">
+          <p className="m-0">
+            Bản nháp vẫn được giữ, nhưng tạm khóa lưu vì chưa xác nhận được hồ
+            sơ có CV hay không.
+          </p>
+          {onRetryPdfCheck && (
+            <div className="mt-3">
+              <Button type="button" variant="outline" onClick={onRetryPdfCheck}>
+                Thử lại
+              </Button>
+            </div>
+          )}
+        </UiStateNotice>
+      )}
       {editor.kind === "create" || editor.kind === "edit" ? (
         <CandidateForm
           draft={draft}
@@ -106,7 +133,7 @@ export function CandidateEditorDialog({
           metadata={metadata}
           editing={editor.kind === "edit"}
           syntheticAttestation={syntheticAttestation}
-          busy={formBusy}
+          busy={editBusy}
           pending={pending}
           resuming={resuming}
           resumeDisabled={!canResume}
