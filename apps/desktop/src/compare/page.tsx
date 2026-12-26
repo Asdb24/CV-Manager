@@ -188,12 +188,16 @@ function CompareStart({
     positions.some((pos) => pos.id === chosenPosition)
       ? chosenPosition
       : defaultPositionId;
+  const effectivePositionId = positionId ?? activePositionId;
+  const compareMemoryKey = `compare.chosen:${effectivePositionId ?? "all"}`;
   const listedRows = useMemo(
     () =>
-      activePositionId
-        ? rows.filter((row) => row.position_id === activePositionId)
-        : [],
-    [activePositionId, rows],
+      positionId !== null
+        ? rows
+        : activePositionId
+          ? rows.filter((row) => row.position_id === activePositionId)
+          : [],
+    [positionId, activePositionId, rows],
   );
   const scoredCount = useMemo(
     () => listedRows.filter((row) => row.assessment !== null).length,
@@ -203,6 +207,9 @@ function CompareStart({
     () => listedRows.filter((row) => !isPendingRow(row)).length,
     [listedRows],
   );
+  const initialFilter =
+    positionId === null && totalCount >= MIN_COMPARED ? "scored" : "all";
+  const firstRow = positionId !== null ? rows[0] : undefined;
 
   return (
     <section
@@ -227,10 +234,11 @@ function CompareStart({
       {state.kind === "failed" && (
         <Failure message={state.message} retry={retry} />
       )}
-      {state.kind === "ready" &&
-        (positionId === null ? (
-          <>
-            {positions.length > 0 && activePositionId !== null && (
+      {state.kind === "ready" && (
+        <>
+          {positionId === null ? (
+            positions.length > 0 &&
+            activePositionId !== null && (
               <div className="flex max-w-md min-w-0 flex-col gap-1.5">
                 <Label htmlFor={posSelectId}>Vị trí</Label>
                 <Select
@@ -251,44 +259,58 @@ function CompareStart({
                   </SelectContent>
                 </Select>
               </div>
-            )}
-            {listedRows.length < MIN_COMPARED ? (
-              <TooFewScored onGoReview={onGoReview} />
-            ) : (
-              <>
-                {scoredCount < MIN_COMPARED && (
-                  <TooFewScored onGoReview={onGoReview} />
+            )
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-border bg-muted/45 px-3.5 py-2.5">
+              <p className="m-0 text-sm text-foreground">
+                <span className="font-semibold text-muted-foreground">
+                  Vị trí:{" "}
+                </span>
+                {firstRow ? (
+                  <span className="font-semibold">
+                    {firstRow.position_title} · {firstRow.company_name}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">
+                    Chưa có hồ sơ cho vị trí này
+                  </span>
                 )}
-                <ReportList
-                  key={`compare.list:${activePositionId ?? "all"}`}
-                  session={session}
-                  memoryKey={`compare.list:${activePositionId ?? "all"}`}
-                  compareMemoryKey={`compare.chosen:${activePositionId ?? "all"}`}
-                  rows={listedRows}
-                  showPosition={false}
-                  label="Hồ sơ ứng tuyển có thể so sánh"
-                  initialFilter={totalCount >= MIN_COMPARED ? "scored" : "all"}
-                  comparable
-                  compareOpenByDefault
-                />
-              </>
-            )}
-          </>
-        ) : rows.length < MIN_COMPARED ? (
-          <TooFewScored onGoReview={onGoReview} />
-        ) : (
-          <ReportList
-            session={session}
-            memoryKey={`compare.list:${positionId}`}
-            compareMemoryKey={`compare.chosen:${positionId}`}
-            rows={rows}
-            showPosition={false}
-            label="Hồ sơ ứng tuyển có thể so sánh"
-            initialFilter="all"
-            comparable
-            compareOpenByDefault
-          />
-        ))}
+              </p>
+              <Button variant="outline" size="sm" asChild>
+                <a
+                  href="#compare"
+                  onClick={() => {
+                    rememberScreen(session, "compare.position", positionId);
+                  }}
+                >
+                  Đổi vị trí
+                </a>
+              </Button>
+            </div>
+          )}
+          {listedRows.length < MIN_COMPARED ? (
+            <TooFewScored onGoReview={onGoReview} />
+          ) : (
+            <>
+              {scoredCount < MIN_COMPARED && (
+                <TooFewScored onGoReview={onGoReview} />
+              )}
+              <ReportList
+                key={`compare.list:${effectivePositionId ?? "all"}`}
+                session={session}
+                memoryKey={`compare.list:${effectivePositionId ?? "all"}`}
+                compareMemoryKey={compareMemoryKey}
+                rows={listedRows}
+                showPosition={false}
+                label="Hồ sơ ứng tuyển có thể so sánh"
+                initialFilter={initialFilter}
+                comparable
+                compareOpenByDefault
+              />
+            </>
+          )}
+        </>
+      )}
     </section>
   );
 }
@@ -514,6 +536,7 @@ function Comparison({
               href={again}
               onClick={() => {
                 if (positionId) {
+                  rememberScreen(session, "compare.position", positionId);
                   rememberScreen(
                     session,
                     `compare.chosen:${positionId}`,

@@ -14,12 +14,37 @@ import type { Candidate } from "../candidates/client";
 import {
   applicationCommands,
   currentApplicationCommand,
+  notifyApplicationCommands,
+  peekApplicationCommand,
+  subscribeApplicationCommands,
   type ApplicationCommand,
 } from "./commands";
 
 export type ApplicationRequest =
   | { kind: "create"; positionId: string }
   | { kind: "move"; base: Application; body: ApplicationMove };
+
+type SettledResult = Awaited<NonNullable<ApplicationCommand["completion"]>>;
+type PendingDelivery = {
+  operation: ApplicationCommand;
+  result: SettledResult;
+};
+
+function matchesTarget(
+  session: MemorySessionState,
+  operation: ApplicationCommand,
+  state: { authority: string | null; candidate: Candidate },
+): boolean {
+  return (
+    session.isCurrent(operation.ticket) &&
+    state.authority === operation.authority &&
+    state.candidate.id === operation.candidateId &&
+    state.candidate.scope_id === operation.scopeId &&
+    state.candidate.privacy_epoch === operation.privacyEpoch &&
+    state.candidate.consent_status === "active" &&
+    state.candidate.archived_at === null
+  );
+}
 
 /**
  * Shared command runner for creating an application or moving its stage.
@@ -56,15 +81,29 @@ export function useApplicationCommand(options: {
     onFailed,
   } = options;
   const authority = staffAuthorityKey(session);
-  const [command, setCommand] = useState<ApplicationCommand | null>(() =>
-    currentApplicationCommand(session, candidate),
-  );
+  const [snapshot, setSnapshot] = useState<{
+    command: ApplicationCommand | null;
+    active: boolean;
+  }>(() => {
+    const existing = peekApplicationCommand(session, candidate);
+    return { command: existing, active: existing?.active ?? false };
+  });
+  const command = snapshot.command;
+  const syncCommand = useCallback((next: ApplicationCommand | null) => {
+    const active = next?.active ?? false;
+    setSnapshot((previous) =>
+      previous.command === next && previous.active === active
+        ? previous
+        : { command: next, active },
+    );
+  }, []);
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState<ApplicationRequestError | null>(null);
   const [failedCommand, setFailedCommand] = useState<ApplicationCommand | null>(
     null,
   );
   const watched = useRef<ApplicationCommand | null>(null);
+  const pendingDelivery = useRef<PendingDelivery | null>(null);
   const alive = useRef(true);
   const current = useRef({
     authority,
@@ -89,33 +128,75 @@ export function useApplicationCommand(options: {
     alive.current = true;
     return () => {
       alive.current = false;
+      pendingDelivery.current = null;
       // An unresolved write may have committed. Its exact key/body stay in memory.
     };
   }, []);
 
   useEffect(() => {
+    return subscribeApplicationCommands(session, () => {
+      const next = peekApplicationCommand(session, current.current.candidate);
+      if (watched.current !== null && !watched.current.active) {
+        // The watched command just settled; observe() delivers the outcome and
+        // clears command/working/failure together in one update.
+        return;
+      }
+      syncCommand(next);
+      if (watched.current !== null && next !== watched.current) {
+        setWorking(false);
+      }
+    });
+  }, [session, syncCommand]);
+
+  useEffect(() => {
+    pendingDelivery.current = null;
     setFailure(null);
     setFailedCommand(null);
   }, [session, authority, candidate.id, candidate.privacy_epoch]);
+
+  const deliver = useCallback(
+    (operation: ApplicationCommand, result: SettledResult) => {
+      const finished = current.current;
+      setWorking(false);
+      if (result.ok) {
+        syncCommand(null);
+        setFailure(null);
+        setFailedCommand(null);
+        finished.onDone(operation, result.value);
+        return;
+      }
+      const error = applicationFailure(result.error);
+      if (outcomeUnknown(error.status)) {
+        syncCommand(operation);
+        setFailure(error);
+        setFailedCommand(operation);
+      } else {
+        syncCommand(null);
+        setFailure(error);
+        setFailedCommand(operation);
+        finished.onFailed(error);
+      }
+    },
+    [syncCommand],
+  );
 
   async function observe(operation: ApplicationCommand) {
     const started = current.current;
     if (
       watched.current === operation ||
-      !session.isCurrent(operation.ticket) ||
       !started.canWrite ||
-      operation.authority !== started.authority ||
-      operation.candidateId !== started.candidate.id ||
-      operation.scopeId !== started.candidate.scope_id ||
-      operation.privacyEpoch !== started.candidate.privacy_epoch
+      !matchesTarget(session, operation, started)
     )
       return;
     watched.current = operation;
+    pendingDelivery.current = null;
     setWorking(true);
     setFailure(null);
     setFailedCommand(null);
     if (operation.completion === null) {
       operation.active = true;
+      syncCommand(operation);
+      notifyApplicationCommands(session);
       const signal = new AbortController().signal;
       const request =
         operation.kind === "create"
@@ -126,14 +207,43 @@ export function useApplicationCommand(options: {
               operation.key,
               signal,
             );
-      operation.completion = request
-        .then(
-          (value) => ({ ok: true as const, value }),
-          (error: unknown) => ({ ok: false as const, error }),
-        )
-        .finally(() => {
+      operation.completion = request.then(
+        (value) => {
           operation.active = false;
-        });
+          const settled =
+            applicationCommands.current(session) === operation &&
+            session.isCurrent(operation.ticket);
+          if (settled) {
+            applicationCommands.complete(
+              session,
+              operation.candidateId,
+              operation,
+            );
+            notifyApplicationCommands(session);
+          }
+          return { ok: true as const, value, settled };
+        },
+        (error: unknown) => {
+          operation.active = false;
+          const settled =
+            applicationCommands.current(session) === operation &&
+            session.isCurrent(operation.ticket);
+          if (settled) {
+            const observed = applicationFailure(error);
+            if (outcomeUnknown(observed.status)) {
+              operation.completion = null;
+            } else {
+              applicationCommands.complete(
+                session,
+                operation.candidateId,
+                operation,
+              );
+            }
+            notifyApplicationCommands(session);
+          }
+          return { ok: false as const, error, settled };
+        },
+      );
     }
     const result = await operation.completion;
     const finished = current.current;
@@ -141,45 +251,39 @@ export function useApplicationCommand(options: {
     if (stillWatching) watched.current = null;
     if (
       !alive.current ||
-      applicationCommands.current(session) !== operation ||
-      !session.isCurrent(operation.ticket) ||
-      !finished.canRead ||
-      !finished.canWrite ||
-      finished.authority !== operation.authority ||
-      finished.candidate.id !== operation.candidateId ||
-      finished.candidate.scope_id !== operation.scopeId ||
-      finished.candidate.privacy_epoch !== operation.privacyEpoch
+      !result.settled ||
+      !matchesTarget(session, operation, finished)
     ) {
-      if (alive.current && stillWatching) setWorking(false);
+      if (alive.current && stillWatching) {
+        setWorking(false);
+        syncCommand(peekApplicationCommand(session, finished.candidate));
+      }
       return;
     }
-    setWorking(false);
-    if (result.ok) {
-      applicationCommands.complete(session, operation.candidateId, operation);
-      setCommand(null);
-      setFailure(null);
-      setFailedCommand(null);
-      finished.onDone(operation, result.value);
+    if (!finished.canRead || !finished.canWrite) {
+      pendingDelivery.current = { operation, result };
+      if (stillWatching) {
+        setWorking(false);
+        syncCommand(peekApplicationCommand(session, finished.candidate));
+      }
       return;
     }
-    const error = applicationFailure(result.error);
-    if (outcomeUnknown(error.status)) {
-      operation.completion = null;
-      setCommand(operation);
-      setFailure(error);
-      setFailedCommand(operation);
-    } else {
-      applicationCommands.complete(session, operation.candidateId, operation);
-      setCommand(null);
-      setFailure(error);
-      setFailedCommand(operation);
-      finished.onFailed(error);
-    }
+    deliver(operation, result);
   }
 
   useEffect(() => {
+    const pending = pendingDelivery.current;
+    if (pending) {
+      if (!matchesTarget(session, pending.operation, current.current)) {
+        pendingDelivery.current = null;
+      } else if (canRead && canWrite) {
+        pendingDelivery.current = null;
+        deliver(pending.operation, pending.result);
+        return;
+      }
+    }
     const previous = currentApplicationCommand(session, candidate);
-    setCommand(previous);
+    syncCommand(previous);
     if (
       canRead &&
       canWrite &&
@@ -200,6 +304,9 @@ export function useApplicationCommand(options: {
     candidate.scope_id,
     candidate.privacy_epoch,
     candidate.consent_status,
+    candidate.archived_at,
+    syncCommand,
+    deliver,
   ]);
 
   function begin(request: ApplicationRequest): boolean {
@@ -239,7 +346,8 @@ export function useApplicationCommand(options: {
           };
     if (!applicationCommands.begin(session, candidate.id, operation))
       return false;
-    setCommand(operation);
+    syncCommand(operation);
+    notifyApplicationCommands(session);
     void observe(operation);
     return true;
   }
@@ -247,10 +355,10 @@ export function useApplicationCommand(options: {
   function retry(): "sent" | "other-candidate" | "none" {
     const previous = currentApplicationCommand(session, candidate);
     if (!previous) {
-      setCommand(null);
+      syncCommand(null);
       return "none";
     }
-    setCommand(previous);
+    syncCommand(previous);
     if (previous.candidateId !== candidate.id) return "other-candidate";
     void observe(previous);
     return "sent";

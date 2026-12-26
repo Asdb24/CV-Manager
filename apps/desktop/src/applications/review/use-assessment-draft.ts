@@ -56,6 +56,8 @@ export function useAssessmentDraft(
   const savingRef = useRef(false);
   const scopeRef = useRef({ repository, applicationId });
   const [context, setContext] = useState<AssessmentContext | null>(null);
+  const contextRef = useRef<AssessmentContext | null>(null);
+  contextRef.current = context;
   const [draft, setDraft] = useState<Draft>({});
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -277,19 +279,34 @@ export function useAssessmentDraft(
     setMessage(null);
     setConflict(false);
     try {
-      await repository.write(applicationId, pendingKey.current.for(body), body);
+      const { assessment } = await repository.write(
+        applicationId,
+        pendingKey.current.for(body),
+        body,
+      );
       if (signal?.aborted) return;
+      const base = contextRef.current ?? context;
+      const nextContext: AssessmentContext = {
+        ...base,
+        current_revision: Math.max(base.current_revision, assessment.revision),
+        history: [
+          assessment,
+          ...base.history.filter((item) => item.id !== assessment.id),
+        ].sort((a, b) => b.revision - a.revision),
+      };
+      setContext(nextContext);
+      setDraft(draftFrom(nextContext));
       setSavedCount((count) => count + 1);
       pendingKey.current.settle();
       setReason("");
       clearApplied();
       const loaded = await load(signal);
       if (signal?.aborted) return;
-      setSavedHere(loaded);
+      setSavedHere(true);
       setMessage(
         loaded
           ? null
-          : "Đã lưu đánh giá, nhưng chưa đọc lại được phiên bản mới từ máy chủ. Hãy tải lại màn hình trước khi sửa tiếp.",
+          : "Đã lưu đánh giá, nhưng chưa làm mới đầy đủ từ máy chủ. Nếu có thay đổi khác, hãy tải lại màn hình.",
       );
     } catch (error) {
       if (signal?.aborted) return;
