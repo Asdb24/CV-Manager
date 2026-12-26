@@ -471,9 +471,7 @@ test("ScoreBar and HistoryTab never count Unknown as 0 and never apply font-mono
   assert.ok(historyHtml.includes("Chưa đủ thông tin để tính tổng"));
   assert.equal(historyHtml.includes("Chưa đủ dữ kiện để tính tổng"), false);
   assert.ok(historyHtml.includes("Chưa rõ, không có điểm đóng góp"));
-  assert.ok(
-    historyHtml.includes("Chưa có tổng điểm vì còn tiêu chí Chưa rõ."),
-  );
+  assert.ok(historyHtml.includes("Chưa có tổng điểm vì còn tiêu chí Chưa rõ."));
   assert.ok(historyHtml.includes("score-unknown-hatch"));
   assert.equal(
     /<span\b[^>]*font-mono[^>]*>Chưa rõ<\/span>/u.test(historyHtml),
@@ -2464,7 +2462,9 @@ test("AssessmentPanel clears applied AI proposal, override reasons, revision rea
       (n) =>
         n.type === "p" &&
         n.props.role === "alert" &&
-        n.text().includes("Người khác vừa lưu bản đánh giá mới và đã tải lên bảng."),
+        n
+          .text()
+          .includes("Người khác vừa lưu bản đánh giá mới và đã tải lên bảng."),
     );
     assert.ok(conflictAlert);
     assert.equal(conflictAlert.props.tabIndex, -1);
@@ -2922,9 +2922,7 @@ test("AssessmentPanel tells both save/conflict outcome and reload failure when r
     view2
       .find((n) => n.type === "button" && n.text().includes("Lưu điểm đã sửa"))
       .props.onClick();
-    await view2.waitFor(() =>
-      view2.text().includes("nhưng chưa tải lại được"),
-    );
+    await view2.waitFor(() => view2.text().includes("nhưng chưa tải lại được"));
     assert.equal(view2.text().includes("đã tải lên bảng"), false);
     assert.equal(view2.find((n) => n.type === "input")?.props.value, "");
   } finally {
@@ -10372,9 +10370,7 @@ test("StageControl Tải lại after 409 keeps dialog open with typed reason, dr
         view.find((n) => n.props.role === "dialog") === null &&
         view
           .text()
-          .includes(
-            "Đã tải lại, chưa chuyển giai đoạn. Hiện tại: Đã tuyển.",
-          ),
+          .includes("Đã tải lại, chưa chuyển giai đoạn. Hiện tại: Đã tuyển."),
     );
   } finally {
     applicationCommands.purge(session);

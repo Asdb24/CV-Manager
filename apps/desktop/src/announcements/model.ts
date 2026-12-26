@@ -25,8 +25,7 @@ export function validateAnnouncementTitle(raw: string): TextValidationResult {
   return validateSingleLineText(raw, ANNOUNCEMENT_TITLE_MAX_CHARS, {
     empty: "Vui lòng nhập tiêu đề thông báo.",
     tooLong: "Tiêu đề thông báo không được vượt quá 160 ký tự.",
-    forbidden:
-      "Tiêu đề phải trên một dòng, không có ký tự ẩn hoặc emoji ghép.",
+    forbidden: "Tiêu đề phải trên một dòng, không có ký tự ẩn hoặc emoji ghép.",
   });
 }
 

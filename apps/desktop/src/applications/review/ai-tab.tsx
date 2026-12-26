@@ -28,8 +28,7 @@ const PROBABILITY_LEVELS = ["1", "2", "3", "4", "5"] as const;
 
 const UNAVAILABLE_REASONS: Record<string, string> = {
   ...LOCAL_AI_UNAVAILABLE_REASONS,
-  LOCAL_AI_CHECKING:
-    "Đang kiểm tra tệp mô hình AI, trang sẽ tự cập nhật.",
+  LOCAL_AI_CHECKING: "Đang kiểm tra tệp mô hình AI, trang sẽ tự cập nhật.",
   AI_DISABLED: "Tính năng đề xuất AI đang tắt trong cấu hình hệ thống.",
   LOCAL_AI_PROMPT_MISMATCH:
     "Cấu hình chỉ thị AI chưa khớp bản kiểm định hiện tại.",
@@ -46,27 +45,22 @@ export const JOB_ERROR_MESSAGES: Record<string, string> = {
     "Không đủ RAM trống để nạp AI. Đóng bớt ứng dụng rồi chạy lại.",
   AI_MEMORY_LIMIT:
     "AI dùng vượt mức RAM cho phép nên đã dừng. Đóng bớt ứng dụng rồi chạy lại.",
-  AI_START_TIMEOUT:
-    "AI không khởi động kịp. Bấm “Chạy lại” hoặc chấm tay.",
-  AI_TIMEOUT:
-    "AI không trả lời kịp. Bấm “Chạy lại” hoặc chấm tay.",
+  AI_START_TIMEOUT: "AI không khởi động kịp. Bấm “Chạy lại” hoặc chấm tay.",
+  AI_TIMEOUT: "AI không trả lời kịp. Bấm “Chạy lại” hoặc chấm tay.",
   AI_OUTPUT_INVALID:
     "Mô hình AI trả về kết quả không hợp lệ. Bấm “Chạy lại” hoặc chấm tay.",
   AI_CRASHED:
     "Tiến trình mô hình AI dừng bất thường. Bấm “Chạy lại” hoặc chấm tay.",
   AI_INTERRUPTED:
     "Lượt chạy AI bị ngắt trước khi xong. Bấm “Chạy lại” hoặc chấm tay.",
-  AI_INPUT_TOO_LONG:
-    "CV và mô tả công việc quá dài cho AI. Hãy chấm tay.",
+  AI_INPUT_TOO_LONG: "CV và mô tả công việc quá dài cho AI. Hãy chấm tay.",
   AI_JOB_WITHDRAWN:
     "AI đã dừng vì hồ sơ, vị trí hoặc công ty đã lưu trữ, CV bị gỡ hoặc hết đồng ý.",
   AI_CV_TEXT_MISSING:
     "CV chưa có chữ để AI đọc. Bấm “Đọc CV” ở tab Thông tin trong CV rồi chạy lại, hoặc tải PDF có chữ.",
-  AI_CV_TEXT_INVALID:
-    "Không kiểm chứng được phần chữ đọc từ CV. Hãy chấm tay.",
+  AI_CV_TEXT_INVALID: "Không kiểm chứng được phần chữ đọc từ CV. Hãy chấm tay.",
   AI_INPUT_INVALID: "Bộ tiêu chí hoặc dữ liệu đầu vào không dùng được cho AI.",
-  AI_RUNNER_FAILED:
-    "Lượt chạy AI gặp lỗi. Bấm “Chạy lại” hoặc chấm tay.",
+  AI_RUNNER_FAILED: "Lượt chạy AI gặp lỗi. Bấm “Chạy lại” hoặc chấm tay.",
 };
 
 function unavailableMessage(reason: string | null): string {

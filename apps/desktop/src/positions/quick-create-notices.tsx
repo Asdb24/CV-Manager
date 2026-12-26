@@ -54,7 +54,9 @@ export function QuickPositionFeedbackNotices({
     positionLocked && jdLocked && !sourceLocked && error?.step === "source";
   const jdStale = jdPartialFailure && error.stale === true;
   const showJdErrorDetail =
-    jdPartialFailure && !jdFieldError && error.message !== QUICK_CREATE_JD_ERROR;
+    jdPartialFailure &&
+    !jdFieldError &&
+    error.message !== QUICK_CREATE_JD_ERROR;
 
   return (
     <>

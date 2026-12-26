@@ -132,9 +132,7 @@ function UpdateChoices({
       </div>
       {update.phase === "downloading" && (
         <>
-          {text && (
-            <p className="m-0 text-sm text-muted-foreground">{text}</p>
-          )}
+          {text && <p className="m-0 text-sm text-muted-foreground">{text}</p>}
           <Progress value={percent ?? 0} aria-label={updateTitle(update)} />
         </>
       )}

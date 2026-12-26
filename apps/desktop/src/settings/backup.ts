@@ -337,7 +337,8 @@ export const BACKUP_MESSAGES: Readonly<Record<string, string>> = {
     "Đang kiểm tra một bản sao lưu khác. Hãy chờ lần kiểm tra đó xong.",
   BACKUP_UNSUPPORTED_FORMAT:
     "Bản sao lưu có định dạng mà phiên bản này không đọc được.",
-  BACKUP_DAMAGED: "Bản sao lưu bị hỏng hoặc thiếu tệp. Hãy chọn bản sao lưu khác.",
+  BACKUP_DAMAGED:
+    "Bản sao lưu bị hỏng hoặc thiếu tệp. Hãy chọn bản sao lưu khác.",
   BACKUP_NEWER_THAN_APPLICATION:
     "Bản sao lưu tạo từ phiên bản ứng dụng mới hơn. Cài phiên bản đó rồi khôi phục.",
   BACKUP_FROM_OTHER_INSTALLATION:
@@ -363,7 +364,8 @@ export const BACKUP_MESSAGES: Readonly<Record<string, string>> = {
   CLUSTER_VERSION_UNSUPPORTED:
     "Phiên bản PostgreSQL của bản sao lưu không tương thích. Cài đúng phiên bản ứng dụng.",
   MODELS_BUSY: modelsBusyMessage("khôi phục"),
-  ERASURE_JOURNAL_BUSY: "Nhật ký xóa dữ liệu đang bận. Hãy thử lại sau ít giây.",
+  ERASURE_JOURNAL_BUSY:
+    "Nhật ký xóa dữ liệu đang bận. Hãy thử lại sau ít giây.",
   ERASURE_JOURNAL_DAMAGED:
     "Nhật ký xóa dữ liệu bị hỏng. Không chép đè tệp này và liên hệ người hỗ trợ.",
   ERASURE_JOURNAL_UNWRITABLE:

@@ -2219,9 +2219,7 @@ test("B3: RubricForm importance mode computes 50/33/17, 38/25/12/25 on 4th crite
     assert.ok(
       view
         .text()
-        .includes(
-          "Đang chia đều trọng số, hỏi lại khách hàng mức quan trọng.",
-        ),
+        .includes("Đang chia đều trọng số, hỏi lại khách hàng mức quan trọng."),
     );
 
     // Setting 3rd of three equal criteria to 'Chỉ để tham khảo' gives 50/50/0.
@@ -2245,9 +2243,7 @@ test("B3: RubricForm importance mode computes 50/33/17, 38/25/12/25 on 4th crite
     assert.equal(
       view
         .text()
-        .includes(
-          "Đang chia đều trọng số, hỏi lại khách hàng mức quan trọng.",
-        ),
+        .includes("Đang chia đều trọng số, hỏi lại khách hàng mức quan trọng."),
       false,
     );
 
@@ -3127,9 +3123,7 @@ test("usePositionDraft drops stale report when copying fills null policy or engi
     assert.ok(
       firstView
         .text()
-        .includes(
-          "Trọng số do AI gợi ý, sửa nếu khách hàng nêu khác.",
-        ),
+        .includes("Trọng số do AI gợi ý, sửa nếu khách hàng nêu khác."),
     );
   } finally {
     firstView.unmount();
@@ -3143,9 +3137,7 @@ test("usePositionDraft drops stale report when copying fills null policy or engi
     assert.ok(
       remountedView
         .text()
-        .includes(
-          "Trọng số do AI gợi ý, sửa nếu khách hàng nêu khác.",
-        ),
+        .includes("Trọng số do AI gợi ý, sửa nếu khách hàng nêu khác."),
     );
   } finally {
     remountedView.unmount();
@@ -4905,9 +4897,7 @@ test("C5: RubricSourceFromJd gating, validation, submission payload, and attachS
     assert.ok(
       c5View
         .text()
-        .includes(
-          "Kiểm tra rồi sửa quyền sử dụng nếu khách hàng nêu khác.",
-        ),
+        .includes("Kiểm tra rồi sửa quyền sử dụng nếu khách hàng nêu khác."),
     );
     const fieldset = c5View.find(
       (n) =>
@@ -7254,13 +7244,7 @@ test("Lỗi 15: RubricAssistant keeps manual wording when onApply returns false 
         ) !== null,
     );
     const status = view.find((n) => n.props?.role === "status");
-    assert.ok(
-      status
-        .text()
-        .includes(
-          "Xem lại rồi đưa vào biểu mẫu.",
-        ),
-    );
+    assert.ok(status.text().includes("Xem lại rồi đưa vào biểu mẫu."));
     assert.ok(
       view
         .text()
@@ -10977,11 +10961,7 @@ test("2/vitri-7: step-4 422 in QuickPositionDialog keeps accurate step-4 labels,
         .props.onClick();
       await view.flush();
       assert.ok(
-        dialog()
-          .text()
-          .includes(
-            "Vị trí và JD đã lưu nhưng chưa ghi nguồn.",
-          ),
+        dialog().text().includes("Vị trí và JD đã lưu nhưng chưa ghi nguồn."),
       );
       assert.equal(dialog().text().includes("chưa lưu JD"), false);
 
@@ -10997,11 +10977,7 @@ test("2/vitri-7: step-4 422 in QuickPositionDialog keeps accurate step-4 labels,
       );
       assert.ok(view.text().includes("Đang giữ tiến trình tạo vị trí"));
       assert.ok(
-        view
-          .text()
-          .includes(
-            "Vị trí và JD đã lưu nhưng chưa ghi nguồn.",
-          ),
+        view.text().includes("Vị trí và JD đã lưu nhưng chưa ghi nguồn."),
       );
       assert.ok(
         view.find(

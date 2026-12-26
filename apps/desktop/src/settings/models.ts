@@ -317,8 +317,7 @@ export const MODEL_MESSAGES: Readonly<Record<string, string>> = {
     "Máy chủ chuyển hướng ngoài Hugging Face nên đã dừng tải. Kiểm tra mạng rồi thử lại.",
   MODEL_SOURCE_INVALID:
     "Hãy gõ đủ đường dẫn thư mục chứa gói mô hình, ví dụ E:\\CV-Manager-models.",
-  MODEL_SOURCE_NOT_FOUND:
-    "Thư mục này chưa có đủ hai tệp mô hình đúng tên.",
+  MODEL_SOURCE_NOT_FOUND: "Thư mục này chưa có đủ hai tệp mô hình đúng tên.",
   MODEL_SOURCE_WRONG_SIZE:
     "Tệp mô hình sai kích thước, có thể chưa chép xong. Hãy chép lại.",
   MODEL_SOURCE_UNREADABLE:

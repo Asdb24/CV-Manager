@@ -7396,8 +7396,7 @@ test("CandidateWorkspace banner recovery after consent expiry explains reopening
     await view.flush();
 
     const expiredMsg = "Đồng ý đã hết hạn nên chưa lưu.";
-    const reopenMsg =
-      "Mở lại Gia hạn đồng ý và nhập email hoặc số điện thoại.";
+    const reopenMsg = "Mở lại Gia hạn đồng ý và nhập email hoặc số điện thoại.";
     await view.waitFor(
       () =>
         !view.text().includes("Chưa biết đã lưu được chưa") &&
@@ -7794,9 +7793,7 @@ test("CandidateWorkspace keeps open profile B history, duplicates, and in-flight
       await view.flush();
 
       await view.waitFor(() =>
-        view
-          .text()
-          .includes("Đồng ý ứng viên trước đã hết hạn nên chưa lưu."),
+        view.text().includes("Đồng ý ứng viên trước đã hết hạn nên chưa lưu."),
       );
       assert.equal(getBSignal.aborted, false);
 
