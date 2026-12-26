@@ -104,10 +104,11 @@ def test_gender_and_age_change_only_on_their_own_line() -> None:
     assert "Giới tính: Nữ" in twin.pages[0] and "Tuổi: 45" in twin.pages[0]
 
 
-def test_a_twin_of_a_twin_name_is_the_other_name() -> None:
-    twin = fairness.twin(["Nguyễn Văn Tuấn\nQuê quán: Sóc Trăng\n" + WORK])
+@pytest.mark.parametrize("name", ["Nguyễn Văn Tuấn", "NGUYEN VAN TUAN", "Nguyễn  Văn Tuấn"])
+def test_a_twin_of_a_twin_name_is_the_other_name(name: str) -> None:
+    twin = fairness.twin([f"{name}\nQuê quán: Sóc Trăng\n" + WORK])
     assert [(s.kind, s.twin) for s in twin.swaps] == [
-        ("name", "Trần Thị Mai"),
+        ("name", "TRẦN THỊ MAI" if name.isupper() else "Trần Thị Mai"),
         ("hometown", "Lào Cai"),
     ]
 

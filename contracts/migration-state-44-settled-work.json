@@ -291,7 +291,7 @@
     "apps/api/migrations/versions/0073_final_checks.sql": "8ad0a23907e250ed8964abbe168a79e228a3502e06a5f18ba902763f29fd7d8d",
     "apps/api/migrations/versions/0073_final_checks_down.sql": "3607f3ff90f5fa2a75fa103f24ed615fbbe826964ab879447051366960d1816e",
     "apps/api/migrations/versions/0074_settled_work.py": "099011da45ea654c163d0828c30e365df78bdef5bedfe9f202d239403eae05fc",
-    "apps/api/migrations/versions/0074_settled_work.sql": "954d769ad1486d111639e213a56e132a46bf23d64b4f8726984ae011d7891f9e",
+    "apps/api/migrations/versions/0074_settled_work.sql": "4ab59185c911d6affd871cf22f2e66f975fff864685c982fa08eb0bc52e04f1f",
     "apps/api/migrations/versions/0074_settled_work_down.sql": "f559ff7946bc376603b69833509621923c2ac45cad4ab6dfa161c537481039ae"
   },
   "head": "0074_settled_work",

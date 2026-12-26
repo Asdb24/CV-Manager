@@ -1502,13 +1502,13 @@ def test_database_disconnect_during_backup_sql_raises_standalone_error(
     monkeypatch.setattr(cluster, "connect", broken_connect)
     monkeypatch.setattr(cluster, "running_port", lambda _layout: running_port)
 
-    with pytest.raises(StandaloneError) as head_caught:
+    with pytest.raises(StandaloneError) as head_caught, backup._stop_named(place):
         backup._require_head(place, 15432, owner)
     assert code(head_caught) == expected
 
     monkeypatch.setattr(journal, "reconcile", lambda *args, **kwargs: None)
     missing = (backup.Document(uuid4(), 10, "0" * 64), "missing")
-    with pytest.raises(StandaloneError) as explain_caught:
+    with pytest.raises(StandaloneError) as explain_caught, backup._stop_named(place):
         backup._explain(place, 15432, owner, [missing])
     assert code(explain_caught) == expected
 
@@ -1567,3 +1567,20 @@ def test_database_disconnect_during_backup_sql_raises_standalone_error(
     assert exit_code == cli.REFUSED
     assert capsys.readouterr().err.strip() == expected
     assert list(destination.iterdir()) == []
+
+
+def test_a_step_that_lost_the_database_names_the_stop_and_no_other_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place = layout(tmp_path)
+
+    def answered(step: str, running: int | None) -> str:
+        monkeypatch.setattr(cluster, "running_port", lambda _layout: running)
+        with pytest.raises(StandaloneError) as caught, backup._stop_named(place):
+            raise StandaloneError(step)
+        return code(caught)
+
+    for step in ("BACKUP_DUMP_FAILED", "CLUSTER_CONNECTION_FAILED", "ERASURE_REPLAY_FAILED"):
+        assert answered(step, None) == "DATABASE_STOPPED"
+        assert answered(step, 15432) == step
+    assert answered("BACKUP_NO_ROOM", None) == "BACKUP_NO_ROOM"

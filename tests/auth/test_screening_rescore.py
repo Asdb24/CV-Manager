@@ -600,6 +600,45 @@ def test_two_requests_at_once_rescore_a_run_once(recruitment: Recruitment) -> No
         ).fetchone() == (1,)
 
 
+def test_an_application_added_while_a_run_is_rescored_is_not_copied(
+    recruitment: Recruitment,
+) -> None:
+    """Its candidate was not locked, and locking it later could deadlock with an erasure."""
+    r = recruitment
+    source = checked(open_run(r), 201)["run"]["id"]
+    kept = apply(r, "Dư Thị Có Sẵn (hư cấu)")
+    checked(add(r, source, kept))
+    late = apply(r, "Dư Thị Đến Sau (hư cấu)")
+    approve_next_rubric(r)
+    done: list[Any] = []
+    with r.workspace.connect() as db:
+        # The rescore waits for this candidate, after it has listed the applications.
+        db.execute(
+            "SELECT 1 FROM cv.candidate WHERE id=(SELECT candidate_id FROM cv.application"
+            " WHERE id=%s) FOR UPDATE",
+            (app_id(kept),),
+        )
+        rescoring = threading.Thread(
+            target=lambda: done.append(
+                staff_call(
+                    r,
+                    "SELECT cv.screening_run_rescore_v2(%s,%s,%s)",
+                    (source, "Chấm lại lúc đang nạp (hư cấu)", uuid4()),
+                )
+            )
+        )
+        rescoring.start()
+        time.sleep(0.5)
+        assert done == []
+        checked(add(r, source, late))
+    rescoring.join(WAIT_S)
+    [result] = done
+    assert result["created"] is True
+    assert [row["application_id"] for row in board(r, result["run"]["id"])["items"]] == [
+        app_id(kept)
+    ]
+
+
 def test_the_runtime_reads_only_the_versions_0056_added(recruitment: Recruitment) -> None:
     # 0060 added the intake's item read; 0070's screening_board_v4 is the board since then;
     # 0068 replaced screening_item_add_v1 and screening_run_rescore_v1 with capless v2.

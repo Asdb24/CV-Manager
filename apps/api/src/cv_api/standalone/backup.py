@@ -546,14 +546,29 @@ def _database(layout: Layout) -> Iterator[tuple[int, OwnerPasswords]]:
                     pass  # the next start finds it running and uses it
 
 
-def _database_error(layout: Layout) -> StandaloneError:
+# What a step answers when its connection goes away.
+_CONNECTION_LOST = frozenset(
+    {"CLUSTER_CONNECTION_FAILED", "ERASURE_REPLAY_FAILED", "BACKUP_DUMP_FAILED"}
+)
+
+
+@contextmanager
+def _stop_named(layout: Layout) -> Iterator[None]:
+    """A database that stopped during the backup is named as such, whichever step met it."""
     try:
-        stopped = cluster.running_port(layout) is None
-    except (StandaloneError, OSError):
-        stopped = False
-    if stopped:
-        return StandaloneError("DATABASE_STOPPED")
-    return StandaloneError("BACKUP_DUMP_FAILED")
+        yield
+    except (psycopg.Error, StandaloneError) as error:
+        if isinstance(error, StandaloneError) and error.code not in _CONNECTION_LOST:
+            raise
+        try:
+            stopped = cluster.running_port(layout) is None
+        except (StandaloneError, OSError):
+            stopped = False
+        if stopped:
+            raise StandaloneError("DATABASE_STOPPED") from None
+        if isinstance(error, StandaloneError):
+            raise
+        raise StandaloneError("BACKUP_DUMP_FAILED") from None
 
 
 def _require_head(layout: Layout, port: int, owner: OwnerPasswords) -> str:
@@ -561,10 +576,7 @@ def _require_head(layout: Layout, port: int, owner: OwnerPasswords) -> str:
     installed and not opened yet, or a newer database, is refused."""
     _, head = revisions(layout)
     with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
-        try:
-            stored = stored_revision(connection)
-        except psycopg.Error:
-            raise _database_error(layout) from None
+        stored = stored_revision(connection)
     if stored != head:
         raise StandaloneError("NOT_PREPARED")
     return head
@@ -743,10 +755,7 @@ def _explain(
     absent: list[tuple[UUID, str]] = []
     with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
         for document, how in failed:
-            try:
-                row = connection.execute(GONE, {"k": document.key}).fetchone()
-            except psycopg.Error:
-                raise _database_error(layout) from None
+            row = connection.execute(GONE, {"k": document.key}).fetchone()
             reasons = [
                 reason for reason, held in zip(ABSENT_REASONS, row or (), strict=False) if held
             ]
@@ -817,7 +826,7 @@ def create(layout: Layout, destination: Path | None, *, damage: bool = False) ->
     target = _destination(layout, destination)
     if layout.restore_state.exists() or layout.restore_request.exists():
         raise StandaloneError("RESTORE_PENDING")
-    with startup.backing_up(layout), _database(layout) as (port, owner):
+    with startup.backing_up(layout), _database(layout) as (port, owner), _stop_named(layout):
         _require_head(layout, port, owner)
         _sweep(target)
         report("journal")
@@ -827,10 +836,7 @@ def create(layout: Layout, destination: Path | None, *, damage: bool = False) ->
         final = _final_name(target, created)
         partial = final.with_name(final.name + PARTIAL)
         with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
-            try:
-                snapshot = _snapshot(connection)
-            except psycopg.Error:
-                raise _database_error(layout) from None
+            snapshot = _snapshot(connection)
             needed = snapshot.database_bytes + sum(d.bytes for d in snapshot.documents)
             try:
                 if shutil.disk_usage(target).free < needed + FREE_MARGIN:
@@ -956,10 +962,7 @@ def _fill(
         layout, port, owner.cluster_admin, snapshot.identifier, partial / DUMP
     )
     # The snapshot is held until pg_dump has finished with it.
-    try:
-        connection.execute("COMMIT")
-    except psycopg.Error:
-        raise _database_error(layout) from None
+    connection.execute("COMMIT")
     if not listable(layout, partial / DUMP):
         raise StandaloneError("BACKUP_DUMP_FAILED")
     checkpoint("dumped")
