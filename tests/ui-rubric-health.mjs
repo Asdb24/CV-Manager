@@ -3603,7 +3603,10 @@ test("RubricHealthContent wraps only column headers over 24 chars", () => {
       assert.equal(classes.includes("whitespace-normal"), false, label);
     } else {
       assert.ok(classes.includes("whitespace-normal"), label);
-      assert.ok(classes.some((c) => c.startsWith("min-w-")), label);
+      assert.ok(
+        classes.some((c) => c.startsWith("min-w-")),
+        label,
+      );
     }
   }
 });

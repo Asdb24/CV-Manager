@@ -10908,6 +10908,75 @@
         "title": "StaffIdentity",
         "type": "object"
       },
+      "StaffListed": {
+        "additionalProperties": false,
+        "description": "A staff account in the directory with its session summary.\n\nDerived from cv.staff_sessions_v1, which returns only live sessions and sessions that ended\nor expired within the last 7 days; last_sign_in_at is None when there is none in that window.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "last_sign_in_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sign In At"
+          },
+          "login_name": {
+            "title": "Login Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "recruiter"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "signed_in": {
+            "title": "Signed In",
+            "type": "boolean"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "login_name",
+          "role",
+          "active",
+          "revision",
+          "signed_in",
+          "last_sign_in_at"
+        ],
+        "title": "StaffListed",
+        "type": "object"
+      },
       "StaffPasswordChange": {
         "additionalProperties": false,
         "description": "A staff member's current and replacement passwords; never logged or shown back.",
@@ -23941,7 +24010,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/StaffRecord"
+                    "$ref": "#/components/schemas/StaffListed"
                   },
                   "title": "Response Liststaff",
                   "type": "array"

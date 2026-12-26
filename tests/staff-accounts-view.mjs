@@ -2960,7 +2960,10 @@ test("StaffAccounts shows four sign-in statuses and reloads the list after revok
       statusBadge(cuongRow, "Đã vô hiệu hóa")?.props["data-variant"],
       "destructive",
     );
-    assert.equal(cuongRow.find((n) => n.type === "small"), null);
+    assert.equal(
+      cuongRow.find((n) => n.type === "small"),
+      null,
+    );
 
     // Revoking one session inside SessionsDialog reloads the directory list.
     view
@@ -2981,7 +2984,9 @@ test("StaffAccounts shows four sign-in statuses and reloads the list after revok
         rowFor("lan.nguyen")?.text().includes("Đã đăng xuất"),
     );
     assert.equal(
-      rowFor("lan.nguyen").find((n) => n.type === "small")?.text(),
+      rowFor("lan.nguyen")
+        .find((n) => n.type === "small")
+        ?.text(),
       `Lần gần nhất ${formatTimestamp(lanTime)}`,
     );
     view
@@ -3020,7 +3025,9 @@ test("StaffAccounts shows four sign-in statuses and reloads the list after revok
         rowFor("lan.nguyen")?.text().includes("Đã đăng xuất"),
     );
     assert.equal(
-      rowFor("lan.nguyen").find((n) => n.type === "small")?.text(),
+      rowFor("lan.nguyen")
+        .find((n) => n.type === "small")
+        ?.text(),
       `Lần gần nhất ${formatTimestamp(lanTime)}`,
     );
     view
@@ -3061,7 +3068,9 @@ test("StaffAccounts shows four sign-in statuses and reloads the list after revok
         rowFor("lan.nguyen")?.text().includes("Đã đăng xuất"),
     );
     assert.equal(
-      rowFor("lan.nguyen").find((n) => n.type === "small")?.text(),
+      rowFor("lan.nguyen")
+        .find((n) => n.type === "small")
+        ?.text(),
       `Lần gần nhất ${formatTimestamp(lanTime)}`,
     );
   } finally {
