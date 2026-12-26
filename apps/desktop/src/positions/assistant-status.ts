@@ -35,6 +35,16 @@ export function completedDraftIds(
   );
 }
 
+export const AI_WEIGHTS_NOTICE =
+  "Trọng số do AI gợi ý, sửa nếu khách hàng nêu khác.";
+
+export const ASSISTANT_RUNNING_TEXT =
+  "AI đang soạn bản nháp; việc này có thể mất vài phút.";
+
+export function assistantQueueText(queueAhead: number): string {
+  return `Đang chờ lượt AI, còn ${String(queueAhead)} việc trước.`;
+}
+
 /**
  * The newest turn in one sentence, for a status line that stays in the page: each step is
  * said once as it comes, and the end says what the draft holds. A refusal or a failure says
@@ -46,15 +56,15 @@ export function assistantStatus(turn: AssistantTurn | undefined): string {
   if (state === null) return "Đã gửi yêu cầu cho AI.";
   switch (state.state) {
     case "queued":
-      return `Đang chờ lượt chạy AI (còn ${String(state.queue_ahead)} việc trước).`;
+      return assistantQueueText(state.queue_ahead);
     case "running":
-      return "AI đang soạn bản nháp; việc này có thể mất vài phút.";
+      return ASSISTANT_RUNNING_TEXT;
     case "completed":
       return state.result
-        ? `AI đã soạn xong bản nháp lượt ${String(state.result.turn)}: ${String(state.result.definition.criteria.length)} tiêu chí. ${
+        ? `AI soạn xong lượt ${String(state.result.turn)}: ${String(state.result.definition.criteria.length)} tiêu chí. ${
             turn.applied
-              ? "Đã đưa vào biểu mẫu; kiểm tra rồi bấm duyệt."
-              : "Nhân viên xem lại rồi tự quyết định có đưa vào biểu mẫu hay không."
+              ? "Đã đưa vào biểu mẫu, kiểm tra rồi duyệt."
+              : "Xem lại rồi đưa vào biểu mẫu."
           }`
         : "";
     default:

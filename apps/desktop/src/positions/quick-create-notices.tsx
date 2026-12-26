@@ -6,6 +6,7 @@ import {
   QUICK_CREATE_POSITION_ERROR,
   QUICK_CREATE_SOURCE_ERROR,
   QUICK_CREATE_SOURCE_INCOMPLETE_TITLE,
+  partialQuickCreateStatus,
   type QuickCreateCheckpoint,
 } from "./quick-create-validation";
 import type { QuickPositionError } from "./quick-create-types";
@@ -52,6 +53,8 @@ export function QuickPositionFeedbackNotices({
   const sourcePartialFailure =
     positionLocked && jdLocked && !sourceLocked && error?.step === "source";
   const jdStale = jdPartialFailure && error.stale === true;
+  const showJdErrorDetail =
+    jdPartialFailure && !jdFieldError && error.message !== QUICK_CREATE_JD_ERROR;
 
   return (
     <>
@@ -73,13 +76,9 @@ export function QuickPositionFeedbackNotices({
             className="my-0"
             title="Đã tạo công ty, nhưng chưa tạo được vị trí"
           >
-            <p className="m-0 text-sm text-muted-foreground">
-              Bấm “Thử lại tạo vị trí” để tiếp tục với cùng công ty mà không tạo
-              trùng công ty.
-            </p>
             {!positionFieldError &&
               error.message !== QUICK_CREATE_POSITION_ERROR && (
-                <p className="mt-1 mb-0 text-sm text-muted-foreground">
+                <p className="m-0 text-sm text-muted-foreground">
                   {error.message}
                 </p>
               )}
@@ -93,12 +92,7 @@ export function QuickPositionFeedbackNotices({
           live={false}
           className="my-0"
           title="Đang giữ tiến trình công ty đã tạo"
-        >
-          <p className="m-0 text-sm text-muted-foreground">
-            Công ty đã được lưu. Bạn có thể tiếp tục tạo vị trí, mở công ty vừa
-            tạo hoặc bắt đầu lại từ đầu.
-          </p>
-        </UiStateNotice>
+        />
       )}
 
       {jdPartialFailure && (
@@ -113,15 +107,26 @@ export function QuickPositionFeedbackNotices({
             className="my-0"
             title="Đã tạo vị trí, nhưng chưa lưu được mô tả công việc"
           >
-            <p className="m-0 text-sm text-muted-foreground">
-              {jdStale
-                ? "Vị trí vừa tạo đã được lưu trữ, đã thay đổi hoặc không còn, nên thử lại cũng không lưu được mô tả công việc này. Chọn “Mở vị trí vừa tạo” để kiểm tra, hoặc “Bắt đầu lại từ đầu” để tạo vị trí mới."
-                : "Bấm “Thử lại lưu JD” để lưu tiếp mô tả công việc mà không tạo trùng vị trí."}
-            </p>
-            {!jdFieldError && error.message !== QUICK_CREATE_JD_ERROR && (
-              <p className="mt-1 mb-0 text-sm text-muted-foreground">
-                {error.message}
-              </p>
+            {(jdStale || showJdErrorDetail) && (
+              <>
+                {jdStale && (
+                  <p className="m-0 text-sm text-muted-foreground">
+                    Vị trí đã đổi hoặc bị lưu trữ, không thử lại được. Mở vị trí
+                    để kiểm tra hoặc bắt đầu lại.
+                  </p>
+                )}
+                {showJdErrorDetail && (
+                  <p
+                    className={
+                      jdStale
+                        ? "mt-1 mb-0 text-sm text-muted-foreground"
+                        : "m-0 text-sm text-muted-foreground"
+                    }
+                  >
+                    {error.message}
+                  </p>
+                )}
+              </>
             )}
           </UiStateNotice>
         </div>
@@ -133,12 +138,7 @@ export function QuickPositionFeedbackNotices({
           live={false}
           className="my-0"
           title="Đang giữ tiến trình vị trí đã tạo"
-        >
-          <p className="m-0 text-sm text-muted-foreground">
-            Vị trí đã được lưu. Bạn có thể tiếp tục lưu mô tả công việc, mở vị
-            trí vừa tạo hoặc bắt đầu lại từ đầu.
-          </p>
-        </UiStateNotice>
+        />
       )}
 
       {sourcePartialFailure && (
@@ -154,8 +154,7 @@ export function QuickPositionFeedbackNotices({
             title={QUICK_CREATE_SOURCE_INCOMPLETE_TITLE}
           >
             <p className="m-0 text-sm text-muted-foreground">
-              Kiểm tra lại quyền sử dụng JD rồi bấm “Thử lại ghi nguồn” để tiếp
-              tục mà không tạo trùng vị trí hay mô tả công việc.
+              Kiểm tra quyền sử dụng JD rồi bấm “Thử lại ghi nguồn”.
             </p>
             {!jdUsageRightError &&
               error.message !== QUICK_CREATE_SOURCE_ERROR && (
@@ -173,12 +172,7 @@ export function QuickPositionFeedbackNotices({
           live={false}
           className="my-0"
           title="Đang giữ tiến trình ghi nguồn cho vị trí đã tạo"
-        >
-          <p className="m-0 text-sm text-muted-foreground">
-            Vị trí và mô tả công việc đã được lưu. Bạn có thể tiếp tục ghi
-            nguồn, mở vị trí vừa tạo hoặc bắt đầu lại từ đầu.
-          </p>
-        </UiStateNotice>
+        />
       )}
 
       {error?.step === "company" &&
@@ -236,11 +230,7 @@ export function QuickPositionFeedbackNotices({
             title="Có dữ liệu đã tạo chưa hoàn tất toàn bộ bước"
           >
             <p className="m-0 text-sm text-muted-foreground">
-              {positionLocked && jdLocked
-                ? "Vị trí và mô tả công việc đã được lưu nhưng chưa ghi được nguồn. Nếu đóng ngay, tiến trình sẽ được giữ lại để tiếp tục sau và danh sách vị trí sẽ được tải lại."
-                : positionLocked
-                  ? "Vị trí đã được tạo nhưng mô tả công việc chưa lưu. Nếu đóng ngay, tiến trình sẽ được giữ lại để tiếp tục sau và danh sách vị trí sẽ được tải lại."
-                  : "Công ty đã được tạo nhưng vị trí chưa được tạo. Nếu đóng ngay, tiến trình sẽ được giữ lại để tiếp tục sau và danh sách sẽ được tải lại."}
+              {partialQuickCreateStatus(checkpoint)}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Button

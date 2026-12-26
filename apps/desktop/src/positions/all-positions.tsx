@@ -89,15 +89,12 @@ export function AllPositionsPage({
       className="min-w-0 space-y-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <h1 tabIndex={-1} className="m-0 text-2xl font-bold text-foreground">
-            Vị trí tuyển dụng
-          </h1>
-          <p className="m-0 text-sm text-muted-foreground">
-            Xem mọi vị trí tuyển dụng, mở vị trí để sửa mô tả công việc, bộ tiêu
-            chí hoặc nạp CV.
-          </p>
-        </div>
+        <h1
+          tabIndex={-1}
+          className="m-0 min-w-0 text-2xl font-bold text-foreground"
+        >
+          Vị trí tuyển dụng
+        </h1>
         {readableAccess !== null && !list.denied && (
           <QuickCreateLauncher
             session={session}

@@ -280,19 +280,17 @@ export function PositionWorkspaceDialogs({
       {restoreAsked && (
         <RestoreDialog
           title="Khôi phục vị trí"
-          description={`Xác nhận khôi phục ${position.title} ở phiên bản ${String(position.revision)}. Hồ sơ ứng tuyển liên quan giữ trạng thái riêng.`}
+          description={`Xác nhận khôi phục ${position.title} ở phiên bản ${String(position.revision)}.`}
           onClose={onCloseRestore}
         >
           {busy && (
             <p role="status" className="m-0 text-sm text-muted-foreground">
-              Đang chờ máy chủ xác nhận. Có thể đóng hộp thoại và tiếp tục thao
-              tác sau.
+              Đang chờ máy chủ xác nhận. Có thể đóng hộp thoại để làm tiếp sau.
             </p>
           )}
           {uncertain && (
             <p role="status" className="m-0 text-sm text-muted-foreground">
-              Chưa xác nhận kết quả. Thử lại dùng đúng nội dung và khóa của lần
-              gửi trước.
+              Chưa xác nhận kết quả. Bấm thử lại để gửi lại đúng thao tác trước.
             </p>
           )}
           <DialogProblem message={message} />
@@ -325,7 +323,7 @@ export function PositionWorkspaceDialogs({
       {jdAsked && (
         <RestoreDialog
           title={jdAsked === "draft" ? "Lưu nháp JD" : "Duyệt JD mới"}
-          description="Bộ tiêu chí đang dùng được duyệt theo JD hiện tại. Sau khi lưu JD mới, vị trí sẽ không còn bộ tiêu chí hiện hành và không nhận hồ sơ ứng tuyển mới cho tới khi bạn duyệt một bộ tiêu chí theo JD mới."
+          description="Lưu JD mới sẽ bỏ bộ tiêu chí hiện hành và tạm ngừng nhận CV tới khi duyệt bộ mới."
           onClose={onCloseJdAsked}
         >
           <DialogFooter>

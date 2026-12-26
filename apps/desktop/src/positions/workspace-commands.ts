@@ -539,9 +539,7 @@ export function buildPositionSubmitActions({
       draft.setConflict(false);
       draft.setRestoreConflict(false);
       clearRubricResult();
-      setMessage(
-        "Đã chọn áp dụng lại trên phiên bản đang hiển thị. Kiểm tra nội dung rồi bấm lưu.",
-      );
+      setMessage("Đã áp dụng lại trên bản hiện tại. Kiểm tra rồi bấm lưu.");
     },
   };
 }

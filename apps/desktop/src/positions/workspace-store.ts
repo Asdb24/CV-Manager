@@ -80,7 +80,7 @@ export async function read<T>(
     RUBRIC_LINEAGE_CONFLICT:
       "Bộ tiêu chí đã có phiên bản mới. Chọn “Tải lại” rồi đối chiếu bản sửa.",
     RUBRIC_IDEMPOTENCY_CONFLICT:
-      "Nội dung lưu không khớp lần gửi trước. Tải lại vị trí và kiểm tra bản đã lưu trước khi sửa tiếp.",
+      "Nội dung khác lần gửi trước. Tải lại vị trí để kiểm tra trước khi sửa tiếp.",
   };
   const issues = error?.quality?.issues;
   const onlyWarningsMissing =

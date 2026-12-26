@@ -228,7 +228,7 @@ test("policyCutoffs, cutoffProblem, and policySentence enforce exact policy boun
   assert.equal(policyCutoffs(openFinalEdge), null);
 
   const expectedError =
-    "Ngưỡng phải là số lớn hơn 1, nhỏ hơn 5, và ngưỡng Tuyển phải cao hơn ngưỡng Xem xét.";
+    "Nhập ngưỡng lớn hơn 1, nhỏ hơn 5 và ngưỡng Tuyển cao hơn Xem xét.";
   assert.equal(cutoffProblem({ review: "1", hire: "3" }, 12), expectedError);
   assert.equal(cutoffProblem({ review: "3", hire: "3" }, 12), expectedError);
   assert.equal(cutoffProblem({ review: "4", hire: "5" }, 12), expectedError);

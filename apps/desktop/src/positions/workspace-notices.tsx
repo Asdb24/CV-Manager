@@ -3,6 +3,7 @@ import { Button } from "@cv/ui/components/ui/button";
 import {
   QUICK_CREATE_SOURCE_ERROR,
   QUICK_CREATE_SOURCE_INCOMPLETE_TITLE,
+  partialQuickCreateStatus,
   type QuickCreateCheckpoint,
 } from "./quick-create-validation";
 import type {
@@ -34,14 +35,8 @@ export function PositionSourceRetryNotice({
       className="my-0"
       title={QUICK_CREATE_SOURCE_INCOMPLETE_TITLE}
     >
-      <p className="m-0 text-sm text-muted-foreground">
-        Vị trí và mô tả công việc đã được lưu. Bấm “Thử lại ghi nguồn” để ghi
-        tiếp mô tả công việc làm nguồn đã duyệt.
-      </p>
       {retry.message !== QUICK_CREATE_SOURCE_ERROR && (
-        <p className="mt-1 mb-0 text-sm text-muted-foreground">
-          {retry.message}
-        </p>
+        <p className="m-0 text-sm text-muted-foreground">{retry.message}</p>
       )}
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         <Button
@@ -126,8 +121,7 @@ export function PositionQuickProgressNotice({
         title="Lần tạo vị trí trước vẫn đang chờ máy chủ trả lời"
       >
         <p className="m-0 text-sm text-muted-foreground">
-          Kết quả sẽ hiện ở đây khi có. Nút Tạo vị trí tạm khóa đến lúc đó để
-          không tạo trùng.
+          Nút Tạo vị trí tạm khóa cho đến khi có kết quả.
         </p>
       </UiStateNotice>
     );
@@ -137,6 +131,7 @@ export function PositionQuickProgressNotice({
     checkpoint.positionId !== null &&
     checkpoint.jdSaved &&
     !checkpoint.sourceSaved;
+  const statusText = partialQuickCreateStatus(checkpoint);
 
   if (quickRunFailure !== null) {
     return (
@@ -148,14 +143,8 @@ export function PositionQuickProgressNotice({
         <p className="m-0 text-sm text-muted-foreground">{quickRunFailure}</p>
         <p className="mt-1 mb-0 text-sm text-muted-foreground">
           {awaitingSource
-            ? "Vị trí và mô tả công việc đã được lưu nhưng chưa ghi được nguồn. Mở lại hộp thoại, kiểm tra hoặc sửa quyền sử dụng JD rồi bấm thử lại ghi nguồn mà không tạo trùng vị trí."
-            : `${
-                checkpoint.positionId !== null
-                  ? "Vị trí đã được tạo nhưng mô tả công việc chưa lưu. "
-                  : checkpoint.companyId !== null
-                    ? "Công ty đã được tạo nhưng vị trí chưa được tạo. "
-                    : ""
-              }Nội dung đã gửi vẫn được giữ. Để thử lại, mở Tạo vị trí và gửi đúng nội dung đó: máy chủ có thể đã nhận lần trước, sửa nội dung có thể tạo trùng.`}
+            ? `${statusText} Mở lại để kiểm tra quyền sử dụng JD rồi thử lại.`
+            : `${statusText ? `${statusText} ` : ""}Mở Tạo vị trí và gửi lại đúng nội dung cũ để tránh tạo trùng.`}
         </p>
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           <Button
@@ -180,12 +169,7 @@ export function PositionQuickProgressNotice({
         title="Đang giữ tiến trình tạo vị trí"
       >
         <p className="m-0 text-sm text-muted-foreground">
-          {awaitingSource
-            ? "Vị trí và mô tả công việc đã được lưu nhưng chưa ghi được nguồn."
-            : checkpoint.positionId !== null
-              ? "Vị trí đã được tạo nhưng mô tả công việc chưa lưu."
-              : "Công ty đã được tạo nhưng vị trí chưa được tạo."}{" "}
-          Tiếp tục để hoàn tất mà không tạo trùng.
+          {statusText} Tiếp tục để hoàn tất.
         </p>
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           <Button
@@ -235,8 +219,8 @@ export function PositionConflictNotice({
     <UiStateNotice kind="conflict" className="my-0" title="Dữ liệu đã thay đổi">
       <p className="m-0 text-sm text-muted-foreground">
         {restoreConflict
-          ? "Vị trí đã thay đổi. Tải lại và kiểm tra trạng thái trước khi xác nhận khôi phục."
-          : "Nội dung đang sửa được giữ lại. Chọn “Tải lại”, đối chiếu thay đổi rồi chọn “Áp dụng lại” nếu muốn lưu bản sửa của bạn."}
+          ? "Tải lại và kiểm tra trạng thái trước khi khôi phục."
+          : "Bấm “Tải lại” để xem bản mới, rồi “Áp dụng lại” nếu muốn giữ phần đang sửa."}
       </p>
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         <Button
@@ -271,11 +255,12 @@ export function PositionArchivedApplicantsNotice({
     companyArchived && !positionArchived
       ? "Công ty đã lưu trữ"
       : "Vị trí đã lưu trữ";
-  const body = companyArchived
+  const action = companyArchived
     ? positionArchived
-      ? "Vị trí đã lưu trữ nên không sàng lọc và không xem danh sách hồ sơ được. Khôi phục công ty trước, rồi bấm “Khôi phục vị trí” ở trên để tiếp tục."
-      : "Công ty đã lưu trữ nên không sàng lọc và không xem danh sách hồ sơ được. Khôi phục công ty trước để tiếp tục."
-    : "Vị trí đã lưu trữ nên không sàng lọc và không xem danh sách hồ sơ được. Bấm “Khôi phục vị trí” ở trên để tiếp tục.";
+      ? "Khôi phục công ty trước rồi bấm “Khôi phục vị trí”."
+      : "Khôi phục công ty trước để tiếp tục."
+    : "Bấm “Khôi phục vị trí” để tiếp tục.";
+  const body = `Không sàng lọc hay xem hồ sơ được. ${action}`;
   return (
     <UiStateNotice kind="info" live={false} className="my-0" title={title}>
       <p className="m-0 text-sm text-muted-foreground">{body}</p>

@@ -81,8 +81,7 @@ export function QuickPositionNewCompanyFields({
           title="Chưa tải được danh sách công ty có sẵn"
         >
           <p className="m-0 text-sm text-muted-foreground">
-            Bạn vẫn tạo được công ty mới. Tải lại danh sách nếu muốn chọn công
-            ty có sẵn.
+            Vẫn tạo được công ty mới bên dưới.
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button
@@ -343,8 +342,7 @@ export function QuickPositionCompanyListStatus({
         title="Chưa có công ty đang hoạt động để chọn"
       >
         <p className="m-0 text-sm text-muted-foreground">
-          Liên hệ quản trị viên để thêm công ty hoặc kiểm tra quyền tạo công ty
-          mới.
+          Liên hệ quản trị viên để thêm công ty hoặc cấp quyền tạo.
         </p>
       </UiStateNotice>
     );

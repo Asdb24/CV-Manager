@@ -12,7 +12,7 @@ const PRECEDENCE: NonNullable<Policy["precedence"]> =
   "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval";
 
 const CUTOFF_PROBLEM =
-  "Ngưỡng phải là số lớn hơn 1, nhỏ hơn 5, và ngưỡng Tuyển phải cao hơn ngưỡng Xem xét.";
+  "Nhập ngưỡng lớn hơn 1, nhỏ hơn 5 và ngưỡng Tuyển cao hơn Xem xét.";
 
 export function bandedPolicy(
   cutoffs: Cutoffs,

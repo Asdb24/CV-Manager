@@ -83,7 +83,7 @@ test("the rubric assistant's live line says each step once and then what the dra
   assert.equal(assistantStatus(turn(null)), "Đã gửi yêu cầu cho AI.");
   assert.equal(
     assistantStatus(turn(draft("queued", { queue_ahead: 2 }))),
-    "Đang chờ lượt chạy AI (còn 2 việc trước).",
+    "Đang chờ lượt AI, còn 2 việc trước.",
   );
   assert.match(assistantStatus(turn(draft("running"))), /^AI đang soạn/u);
   const completedDraft = draft("completed", {
@@ -93,15 +93,12 @@ test("the rubric assistant's live line says each step once and then what the dra
     },
   });
   const doneManual = assistantStatus(turn(completedDraft, { applied: false }));
-  assert.match(doneManual, /^AI đã soạn xong bản nháp lượt 2: 3 tiêu chí\./u);
+  assert.match(doneManual, /^AI soạn xong lượt 2: 3 tiêu chí\./u);
   // When not yet applied (e.g. staff declined replacing dirty form), keep manual wording.
-  assert.match(
-    doneManual,
-    /Nhân viên xem lại rồi tự quyết định có đưa vào biểu mẫu hay không\./u,
-  );
+  assert.match(doneManual, /Xem lại rồi đưa vào biểu mẫu\./u);
   const doneApplied = assistantStatus(turn(completedDraft, { applied: true }));
-  assert.match(doneApplied, /^AI đã soạn xong bản nháp lượt 2: 3 tiêu chí\./u);
-  assert.match(doneApplied, /Đã đưa vào biểu mẫu; kiểm tra rồi bấm duyệt\./u);
+  assert.match(doneApplied, /^AI soạn xong lượt 2: 3 tiêu chí\./u);
+  assert.match(doneApplied, /Đã đưa vào biểu mẫu, kiểm tra rồi duyệt\./u);
   // A refusal or a failure has its own alert: the status line stays quiet.
   assert.equal(assistantStatus(turn(null, { error: "Bị từ chối." })), "");
   assert.equal(assistantStatus(turn(null, { draftId: null })), "");

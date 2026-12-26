@@ -643,7 +643,7 @@ test("the chosen rubric is read by its id and handed over once, and never asks f
       view
         .text()
         .includes(
-          "Bộ này của công ty khác: đọc lại từng tiêu chí và bỏ tên khách hàng cũ trước khi duyệt.",
+          "Bộ của công ty khác. Xóa tên khách hàng cũ trước khi duyệt.",
         ),
     );
 
@@ -732,7 +732,7 @@ test("a position of the same company carries no company name", async () => {
       .find((n) => n.type === "button" && n.text().includes("Kiểm thử (mẫu)"))
       .props.onClick();
     await view.waitFor(() => view.text().includes("Kinh nghiệm Python"));
-    assert.equal(view.text().includes("Bộ này của công ty khác:"), false);
+    assert.equal(view.text().includes("Bộ của công ty khác."), false);
 
     view
       .find((n) => n.type === "button" && n.text() === "Đưa vào biểu mẫu")
@@ -1078,7 +1078,7 @@ test("without a JD the action is locked and says why", () => {
     assert.ok(reason);
     assert.equal(
       reason.text(),
-      "Vị trí cần có mô tả công việc trước khi dùng lại bộ tiêu chí. Lưu mô tả ở thẻ Mô tả.",
+      "Lưu mô tả công việc ở thẻ Mô tả trước khi dùng lại bộ tiêu chí.",
     );
     assert.equal(requests.length, 0);
   } finally {
@@ -1088,8 +1088,7 @@ test("without a JD the action is locked and says why", () => {
 
 test("unsaved content is announced before it is replaced", async () => {
   const openPos = makePosition();
-  const warning =
-    "Biểu mẫu đang có nội dung chưa lưu. Đưa bộ tiêu chí này vào sẽ thay nội dung đó.";
+  const warning = "Biểu mẫu có nội dung chưa lưu và sẽ bị thay thế.";
   const makeListSession = () =>
     makeFakeSession(async () => ({
       response: { ok: true, status: 200 },
@@ -1509,7 +1508,7 @@ test("the notice names the other client only when there is one", () => {
         "Bỏ mọi chỗ nhắc tên hoặc thông tin riêng của Công ty B (mẫu).",
       ),
     );
-    assert.ok(text.includes("Có tiêu chí chưa gắn nguồn của vị trí này."));
+    assert.ok(text.includes("Có tiêu chí chưa gắn nguồn."));
     const box = otherView.find((n) => n.props?.id === REUSED_NOTICE_ID);
     assert.ok(box);
     assert.equal(box.props.tabIndex, -1);
@@ -1534,10 +1533,7 @@ test("the notice names the other client only when there is one", () => {
       text.includes("Bỏ mọi chỗ nhắc tên hoặc thông tin riêng của"),
       false,
     );
-    assert.equal(
-      text.includes("Có tiêu chí chưa gắn nguồn của vị trí này."),
-      false,
-    );
+    assert.equal(text.includes("Có tiêu chí chưa gắn nguồn."), false);
     const box = sameView.find((n) => n.props?.id === REUSED_NOTICE_ID);
     assert.ok(box);
     assert.equal(box.props.tabIndex, -1);
