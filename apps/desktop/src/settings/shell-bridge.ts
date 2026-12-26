@@ -82,6 +82,16 @@ const callFolder = shellCaller({
 export const FOLDER_PICK_ERROR =
   "Chưa mở được cửa sổ chọn thư mục. Bạn có thể gõ đường dẫn trực tiếp.";
 
+export const INTERNAL_ERROR_MESSAGE =
+  "Có lỗi hệ thống. Xem chi tiết trong logs\\standalone-error.log.";
+
+export const PAYLOAD_INCOMPLETE_MESSAGE =
+  "Bản cài thiếu tệp. Hãy cài lại ứng dụng.";
+
+export function modelsBusyMessage(nextAction: string): string {
+  return `Đang tải hoặc nhập mô hình AI. Chờ xong hoặc bấm “Dừng” ở mục Mô hình AI rồi ${nextAction}.`;
+}
+
 /** Opens the Windows folder chooser on the main window; returns null when cancelled. */
 export async function pickShellFolder(title: string): Promise<string | null> {
   const picked = await callFolder<string | null>("pick_folder", { title });

@@ -109,7 +109,7 @@ test("scan progress and outcomes read as clear Vietnamese", () => {
   assert.equal(scanMessage(1, 1), "Đã tìm thấy đủ mô hình trên máy.");
   assert.equal(
     scanMessage(1, 2),
-    "Tìm thấy 1 trong 2 mô hình còn cần. Phần còn lại cần tải về hoặc nhập.",
+    "Tìm thấy 1 trong 2 mô hình, tải hoặc nhập phần còn lại.",
   );
   assert.equal(
     scanMessage(0, 2),
@@ -440,9 +440,8 @@ test("every failure of the shell's calls and of the model commands has a sentenc
 
 test("ModelsDevice renders the exact plain-Vietnamese sentence for each state", () => {
   const defaultText =
-    "Phần mềm tự dùng card đồ họa để chạy AI nhanh hơn nếu máy có card phù hợp. Nếu không, AI chạy bằng bộ xử lý của máy.";
-  const cpuText =
-    "Lần chấm CV gần nhất, AI chạy bằng bộ xử lý của máy. Kết quả vẫn dùng bình thường, chỉ chậm hơn.";
+    "AI tự dùng card đồ họa nếu có, không thì chạy bằng bộ xử lý.";
+  const cpuText = "Lần chấm CV gần nhất, AI chạy bằng bộ xử lý nên chậm hơn.";
 
   const defaultView = mount(ModelsDevice, { device: null });
   try {

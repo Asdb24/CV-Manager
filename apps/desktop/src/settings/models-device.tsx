@@ -1,10 +1,10 @@
 import type { DeviceInUse } from "./models";
 
 const DEFAULT_DEVICE_SENTENCE =
-  "Phần mềm tự dùng card đồ họa để chạy AI nhanh hơn nếu máy có card phù hợp. Nếu không, AI chạy bằng bộ xử lý của máy.";
+  "AI tự dùng card đồ họa nếu có, không thì chạy bằng bộ xử lý.";
 
 const CPU_DEVICE_SENTENCE =
-  "Lần chấm CV gần nhất, AI chạy bằng bộ xử lý của máy. Kết quả vẫn dùng bình thường, chỉ chậm hơn.";
+  "Lần chấm CV gần nhất, AI chạy bằng bộ xử lý nên chậm hơn.";
 
 function deviceSentence(device: DeviceInUse | null): string {
   if (!device) return DEFAULT_DEVICE_SENTENCE;

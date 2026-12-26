@@ -94,7 +94,7 @@ test("each phase says what happens and what the person keeps", () => {
   assert.equal(updatePercent({ ...downloading, total: null }), null);
   assert.match(
     updateText({ ...OFFERED, phase: "ready" }, "0.1.1"),
-    /lưu nội dung đang soạn/u,
+    /Lưu nội dung đang soạn/u,
   );
 });
 

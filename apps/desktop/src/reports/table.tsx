@@ -245,9 +245,7 @@ export function ReportTable({
       containerLabel={`${label}, có thể cuộn ngang`}
     >
       <TableCaption className="text-left text-muted-foreground">
-        {SORT_CAPTION}. Hồ sơ chưa có tổng điểm nằm ở nhóm “
-        {UNKNOWN_TOTAL_GROUP}” và “{UNASSESSED_GROUP}” ở cuối bảng; đề xuất AI
-        không được tính là điểm. “Chưa rõ” không được tính là 0.
+        {SORT_CAPTION}.
       </TableCaption>
       <TableHeader>
         <TableRow>
