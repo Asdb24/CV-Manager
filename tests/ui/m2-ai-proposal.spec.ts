@@ -756,7 +756,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     // Assert running state with polite live region and manual scoring unlocked.
     await expect(liveRegion).toContainText("AI đang đánh giá…");
     await expect(liveRegion).toContainText(
-      "Quá trình đánh giá có thể mất vài phút cho mỗi CV. Bạn vẫn có thể chấm thủ công ở tab Chấm điểm trong lúc chờ.",
+      "Bạn vẫn có thể chấm tay ở tab Chấm điểm trong lúc chờ.",
     );
     await expect(
       aiPanel.getByRole("button", { name: "AI đang đánh giá…" }),
@@ -774,9 +774,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
 
     // Disclaimer, timestamp, and rejected_quotes note.
     await expect(
-      aiPanel.getByText(
-        "Đề xuất của AI chỉ để tham khảo; nhân viên quyết định mức cuối cùng.",
-      ),
+      aiPanel.getByText("Đề xuất của AI chỉ để tham khảo."),
     ).toBeVisible();
     await expect(
       aiPanel.locator(`time[datetime="${SYNTHETIC_FINISHED_AT}"]`),
@@ -1158,9 +1156,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await expect(
       aiPanel.getByText("Chạy đề xuất AI không thành công"),
     ).toBeVisible();
-    await expect(
-      aiPanel.getByText("Mô hình AI không trả lời kịp thời gian cho phép."),
-    ).toBeVisible();
+    await expect(aiPanel.getByText("AI không trả lời kịp.")).toBeVisible();
     await expect(aiPanel.getByText("Đề xuất từ lần chạy trước")).toBeVisible();
 
     const retryButton = aiPanel.getByRole("button", { name: "Chạy lại" });
@@ -1603,7 +1599,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await expect.poll(() => writes.length).toBe(2);
     expect(writes[1]?.ai_proposal_id).toBe(SYNTHETIC_PROPOSAL_ID);
     await expect(
-      panel.getByText(/Đề xuất AI đã gắn không còn dùng được cho hồ sơ này/u),
+      panel.getByText(/Đề xuất AI đã gắn không còn hợp lệ nên đã bỏ gắn/u),
     ).toBeVisible();
     await expect(unbindButton).toHaveCount(0);
     await expectLevel(panel, "Kinh nghiệm Python", 4);
@@ -1858,11 +1854,9 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
 
     const note = aiPanel
       .getByRole("note")
-      .filter({ hasText: "CV của ứng viên đã có phiên bản mới hơn" });
+      .filter({ hasText: `AI đã đọc CV bản ${version} cũ hơn` });
     await expect(note).toBeVisible();
-    await expect(note).toContainText(
-      `Các trích dẫn thuộc phiên bản ${version} mà AI đã đọc`,
-    );
+    await expect(note).toContainText("chạy lại AI để đánh giá bản mới");
 
     // The quote turns the inline CV pane to the older CV the AI read, at page 2, never the newer one.
     const documentPane = sharedPage.getByRole("region", {
@@ -1894,9 +1888,9 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     const reopened = await openApplicationAssessment(sharedPage);
     const gone = reopened.aiPanel
       .getByRole("note")
-      .filter({ hasText: "không còn được phép mở" });
+      .filter({ hasText: `Không mở được CV bản ${version} mà AI đã đọc` });
     await expect(gone).toBeVisible();
-    await expect(gone).toContainText(`Phiên bản ${version} của CV`);
+    await expect(gone).toContainText("chạy lại AI hoặc chấm tay");
     await showTab(reopened.panel, "Chấm điểm");
     await expect(
       (await explanation(reopened.panel, "Kinh nghiệm Python")).getByRole(
@@ -1953,7 +1947,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       .filter({ hasText: "AI chưa khả dụng" });
 
     await expect(checkingNote).toContainText(
-      "Hệ thống đang kiểm tra tệp mô hình AI; trang sẽ tự cập nhật khi kiểm tra xong.",
+      "Đang kiểm tra tệp mô hình AI, trang sẽ tự cập nhật.",
     );
     await expect(runButton).toBeDisabled();
 

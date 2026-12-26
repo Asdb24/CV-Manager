@@ -107,11 +107,11 @@ test("the cap follows the number of citations and needs experience above the ski
   assert.equal(levelCap(c, ["s1"]), 2, "skill only stops at the skill limit");
   assert.equal(
     capText(c, ["s1"]),
-    "Mới có kỹ năng hoặc học vấn nên chỉ chọn được tới mức 2. Thêm bằng chứng về kinh nghiệm làm việc.",
+    "Mới có kỹ năng hoặc học vấn nên tối đa mức 2, thêm bằng chứng kinh nghiệm.",
   );
   assert.equal(
     capText(c, ["w1"]),
-    "Mới có 1 bằng chứng khác nhau nên chỉ chọn được tới mức 3. Thêm bằng chứng khác để chọn mức cao hơn.",
+    "Mới có 1 bằng chứng nên tối đa mức 3, thêm bằng chứng khác.",
   );
   assert.equal(capText(c, ["w1", "w2", "s1"]), null);
 });
@@ -134,7 +134,7 @@ test("the same line cited from two uploads of a CV is one piece of evidence", ()
   assert.equal(levelCap(c, ["w1", "w2"]), 3);
   assert.equal(
     capText(c, ["w1", "w2"]),
-    "Mới có 1 bằng chứng khác nhau nên chỉ chọn được tới mức 3. Thêm bằng chứng khác để chọn mức cao hơn. (Bằng chứng trùng nội dung chỉ tính một lần.)",
+    "Chỉ có 1 bằng chứng không trùng nên tối đa mức 3, thêm bằng chứng khác.",
   );
   // Two skills read from one line, and a line read as a skill too, are different facts.
   assert.equal(levelCap(c, ["w1", "w2", "s1"]), 4);
@@ -228,12 +228,12 @@ test("applying the AI cites suggested facts, caps the level and explains why", (
   assert.deepEqual(next.python, { level: 3, evidence: false, facts: ["w1"] });
   assert.equal(
     hints.python,
-    "AI đề xuất mức 5/5 nhưng bằng chứng hiện tại chỉ cho phép tối đa mức 3. Thêm bằng chứng về kinh nghiệm làm việc để dùng mức này.",
+    "AI đề xuất mức 5/5, thêm bằng chứng để vượt mức 3.",
   );
   assert.equal(next.database.level, null, "a level needs a basis");
   assert.equal(
     hints.database,
-    "AI đề xuất mức 4/5. Chọn ít nhất một bằng chứng trong CV để dùng mức này.",
+    "AI đề xuất mức 4/5, chọn bằng chứng trong CV để dùng.",
   );
   assert.deepEqual(next.team, { level: null, evidence: false, facts: ["s1"] });
   assert.equal(hints.team, undefined, "Unknown clears an old hint");
@@ -419,7 +419,7 @@ test("the level cap compares facts without their case as the server does, PDF li
   assert.equal(levelCap(c, ["w-lig", "w-ascii"]), 3);
   assert.equal(
     capText(c, ["w-lig", "w-ascii"]),
-    "Mới có 1 bằng chứng khác nhau nên chỉ chọn được tới mức 3. Thêm bằng chứng khác để chọn mức cao hơn. (Bằng chứng trùng nội dung chỉ tính một lần.)",
+    "Chỉ có 1 bằng chứng không trùng nên tối đa mức 3, thêm bằng chứng khác.",
   );
   assert.equal(levelCap(c, ["w-sharp", "w-ss"]), 3);
   assert.equal(levelCap(c, ["w-sigma", "w-sigma-eq"]), 3);
@@ -633,7 +633,7 @@ test("N1: suggestedFacts and applyProposal match AI quotes to later-confirmed fa
     assert.deepEqual(next.database.facts, []);
     assert.equal(
       hints.database,
-      "AI đề xuất mức 4/5. Chọn ít nhất một bằng chứng trong CV để dùng mức này.",
+      "AI đề xuất mức 4/5, chọn bằng chứng trong CV để dùng.",
     );
   }
 });

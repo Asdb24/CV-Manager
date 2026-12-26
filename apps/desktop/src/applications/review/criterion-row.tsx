@@ -325,8 +325,8 @@ export function CriterionRow({
             </Label>
             <small className="text-[0.8125rem] text-muted-foreground">
               {appliedAi.level === null
-                ? "AI đề xuất: Chưa rõ. Lịch sử ghi nhận bạn chọn mức khác."
-                : `AI đề xuất: Mức ${String(appliedAi.level)}/5. Lịch sử ghi nhận bạn chọn mức khác.`}
+                ? "AI đề xuất: Chưa rõ."
+                : `AI đề xuất: Mức ${String(appliedAi.level)}/5.`}
             </small>
             <Textarea
               ref={overrideInput}

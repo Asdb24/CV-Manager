@@ -193,8 +193,7 @@ function FairnessBody({
               previous.kind === "shown"
                 ? {
                     ...previous,
-                    notice:
-                      "Chưa đọc được kết quả lúc này; phần mềm sẽ thử lại.",
+                    notice: "Chưa đọc được kết quả, sẽ tự thử lại.",
                   }
                 : previous,
             );
@@ -232,6 +231,13 @@ function FairnessBody({
     run.kind === "starting" || (run.kind === "shown" && run.taskId !== null);
   const check = run.kind === "shown" ? run.check : null;
   const compared = check !== null && hasComparison(check);
+  const hints: string[] = [];
+  if (compared) {
+    hints.push("Có thể đóng hộp thoại và mở lại để xem kết quả AI.");
+  }
+  if (!canWrite) {
+    hints.push("Cần quyền sửa hồ sơ ứng viên để chạy kiểm tra.");
+  }
   return (
     <div className="grid min-w-0 gap-3">
       <div className="flex flex-wrap gap-2">
@@ -257,12 +263,11 @@ function FairnessBody({
           </Button>
         )}
       </div>
-      <p className="m-0 text-[0.8125rem] text-muted-foreground">
-        {compared
-          ? "Nếu chạy AI, có thể đóng hộp thoại và mở lại để xem tiếp kết quả."
-          : "So sánh phần chữ AI đọc cho kết quả ngay."}
-        {!canWrite && " Bạn cần quyền sửa hồ sơ ứng viên để chạy kiểm tra."}
-      </p>
+      {hints.length > 0 && (
+        <p className="m-0 text-[0.8125rem] text-muted-foreground">
+          {hints.join(" ")}
+        </p>
+      )}
       {run.kind === "starting" && (
         <p role="status">
           {run.runAi ? "Đang gửi yêu cầu chạy AI…" : "Đang so sánh…"}
@@ -331,8 +336,7 @@ function CheckResult({
         role="status"
         className="m-0 rounded-[var(--radius)] border border-border border-s-[3px] border-s-[var(--brand-mark)] bg-[color-mix(in_oklab,var(--muted)_55%,var(--card))] px-3 py-2.5 font-semibold text-foreground"
       >
-        CV hiện tại chưa được đọc nên chưa kiểm tra được. Đọc CV ở tab Thông tin
-        trong CV rồi thử lại.
+        CV chưa được đọc. Bấm Đọc CV ở tab Thông tin trong CV rồi thử lại.
       </p>
     );
   if (check.state === "failed" && !hasComparison(check))
@@ -408,8 +412,7 @@ function CheckResult({
       </p>
       {check.differences.length > 0 && blindOn && (
         <p className="m-0 text-[0.8125rem] text-muted-foreground">
-          Đang ẩn tên khi chấm nên các dòng này không hiện ở đây; bấm{" "}
-          {SHOW_NAMES_LABEL} để xem.
+          Đang ẩn tên nên không hiện chi tiết, bấm {SHOW_NAMES_LABEL} để xem.
         </p>
       )}
       {check.differences.length > 0 && !blindOn && (
@@ -472,7 +475,7 @@ function CheckResult({
         <p role="status">
           Đang chạy AI cho hai bản
           {check.queue_ahead > 0
-            ? `; còn ${String(check.queue_ahead)} việc AI chờ trước.`
+            ? `, còn ${String(check.queue_ahead)} việc AI chờ trước.`
             : "…"}
         </p>
       )}
