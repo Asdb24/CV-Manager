@@ -16444,3 +16444,906 @@ test("final/11: opening a quick-created position after step-4 422 shows an info 
     session.clear();
   }
 });
+
+test("pos-fix/2: returning after an unknown-outcome command keeps the detailed error message across layout-before-passive timing", async (t) => {
+  const { PositionWorkspace: HarnessPositionWorkspace } = loadTsxModule(
+    "apps/desktop/src/positions/workspace.tsx",
+  );
+  const { requestAnimationFrame, cancelAnimationFrame } = globalThis;
+  globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+  globalThis.cancelAnimationFrame = clearTimeout;
+  t.after(() => {
+    Object.assign(globalThis, { requestAnimationFrame, cancelAnimationFrame });
+  });
+
+  async function runScenario(mode) {
+    const { session, access } = makeSessionAndAccess([
+      "position.read",
+      "position.write",
+    ]);
+    const pos = {
+      ...SAMPLE_POSITION,
+      id: `pos-fix2-${mode}`,
+      title: `Vị trí lỗi 503 (${mode})`,
+      revision: 2,
+      current_jd_id: null,
+      readiness: {
+        ...SAMPLE_POSITION.readiness,
+        authored_requirements: "absent",
+        rubric_id: null,
+      },
+    };
+    const errorText = `Máy chủ tạm gián đoạn (${mode}).`;
+    let resolvePost = null;
+
+    session.client = () => ({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { ...SAMPLE_PAGE, items: [pos] },
+          };
+        }
+        if (
+          apiPath === "/staff/v1/companies/{company_id}/positions/{position_id}"
+        ) {
+          return { response: { ok: true, status: 200 }, data: pos };
+        }
+        if (apiPath.endsWith("/jd-versions")) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [], next_after_version: null },
+          };
+        }
+        if (apiPath.endsWith("/job-source-versions")) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [], next_after_version: null },
+          };
+        }
+        if (apiPath.endsWith("/rubric-definitions")) {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [],
+              next_after_version: null,
+              bounds: SAMPLE_BOUNDS,
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      POST: (apiPath) => {
+        if (
+          apiPath === "/staff/v1/companies/{company_id}/positions/{position_id}"
+        ) {
+          return new Promise((resolve) => {
+            resolvePost = resolve;
+          });
+        }
+        return Promise.resolve({
+          response: { ok: false, status: 404 },
+          error: {},
+        });
+      },
+    });
+
+    const view1 = mount(HarnessPositionWorkspace, {
+      session,
+      access,
+      companyId: "comp-1",
+      archived: false,
+      openRequest: { companyId: "comp-1", positionId: pos.id },
+    });
+    try {
+      await view1.waitFor(
+        () =>
+          view1.find((n) => n.type === "button" && n.text() === "Sửa tên")
+            ?.props.disabled === false,
+      );
+      view1
+        .find((n) => n.type === "button" && n.text() === "Sửa tên")
+        .props.onClick();
+      await view1.flush();
+      const renameInput = view1.find(
+        (n) => n.type === "input" && n.props?.value === pos.title,
+      );
+      assert.ok(renameInput);
+      renameInput.props.onChange({ target: { value: `${pos.title} mới` } });
+      await view1.flush();
+      view1
+        .find((n) => n.props?.role === "dialog")
+        .find((n) => n.type === "form")
+        .props.onSubmit({ preventDefault() {} });
+      await view1.flush();
+      await view1.waitFor(() => resolvePost !== null);
+
+      if (mode === "mounted-503") {
+        resolvePost({
+          response: { ok: false, status: 503 },
+          error: { code: "DATABASE_UNAVAILABLE", message: errorText },
+        });
+        await view1.waitFor(
+          () =>
+            view1.text().includes(errorText) &&
+            view1.text().includes("Thao tác đang chờ xác nhận"),
+        );
+      }
+    } finally {
+      view1.unmount();
+    }
+
+    if (mode === "detached-503") {
+      resolvePost({
+        response: { ok: false, status: 503 },
+        error: { code: "DATABASE_UNAVAILABLE", message: errorText },
+      });
+      await new Promise((r) => setTimeout(r, 0));
+    }
+
+    // Mirror React commit phases: layout effects run synchronously before microtasks,
+    // while passive useEffect hooks flush together in a subsequent macrotask.
+    const origUseEffect = HarnessReact.useEffect;
+    const origUseLayoutEffect = HarnessReact.useLayoutEffect;
+    const passiveQueue = [];
+    let passiveTimer = null;
+    const flushPassive = () => {
+      passiveTimer = null;
+      const batch = passiveQueue.splice(0);
+      for (const entry of batch) {
+        if (!entry.cancelled) {
+          const cleanup = entry.fn();
+          entry.cleanup = typeof cleanup === "function" ? cleanup : null;
+        }
+      }
+    };
+    HarnessReact.useLayoutEffect = origUseEffect;
+    HarnessReact.useEffect = (fn, deps) => {
+      origUseEffect(() => {
+        const entry = { fn, cleanup: null, cancelled: false };
+        passiveQueue.push(entry);
+        if (passiveTimer === null) {
+          passiveTimer = setTimeout(flushPassive, 0);
+        }
+        return () => {
+          entry.cancelled = true;
+          entry.cleanup?.();
+          entry.cleanup = null;
+        };
+      }, deps);
+    };
+
+    let view2 = null;
+    try {
+      view2 = mount(HarnessPositionWorkspace, {
+        session,
+        access,
+        companyId: "comp-1",
+        archived: false,
+      });
+      await view2.waitFor(
+        () =>
+          view2.find((n) => n.props?.["aria-busy"] === false) !== null &&
+          view2.text().includes("Thao tác đang chờ xác nhận"),
+      );
+      await new Promise((r) => setTimeout(r, 0));
+      await view2.flush();
+
+      assert.ok(
+        view2.text().includes(errorText),
+        `${mode}: detailed error message must survive load() on remount`,
+      );
+      assert.notEqual(
+        view2.find(
+          (n) => n.type === "button" && n.text() === "Kiểm tra lại thao tác",
+        ),
+        null,
+      );
+    } finally {
+      view2?.unmount();
+      if (passiveTimer !== null) clearTimeout(passiveTimer);
+      HarnessReact.useEffect = origUseEffect;
+      HarnessReact.useLayoutEffect = origUseLayoutEffect;
+      session.clear();
+    }
+  }
+
+  await runScenario("mounted-503");
+  await runScenario("detached-503");
+});
+
+test("pos-fix/3: invalidating RubricSourceFromJd on reload or remount clears jdSourceDraft without false conflict while preserving real conflicts", async (t) => {
+  const { PositionWorkspace: HarnessPositionWorkspace } = loadTsxModule(
+    "apps/desktop/src/positions/workspace.tsx",
+  );
+  const { draftStore } = loadTsxModule(
+    "apps/desktop/src/positions/workspace-store.ts",
+  );
+  const { staffAuthorityKey } = loadTsxModule(
+    "packages/api-client/src/company.ts",
+  );
+  const { requestAnimationFrame, cancelAnimationFrame } = globalThis;
+  globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+  globalThis.cancelAnimationFrame = clearTimeout;
+  t.after(() => {
+    Object.assign(globalThis, { requestAnimationFrame, cancelAnimationFrame });
+  });
+
+  const c5License = (v) =>
+    v
+      .find(
+        (n) =>
+          n.type === "fieldset" &&
+          n.text().includes("Dùng JD đã duyệt làm nguồn"),
+      )
+      ?.find(
+        (n) =>
+          n.type === "textarea" && String(n.props?.id).endsWith("-license"),
+      ) ?? null;
+
+  function setupState(tag) {
+    const { session, access } = makeSessionAndAccess([
+      "position.read",
+      "position.write",
+    ]);
+    const scopeKey = JSON.stringify([staffAuthorityKey(session), "comp-1"]);
+    const jd1 = {
+      ...SAMPLE_JD,
+      id: `jd-fix3-1-${tag}`,
+      position_id: `pos-fix3-${tag}`,
+      version: 1,
+      status: "approved",
+      content: "JD bản 1 đã duyệt",
+    };
+    const state = {
+      pos: {
+        ...SAMPLE_POSITION,
+        id: `pos-fix3-${tag}`,
+        title: `Vị trí 3 (${tag})`,
+        revision: 2,
+        archived_at: null,
+        current_jd_id: jd1.id,
+        readiness: {
+          ...SAMPLE_POSITION.readiness,
+          authored_requirements: "approved",
+          rubric_id: null,
+        },
+      },
+      jds: [jd1],
+      sources: [],
+      detailGets: 0,
+      conflictOnSourcePost: false,
+    };
+
+    session.client = () => ({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { ...SAMPLE_PAGE, items: [state.pos] },
+          };
+        }
+        if (
+          apiPath === "/staff/v1/companies/{company_id}/positions/{position_id}"
+        ) {
+          state.detailGets += 1;
+          return { response: { ok: true, status: 200 }, data: state.pos };
+        }
+        if (apiPath.endsWith("/jd-versions")) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: state.jds, next_after_version: null },
+          };
+        }
+        if (apiPath.endsWith("/job-source-versions")) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: state.sources, next_after_version: null },
+          };
+        }
+        if (apiPath.endsWith("/rubric-definitions")) {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [],
+              next_after_version: null,
+              bounds: SAMPLE_BOUNDS,
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      POST: async (apiPath) => {
+        if (
+          apiPath.endsWith("/job-source-versions") &&
+          state.conflictOnSourcePost
+        ) {
+          return {
+            response: { ok: false, status: 409 },
+            error: {
+              code: "POSITION_REVISION_CONFLICT",
+              message: "Vị trí đã có phiên bản mới.",
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+
+    return { session, access, scopeKey, jd1, state };
+  }
+
+  // Case 1: remote draft JD v2 + reload -> jdSourceDraft clears, no false conflict, form stays unlocked.
+  {
+    const { session, access, scopeKey, jd1, state } = setupState("draft-jd");
+    const view = mount(HarnessPositionWorkspace, {
+      session,
+      access,
+      companyId: "comp-1",
+      archived: false,
+      openRequest: { companyId: "comp-1", positionId: state.pos.id },
+    });
+    try {
+      await view.waitFor(() => c5License(view) !== null);
+      c5License(view).props.onChange({
+        target: { value: "Quyền riêng cho JD bản 1." },
+      });
+      await view.flush();
+      assert.ok(view.text().includes("Có nội dung chưa lưu."));
+
+      const jd2 = {
+        ...jd1,
+        id: "jd-fix3-2-draft-jd",
+        version: 2,
+        status: "draft",
+        content: "JD bản 2 nháp của đồng nghiệp",
+        previous_jd_id: jd1.id,
+      };
+      state.jds = [jd1, jd2];
+      state.pos = {
+        ...state.pos,
+        revision: 3,
+        current_jd_id: jd2.id,
+        readiness: {
+          ...state.pos.readiness,
+          authored_requirements: "draft",
+        },
+      };
+
+      view
+        .find(
+          (n) =>
+            n.type === "button" && n.props?.["aria-label"] === "Tải lại vị trí",
+        )
+        .props.onClick();
+      await view.flush();
+      await view.waitFor(
+        () =>
+          state.detailGets >= 2 &&
+          c5License(view) === null &&
+          view.find((n) => n.props?.["aria-busy"] === false) !== null,
+      );
+
+      assert.equal(view.text().includes("Dữ liệu đã thay đổi"), false);
+      assert.equal(
+        view.find((n) => n.type === "button" && n.text() === "Áp dụng lại"),
+        null,
+      );
+      assert.equal(view.text().includes("Có nội dung chưa lưu."), false);
+      assert.equal(
+        view.find((n) => n.type === "button" && n.text() === "Sửa tên")?.props
+          .disabled,
+        false,
+      );
+      assert.equal(draftStore(session).get(scopeKey)?.conflict, false);
+      assert.equal(draftStore(session).get(scopeKey)?.jdSourceDraft, null);
+    } finally {
+      view.unmount();
+      session.clear();
+    }
+  }
+
+  // Case 2: remote approved source + remount -> jdSourceDraft clears, no false conflict.
+  {
+    const { session, access, scopeKey, state } = setupState("approved-source");
+    const view1 = mount(HarnessPositionWorkspace, {
+      session,
+      access,
+      companyId: "comp-1",
+      archived: false,
+      openRequest: { companyId: "comp-1", positionId: state.pos.id },
+    });
+    try {
+      await view1.waitFor(() => c5License(view1) !== null);
+      c5License(view1).props.onChange({
+        target: { value: "Quyền riêng trước khi rời trang." },
+      });
+      await view1.flush();
+    } finally {
+      view1.unmount();
+    }
+
+    state.sources = [
+      {
+        ...SAMPLE_SOURCE,
+        id: "src-fix3-approved",
+        position_id: state.pos.id,
+        status: "approved",
+      },
+    ];
+    state.pos = { ...state.pos, revision: 3 };
+
+    const view2 = mount(HarnessPositionWorkspace, {
+      session,
+      access,
+      companyId: "comp-1",
+      archived: false,
+    });
+    try {
+      await view2.waitFor(
+        () =>
+          state.detailGets >= 2 &&
+          c5License(view2) === null &&
+          view2.find((n) => n.props?.["aria-busy"] === false) !== null,
+      );
+      assert.equal(view2.text().includes("Dữ liệu đã thay đổi"), false);
+      assert.equal(view2.text().includes("Có nội dung chưa lưu."), false);
+      assert.equal(
+        view2.find((n) => n.type === "button" && n.text() === "Sửa tên")?.props
+          .disabled,
+        false,
+      );
+      assert.equal(draftStore(session).get(scopeKey)?.conflict, false);
+      assert.equal(draftStore(session).get(scopeKey)?.jdSourceDraft, null);
+    } finally {
+      view2.unmount();
+      session.clear();
+    }
+  }
+
+  // Case 3: 409 on submitting RubricSourceFromJd after remote source approval -> clicking Tải lại unlocks.
+  {
+    const { session, access, scopeKey, state } = setupState("409-reload");
+    state.conflictOnSourcePost = true;
+    const view = mount(HarnessPositionWorkspace, {
+      session,
+      access,
+      companyId: "comp-1",
+      archived: false,
+      openRequest: { companyId: "comp-1", positionId: state.pos.id },
+    });
+    try {
+      await view.waitFor(() => c5License(view) !== null);
+      c5License(view).props.onChange({
+        target: { value: "Quyền riêng sẽ gặp 409." },
+      });
+      await view.flush();
+
+      state.sources = [
+        {
+          ...SAMPLE_SOURCE,
+          id: "src-fix3-409",
+          position_id: state.pos.id,
+          status: "approved",
+        },
+      ];
+      state.pos = { ...state.pos, revision: 3 };
+
+      view
+        .find(
+          (n) =>
+            n.type === "button" && n.text() === "Dùng JD đã duyệt làm nguồn",
+        )
+        .props.onClick();
+      await view.waitFor(() => view.text().includes("Dữ liệu đã thay đổi"));
+
+      view
+        .find((n) => n.type === "button" && n.text() === "Tải lại")
+        .props.onClick();
+      await view.flush();
+      await view.waitFor(
+        () =>
+          state.detailGets >= 2 &&
+          c5License(view) === null &&
+          view.find((n) => n.props?.["aria-busy"] === false) !== null,
+      );
+
+      assert.equal(view.text().includes("Dữ liệu đã thay đổi"), false);
+      assert.equal(
+        view.find((n) => n.type === "button" && n.text() === "Sửa tên")?.props
+          .disabled,
+        false,
+      );
+      assert.equal(draftStore(session).get(scopeKey)?.conflict, false);
+      assert.equal(draftStore(session).get(scopeKey)?.jdSourceDraft, null);
+    } finally {
+      view.unmount();
+      session.clear();
+    }
+  }
+
+  // Case 4: remote rename (RubricSourceFromJd still valid) keeps conflict; other dirty area + source approval keeps conflict.
+  {
+    const { session, access, state } = setupState("still-valid");
+    const view = mount(HarnessPositionWorkspace, {
+      session,
+      access,
+      companyId: "comp-1",
+      archived: false,
+      openRequest: { companyId: "comp-1", positionId: state.pos.id },
+    });
+    try {
+      await view.waitFor(() => c5License(view) !== null);
+      c5License(view).props.onChange({
+        target: { value: "Quyền vẫn còn hợp lệ." },
+      });
+      await view.flush();
+
+      state.pos = {
+        ...state.pos,
+        title: "Vị trí 3 đổi tên",
+        revision: 3,
+      };
+      view
+        .find(
+          (n) =>
+            n.type === "button" && n.props?.["aria-label"] === "Tải lại vị trí",
+        )
+        .props.onClick();
+      await view.flush();
+      await view.waitFor(
+        () =>
+          view
+            .find(
+              (n) =>
+                n.type === "h2" && "data-position-detail-heading" in n.props,
+            )
+            ?.text() === "Vị trí 3 đổi tên" &&
+          view.find((n) => n.props?.["aria-busy"] === false) !== null,
+      );
+
+      assert.ok(view.text().includes("Dữ liệu đã thay đổi"));
+      assert.equal(c5License(view)?.props.value, "Quyền vẫn còn hợp lệ.");
+    } finally {
+      view.unmount();
+      session.clear();
+    }
+  }
+
+  {
+    const { session, access, scopeKey, state } = setupState("other-dirty");
+    const view = mount(HarnessPositionWorkspace, {
+      session,
+      access,
+      companyId: "comp-1",
+      archived: false,
+      openRequest: { companyId: "comp-1", positionId: state.pos.id },
+    });
+    try {
+      await view.waitFor(() => c5License(view) !== null);
+      c5License(view).props.onChange({
+        target: { value: "Quyền sẽ bị xóa." },
+      });
+      view
+        .find((n) => n.props?.role === "tab" && n.text() === "Mô tả")
+        .props.onClick();
+      await view.flush();
+      view
+        .find(
+          (n) => n.type === "button" && n.props?.["data-fold"] === "jd-editor",
+        )
+        .props.onClick();
+      await view.flush();
+      view
+        .find((n) => n.type === "textarea" && n.props?.rows === 5)
+        .props.onChange({ target: { value: "JD đang gõ dở cần giữ" } });
+      await view.flush();
+
+      state.sources = [
+        {
+          ...SAMPLE_SOURCE,
+          id: "src-fix3-other-dirty",
+          position_id: state.pos.id,
+          status: "approved",
+        },
+      ];
+      state.pos = { ...state.pos, revision: 3 };
+
+      view
+        .find(
+          (n) =>
+            n.type === "button" && n.props?.["aria-label"] === "Tải lại vị trí",
+        )
+        .props.onClick();
+      await view.flush();
+      await view.waitFor(
+        () =>
+          state.detailGets >= 2 &&
+          c5License(view) === null &&
+          view.find((n) => n.props?.["aria-busy"] === false) !== null,
+      );
+
+      assert.ok(view.text().includes("Dữ liệu đã thay đổi"));
+      assert.equal(draftStore(session).get(scopeKey)?.jdSourceDraft, null);
+      assert.equal(draftStore(session).get(scopeKey)?.conflict, true);
+    } finally {
+      view.unmount();
+      session.clear();
+    }
+  }
+});
+
+test("pos-fix/7: under StrictMode double mount effects, switching via openRequest or quick handoff keeps pos-1 detached outcome from leaking", async (t) => {
+  const { PositionWorkspace: HarnessPositionWorkspace } = loadTsxModule(
+    "apps/desktop/src/positions/workspace.tsx",
+  );
+  const { saveQuickPositionHandoff, clearQuickPositionHandoff } = loadTsxModule(
+    "apps/desktop/src/positions/quick-create-handoff.ts",
+  );
+  const { staffAuthorityKey } = loadTsxModule(
+    "packages/api-client/src/company.ts",
+  );
+  const { requestAnimationFrame, cancelAnimationFrame } = globalThis;
+  globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+  globalThis.cancelAnimationFrame = clearTimeout;
+  t.after(() => {
+    clearQuickPositionHandoff();
+    Object.assign(globalThis, { requestAnimationFrame, cancelAnimationFrame });
+  });
+
+  async function runStrictScenario(mode) {
+    const { session, access } = makeSessionAndAccess([
+      "position.read",
+      "position.write",
+    ]);
+    const authority = staffAuthorityKey(session);
+    let posA = {
+      ...SAMPLE_POSITION,
+      id: `pos-fix7-a-${mode}`,
+      title: `Vị trí 7A (${mode})`,
+      revision: 2,
+      current_jd_id: null,
+      readiness: {
+        ...SAMPLE_POSITION.readiness,
+        authored_requirements: "absent",
+        rubric_id: null,
+      },
+    };
+    const posB = {
+      ...SAMPLE_POSITION,
+      id: `pos-fix7-b-${mode}`,
+      title: `Vị trí 7B (${mode})`,
+      revision: 1,
+      current_jd_id: null,
+      readiness: {
+        ...SAMPLE_POSITION.readiness,
+        authored_requirements: "absent",
+        rubric_id: null,
+      },
+    };
+    let resolvePost = null;
+
+    session.client = () => ({
+      GET: async (apiPath, options = {}) => {
+        if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { ...SAMPLE_PAGE, items: [posA, posB] },
+          };
+        }
+        const pid = options.params?.path?.position_id;
+        if (
+          apiPath === "/staff/v1/companies/{company_id}/positions/{position_id}"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: pid === posA.id ? posA : posB,
+          };
+        }
+        if (apiPath.endsWith("/jd-versions")) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [], next_after_version: null },
+          };
+        }
+        if (apiPath.endsWith("/job-source-versions")) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [], next_after_version: null },
+          };
+        }
+        if (apiPath.endsWith("/rubric-definitions")) {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [],
+              next_after_version: null,
+              bounds: SAMPLE_BOUNDS,
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      POST: (apiPath) => {
+        if (
+          apiPath === "/staff/v1/companies/{company_id}/positions/{position_id}"
+        ) {
+          return new Promise((resolve) => {
+            resolvePost = resolve;
+          });
+        }
+        return Promise.resolve({
+          response: { ok: false, status: 404 },
+          error: {},
+        });
+      },
+    });
+
+    const view1 = mount(HarnessPositionWorkspace, {
+      session,
+      access,
+      companyId: "comp-1",
+      archived: false,
+      openRequest: { companyId: "comp-1", positionId: posA.id },
+    });
+    try {
+      await view1.waitFor(
+        () =>
+          view1.find((n) => n.type === "button" && n.text() === "Sửa tên")
+            ?.props.disabled === false,
+      );
+      view1
+        .find((n) => n.type === "button" && n.text() === "Sửa tên")
+        .props.onClick();
+      await view1.flush();
+      const renameInput = view1.find(
+        (n) => n.type === "input" && n.props?.value === posA.title,
+      );
+      assert.ok(renameInput);
+      renameInput.props.onChange({
+        target: { value: `Vị trí 7A đã đổi (${mode})` },
+      });
+      await view1.flush();
+      view1
+        .find((n) => n.props?.role === "dialog")
+        .find((n) => n.type === "form")
+        .props.onSubmit({ preventDefault() {} });
+      await view1.flush();
+      await view1.waitFor(() => resolvePost !== null);
+    } finally {
+      view1.unmount();
+    }
+
+    posA = {
+      ...posA,
+      title: `Vị trí 7A đã đổi (${mode})`,
+      revision: posA.revision + 1,
+    };
+    resolvePost({
+      response: { ok: true, status: 200 },
+      data: { position: posA },
+    });
+    await new Promise((r) => setTimeout(r, 0));
+
+    const quickCreatedMsg =
+      "Đã tạo vị trí, duyệt mô tả công việc và ghi làm nguồn.";
+    if (mode === "quick-handoff") {
+      saveQuickPositionHandoff({
+        authority,
+        companyId: "comp-1",
+        positionId: posB.id,
+        message: quickCreatedMsg,
+      });
+    }
+
+    // Mirror React <StrictMode> on mount: passive effects run Pass 1 -> Cleanup -> Pass 2
+    // on the same Mount 1 closures before the next render commits setSelected(posB.id).
+    const origUseEffect = HarnessReact.useEffect;
+    const origUseLayoutEffect = HarnessReact.useLayoutEffect;
+    const mountEffects = [];
+    let strictMountDone = false;
+    HarnessReact.useLayoutEffect = origUseEffect;
+    HarnessReact.useEffect = (fn, deps) => {
+      origUseEffect(() => {
+        if (strictMountDone) {
+          return fn();
+        }
+        const entry = { fn, cleanup: null };
+        mountEffects.push(entry);
+        const cleanup = fn();
+        entry.cleanup = typeof cleanup === "function" ? cleanup : null;
+        return () => {
+          entry.cleanup?.();
+          entry.cleanup = null;
+        };
+      }, deps);
+    };
+    function StrictMountEnd() {
+      origUseEffect(() => {
+        if (strictMountDone) return;
+        strictMountDone = true;
+        for (const entry of mountEffects) {
+          entry.cleanup?.();
+          entry.cleanup = null;
+        }
+        for (const entry of mountEffects) {
+          const cleanup = entry.fn();
+          entry.cleanup = typeof cleanup === "function" ? cleanup : null;
+        }
+      }, []);
+      return null;
+    }
+    function StrictMountHost(props) {
+      return HarnessReact.createElement(
+        HarnessReact.Fragment,
+        null,
+        HarnessReact.createElement(HarnessPositionWorkspace, props),
+        HarnessReact.createElement(StrictMountEnd, null),
+      );
+    }
+
+    let view2 = null;
+    try {
+      view2 = mount(StrictMountHost, {
+        session,
+        access,
+        companyId: "comp-1",
+        archived: false,
+        ...(mode === "open-request"
+          ? { openRequest: { companyId: "comp-1", positionId: posB.id } }
+          : {}),
+      });
+      await view2.waitFor(
+        () =>
+          view2
+            .find(
+              (n) =>
+                n.type === "h2" && "data-position-detail-heading" in n.props,
+            )
+            ?.text() === posB.title &&
+          view2.find((n) => n.props?.["aria-busy"] === false) !== null,
+      );
+
+      assert.equal(
+        view2.text().includes("Đã lưu thay đổi."),
+        false,
+        `${mode}: pos-1 detached success must not leak onto ${posB.id} under StrictMode`,
+      );
+      if (mode === "quick-handoff") {
+        assert.ok(
+          view2.text().includes(quickCreatedMsg),
+          "quick-created position must keep its creation notice under StrictMode",
+        );
+      }
+
+      view2
+        .find((n) => n.type === "button" && n.text().includes(posA.title))
+        .props.onClick();
+      await view2.flush();
+      await view2.waitFor(
+        () =>
+          view2
+            .find(
+              (n) =>
+                n.type === "h2" && "data-position-detail-heading" in n.props,
+            )
+            ?.text() === posA.title &&
+          view2.find((n) => n.props?.["aria-busy"] === false) !== null,
+      );
+
+      assert.ok(
+        view2.text().includes("Đã lưu thay đổi."),
+        `${mode}: pos-1 detached success must still appear when returning to pos-1`,
+      );
+    } finally {
+      view2?.unmount();
+      clearQuickPositionHandoff();
+      HarnessReact.useEffect = origUseEffect;
+      HarnessReact.useLayoutEffect = origUseLayoutEffect;
+      session.clear();
+    }
+  }
+
+  await runStrictScenario("open-request");
+  await runStrictScenario("quick-handoff");
+});

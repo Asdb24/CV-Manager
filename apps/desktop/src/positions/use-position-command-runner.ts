@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -520,14 +521,6 @@ export function usePositionCommandRunner({
     const command = map.get(scopeKey);
     if (command) {
       command.observer = observer;
-      const attempt = command.completion;
-      if (attempt && !command.active) {
-        void attempt.then((outcome) => {
-          if (command.completion === attempt) {
-            reconcileRef.current(command, outcome);
-          }
-        });
-      }
     } else {
       setUncertain(false);
     }
@@ -538,6 +531,18 @@ export function usePositionCommandRunner({
         current.observer = null;
       }
     };
+  }, [map, scopeKey]);
+
+  useEffect(() => {
+    const command = map.get(scopeKey);
+    if (!command || command.active) return;
+    const attempt = command.completion;
+    if (!attempt) return;
+    void attempt.then((outcome) => {
+      if (command.completion === attempt) {
+        reconcileRef.current(command, outcome);
+      }
+    });
     // canWrite: an answer that came while writing was not allowed is delivered once it is.
   }, [map, scopeKey, canWrite]);
 

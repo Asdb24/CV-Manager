@@ -6697,3 +6697,390 @@ test("CandidateWorkspace and CompanyWorkspace reconcile selected rows when page 
     }
   }
 });
+
+test("CandidateWorkspace closes open edit dialog instead of stalling on CV check when candidate is archived or consent becomes inactive", async () => {
+  const { CandidateWorkspace, clearScreenMemory } = loadPeopleModules();
+
+  const allPolicyPins = [
+    "source",
+    "consent",
+    "retention",
+    "erasure",
+    "resource",
+  ].map((kind) => ({
+    id: `pol-${kind}`,
+    kind,
+    version: "v1",
+    owner_role: "agency-admin",
+    expires_at: "2099-01-01T00:00:00+07:00",
+  }));
+
+  // Part 1: Recovering from accessFailed (503 -> 200) closes edit dialog for archived, expired, and withdrawn candidates.
+  for (const mode of [
+    {
+      name: "archived",
+      patch: {
+        revision: 2,
+        archived_at: "2026-12-26T10:00:00Z",
+        eligibility: {
+          can_edit: false,
+          can_renew: true,
+          can_archive: false,
+          can_restore: true,
+          can_withdraw: true,
+          can_request_erasure: true,
+        },
+      },
+      expectedNotice: "Đã gỡ khỏi danh sách",
+    },
+    {
+      name: "expired",
+      patch: {
+        revision: 2,
+        consent_status: "expired",
+        display_name: null,
+        email: null,
+        phone: null,
+        source_kind: null,
+        source_description: null,
+        eligibility: {
+          can_edit: false,
+          can_renew: true,
+          can_archive: false,
+          can_restore: false,
+          can_withdraw: true,
+          can_request_erasure: true,
+        },
+      },
+      expectedNotice: "Đồng ý đã hết hạn",
+    },
+    {
+      name: "withdrawn",
+      patch: {
+        revision: 2,
+        consent_status: "withdrawn",
+        display_name: null,
+        email: null,
+        phone: null,
+        source_kind: null,
+        source_description: null,
+        eligibility: {
+          can_edit: false,
+          can_renew: false,
+          can_archive: false,
+          can_restore: false,
+          can_withdraw: false,
+          can_request_erasure: true,
+        },
+      },
+      expectedNotice: "Đồng ý đã được rút lại",
+    },
+  ]) {
+    const base = makeAuditCandidate({
+      id: `cand-b5-${mode.name}`,
+      display_name: "Ứng viên Ban Đầu",
+      policy_pins: allPolicyPins,
+    });
+    const records = new Map([[base.id, base]]);
+    let accessMode = "ok";
+    const env = makeAuditCandidateEnv({
+      name: `b5-access-${mode.name}`,
+      permissions: ["candidate.read", "candidate.write"],
+      records,
+      onAccess: async (identity) => {
+        if (accessMode === "503") {
+          return {
+            response: { ok: false, status: 503 },
+            error: {
+              code: "SERVICE_UNAVAILABLE",
+              message: "Dịch vụ quyền tạm bận.",
+            },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity,
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      },
+    });
+
+    clearScreenMemory();
+    const view = mount(
+      ({ blocked }) =>
+        h(
+          PdfUploads,
+          { session: env.session, progressIntervalMs: 1000 },
+          h(CandidateWorkspace, {
+            session: env.session,
+            client: env.client,
+            access: env.access,
+            selectedId: base.id,
+            onSelect: () => {},
+            onOpenPositions: () => {},
+            blocked,
+          }),
+        ),
+      { blocked: false },
+    );
+    const dialog = () => view.find((n) => n.props.role === "dialog");
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().includes("Sửa hồ sơ") &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      view
+        .find((n) => n.type === "button" && n.text().includes("Sửa hồ sơ"))
+        .props.onClick();
+      await view.flush();
+      assert.ok(dialog(), mode.name);
+
+      findInNode(
+        dialog(),
+        (n) => n.type === "input" && n.props["aria-label"] === "Họ và tên",
+      ).props.onChange({ target: { value: "Ứng viên Đang Sửa" } });
+      await view.flush();
+
+      accessMode = "503";
+      view.rerender({ blocked: true });
+      await view.flush();
+      view.rerender({ blocked: false });
+      await view.flush();
+      await view.waitFor(() =>
+        (dialog()?.text() ?? "").includes("Chưa kiểm tra được quyền hiện tại"),
+      );
+
+      records.set(base.id, makeAuditCandidate({ ...base, ...mode.patch }));
+      accessMode = "ok";
+      findInNode(
+        dialog(),
+        (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại quyền",
+      ).props.onClick();
+      await view.flush();
+
+      await view.waitFor(
+        () => dialog() === null && view.text().includes(mode.expectedNotice),
+      );
+      assert.equal(
+        view.text().includes("Đang kiểm tra danh sách CV"),
+        false,
+        mode.name,
+      );
+    } finally {
+      view.unmount();
+      clearScreenMemory();
+    }
+  }
+
+  // Part 2: Background focus refresh when candidate is archived also closes edit dialog cleanly.
+  {
+    const base = makeAuditCandidate({
+      id: "cand-b5-refresh-archived",
+      display_name: "Ứng viên Đang Mở Sửa",
+      policy_pins: allPolicyPins,
+    });
+    const records = new Map([[base.id, base]]);
+    const env = makeAuditCandidateEnv({
+      name: "b5-refresh-archived",
+      permissions: ["candidate.read", "candidate.write"],
+      records,
+    });
+
+    clearScreenMemory();
+    const view = mount(
+      () =>
+        h(
+          PdfUploads,
+          { session: env.session, progressIntervalMs: 1000 },
+          h(CandidateWorkspace, {
+            session: env.session,
+            client: env.client,
+            access: env.access,
+            selectedId: base.id,
+            onSelect: () => {},
+            onOpenPositions: () => {},
+            blocked: false,
+          }),
+        ),
+      {},
+    );
+    const dialog = () => view.find((n) => n.props.role === "dialog");
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().includes("Sửa hồ sơ") &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      view
+        .find((n) => n.type === "button" && n.text().includes("Sửa hồ sơ"))
+        .props.onClick();
+      await view.flush();
+      assert.ok(dialog());
+
+      records.set(
+        base.id,
+        makeAuditCandidate({
+          ...base,
+          revision: 2,
+          archived_at: "2026-12-26T10:00:00Z",
+          eligibility: {
+            can_edit: false,
+            can_renew: true,
+            can_archive: false,
+            can_restore: true,
+            can_withdraw: true,
+            can_request_erasure: true,
+          },
+        }),
+      );
+      globalThis.window.dispatchEvent(new Event("focus"));
+      await view.waitFor(
+        () => dialog() === null && view.text().includes("Đã gỡ khỏi danh sách"),
+      );
+      assert.equal(view.text().includes("Đang kiểm tra danh sách CV"), false);
+    } finally {
+      view.unmount();
+      clearScreenMemory();
+    }
+  }
+
+  // Part 3: Open restore dialog on an archived candidate stays open with its draft across accessFailed recovery.
+  {
+    const archivedBase = makeAuditCandidate({
+      id: "cand-b5-keep-restore",
+      display_name: "Ứng viên Đã Lưu Trữ",
+      archived_at: "2026-12-25T09:00:00Z",
+      policy_pins: allPolicyPins,
+      eligibility: {
+        can_edit: false,
+        can_renew: true,
+        can_archive: false,
+        can_restore: true,
+        can_withdraw: true,
+        can_request_erasure: true,
+      },
+    });
+    const records = new Map([[archivedBase.id, archivedBase]]);
+    let accessMode = "ok";
+    const env = makeAuditCandidateEnv({
+      name: "b5-keep-restore",
+      permissions: ["candidate.read", "candidate.write"],
+      records,
+      onAccess: async (identity) => {
+        if (accessMode === "503") {
+          return {
+            response: { ok: false, status: 503 },
+            error: {
+              code: "SERVICE_UNAVAILABLE",
+              message: "Dịch vụ quyền tạm bận.",
+            },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity,
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      },
+    });
+
+    clearScreenMemory();
+    const view = mount(
+      ({ blocked }) =>
+        h(
+          PdfUploads,
+          { session: env.session, progressIntervalMs: 1000 },
+          h(CandidateWorkspace, {
+            session: env.session,
+            client: env.client,
+            access: env.access,
+            selectedId: archivedBase.id,
+            onSelect: () => {},
+            onOpenPositions: () => {},
+            blocked,
+          }),
+        ),
+      { blocked: false },
+    );
+    const dialog = () => view.find((n) => n.props.role === "dialog");
+    const reasonInput = () =>
+      findInNode(
+        dialog(),
+        (n) =>
+          n.type === "textarea" &&
+          n.props["aria-label"] === "Lý do (không bắt buộc)",
+      );
+    const submitRestoreBtn = () =>
+      findInNode(
+        dialog(),
+        (n) =>
+          n.type === "button" && n.text().trim() === "Đưa lại vào danh sách",
+      );
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) => n.type === "button" && n.text().trim() === "Thao tác khác",
+          ) !== null,
+      );
+      view
+        .find((n) => n.type === "button" && n.text().trim() === "Thao tác khác")
+        .props.onClick();
+      await view.flush();
+      view
+        .find(
+          (n) =>
+            n.type === "button" &&
+            n.text().trim() === "Đưa lại vào danh sách" &&
+            !n.props.disabled,
+        )
+        .props.onClick();
+      await view.flush();
+      assert.ok(dialog());
+
+      reasonInput().props.onChange({ target: { value: "Khôi phục hồ sơ" } });
+      await view.flush();
+
+      accessMode = "503";
+      view.rerender({ blocked: true });
+      await view.flush();
+      view.rerender({ blocked: false });
+      await view.flush();
+      await view.waitFor(() =>
+        (dialog()?.text() ?? "").includes("Chưa kiểm tra được quyền hiện tại"),
+      );
+
+      accessMode = "ok";
+      findInNode(
+        dialog(),
+        (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại quyền",
+      ).props.onClick();
+      await view.flush();
+      await view.waitFor(
+        () =>
+          submitRestoreBtn()?.props.disabled === false &&
+          !(dialog()?.text() ?? "").includes(
+            "Chưa kiểm tra được quyền hiện tại",
+          ),
+      );
+      assert.ok(dialog());
+      assert.equal(reasonInput()?.props.value, "Khôi phục hồ sơ");
+    } finally {
+      view.unmount();
+      clearScreenMemory();
+    }
+  }
+});
