@@ -931,6 +931,34 @@ Cách làm việc với bảng:
 5. Sau khi cập nhật ứng dụng, CV cũ có thể trở lại trạng thái "Chờ đọc CV" vì cách đọc CV đã
    được sửa. Đọc lại bằng một trong hai cách trên. Đánh giá đã lưu không đổi.
 
+#### Áp dụng đề xuất AI cho nhiều hồ sơ
+
+Khi có quyền ghi và trong mục **Chờ chấm** có hồ sơ đã có đề xuất AI dùng được, ngay trên bảng
+hiện thanh chọn nhanh:
+
+1. Đánh dấu từng hồ sơ cần áp dụng (chỉ các hàng có đề xuất AI dùng được mới có ô tích) hoặc đánh
+   dấu **Chọn tất cả ({n})** để chọn mọi hồ sơ áp dụng được trong cả lượt, kể cả hàng đang gập hay
+   chưa bấm **Hiện thêm**. Hồ sơ có nhãn **Nên đọc kỹ** không có ô tích: mở từng hồ sơ để chấm.
+2. Bấm **Áp dụng đề xuất AI ({k})**.
+3. Đọc tóm tắt trong hộp thoại, đánh dấu ô **Tôi đã xem các CV này và đồng ý chấm theo đề xuất của
+   AI**, rồi bấm **Áp dụng**. Trong lúc chạy có thể bấm **Dừng** (phần mềm dừng sau khi xong hồ sơ
+   hiện tại và giữ nguyên lựa chọn cho các hồ sơ chưa làm để bấm lại).
+
+Phần mềm xử lý lần lượt từng hồ sơ như khi bạn mở màn chấm và bấm tay: xác nhận các thông tin máy
+đọc chưa ai xem trên đúng bản CV mà đề xuất đã đọc (không đụng tới mục nhân viên đã sửa hoặc bỏ),
+gắn bằng chứng và lưu điểm theo mức AI đề xuất. Tiêu chí ít bằng chứng hơn yêu cầu được hạ về mức
+tối đa cho phép kèm lý do; tiêu chí AI để **Chưa rõ** vẫn giữ **Chưa rõ**, không đổi thành 0. Bạn
+vẫn mở từng hồ sơ để sửa lại điểm sau đó.
+
+Hộp thoại kết quả nêu rõ ba trường hợp:
+
+- **Đã lưu điểm {m} hồ sơ**: số hồ sơ đã lưu xong và chuyển sang nhóm **Đã chấm**.
+- **{x} hồ sơ còn tiêu chí Chưa rõ nên chưa có tổng điểm**: danh sách tên ứng viên, mỗi tên là
+  liên kết mở thẳng màn hình chấm để bạn kiểm tra và bổ sung.
+- **{y} hồ sơ chưa áp dụng được**: danh sách hồ sơ bị bỏ qua kèm lý do (ví dụ đã có người chấm, đề
+  xuất AI đã cũ hoặc ứng viên đã có CV mới). Nếu dừng giữa chừng hay mất kết nối, hộp thoại báo số
+  hồ sơ còn lại và giữ nguyên lựa chọn cho các hồ sơ đó.
+
 Khi AI đang chạy, trên bảng có thanh "AI đã xong {x}/{y} hồ sơ ({p}%)", tính cho đợt việc AI
 hiện tại của lượt. Ứng dụng ước tính thời gian còn lại theo các lượt AI gần đây, ví dụ "{n} hồ sơ
 đang chờ AI, còn khoảng {m} phút". AI đọc mỗi lần một nhóm vài hồ sơ: bước 1 tìm câu trích trong

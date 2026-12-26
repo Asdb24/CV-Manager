@@ -513,8 +513,8 @@ test.describe.serial("Batch screening", () => {
       "Hồ Thị Gián Đoạn (hư cấu)",
       "Bùi Văn Chờ (hư cấu)",
     ]);
-    await expect(pending.locator("caption")).toContainText(
-      "Thứ tự do AI gợi ý, chưa phải điểm. Mở từng hồ sơ để chấm.",
+    await expect(pending.locator("caption")).toHaveText(
+      "Thứ tự do AI gợi ý, chưa phải điểm.",
     );
     const captionBox = await pending.locator("caption").boundingBox();
     const headerBox = await pending.locator("thead").boundingBox();
@@ -527,7 +527,7 @@ test.describe.serial("Batch screening", () => {
     }
     await expect(
       page.getByText("Xếp theo ước tính của AI, chưa phải điểm."),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Cách xếp thứ tự" }),
     ).toHaveCount(0);

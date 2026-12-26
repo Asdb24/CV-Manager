@@ -107,10 +107,12 @@ export function rowState(row: IntakeRow): IntakeState {
 export class IntakeError extends Error {
   readonly code: string;
   readonly refused: boolean;
-  constructor(code: string, message: string, refused = false) {
+  readonly status: number;
+  constructor(code: string, message: string, refused = false, status = 0) {
     super(message);
     this.code = code;
     this.refused = refused;
+    this.status = status;
     this.name = "IntakeError";
   }
 }

@@ -25,6 +25,8 @@ import {
   type BoardNotice,
   type NoticeSubject,
 } from "./board-notice";
+import { canApplyInBatch } from "./apply-proposals";
+import { BoardBulkApply, useBoardSelection } from "./board-selection";
 import { ConfirmedTable, PendingTable } from "./board-tables";
 import {
   getBoard,
@@ -37,6 +39,7 @@ import {
   confirmedRows,
   estimateBand,
   GROUP_PAGE_SIZE,
+  hasPendingBoardProposal,
   nextPollMs,
   nextShownLimit,
   openBands,
@@ -87,6 +90,7 @@ export function ScreeningBoardPage({
   const [asked, setAsked] = useState<AskedRows>(() => new Map());
   const [notice, setNotice] = useState<BoardNotice | null>(null);
   const noticeLine = useRef<HTMLParagraphElement>(null);
+  const pendingHeadingRef = useRef<HTMLHeadingElement>(null);
   const [now, setNow] = useState(() => Date.now());
   const {
     access,
@@ -344,7 +348,15 @@ export function ScreeningBoardPage({
   }
 
   const confirmed = board ? confirmedRows(board.items) : [];
-  const pending = board ? pendingRows(board.items) : [];
+  const pending = useMemo(
+    () => (board ? pendingRows(board.items) : []),
+    [board],
+  );
+  const eligible = useMemo(() => pending.filter(canApplyInBatch), [pending]);
+  const closeReadingCount =
+    pending.filter(hasPendingBoardProposal).length - eligible.length;
+  const selection = useBoardSelection(runId, eligible, board !== null);
+  const canBulkApply = writer && eligible.length > 0;
   const endingPendingCount = pending.filter(
     (row) =>
       !!row.consent_expires_at &&
@@ -600,10 +612,25 @@ export function ScreeningBoardPage({
           <section className="grid min-w-0 gap-2.5" aria-labelledby="pending">
             <h2
               id="pending"
-              className="m-0 text-base font-semibold text-foreground"
+              ref={pendingHeadingRef}
+              tabIndex={-1}
+              className="m-0 text-base font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               Chờ chấm ({String(pending.length)})
             </h2>
+            <BoardBulkApply
+              session={session}
+              runId={runId}
+              canWrite={writer}
+              blocked={blocked}
+              eligibleCount={eligible.length}
+              closeReadingCount={closeReadingCount}
+              selection={selection}
+              pendingHeadingRef={pendingHeadingRef}
+              onReload={() => {
+                setAttempt((value) => value + 1);
+              }}
+            />
             {pending.length === 0 ? (
               <p className="m-0 text-sm text-muted-foreground">
                 {board.items.length === 0
@@ -623,6 +650,14 @@ export function ScreeningBoardPage({
                 bandLimits={bandLimits}
                 onMoreBand={moreBand}
                 runId={runId}
+                selection={
+                  canBulkApply
+                    ? {
+                        selectedIds: selection.selectedIds,
+                        onToggleRow: selection.toggleRow,
+                      }
+                    : undefined
+                }
               />
             )}
           </section>

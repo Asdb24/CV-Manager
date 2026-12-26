@@ -85,10 +85,12 @@ export function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
 export class PdfRequestError extends Error {
   readonly code: string;
   readonly refused: boolean;
-  constructor(code: string, message: string, refused = false) {
+  readonly status: number;
+  constructor(code: string, message: string, refused = false, status = 0) {
     super(message);
     this.code = code;
     this.refused = refused;
+    this.status = status;
     this.name = "PdfRequestError";
   }
 }
@@ -106,12 +108,13 @@ function received<T>(result: Result<T>): T {
     "message" in error &&
     typeof error.message === "string"
   ) {
-    throw new PdfRequestError(error.code, error.message, refused);
+    throw new PdfRequestError(error.code, error.message, refused, status);
   }
   throw new PdfRequestError(
     "PDF_REQUEST_FAILED",
     "Chưa nhận được kết quả. Hãy thử lại.",
     refused,
+    status,
   );
 }
 
@@ -346,4 +349,39 @@ export async function reviewPdfFact(
       body,
     }),
   );
+}
+
+export const CONFIRM_FACT_BODY: FactReviewWrite = {
+  expected_revision: 0,
+  decision: "confirmed",
+  value: null,
+  note: null,
+};
+
+/**
+ * Sequentially confirms every unreviewed fact (`history.length === 0`) in `facts`,
+ * leaving already-reviewed facts (confirmed, corrected, or rejected) untouched.
+ */
+export async function confirmUnreviewedFacts(
+  session: MemorySessionState,
+  target: PdfTarget,
+  documentId: string,
+  facts: readonly FactView[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<number> {
+  const pending = facts.filter((fact) => fact.history.length === 0);
+  let done = 0;
+  for (const fact of pending) {
+    await reviewPdfFact(
+      session,
+      target,
+      documentId,
+      fact.item,
+      crypto.randomUUID(),
+      CONFIRM_FACT_BODY,
+    );
+    done += 1;
+    onProgress?.(done, pending.length);
+  }
+  return done;
 }

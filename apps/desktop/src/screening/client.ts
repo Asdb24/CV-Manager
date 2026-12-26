@@ -105,6 +105,21 @@ export async function rescoreRun(
   );
 }
 
+/** The candidate's current revision, which the PDF routes ask for. */
+export async function candidateRevision(
+  session: MemorySessionState,
+  candidateId: string,
+  signal?: AbortSignal,
+): Promise<number> {
+  const candidate = await call(() =>
+    session.client().GET("/staff/v1/candidates/{candidate_id}", {
+      params: { path: { candidate_id: candidateId } },
+      signal: signal ?? null,
+    }),
+  );
+  return candidate.revision;
+}
+
 /** Read a stored CV with the current parser, as "Đọc CV" does: the
  * candidate's current revision, then the extraction. The answer is the reading's
  * state; the API reads the PDF before it answers. */
@@ -114,12 +129,7 @@ export async function readCv(
   documentId: string,
   signal?: AbortSignal,
 ): Promise<ExtractionState> {
-  const candidate = await call(() =>
-    session.client().GET("/staff/v1/candidates/{candidate_id}", {
-      params: { path: { candidate_id: candidateId } },
-      signal: signal ?? null,
-    }),
-  );
+  const revision = await candidateRevision(session, candidateId, signal);
   const status = await call(() =>
     session
       .client({ timeoutMs: PDF_READING_TIMEOUT_MS })
@@ -128,7 +138,7 @@ export async function readCv(
         {
           params: {
             path: { candidate_id: candidateId, document_id: documentId },
-            query: { revision: candidate.revision },
+            query: { revision },
           },
           signal: signal ?? null,
         },

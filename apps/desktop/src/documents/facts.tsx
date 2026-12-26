@@ -12,6 +12,7 @@ import { Textarea } from "@cv/ui/components/ui/textarea";
 import { RetryKey } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import {
+  confirmUnreviewedFacts,
   PdfRequestError,
   pdfFacts,
   reviewPdfFact,
@@ -43,12 +44,6 @@ const ACTION: Record<FactReviewWrite["decision"], string> = {
 };
 const DECISIONS = ["confirmed", "corrected", "rejected"] as const;
 const DEFAULT_CHANGE_NOTE = "Nhân viên đổi quyết định.";
-const CONFIRM_BODY: FactReviewWrite = {
-  expected_revision: 0,
-  decision: "confirmed",
-  value: null,
-  note: null,
-};
 export const PDF_UNREADABLE_MESSAGE =
   "Không đọc được chữ trong CV này. Tải bản PDF có chữ thay vì ảnh chụp, hoặc tự chấm điểm.";
 const READ_FAILED_MSG =
@@ -319,18 +314,16 @@ export function usePdfFacts({
         let done = 0;
         let fail: string | null = null;
         try {
-          for (const fact of open) {
-            await reviewPdfFact(
-              session,
-              active,
-              docId,
-              fact.item,
-              crypto.randomUUID(),
-              CONFIRM_BODY,
-            );
-            done += 1;
-            save({ progress: { done, total: open.length } });
-          }
+          await confirmUnreviewedFacts(
+            session,
+            active,
+            docId,
+            open,
+            (confirmed, total) => {
+              done = confirmed;
+              save({ progress: { done: confirmed, total } });
+            },
+          );
         } catch (error) {
           fail = errText(error, "Chưa nhận được kết quả.");
         } finally {

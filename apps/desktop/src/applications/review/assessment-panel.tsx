@@ -18,7 +18,11 @@ import { deeper, LevelHeading, type HeadingLevel } from "../../heading-level";
 import { useRegisterUnsavedDraft } from "../../unsaved-guard";
 import { AiTab } from "./ai-tab";
 import { CriterionRow } from "./criterion-row";
-import { citingFacts, unreviewedText } from "./draft";
+import {
+  citingFacts,
+  RUBRIC_UNAVAILABLE_MESSAGES,
+  unreviewedText,
+} from "./draft";
 import { HistoryTab } from "./history-tab";
 import { ScoreBar } from "./score-bar";
 import { useAiProposal, type AiProposalState } from "./use-ai-proposal";
@@ -69,13 +73,6 @@ function factsNoticeText({
   }
   return `${unreviewedText(null)} ${CONFIRM_FOR_EVIDENCE}${oldVersionExtra}`;
 }
-
-const UNAVAILABLE: Record<string, string> = {
-  RUBRIC_NOT_PINNED:
-    "Hồ sơ chưa gắn bộ tiêu chí, chỉ chấm được sau khi vị trí đã duyệt bộ tiêu chí.",
-  RUBRIC_NOT_APPROVED:
-    "Bộ tiêu chí chưa được duyệt. Duyệt bộ tiêu chí của vị trí trước khi chấm.",
-};
 
 /** Using the AI proposal as a whole, and which one the draft is bound to. */
 function ProposalStrip({
@@ -211,7 +208,11 @@ function ScoreTab({
   }, [doneNotice, showFactsNotice]);
 
   if (context.unavailable_reason)
-    return <p role="status">{UNAVAILABLE[context.unavailable_reason]}</p>;
+    return (
+      <p role="status">
+        {RUBRIC_UNAVAILABLE_MESSAGES[context.unavailable_reason]}
+      </p>
+    );
 
   const citing = citingFacts(context);
   const readyFacts =
@@ -657,7 +658,9 @@ export function AssessmentPanel({
           )}
           <TabsContent {...panel("history")}>
             {context.unavailable_reason ? (
-              <p role="status">{UNAVAILABLE[context.unavailable_reason]}</p>
+              <p role="status">
+                {RUBRIC_UNAVAILABLE_MESSAGES[context.unavailable_reason]}
+              </p>
             ) : (
               <HistoryTab context={context} headingLevel={inner} />
             )}
