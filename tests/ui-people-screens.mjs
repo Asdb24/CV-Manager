@@ -4906,7 +4906,7 @@ test("N4: optional archive/restore reasons default cleanly, withdraw stays requi
       },
       false,
     ),
-    "Đã đưa lại vào danh sách. Còn 3 vị trí đang lưu trữ, khôi phục riêng nếu cần.",
+    "Đã đưa lại vào danh sách. Còn 3 vị trí vẫn đang lưu trữ.",
   );
   assert.equal(
     harnessDescribeRestore(
@@ -4917,7 +4917,7 @@ test("N4: optional archive/restore reasons default cleanly, withdraw stays requi
       },
       false,
     ),
-    "Đã đưa lại vào danh sách. Còn ít nhất 2 hồ sơ ứng tuyển đang lưu trữ, khôi phục riêng nếu cần.",
+    "Đã đưa lại vào danh sách. Còn ít nhất 2 hồ sơ ứng tuyển vẫn đang lưu trữ.",
   );
   assert.equal(
     harnessDescribeRestore(

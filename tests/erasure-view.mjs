@@ -469,7 +469,7 @@ test("DeleteCandidatesDialog unlocks on xóa, hides Đóng while running, report
       view
         .text()
         .includes(
-          "Một số tệp CV trên máy chưa xóa xong. Mở màn Ứng viên để ứng dụng xóa tiếp; mục “Hồ sơ hết hạn đồng ý” cho biết còn bao nhiêu lần xóa đang chờ.",
+          "Một số tệp CV trên máy chưa xóa xong. Mở mục Ứng viên để xóa tiếp.",
         ),
     );
 
@@ -748,7 +748,7 @@ test("DeleteCandidatesDialog calls onReload after a 0-deleted interrupted run, r
 
 test("nguoi-8: DeleteCandidatesDialog reports pending CV files when resumed erasure gets 404", async () => {
   const filesWarning =
-    "Một số tệp CV trên máy chưa xóa xong. Mở màn Ứng viên để ứng dụng xóa tiếp; mục “Hồ sơ hết hạn đồng ý” cho biết còn bao nhiêu lần xóa đang chờ.";
+    "Một số tệp CV trên máy chưa xóa xong. Mở mục Ứng viên để xóa tiếp.";
 
   async function runResumed404(dueReply) {
     let postCalls = 0;

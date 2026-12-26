@@ -373,9 +373,6 @@ export function CompanyWorkspace(props: CompanyWorkspaceProps) {
                         mergePositionHeader
                           ? {
                               name: company.name,
-                              hint: canWrite
-                                ? "Quản lý vị trí, mô tả công việc và bộ tiêu chí của công ty này."
-                                : "Tra cứu vị trí, mô tả công việc và bộ tiêu chí đã duyệt của công ty này.",
                               readOnly: !canWrite,
                               headingRef: header,
                               onChangeCompany: () => {

@@ -111,15 +111,15 @@ test("a new password follows the policy and is typed twice", () => {
   assert.equal(passwordProblem(good, good, limits), null);
   assert.equal(
     passwordProblem("short", "short", limits),
-    "Mật khẩu cần từ 15 đến 128 ký tự hợp lệ.",
+    "Mật khẩu từ 15 đến 128 ký tự.",
   );
   assert.equal(
     passwordProblem("x".repeat(129), "x".repeat(129), limits),
-    "Mật khẩu cần từ 15 đến 128 ký tự hợp lệ.",
+    "Mật khẩu từ 15 đến 128 ký tự.",
   );
   assert.equal(
     passwordProblem(`${good}\ud800`, `${good}\ud800`, limits),
-    "Mật khẩu cần từ 15 đến 128 ký tự hợp lệ.",
+    "Mật khẩu từ 15 đến 128 ký tự.",
   );
   assert.equal(
     passwordProblem(good, `${good}x`, limits),
@@ -180,7 +180,7 @@ test("each session says what it is and why it ended", () => {
 test("results and refusals are worded for the administrator", () => {
   assert.equal(
     resetDoneText("Nguyễn Lan"),
-    "Đã đặt lại mật khẩu cho Nguyễn Lan. Mọi lần đăng nhập của người này đã đăng xuất.",
+    "Đã đặt lại mật khẩu và đăng xuất Nguyễn Lan.",
   );
   assert.equal(
     revokedText(2, "Nguyễn Lan"),
@@ -202,10 +202,7 @@ test("results and refusals are worded for the administrator", () => {
     staffRefusalText(409, "REVISION_CONFLICT", "reset"),
     "Tài khoản đã thay đổi. Tải lại danh sách rồi mở lại hộp thoại.",
   );
-  assert.match(
-    staffRefusalText(422, "PASSWORD_POLICY", "reset"),
-    /chính sách/u,
-  );
+  assert.match(staffRefusalText(422, "PASSWORD_POLICY", "reset"), /quy định/u);
   assert.match(staffRefusalText(422, "INPUT_INVALID", "save"), /tên hiển thị/u);
   assert.match(
     staffRefusalText(422, "STAFF_INPUT_INVALID", "save"),
@@ -231,7 +228,7 @@ test("a session list that cannot be read says why", () => {
   for (const status of [null, 500, 503])
     assert.equal(
       sessionsReadProblem(status, null),
-      "Chưa tải được danh sách các lần đăng nhập. Kiểm tra kết nối rồi chọn “Tải lại”.",
+      "Chưa tải được danh sách. Kiểm tra kết nối rồi bấm Tải lại.",
     );
   assert.deepEqual(revokeOneText(204), {
     text: "Đã đăng xuất.",
@@ -257,7 +254,7 @@ test("the reset dialog says the user must set a new password on next sign-in", (
   assert.equal(recruiter.length, 2);
   assert.match(recruiter[0], /đăng xuất ngay/u);
   assert.doesNotMatch(recruiter[0], /phiên/iu);
-  assert.match(recruiter[1], /bắt buộc phải đặt mật khẩu mới/u);
+  assert.match(recruiter[1], /bắt buộc đổi mật khẩu mới/u);
   const admin = resetWarnings("admin");
   assert.equal(admin.length, 3);
   assert.match(admin[2], /quản trị viên/u);
@@ -1198,14 +1195,9 @@ test("V19: STAFF_LIMIT refusal explains deactivated accounts count toward the li
     409,
     "STAFF_LIMIT",
   );
-  assert.match(message, /của công ty dịch vụ/u);
   assert.doesNotMatch(message, /của cơ quan/u);
   assert.match(message, /tính cả tài khoản đã ngừng/u);
-  assert.match(message, /không xóa tài khoản/u);
   assert.match(message, /dùng lại/u);
-  assert.match(message, /đổi tên hiển thị/u);
-  assert.match(message, /đặt lại mật khẩu/u);
-  assert.match(message, /kích hoạt lại/u);
   assert.doesNotMatch(
     message,
     /Ngừng kích hoạt tài khoản không dùng trước khi thêm mới/u,
@@ -2248,7 +2240,7 @@ test("N1: create account dialog lower-cases login, defaults role to recruiter, v
     );
     assert.equal(
       err?.formError,
-      "Tên đăng nhập chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang, và bắt đầu bằng chữ hoặc số.",
+      "Tên đăng nhập 1–64 ký tự, chỉ dùng chữ thường không dấu, số, . _ - và bắt đầu bằng chữ hoặc số.",
     );
   }
   // Any unknown server pattern keeps the previous message.
@@ -2260,7 +2252,7 @@ test("N1: create account dialog lower-cases login, defaults role to recruiter, v
   );
   assert.equal(
     customErr?.formError,
-    "Tên đăng nhập cần từ 1 đến 64 ký tự và đúng định dạng do công ty dịch vụ tuyển dụng quy định.",
+    "Tên đăng nhập từ 1 đến 64 ký tự, đúng định dạng quy định.",
   );
 
   // Edit mode removes "Đang sửa phiên bản …" while keeping the rights check note.
@@ -2317,12 +2309,7 @@ test("N1: create account dialog lower-cases login, defaults role to recruiter, v
     assert.ok(
       editView
         .text()
-        .includes(
-          "Đổi vai trò hoặc trạng thái sẽ đăng xuất mọi lần đăng nhập của người này; đổi tên hiển thị thì không.",
-        ),
-    );
-    assert.ok(
-      editView.text().includes("Quyền quản lý được kiểm tra lại khi lưu."),
+        .includes("Đổi vai trò hoặc trạng thái sẽ đăng xuất người này."),
     );
   } finally {
     editView.unmount();
@@ -2431,9 +2418,7 @@ test("N1: create account dialog lower-cases login, defaults role to recruiter, v
     await view.waitFor(() =>
       view
         .text()
-        .includes(
-          "Đã tạo tài khoản. Nhân viên đăng nhập trên máy này bằng tên và mật khẩu vừa đặt.",
-        ),
+        .includes("Đã tạo tài khoản. Nhân viên đăng nhập trên máy này."),
     );
     assert.deepEqual(createdBodies, [
       {

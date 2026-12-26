@@ -236,17 +236,11 @@ export function SessionsDialog({
       className="w-[min(52rem,calc(100vw-2rem))]"
     >
       <div className="space-y-4">
-        <div className="space-y-1 text-sm text-muted-foreground">
-          <p className="m-0">
-            Tài khoản:{" "}
-            <strong className="font-semibold text-foreground">{label}</strong> (
-            {base.login_name})
-          </p>
-          <p className="m-0">
-            Chỉ ghi thời điểm bắt đầu, hết hạn và lý do kết thúc; ứng dụng không
-            ghi địa chỉ mạng hay tên máy.
-          </p>
-        </div>
+        <p className="m-0 text-sm text-muted-foreground">
+          Tài khoản:{" "}
+          <strong className="font-semibold text-foreground">{label}</strong> (
+          {base.login_name})
+        </p>
 
         <AccessNotice blocked={blocked} stale={stale} />
 
@@ -383,7 +377,7 @@ export function SessionsDialog({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        aria-label={`Đăng xuất lần đăng nhập bắt đầu lúc ${formatTimestamp(item.created_at)}`}
+                        aria-label={`Đăng xuất lần đăng nhập lúc ${formatTimestamp(item.created_at)}`}
                         disabled={blocked}
                         aria-disabled={locked}
                         onClick={() => {
@@ -405,8 +399,8 @@ export function SessionsDialog({
         {confirming && (
           <div className="space-y-3 rounded-[var(--radius)] border border-warning/45 bg-warning-soft p-3.5 text-sm">
             <p className="m-0 font-medium text-foreground">
-              Đăng xuất khỏi mọi nơi ({live.length} lần đăng nhập đang mở của{" "}
-              {label} ({base.login_name}))? Người này phải đăng nhập lại.
+              Đăng xuất {live.length} lần đăng nhập của {label}? Người này phải
+              đăng nhập lại.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button

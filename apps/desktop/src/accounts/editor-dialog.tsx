@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@cv/ui/components/ui/select";
-import { isKnownLoginPattern } from "../companies/access";
+import { isKnownLoginPattern, loginNameRule } from "../companies/access";
 import { staffRoleLabel } from "../format";
 import { AccessNotice } from "./access-notice";
 import type {
@@ -20,16 +20,22 @@ import type {
   StaffRecord,
 } from "./commands";
 import { AccountDialog } from "./dialog";
-import { displayNameDraft, staffRefusalText } from "./view";
+import {
+  SESSION_EXPIRED_TEXT,
+  STAFF_FORBIDDEN_TEXT,
+  displayNameDraft,
+  passwordProblem,
+  staffRefusalText,
+} from "./view";
 
 export type FormEditor = Extract<Editor, { kind: "create" | "edit" }>;
 
 /** The sentence for a refusal no specific rule words. */
 export function generalRefusal(status: number): string {
   return status === 401
-    ? "Phiên đăng nhập không còn hiệu lực. Đăng nhập lại để tiếp tục."
+    ? SESSION_EXPIRED_TEXT
     : status === 403
-      ? "Bạn chưa có quyền thực hiện thay đổi này. Kiểm tra lại quyền hoặc liên hệ quản trị viên."
+      ? STAFF_FORBIDDEN_TEXT
       : "Chưa lưu được thay đổi. Tải lại danh sách rồi thử lại.";
 }
 
@@ -62,19 +68,19 @@ export function saveRefusalMessage(
     staffRefusalText(status, code, "save") ??
     (code === "REVISION_CONFLICT"
       ? done.kind === "edit"
-        ? "Tài khoản đã thay đổi. Tải lại danh sách và chọn “Dùng phiên bản hiện tại” trước khi lưu."
-        : "Chưa tạo được tài khoản do dữ liệu đã thay đổi. Đóng biểu mẫu, tải lại danh sách rồi thử thêm lại."
+        ? "Tài khoản đã thay đổi. Tải lại danh sách rồi chọn “Dùng phiên bản hiện tại”."
+        : "Dữ liệu đã thay đổi. Đóng hộp thoại, tải lại danh sách rồi thử lại."
       : status === 401
-        ? "Phiên đăng nhập không còn hiệu lực. Đăng nhập lại trước khi lưu tài khoản."
+        ? SESSION_EXPIRED_TEXT
         : status === 403
-          ? "Bạn chưa có quyền thực hiện thay đổi này. Kiểm tra lại quyền hoặc liên hệ quản trị viên."
+          ? STAFF_FORBIDDEN_TEXT
           : code === "STAFF_LIMIT"
-            ? "Đã đạt số tài khoản tối đa của công ty dịch vụ (tính cả tài khoản đã ngừng hoạt động; ứng dụng không xóa tài khoản). Bạn có thể dùng lại một tài khoản đã ngừng bằng cách đổi tên hiển thị, đặt lại mật khẩu và kích hoạt lại."
+            ? "Đã đạt số tài khoản tối đa, tính cả tài khoản đã ngừng. Hãy dùng lại tài khoản đã ngừng."
             : code === "CONFLICT" && done.kind === "create"
               ? "Tên đăng nhập đã được dùng. Chọn tên đăng nhập khác."
               : status === 409
-                ? "Chưa lưu được tài khoản. Tải lại danh sách rồi kiểm tra vai trò và trạng thái trước khi thử lại."
-                : "Chưa lưu được tài khoản. Kiểm tra các trường trong biểu mẫu rồi thử lại.")
+                ? "Chưa lưu được tài khoản. Tải lại danh sách rồi thử lại."
+                : "Chưa lưu được tài khoản. Kiểm tra thông tin đã nhập rồi thử lại.")
   );
 }
 
@@ -102,7 +108,7 @@ export function validateAccountForm(
     } catch {
       return {
         formError:
-          "Chưa kiểm tra được tên đăng nhập. Đóng biểu mẫu, tải lại danh sách rồi thử lại. Nếu vẫn lỗi, liên hệ quản trị viên.",
+          "Chưa kiểm tra được tên đăng nhập. Tải lại danh sách rồi thử lại.",
       };
     }
     if (
@@ -112,19 +118,13 @@ export function validateAccountForm(
     ) {
       return {
         formError: isKnownLoginPattern(c.login_pattern)
-          ? "Tên đăng nhập chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang, và bắt đầu bằng chữ hoặc số."
-          : `Tên đăng nhập cần từ ${String(c.login_min_characters)} đến ${String(c.login_max_characters)} ký tự và đúng định dạng do công ty dịch vụ tuyển dụng quy định.`,
+          ? loginNameRule(c.login_min_characters, c.login_max_characters)
+          : `Tên đăng nhập từ ${String(c.login_min_characters)} đến ${String(c.login_max_characters)} ký tự, đúng định dạng quy định.`,
       };
     }
-    const count = Array.from(password).length;
-    if (
-      !password.isWellFormed() ||
-      count < c.password_min_characters ||
-      count > c.password_max_characters
-    ) {
-      return {
-        formError: `Mật khẩu cần từ ${String(c.password_min_characters)} đến ${String(c.password_max_characters)} ký tự hợp lệ.`,
-      };
+    const passwordErr = passwordProblem(password, password, c);
+    if (passwordErr) {
+      return { formError: passwordErr };
     }
   } else if (!editor.active && editor.base.active && !confirmedDisable) {
     return { formError: "Xác nhận vô hiệu hóa tài khoản trước khi lưu." };
@@ -415,13 +415,9 @@ export function AccountEditorDialog({
               </p>
             )}
 
-            <div className="space-y-1 text-xs leading-relaxed text-muted-foreground">
-              <p className="m-0">
-                Đổi vai trò hoặc trạng thái sẽ đăng xuất mọi lần đăng nhập của
-                người này; đổi tên hiển thị thì không.
-              </p>
-              <p className="m-0">Quyền quản lý được kiểm tra lại khi lưu.</p>
-            </div>
+            <p className="m-0 text-xs leading-relaxed text-muted-foreground">
+              Đổi vai trò hoặc trạng thái sẽ đăng xuất người này.
+            </p>
           </div>
         )}
 
@@ -444,9 +440,6 @@ export function AccountEditorDialog({
                 ? "Đang chờ kết quả lưu"
                 : "Chưa xác nhận kết quả thao tác"}
             </strong>
-            <p className="m-0 text-muted-foreground">
-              Chọn “Thử lại thao tác” để tiếp tục lần lưu đang chờ xác nhận.
-            </p>
             <div>
               <Button
                 type="button"
@@ -466,8 +459,7 @@ export function AccountEditorDialog({
         {conflict && (
           <div className="space-y-3 rounded-[var(--radius)] border border-warning/45 bg-warning-soft p-3.5 text-sm">
             <p className="m-0 text-foreground">
-              Bản nháp được giữ lại. Tải lại danh sách để tìm phiên bản hiện
-              tại; tải thêm nếu tài khoản nằm ở trang sau.
+              Tải lại danh sách để lấy phiên bản mới nhất.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -521,8 +513,8 @@ export function AccountEditorDialog({
               !reading &&
               !error && (
                 <p role="status" className="m-0 text-xs text-muted-foreground">
-                  Chưa tìm thấy tài khoản trong danh sách hiện tại. Giữ bản nháp
-                  và kiểm tra lại quyền hoặc tải lại danh sách.
+                  Chưa thấy tài khoản trong danh sách. Tải lại danh sách hoặc
+                  kiểm tra quyền.
                 </p>
               )}
           </div>

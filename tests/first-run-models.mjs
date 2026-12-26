@@ -146,7 +146,7 @@ test("opening FirstRunModels checks status without starting a download or import
     const later = findButton(view, "Dùng ngay, thêm AI sau");
     assert.ok(later);
     assert.equal(later.props["data-variant"], "outline");
-    assert.match(view.text(), /Phần mềm đã sẵn sàng để chấm tay\./u);
+    assert.match(view.text(), /Bạn có thể chấm tay ngay\./u);
     assert.match(view.text(), /Có thể thêm sau ở Cài đặt > Mô hình AI\./u);
   } finally {
     view.unmount();
@@ -203,7 +203,7 @@ test("leaving during download keeps the job running, calls onContinue, and clean
     assert.ok(view.find((n) => n.props.role === "progressbar"));
     const leaveBtn = findButton(view, "Vào phần mềm, tiếp tục chạy nền");
     assert.ok(leaveBtn);
-    assert.match(view.text(), /Giữ ứng dụng mở cho tới khi xong\./u);
+    assert.match(view.text(), /Giữ ứng dụng mở tới khi xong/u);
     leaveBtn.props.onClick();
     view.unmount();
     assert.equal(continued, 1);
@@ -1061,10 +1061,7 @@ test("N2: FirstRunSetup defaults login to quantri, toggles both passwords, and u
         .text()
         .includes("Dùng để đăng nhập những lần sau. Viết liền, không dấu."),
     );
-    assert.equal(
-      view.text().includes("Từ 1 đến 64 ký tự, bắt đầu bằng chữ thường"),
-      false,
-    );
+    assert.equal(view.text().includes("Tên đăng nhập 1–64 ký tự"), false);
     assert.ok(
       view
         .text()
@@ -1076,7 +1073,7 @@ test("N2: FirstRunSetup defaults login to quantri, toggles both passwords, and u
       view
         .text()
         .includes(
-          "Tôi hiểu đây là bản thử: chỉ nhập dữ liệu giả, không nhập hồ sơ của ứng viên thật.",
+          "Tôi hiểu đây là bản thử: chỉ nhập dữ liệu giả, không nhập ứng viên thật.",
         ),
     );
     assert.ok(view.text().includes("tên công ty dịch vụ của bạn"));

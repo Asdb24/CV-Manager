@@ -6,7 +6,6 @@ import {
   IconEyeOff,
   IconLoader2,
   IconServer,
-  IconShieldCheck,
 } from "@tabler/icons-react";
 import { BrandLogo } from "@cv/ui/components/BrandLogo";
 import { Button } from "@cv/ui/components/ui/button";
@@ -65,47 +64,34 @@ export function CompanyLogin({
               <p className="max-w-[44ch] text-sm leading-relaxed text-muted-foreground">
                 {standalone
                   ? "Hồ sơ được lưu trên máy này."
-                  : "Quản lý hồ sơ của công ty dịch vụ tuyển dụng. Tài khoản và dữ liệu trên máy này tách biệt với dữ liệu trên máy chủ."}
+                  : "Tài khoản trên máy chủ tách biệt với dữ liệu trên máy này."}
               </p>
             </div>
 
             {!standalone && (
-              <>
-                <ul className="m-0 list-none space-y-2 p-0 text-sm font-medium text-foreground">
-                  <li className="flex items-start gap-2.5">
-                    <IconCheck
-                      className="mt-0.5 size-4 shrink-0 text-[var(--brand-text)]"
-                      aria-hidden="true"
-                    />
-                    <span>Quản lý công ty và vị trí tuyển dụng</span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <IconCheck
-                      className="mt-0.5 size-4 shrink-0 text-[var(--brand-text)]"
-                      aria-hidden="true"
-                    />
-                    <span>Ghi nhận nguồn và đồng ý của ứng viên</span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <IconCheck
-                      className="mt-0.5 size-4 shrink-0 text-[var(--brand-text)]"
-                      aria-hidden="true"
-                    />
-                    <span>Theo dõi lịch sử và lý do hiệu chỉnh</span>
-                  </li>
-                </ul>
-
-                <div className="flex items-start gap-3 rounded-[var(--radius)] border border-border bg-muted/60 p-3.5 text-xs leading-relaxed text-muted-foreground">
-                  <IconShieldCheck
-                    className="mt-0.5 size-5 shrink-0 text-[var(--brand-text)]"
+              <ul className="m-0 list-none space-y-2 p-0 text-sm font-medium text-foreground">
+                <li className="flex items-start gap-2.5">
+                  <IconCheck
+                    className="mt-0.5 size-4 shrink-0 text-[var(--brand-text)]"
                     aria-hidden="true"
                   />
-                  <span>
-                    Quyền truy cập được xác nhận khi đăng nhập. Chỉ xem và xử lý
-                    hồ sơ được cấp quyền.
-                  </span>
-                </div>
-              </>
+                  <span>Quản lý công ty và vị trí tuyển dụng</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <IconCheck
+                    className="mt-0.5 size-4 shrink-0 text-[var(--brand-text)]"
+                    aria-hidden="true"
+                  />
+                  <span>Ghi nhận nguồn và đồng ý của ứng viên</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <IconCheck
+                    className="mt-0.5 size-4 shrink-0 text-[var(--brand-text)]"
+                    aria-hidden="true"
+                  />
+                  <span>Theo dõi lịch sử và lý do hiệu chỉnh</span>
+                </li>
+              </ul>
             )}
           </div>
         </section>
@@ -284,9 +270,7 @@ export function CompanyLogin({
                   {snapshot.sessionLimit && (
                     <div className="space-y-3 rounded-[var(--radius)] border border-warning/35 bg-warning-soft p-3.5">
                       <p className="m-0 text-sm text-foreground">
-                        Bạn có thể đóng phiên cũ nhất của tài khoản này để đăng
-                        nhập ngay. Thiết bị đang dùng phiên đó sẽ bị đăng xuất ở
-                        thao tác tiếp theo.
+                        Phiên cũ nhất sẽ bị đăng xuất để bạn đăng nhập ngay.
                       </p>
                       <Button
                         type="button"

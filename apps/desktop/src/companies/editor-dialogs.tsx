@@ -80,19 +80,17 @@ export function CompanyEditorDialogs({
     return (
       <RestoreDialog
         title="Khôi phục công ty"
-        description={`Xác nhận khôi phục ${editor.base?.name ?? "công ty đã chọn"} ở phiên bản ${String(editor.base?.revision)}. Các vị trí liên quan giữ trạng thái riêng.`}
+        description={`Khôi phục ${editor.base?.name ?? "công ty đã chọn"}? Các vị trí liên quan không tự khôi phục.`}
         onClose={onClose}
       >
         {pending && (
           <p role="status" className="text-sm text-muted-foreground">
-            Đang chờ máy chủ xác nhận. Có thể đóng hộp thoại và tiếp tục thao
-            tác sau.
+            Đang chờ máy chủ xác nhận. Bạn có thể đóng hộp thoại.
           </p>
         )}
         {uncertain && (
           <p role="status" className="text-sm text-muted-foreground">
-            Chưa xác nhận kết quả. Thử lại sẽ dùng đúng nội dung và khóa của lần
-            gửi trước.
+            Chưa xác nhận được kết quả. Bấm thử lại để gửi lại yêu cầu này.
           </p>
         )}
         {formError && (
@@ -157,8 +155,8 @@ export function CompanyEditorDialogs({
       {editor.kind === "archive" ? (
         <div className="space-y-4">
           <p className="m-0 text-sm text-foreground">
-            Lưu trữ {editor.base?.name}. Công ty sẽ rời danh sách đang hoạt
-            động, lịch sử và liên kết được giữ lại.
+            Lưu trữ {editor.base?.name}. Công ty sẽ ẩn khỏi danh sách đang hoạt
+            động.
           </p>
           <p className="m-0 text-sm text-muted-foreground">
             Thao tác bị từ chối nếu còn vị trí đang hoạt động.

@@ -109,8 +109,7 @@ export function UnsavedDraftProvider({ children }: { children: ReactNode }) {
           <DialogHeader>
             <DialogTitle>Bản nháp đánh giá chưa lưu</DialogTitle>
             <DialogDescription>
-              Bạn đang có thay đổi chấm điểm chưa lưu. Nếu rời màn hình ngay lúc
-              này, các mức chưa lưu sẽ bị bỏ.
+              Rời màn hình lúc này sẽ mất các điểm chưa lưu.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

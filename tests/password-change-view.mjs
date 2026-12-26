@@ -175,7 +175,7 @@ test("passwordChangeProblem validates current, policy, control chars, difference
   );
   assert.equal(
     PASSWORD_CHANGE_PROMPT,
-    "Quản trị viên vừa đặt lại mật khẩu của bạn. Hãy đặt mật khẩu mới để tiếp tục.",
+    "Quản trị viên đã đặt lại mật khẩu. Đặt mật khẩu mới để tiếp tục.",
   );
   assert.equal(
     PASSWORD_CHANGE_SUCCESS,
@@ -267,7 +267,7 @@ test("passwordChangeErrorText maps server error codes and statuses", () => {
   );
   assert.equal(
     passwordChangeErrorText(422, "PASSWORD_POLICY"),
-    "Mật khẩu mới chưa đúng chính sách hiện tại. Kiểm tra độ dài và bỏ ký tự điều khiển.",
+    "Mật khẩu chưa đúng quy định. Kiểm tra độ dài và bỏ ký tự điều khiển.",
   );
   assert.equal(
     passwordChangeErrorText(422, "INPUT_INVALID"),
@@ -535,7 +535,7 @@ test("422 PASSWORD_POLICY returns rejected without clearing session", () =>
     assert.equal(outcome.kind, "rejected");
     assert.equal(outcome.status, 422);
     assert.equal(outcome.code, "PASSWORD_POLICY");
-    assert.match(outcome.message, /chính sách hiện tại/u);
+    assert.match(outcome.message, /quy định/u);
     assert.deepEqual(session.identity(), identity);
   }));
 
@@ -1303,11 +1303,11 @@ test("Item #3/#4/#5 super-hard boundaries: constants, shouldAcceptMandatoryCompl
     // 1. Exact exported constants and passwordChangeErrorText(retainedKey) matrix.
     assert.equal(
       PASSWORD_CHANGE_UNCERTAIN,
-      "Chưa xác nhận được kết quả. Mật khẩu có thể đã được đổi. Nhập lại đúng các mật khẩu vừa rồi để kiểm tra.",
+      "Chưa xác nhận được kết quả. Nhập lại đúng mật khẩu vừa gõ để kiểm tra.",
     );
     assert.equal(
       PASSWORD_CHANGE_RETAINED_CONFLICT,
-      "Lần đổi trước đã có hiệu lực. Hãy đăng nhập bằng mật khẩu đã đặt ở lần đó.",
+      "Mật khẩu mới đã có hiệu lực. Đăng nhập bằng mật khẩu vừa đặt.",
     );
     assert.equal(passwordChangeErrorText(503, null), PASSWORD_CHANGE_UNCERTAIN);
     assert.equal(
@@ -2449,7 +2449,7 @@ test("Pass1 extra status & code matrix: 429/422 without code, 403 PASSWORD_UNCHA
   );
   assert.equal(
     passwordChangeErrorText(422, null),
-    "Mật khẩu mới chưa đúng chính sách hiện tại. Kiểm tra độ dài và bỏ ký tự điều khiển.",
+    "Mật khẩu chưa đúng quy định. Kiểm tra độ dài và bỏ ký tự điều khiển.",
   );
   assert.equal(
     passwordChangeErrorText(403, "PASSWORD_UNCHANGED"),

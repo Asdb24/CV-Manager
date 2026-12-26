@@ -45,11 +45,11 @@ export function DeleteRunView({
       ) : run.interruption !== null ? (
         <ErrorNote>
           {run.interruption} Đã xóa {String(deletedCount)} trên {String(total)}{" "}
-          {noun}. Bấm Tiếp tục xóa để làm tiếp phần còn lại.
+          {noun}. Bấm Tiếp tục xóa.
         </ErrorNote>
       ) : !done ? (
         <p role="status" className="m-0 text-sm text-foreground">
-          Đã dừng. Đã xóa {String(deletedCount)} trên {String(total)} {noun};
+          Đã dừng. Đã xóa {String(deletedCount)} trên {String(total)} {noun},
           còn {String(remaining)} chưa xóa.
         </p>
       ) : (
@@ -59,9 +59,7 @@ export function DeleteRunView({
       )}
       {run.filesPending > 0 && (
         <p className="m-0 text-sm text-muted-foreground">
-          Một số tệp CV trên máy chưa xóa xong. Mở màn Ứng viên để ứng dụng xóa
-          tiếp; mục “Hồ sơ hết hạn đồng ý” cho biết còn bao nhiêu lần xóa đang
-          chờ.
+          Một số tệp CV trên máy chưa xóa xong. Mở mục Ứng viên để xóa tiếp.
         </p>
       )}
       {run.kept.length > 0 && (

@@ -192,7 +192,7 @@ export function StaffAccounts({
           setRows([]);
           setMore(false);
           setListError(
-            "Chưa tải được danh sách tài khoản. Kiểm tra kết nối rồi chọn “Tải lại danh sách”.",
+            "Chưa tải được danh sách tài khoản. Kiểm tra kết nối rồi thử lại.",
           );
         }
       } finally {
@@ -265,7 +265,7 @@ export function StaffAccounts({
           clearView();
           setState("error");
           setAccessError(
-            "Chưa xác nhận được quyền quản lý tài khoản. Kiểm tra kết nối rồi chọn “Kiểm tra lại quyền”. Nếu vẫn lỗi, đăng nhập lại.",
+            "Chưa xác nhận được quyền quản lý. Thử kiểm tra lại quyền hoặc đăng nhập lại.",
           );
           return;
         }
@@ -400,9 +400,9 @@ export function StaffAccounts({
       setNameProblem("");
       setSuccess(
         done.kind === "create"
-          ? "Đã tạo tài khoản. Nhân viên đăng nhập trên máy này bằng tên và mật khẩu vừa đặt."
+          ? "Đã tạo tài khoản. Nhân viên đăng nhập trên máy này."
           : done.base.user_id === access.identity.user_id
-            ? "Đã cập nhật tài khoản. Tên mới hiện trên nút tài khoản từ lần đăng nhập sau."
+            ? "Đã cập nhật tài khoản. Tên mới sẽ hiện từ lần đăng nhập sau."
             : "Đã cập nhật tài khoản.",
       );
       commands.acknowledge(command);
