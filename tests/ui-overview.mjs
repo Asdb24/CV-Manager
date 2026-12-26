@@ -432,7 +432,7 @@ test("OverviewDesk lists waiting applications even when a full page of scored ro
 test("the AI tab never says there is no finished proposal when the summary counts some", async () => {
   setBlindScoring(false);
   for (const [completed, expected] of [
-    [3, "Chưa có hồ sơ có đề xuất AI trong số hồ sơ đã tải ở đây"],
+    [3, "Danh sách này chưa có đề xuất AI, mở Báo cáo để xem toàn bộ."],
     [0, "Không có hồ sơ nào trong bộ lọc này."],
   ]) {
     const summary = sampleSummary();
@@ -824,11 +824,6 @@ test("OverviewDesk ready state renders 4 KPIs, Unknown badge, AI disclaimer, 2 d
     // Unknown count is shown explicitly and never coerced to 0.
     assert.match(text, /Chưa rõ:\s*3/u);
     assert.match(text, /Chưa xác định/u);
-    // AI disclaimer stays visible in the header InfoHint.
-    assert.match(
-      text,
-      /đề xuất AI chỉ để tham khảo và không được tính là điểm\. Mức “Chưa rõ” không tính là 0\./u,
-    );
     // Two donut charts render by default, without the old "Bảng số" table toggle.
     assert.equal(
       view.findAll((n) => n.props["data-slot"] === "cv-donut-chart").length,

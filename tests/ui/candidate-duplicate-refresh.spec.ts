@@ -175,7 +175,10 @@ test("background refresh outage keeps the draft and the last view", async ({
     window.duplicateRefreshProbe.refresh("outage");
   });
   await expect(
-    editor.getByText("Chưa làm mới được dữ liệu.", { exact: false }),
+    editor.getByText(
+      "Chưa làm mới được dữ liệu, đang hiển thị lần tải gần nhất.",
+      { exact: false },
+    ),
   ).toBeVisible();
   await expect(name).toHaveValue("SYNTHETIC draft during outage");
   await expect(suggestions(page)).toContainText(

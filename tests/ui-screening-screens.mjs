@@ -463,14 +463,11 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
   const pendingHtml = render(
     h(PendingTable, {
       groups: sampleGroups,
-      runVersion: 1,
-      partialRule: SAMPLE_PARTIAL_RULE,
       working: null,
       onRerun: noop,
       onRead: noop,
       changes,
       now: Date.parse("2026-12-10T08:05:00Z"),
-      sourceTitle: "Lô trước",
       openGroups: openBands(new Map(), sampleGroups),
       onToggleGroup: noop,
       bandLimits: {},
@@ -483,7 +480,8 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
       "Thứ tự do AI gợi ý, chưa phải điểm. Mở từng hồ sơ để chấm.",
     ),
   );
-  assert.ok(pendingHtml.includes("Cách xếp thứ tự"));
+  assert.ok(pendingHtml.includes("Xếp theo ước tính của AI, chưa phải điểm."));
+  assert.equal(pendingHtml.includes("Cách xếp thứ tự"), false);
   assert.ok(pendingHtml.includes(ESTIMATE_LABEL));
   assert.ok(pendingHtml.includes(PARTIAL_LABEL));
   assert.ok(pendingHtml.includes("4,10"));
@@ -491,7 +489,6 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
   assert.ok(
     pendingHtml.includes("Đã rõ 60% trọng số (1/2 tiêu chí) — chưa đủ"),
   );
-  assert.ok(pendingHtml.includes("“Chưa rõ” không được tính là 0."));
   assert.ok(pendingHtml.includes("Kỹ năng PostgreSQL"));
   assert.ok(pendingHtml.includes("Tiêu chí bắt buộc chưa rõ"));
   assert.ok(pendingHtml.includes("Lên 2 bậc"));
@@ -521,12 +518,10 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
       intakeHtml.indexOf("Tên lượt sàng lọc"),
     "file drop zone must stand above the run title input",
   );
-  assert.ok(
-    intakeHtml.includes("mỗi ứng viên vẫn được ghi nhận đồng ý riêng."),
-  );
+  assert.ok(intakeHtml.includes("mỗi ứng viên được ghi nhận đồng ý riêng."));
   assert.ok(
     intakeHtml.includes(
-      "AI đọc lần lượt từng CV. Lô nhiều CV có thể mất nhiều giờ; bạn vẫn dùng ứng dụng bình thường trong lúc chờ, chỉ cần đừng tắt ứng dụng.",
+      "Lô nhiều CV có thể mất nhiều giờ, đừng tắt ứng dụng khi đang chờ.",
     ),
   );
   assert.ok(intakeHtml.includes("Bắt đầu nạp 0 CV"));
@@ -863,7 +858,7 @@ test("IntakeProgress hides candidate names, filenames, contacts and PersonFix wh
     assert.ok(html.includes("Tệp CV #1 (đã ẩn tên tệp)"));
     assert.ok(html.includes("Hồ sơ đang nạp #1"));
     assert.ok(html.includes(blindAlias("app-blind-intake-2")));
-    assert.ok(html.includes("Đang ẩn tên khi chấm nên ẩn thông tin sửa hồ sơ"));
+    assert.ok(html.includes("Đang ẩn tên nên không sửa được ở đây"));
     assert.equal(html.includes("chấm ẩn danh"), false);
     assert.equal(html.includes("Nguyễn Minh Anh"), false);
     assert.equal(html.includes("Trần Quốc Bảo"), false);
@@ -2893,7 +2888,7 @@ test("DiscardBatch warns when the run may already exist after an uncertain Start
       alert
         .text()
         .includes(
-          "Lượt sàng lọc có thể đã được mở nhưng chưa có CV nào. Ở lại và bấm Bắt đầu lại để tiếp tục đúng lượt đó.",
+          "Lượt sàng lọc có thể đã được tạo. Ở lại và bấm Bắt đầu để dùng lại lượt đó.",
         ),
     );
     assert.equal(alert.text().includes("Chưa có gì được lưu."), false);
@@ -3546,15 +3541,16 @@ test("ScreeningBoardPage hides empty confirmed section, auto-opens bands on fail
             "Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
           ),
       );
-      // Ranking rule fold starts closed and opens on click.
-      const ruleBtn = () =>
+      // Ranking rule fold is replaced by one short AI-estimate note.
+      assert.ok(
+        viewB.text().includes("Xếp theo ước tính của AI, chưa phải điểm."),
+      );
+      assert.equal(
         viewB.find(
           (n) => n.type === "button" && n.text().trim() === "Cách xếp thứ tự",
-        );
-      assert.equal(ruleBtn()?.props["aria-expanded"], false);
-      ruleBtn().props.onClick();
-      await viewB.flush();
-      assert.equal(ruleBtn()?.props["aria-expanded"], true);
+        ),
+        null,
+      );
 
       // Band 0 renders 50 of 120 rows; Band 2 (waiting 0) starts closed.
       const pendingCandidates = () =>
@@ -3783,7 +3779,7 @@ test("RescoreAction uses new wording, reveals Tên lượt mới on Đổi tên,
       view
         .text()
         .includes(
-          "AI đọc lại 2 hồ sơ theo bộ tiêu chí mới và xếp thứ tự trong một lượt riêng. Điểm bạn đã chấm không đổi, lượt này giữ nguyên.",
+          "AI sẽ đọc lại 2 hồ sơ theo bộ tiêu chí mới trong lượt riêng.",
         ),
     );
     assert.ok(
@@ -6166,7 +6162,7 @@ test("readableNow ignores settled or running extractions when retrying and useRu
         );
         await view.flush();
         assert.equal(
-          view.text().includes("Đang đọc lại CV theo bộ đọc hiện tại"),
+          /Đang đọc lại \d+ CV trước khi gửi AI/u.test(view.text()),
           false,
         );
 
@@ -6355,7 +6351,7 @@ test("readableNow ignores settled or running extractions when retrying and useRu
         await new Promise((resolve) => realSetTimeout(resolve, 25));
         await view.flush();
         assert.equal(
-          view.text().includes("Đang đọc lại CV theo bộ đọc hiện tại"),
+          /Đang đọc lại \d+ CV trước khi gửi AI/u.test(view.text()),
           false,
         );
         assert.equal(extractCalls, 2);
@@ -6505,7 +6501,7 @@ test("readableNow ignores settled or running extractions when retrying and useRu
         );
         await view.flush();
         assert.equal(
-          view.text().includes("Đang đọc lại CV theo bộ đọc hiện tại"),
+          /Đang đọc lại \d+ CV trước khi gửi AI/u.test(view.text()),
           false,
         );
 
@@ -6918,7 +6914,7 @@ test("IntakeDialog shows each row's duplicate-check error on the row, clears it 
         new File(["text"], "note.txt", { type: "text/plain" }),
       ]);
       const expectedAdvice =
-        "Quá nhiều ứng viên khớp một phần với liên hệ này để kiểm tra trùng. Nhập email hoặc số điện thoại đầy đủ hơn.";
+        "Quá nhiều ứng viên trùng gần đúng. Nhập đầy đủ email hoặc số điện thoại.";
       await view.waitFor(
         () =>
           view.text().includes("Cần xử lý (1)") &&
@@ -7295,7 +7291,7 @@ test("replaced CV after completed AI job reopens Chạy AI, bulk Chạy AI cho N
         await view.flush();
         assert.equal(extractCalls, 1);
         assert.deepEqual(aiCalls, ["app-rep"]);
-        assert.equal(view.text().includes("Đang gửi hồ sơ cho AI"), false);
+        assert.equal(/Đang gửi \d+ hồ sơ cho AI/u.test(view.text()), false);
       } finally {
         view.unmount();
       }
@@ -7389,7 +7385,7 @@ test("IntakeDialog Start reports failed duplicate checks in the footer and focus
       mode: "too_broad",
       fileName: "broad.pdf",
       expectedError:
-        "broad.pdf: Quá nhiều ứng viên khớp một phần với liên hệ này để kiểm tra trùng. Nhập email hoặc số điện thoại đầy đủ hơn.",
+        "broad.pdf: Quá nhiều ứng viên trùng gần đúng. Nhập đầy đủ email hoặc số điện thoại.",
     },
     {
       mode: "unavailable",

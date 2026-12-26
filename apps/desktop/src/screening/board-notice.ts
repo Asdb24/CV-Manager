@@ -1,5 +1,6 @@
 import { candidateName } from "../applications/blind";
 import type { BoardRow } from "./client";
+import { UNREADABLE_CV_ADVICE } from "./orchestrator";
 
 export type NoticeSubject = Pick<BoardRow, "application_id" | "candidate_name">;
 
@@ -33,6 +34,6 @@ export function formatBoardNotice(
     case "read_done":
       return `Đã đọc CV của ${name}. Có thể chạy AI cho hồ sơ này.`;
     case "read_unreadable":
-      return `Không đọc được chữ trong CV của ${name}. Chọn Chấm điểm để chấm tay hoặc tải lên bản PDF khác.`;
+      return `Không đọc được chữ trong CV của ${name}. ${UNREADABLE_CV_ADVICE}`;
   }
 }

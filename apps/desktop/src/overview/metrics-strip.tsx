@@ -17,7 +17,6 @@ import {
   DonutChart,
   type DonutSegment,
 } from "@cv/ui/components/ui/donut-chart";
-import { InfoHint } from "@cv/ui/components/ui/info-hint";
 import { cn } from "@cv/ui/lib/utils";
 import { stageLabels } from "../applications/commands";
 import { recommendationLabel } from "../format";
@@ -248,7 +247,6 @@ export function MetricsStrip({
 }
 
 export function AnalyticsSection({ summary }: { summary: ReportSummary }) {
-  const totalApps = summary.applications;
   const stageSegments: DonutSegment[] = STAGE_ORDER.map(
     ({ key, colorVar }) => ({
       key,
@@ -275,15 +273,9 @@ export function AnalyticsSection({ summary }: { summary: ReportSummary }) {
     <div className="cv-shell-stagger-2 grid grid-cols-1 gap-4 lg:grid-cols-12">
       <Card className="border-border bg-card lg:col-span-6">
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 pb-4">
-          <div className="flex grow basis-44 items-center gap-1.5">
-            <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
-              Tiến độ hồ sơ theo giai đoạn
-            </h2>
-            <InfoHint label="Giải thích biểu đồ giai đoạn">
-              Phân bổ toàn bộ {totalApps} hồ sơ ứng tuyển theo từng bước tuyển
-              dụng hiện tại.
-            </InfoHint>
-          </div>
+          <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
+            Tiến độ hồ sơ theo giai đoạn
+          </h2>
         </CardHeader>
         <CardContent className="flex flex-1 flex-col justify-center">
           <DonutChart
@@ -297,16 +289,9 @@ export function AnalyticsSection({ summary }: { summary: ReportSummary }) {
 
       <Card className="border-border bg-card lg:col-span-6">
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 pb-4">
-          <div className="flex grow basis-44 items-center gap-1.5">
-            <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
-              Kết quả đánh giá
-            </h2>
-            <InfoHint label="Giải thích kết quả đánh giá và AI">
-              Tổng hợp từ các hồ sơ nhân viên đã lưu điểm theo bộ tiêu chí đã
-              duyệt ({summary.assessments.ai_assisted} bản chấm có tham khảo
-              AI).
-            </InfoHint>
-          </div>
+          <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
+            Kết quả đánh giá
+          </h2>
         </CardHeader>
         <CardContent
           className={cn(

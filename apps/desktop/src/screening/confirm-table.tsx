@@ -229,8 +229,7 @@ export function ConfirmTable({
               </span>
             </FoldButton>
             <p className="m-0 text-xs text-muted-foreground">
-              Thông tin được đọc tự động từ CV, chưa ai kiểm tra. Mở ra để xem
-              lại khi cần.
+              Đọc tự động từ CV, mở ra nếu cần kiểm tra lại.
             </p>
           </div>
           <div

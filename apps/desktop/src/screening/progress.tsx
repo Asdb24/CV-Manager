@@ -51,7 +51,7 @@ function statusText(row: IntakeRow): string {
       return row.failure?.message ?? "Chưa xong";
     case "waiting":
       if (parked(row)) {
-        return "Chờ lượt AI cũ của hồ sơ này chạy xong, các CV khác vẫn tiếp tục";
+        return "Chờ lượt AI cũ của hồ sơ này chạy xong";
       }
       return row.failure === null && row.step !== "candidate"
         ? `Chờ ${midSentence(stepLabels[row.step])}`
@@ -187,7 +187,7 @@ export function IntakeProgress({
       </h2>
       <p className="m-0 text-sm text-muted-foreground">
         {snapshot.active
-          ? "Giữ ứng dụng mở đến khi nạp xong: đóng ứng dụng sẽ dừng các CV còn lại."
+          ? "Giữ ứng dụng mở để không dừng các CV còn lại."
           : failed > 0
             ? retryCount > 0 || editableFailed
               ? `${String(failed)} CV chưa nạp xong. Sửa nếu cần rồi bấm Thử lại.`
@@ -312,9 +312,8 @@ export function IntakeProgress({
                             personEditable(row) &&
                             (blindOn ? (
                               <p className="m-0 text-xs text-muted-foreground">
-                                Đang ẩn tên khi chấm nên ẩn thông tin sửa hồ sơ;
-                                bấm {SHOW_NAMES_LABEL} để chỉnh sửa họ tên,
-                                email hoặc số điện thoại.
+                                Đang ẩn tên nên không sửa được ở đây, bấm{" "}
+                                {SHOW_NAMES_LABEL} để sửa.
                               </p>
                             ) : (
                               <PersonFix

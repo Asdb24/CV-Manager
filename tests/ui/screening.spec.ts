@@ -525,10 +525,12 @@ test.describe.serial("Batch screening", () => {
         headerBox.y + 1,
       );
     }
-    await page.getByRole("button", { name: "Cách xếp thứ tự" }).click();
     await expect(
-      page.getByText(/“Chưa rõ” không được tính là 0/u),
+      page.getByText("Xếp theo ước tính của AI, chưa phải điểm."),
     ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Cách xếp thứ tự" }),
+    ).toHaveCount(0);
     // Two sections, never one shared numeric column.
     await expect(pending.getByRole("columnheader")).not.toContainText([
       "Tổng điểm đã chấm",
@@ -540,7 +542,7 @@ test.describe.serial("Batch screening", () => {
     await expect(badge).toHaveCSS("border-top-style", "dashed");
     // A note on a mandatory criterion changes neither the number nor the order.
     await expect(high).toContainText(
-      "AI đề xuất mức 2 ở tiêu chí bắt buộc “Kinh nghiệm Python” (yêu cầu từ mức 3); nhân viên cần kiểm tra",
+      "Bắt buộc “Kinh nghiệm Python”: AI gợi ý mức 2, yêu cầu từ mức 3, cần kiểm tra",
     );
     // An estimate on the known criteria says so in words, not only by its look.
     const partly = pending.getByRole("row", { name: /Lý Thị Một Phần/u });

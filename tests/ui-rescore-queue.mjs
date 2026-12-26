@@ -1297,7 +1297,7 @@ test("ScreeningBoardPage records a row failure, clears queueBusy, and returns po
       viewFailed.text().includes(`Chưa gửi được cho AI: ${CV_READ_FAILED}`),
     );
     assert.equal(
-      viewFailed.text().includes("Đang đọc lại CV theo bộ đọc hiện tại"),
+      /Đang đọc lại \d+ CV trước khi gửi AI/u.test(viewFailed.text()),
       false,
     );
 
@@ -1314,7 +1314,7 @@ test("ScreeningBoardPage records a row failure, clears queueBusy, and returns po
       "board polling must return to idle once failed CV moves to failures",
     );
     assert.equal(
-      viewFailed.text().includes("Đang đọc lại CV theo bộ đọc hiện tại"),
+      /Đang đọc lại \d+ CV trước khi gửi AI/u.test(viewFailed.text()),
       false,
     );
     viewFailed.unmount();
@@ -1437,7 +1437,7 @@ test("ScreeningBoardPage records a row failure, clears queueBusy, and returns po
     );
     assert.equal(extractCalls, 1);
     assert.equal(
-      viewPending.text().includes("Đang đọc lại CV theo bộ đọc hiện tại"),
+      /Đang đọc lại \d+ CV trước khi gửi AI/u.test(viewPending.text()),
       false,
     );
 
@@ -1464,7 +1464,7 @@ test("ScreeningBoardPage records a row failure, clears queueBusy, and returns po
         !readP1Btn().props.disabled,
     );
     assert.equal(
-      viewPending.text().includes("Đang đọc lại CV theo bộ đọc hiện tại"),
+      /Đang đọc lại \d+ CV trước khi gửi AI/u.test(viewPending.text()),
       false,
     );
     assert.ok(
@@ -1484,7 +1484,7 @@ test("ScreeningBoardPage records a row failure, clears queueBusy, and returns po
         !readP1Btn().props.disabled,
     );
     assert.equal(
-      viewPending.text().includes("Đang đọc lại CV theo bộ đọc hiện tại"),
+      /Đang đọc lại \d+ CV trước khi gửi AI/u.test(viewPending.text()),
       false,
     );
     assert.ok(
@@ -1860,7 +1860,7 @@ test("screening client appends shared local-AI unavailability reason with next s
       assert.equal(error.refused, true);
       assert.ok(
         error.message.includes(
-          "Chưa cài đặt đầy đủ tệp mô hình AI trên máy. Quản trị viên thêm ở Cài đặt > Mô hình AI.",
+          "Thiếu tệp mô hình AI. Quản trị viên thêm ở Cài đặt > Mô hình AI.",
         ),
       );
       return true;
@@ -2229,7 +2229,7 @@ test("the batch warns before consents end", async () => {
     const soonText = viewSoon.text();
     assert.ok(
       soonText.includes(
-        "2 hồ sơ chưa chấm sẽ hết hạn đồng ý trong 2 ngày tới. Chấm các hồ sơ này trước.",
+        "Chấm trước 2 hồ sơ chưa chấm sắp hết hạn đồng ý trong 2 ngày.",
       ),
     );
     const consentBadges = viewSoon.findAll(
@@ -2250,7 +2250,7 @@ test("the batch warns before consents end", async () => {
     });
     await viewLater.waitFor(() => viewLater.text().includes("Chờ chấm (2)"));
     const laterText = viewLater.text();
-    assert.equal(laterText.includes("sẽ hết hạn đồng ý"), false);
+    assert.equal(laterText.includes("sắp hết hạn đồng ý"), false);
     assert.equal(laterText.includes("Đồng ý còn"), false);
   } finally {
     viewSoon?.unmount();
@@ -2465,10 +2465,10 @@ test("ScreeningBoardPage clears sent read and AI marks when a newer CV D2 or new
         assert.deepEqual(extractedDocs, ["doc-1", "doc-2"]);
         assert.deepEqual(aiDocs, ["doc-2"]);
         assert.equal(
-          view.text().includes("Đang đọc lại CV theo bộ đọc hiện tại"),
+          /Đang đọc lại \d+ CV trước khi gửi AI/u.test(view.text()),
           false,
         );
-        assert.equal(view.text().includes("Đang gửi hồ sơ cho AI"), false);
+        assert.equal(/Đang gửi \d+ hồ sơ cho AI/u.test(view.text()), false);
       } finally {
         view.unmount();
       }
@@ -2587,7 +2587,7 @@ test("ScreeningBoardPage clears sent read and AI marks when a newer CV D2 or new
         await view.flush();
         assert.equal(aiKeys.length, 2);
         assert.notEqual(aiKeys[1], aiKeys[0]);
-        assert.equal(view.text().includes("Đang gửi hồ sơ cho AI"), false);
+        assert.equal(/Đang gửi \d+ hồ sơ cho AI/u.test(view.text()), false);
       } finally {
         view.unmount();
       }
@@ -2866,9 +2866,9 @@ test("ScreeningBoardPage drops queue failures and skips askAll reads or AI once 
         await view.flush();
         assert.deepEqual(aiCalls, ["app-1"]);
         assert.deepEqual(extractCalls, []);
-        assert.equal(view.text().includes("Đang gửi hồ sơ cho AI"), false);
+        assert.equal(/Đang gửi \d+ hồ sơ cho AI/u.test(view.text()), false);
         assert.equal(
-          view.text().includes("Đang đọc lại CV theo bộ đọc hiện tại"),
+          /Đang đọc lại \d+ CV trước khi gửi AI/u.test(view.text()),
           false,
         );
       } finally {

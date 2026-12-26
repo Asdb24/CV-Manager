@@ -5,7 +5,6 @@ import type { StaffRoute } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent, CardHeader } from "@cv/ui/components/ui/card";
-import { InfoHint } from "@cv/ui/components/ui/info-hint";
 import {
   Table,
   TableBody,
@@ -116,15 +115,9 @@ export function PendingQueueCard({
   return (
     <Card className="cv-shell-stagger-3">
       <CardHeader className="flex-col gap-3 pb-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
-            Hồ sơ đang chờ chấm
-          </h2>
-          <InfoHint label="Hướng dẫn danh sách hồ sơ đang chờ chấm">
-            Chọn một hồ sơ để mở màn hình đọc CV và chấm điểm trực tiếp theo bộ
-            tiêu chí đã duyệt.
-          </InfoHint>
-        </div>
+        <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
+          Hồ sơ đang chờ chấm
+        </h2>
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div
             role="group"
@@ -225,7 +218,7 @@ export function PendingQueueCard({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-5">
               <p className="m-0 text-sm text-muted-foreground">
                 {queueTab === "ai" && aiCompleted !== 0
-                  ? "Chưa có hồ sơ có đề xuất AI trong số hồ sơ đã tải ở đây. Mở mục Báo cáo để xem toàn bộ."
+                  ? "Danh sách này chưa có đề xuất AI, mở Báo cáo để xem toàn bộ."
                   : "Không có hồ sơ nào trong bộ lọc này."}
               </p>
               <Button

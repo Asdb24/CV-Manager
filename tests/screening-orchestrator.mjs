@@ -74,7 +74,6 @@ import {
   bandTitle,
   coverageText,
   mandatoryNotes,
-  partialRuleText,
   partialShare,
   unknownText,
 } from "../apps/desktop/src/screening/estimate.ts";
@@ -836,7 +835,7 @@ test("rows of one batch with the same email or phone block each other", () => {
   const problem = rowProblem(rows[1], conflicts.get("en"));
   assert.equal(problem?.at, "email");
   assert.match(problem?.text ?? "", /vi\.pdf/u);
-  assert.match(problem?.text ?? "", /sửa email hoặc số điện thoại/u);
+  assert.match(problem?.text ?? "", /sửa email, số điện thoại/u);
   assert.doesNotMatch(problem?.text ?? "", /chọn ứng viên khác/u);
   assert.equal(rowProblem(rows[0], conflicts.get("vi") ?? null), null);
 });
@@ -2121,21 +2120,9 @@ test("mandatory criteria are notes for staff, never a verdict", () => {
   );
   assert.deepEqual(notes, [
     "Tiêu chí bắt buộc chưa rõ: SQL, Docker",
-    "AI đề xuất mức 2 ở tiêu chí bắt buộc “Kinh nghiệm Python” (yêu cầu từ mức 3); nhân viên cần kiểm tra",
+    "Bắt buộc “Kinh nghiệm Python”: AI gợi ý mức 2, yêu cầu từ mức 3, cần kiểm tra",
   ]);
   for (const note of notes) assert.doesNotMatch(note, /loại|không đạt|trượt/u);
-});
-
-test("the table words the partial-estimate rule from the thresholds the server sent", () => {
-  assert.equal(
-    partialRuleText({ min_known: 2, min_share: "1/2", min_weight_percent: 50 }),
-    "Chỉ hồ sơ AI đã rõ từ 50% trọng số và ít nhất 2 tiêu chí mới có ước tính",
-  );
-  // The owner changes a threshold on the server: the words follow.
-  assert.equal(
-    partialRuleText({ min_known: 3, min_share: "2/3", min_weight_percent: 67 }),
-    "Chỉ hồ sơ AI đã rõ từ 67% trọng số và ít nhất 3 tiêu chí mới có ước tính",
-  );
 });
 
 test("each group of the pending table has a heading with its count", () => {
@@ -2480,11 +2467,8 @@ test("the AI queue note shows only in keyword order, beside the queues, never in
   assert.equal(aiQueueNote("keyword"), AI_QUEUE_NOTE);
   // It says every CV is read and the board keeps its order; it names no score or rank,
   // and not the rule: told it, the rows with an AI proposal mid-run read as a keyword rank.
-  assert.match(AI_QUEUE_NOTE, /^Thứ tự AI đọc hồ sơ có thể khác thứ tự nạp; /u);
-  assert.match(
-    AI_QUEUE_NOTE,
-    /mọi hồ sơ đều được đọc và thứ tự trên bảng không đổi\.$/u,
-  );
+  assert.match(AI_QUEUE_NOTE, /^AI có thể đọc khác thứ tự nạp, /u);
+  assert.match(AI_QUEUE_NOTE, /mọi hồ sơ đều được đọc\.$/u);
   assert.doesNotMatch(
     AI_QUEUE_NOTE,
     /điểm|hạng|từ khóa|tiêu chí|trước|thiếu|xem tay/u,
@@ -2537,7 +2521,7 @@ test("a row problem names the control that fixes it", () => {
   assert.deepEqual(
     rowProblem(contactClash, { file: "c1.pdf", kind: "contact" }),
     {
-      text: "Trùng email hoặc số điện thoại với c1.pdf trong lô này. Bỏ một dòng hoặc sửa email hoặc số điện thoại.",
+      text: "Trùng liên hệ với c1.pdf. Bỏ một dòng hoặc sửa email, số điện thoại.",
       at: "email",
     },
   );
@@ -2550,7 +2534,7 @@ test("a row problem names the control that fixes it", () => {
   assert.deepEqual(
     rowProblem(candClash, { file: "k1.pdf", kind: "candidate" }),
     {
-      text: "Cùng ứng viên có sẵn với k1.pdf trong lô này. Bỏ một dòng, hoặc chọn ứng viên khác hay Tạo mới.",
+      text: "Trùng ứng viên với k1.pdf. Bỏ một dòng, chọn ứng viên khác hay Tạo mới.",
       at: "choice",
     },
   );

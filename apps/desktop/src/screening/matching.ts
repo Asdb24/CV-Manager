@@ -154,7 +154,7 @@ export function fileProblem(
     name !== name.trim() ||
     /[/\\\p{C}]/u.test(name)
   )
-    return "Tên tệp có khoảng trắng ở đầu hoặc cuối, dấu gạch chéo hoặc ký tự ẩn. Đổi tên tệp rồi thả lại.";
+    return "Tên tệp có ký tự không hợp lệ hoặc khoảng trắng thừa. Đổi tên tệp rồi thả lại.";
   return null;
 }
 
@@ -248,12 +248,12 @@ export function rowProblem(
     return { text: `${row.blocked} Bỏ tệp này khỏi lô.`, at: "remove" };
   if (conflict?.kind === "contact")
     return {
-      text: `Trùng email hoặc số điện thoại với ${conflict.file} trong lô này. Bỏ một dòng hoặc sửa email hoặc số điện thoại.`,
+      text: `Trùng liên hệ với ${conflict.file}. Bỏ một dòng hoặc sửa email, số điện thoại.`,
       at: "email",
     };
   if (conflict?.kind === "candidate")
     return {
-      text: `Cùng ứng viên có sẵn với ${conflict.file} trong lô này. Bỏ một dòng, hoặc chọn ứng viên khác hay Tạo mới.`,
+      text: `Trùng ứng viên với ${conflict.file}. Bỏ một dòng, chọn ứng viên khác hay Tạo mới.`,
       at: "choice",
     };
   if (!row.person.display_name.trim())

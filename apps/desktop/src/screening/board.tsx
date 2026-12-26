@@ -410,11 +410,11 @@ export function ScreeningBoardPage({
             >
               {board?.run.title ?? "Lượt sàng lọc"}
             </h1>
-            <p className="m-0 text-sm text-muted-foreground">
-              {board
-                ? `${board.run.position_title} · bộ tiêu chí phiên bản ${String(board.run.rubric_version)} · ${String(board.items.length)} hồ sơ`
-                : "Bảng xếp hạng một lượt sàng lọc CV theo vị trí."}
-            </p>
+            {board && (
+              <p className="m-0 text-sm text-muted-foreground">
+                {`${board.run.position_title} · bộ tiêu chí phiên bản ${String(board.run.rubric_version)} · ${String(board.items.length)} hồ sơ`}
+              </p>
+            )}
             {board?.run.source && (
               <p className="m-0 text-sm text-muted-foreground">
                 Xếp lại từ lượt{" "}
@@ -492,7 +492,7 @@ export function ScreeningBoardPage({
         <UiStateNotice
           kind="error"
           className="my-0"
-          title="Chưa xác minh được quyền thao tác. Kiểm tra kết nối rồi thử lại để mở các nút thao tác."
+          title="Chưa xác minh được quyền thao tác. Kiểm tra kết nối rồi thử lại."
           action={
             <Button
               type="button"
@@ -543,7 +543,7 @@ export function ScreeningBoardPage({
         <div className="grid min-w-0 gap-5">
           {endingPendingCount > 0 && (
             <p className="m-0 rounded-[var(--radius)] border border-warning/40 bg-warning-soft/50 px-3.5 py-2 text-sm font-medium text-warning">
-              {`${String(endingPendingCount)} hồ sơ chưa chấm sẽ hết hạn đồng ý trong ${String(CONSENT_WARNING_DAYS)} ngày tới. Chấm các hồ sơ này trước.`}
+              {`Chấm trước ${String(endingPendingCount)} hồ sơ chưa chấm sắp hết hạn đồng ý trong ${String(CONSENT_WARNING_DAYS)} ngày.`}
             </p>
           )}
           {confirmed.length > 0 ? (
@@ -592,9 +592,7 @@ export function ScreeningBoardPage({
           ) : (
             board.run.source && (
               <p className="m-0 text-sm text-muted-foreground">
-                Chưa có hồ sơ nào được chấm theo bộ tiêu chí của lượt này. Hồ sơ
-                gắn phiên bản cũ được chấm theo phiên bản đó, nên chỉ có ước
-                tính AI ở đây.
+                Chưa có hồ sơ nào được chấm theo bộ tiêu chí của lượt này.
               </p>
             )
           )}
@@ -615,14 +613,11 @@ export function ScreeningBoardPage({
             ) : (
               <PendingTable
                 groups={groups}
-                runVersion={board.run.rubric_version}
-                partialRule={board.partial_rule}
                 working={working}
                 onRerun={rerun}
                 onRead={read}
                 changes={changes}
                 now={now}
-                sourceTitle={board.run.source?.title ?? null}
                 openGroups={effectiveBandOpen}
                 onToggleGroup={toggleBand}
                 bandLimits={bandLimits}

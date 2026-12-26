@@ -361,7 +361,7 @@ export async function findDuplicates(
     if (items === null)
       throw new IntakeError(
         "SCREENING_DUPLICATE_CHECK_TOO_BROAD",
-        "Quá nhiều ứng viên khớp một phần với liên hệ này để kiểm tra trùng. Nhập email hoặc số điện thoại đầy đủ hơn.",
+        "Quá nhiều ứng viên trùng gần đúng. Nhập đầy đủ email hoặc số điện thoại.",
       );
     for (const item of exactContacts(items as CandidateRecord[], person))
       found.set(item.id, item);

@@ -3146,7 +3146,7 @@ test("IntakePositionDialog does not silently switch to the remaining ready posit
     // Pause while P2 is still available -> unpause keeps P2 selected without warning.
     view.rerender({ ...baseProps, blocked: true });
     await view.flush();
-    assert.ok(view.text().includes("Đang giữ bộ lọc và vị trí đã chọn."));
+    assert.ok(view.text().includes("Hộp thoại tự mở lại khi có kết nối."));
     view.rerender({ ...baseProps, blocked: false });
     await view.waitFor(
       () =>
@@ -3492,7 +3492,7 @@ test("IntakePositionDialog distinguishes a position shifted to another page from
       view
         .text()
         .includes(
-          "Vị trí đã chọn không còn ở trang hiện tại. Tìm theo tên hoặc chọn vị trí khác để tiếp tục.",
+          "Vị trí đã chọn không còn ở trang hiện tại. Tìm hoặc chọn vị trí khác.",
         ),
     );
     assert.equal(
@@ -3561,7 +3561,7 @@ test("IntakePositionDialog distinguishes a position shifted to another page from
       view
         .text()
         .includes(
-          "Vị trí đã chọn không còn ở trang hiện tại. Tìm theo tên hoặc chọn vị trí khác để tiếp tục.",
+          "Vị trí đã chọn không còn ở trang hiện tại. Tìm hoặc chọn vị trí khác.",
         ),
     );
     assert.equal(
