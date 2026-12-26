@@ -9,6 +9,7 @@ import {
 import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { CvAiSource, CvPageTarget } from "../../documents/page-target";
+import { isProposalStale } from "./draft";
 import { missingSourceText } from "./quote-pdf";
 
 const POLL_INTERVAL_MS = 3500;
@@ -406,7 +407,7 @@ export function useAiProposal({
       !editable ||
       !rubricReady,
     /** A newer run than the proposal shown exists (it failed or is still running). */
-    stale: proposal !== null && job !== null && proposal.job_id !== job.id,
+    stale: isProposalStale(proposal, job),
     run,
     quotes: {
       open: openQuote,

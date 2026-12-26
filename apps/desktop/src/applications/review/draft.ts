@@ -1,6 +1,7 @@
 // Pure rules of the staff draft. Type imports only, so Node can run this file in tests.
 import type {
   AiCriterionProposal,
+  AiJob,
   AiProposal,
   AssessmentContext,
   RatingInput,
@@ -29,6 +30,22 @@ export const EMPTY_ENTRY: DraftEntry = {
 };
 /** Recorded for a level that differs from the AI proposal when no reason was typed. */
 export const DEFAULT_OVERRIDE_REASON = "Nhân viên chọn mức khác đề xuất AI.";
+
+/** Why an application's assessment cannot be scored yet, keyed by `unavailable_reason`. */
+export const RUBRIC_UNAVAILABLE_MESSAGES: Record<string, string> = {
+  RUBRIC_NOT_PINNED:
+    "Hồ sơ chưa gắn bộ tiêu chí, chỉ chấm được sau khi vị trí đã duyệt bộ tiêu chí.",
+  RUBRIC_NOT_APPROVED:
+    "Bộ tiêu chí chưa được duyệt. Duyệt bộ tiêu chí của vị trí trước khi chấm.",
+};
+
+/** A newer AI run than the proposal shown exists (it failed or is still running). */
+export function isProposalStale(
+  proposal: Pick<AiProposal, "job_id"> | null,
+  job: Pick<AiJob, "id"> | null,
+): boolean {
+  return proposal !== null && job !== null && proposal.job_id !== job.id;
+}
 
 /** Maximum reviewed CV facts a single criterion rating may cite; matches RatingInput. */
 export const EVIDENCE_PER_CRITERION_MAX = 20;

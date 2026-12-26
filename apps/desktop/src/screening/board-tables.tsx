@@ -1,6 +1,7 @@
 import { useId, useRef } from "react";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
+import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import {
   Table,
   TableBody,
@@ -351,6 +352,11 @@ function RubricNotes({ row }: { row: BoardRow }) {
   );
 }
 
+export type PendingSelection = Readonly<{
+  selectedIds: ReadonlySet<string>;
+  onToggleRow: (applicationId: string, checked: boolean) => void;
+}>;
+
 export function PendingTable({
   groups,
   working,
@@ -363,6 +369,7 @@ export function PendingTable({
   bandLimits,
   onMoreBand,
   runId,
+  selection,
 }: {
   groups: readonly PendingGroup[];
   /** The application whose CV or AI run is being asked for. */
@@ -377,6 +384,7 @@ export function PendingTable({
   bandLimits: Partial<Record<EstimateBand, number>>;
   onMoreBand: (band: EstimateBand) => void;
   runId?: string | null | undefined;
+  selection?: PendingSelection | undefined;
 }) {
   const blindOn = useBlindScoring();
   const idPrefix = useId();
@@ -389,7 +397,7 @@ export function PendingTable({
     <div ref={containerRef} className="grid min-w-0 gap-2">
       <Table aria-label="Hồ sơ chờ chấm">
         <TableCaption className="caption-top border-t-0 border-b">
-          Thứ tự do AI gợi ý, chưa phải điểm. Mở từng hồ sơ để chấm.
+          Thứ tự do AI gợi ý, chưa phải điểm.
         </TableCaption>
         <TableHeader>
           <TableRow>
@@ -453,27 +461,48 @@ export function PendingTable({
                 visible.map(({ row, failure, actions }) => {
                   const name = candidateName(row, blindOn, "ứng viên");
                   const change = changes?.get(row.application_id);
+                  const selectable =
+                    selection !== undefined && hasPendingBoardProposal(row);
                   return (
                     <TableRow key={row.application_id}>
                       <TableCell className="px-3 py-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            data-screening-candidate=""
-                            className="font-semibold text-foreground"
-                          >
-                            {candidateName(row, blindOn, "Chưa xác định")}
-                          </span>
-                          <IntegrityBadge summary={row.integrity} />
+                        <div className="flex items-start gap-2.5">
+                          {selectable && (
+                            <Checkbox
+                              className="mt-0.5"
+                              aria-label={`Chọn hồ sơ của ${name}`}
+                              checked={selection.selectedIds.has(
+                                row.application_id,
+                              )}
+                              onCheckedChange={(checked) => {
+                                selection.onToggleRow(
+                                  row.application_id,
+                                  checked === true,
+                                );
+                              }}
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                data-screening-candidate=""
+                                className="font-semibold text-foreground"
+                              >
+                                {candidateName(row, blindOn, "Chưa xác định")}
+                              </span>
+                              <IntegrityBadge summary={row.integrity} />
+                            </div>
+                            <IntegrityReasonsLine summary={row.integrity} />
+                            <RowConsentWarning
+                              expiresAt={row.consent_expires_at}
+                              now={now}
+                            />
+                            <small className="mt-0.5 block text-xs text-muted-foreground">
+                              {stageLabels[row.stage]}
+                            </small>
+                            <RubricNotes row={row} />
+                          </div>
                         </div>
-                        <IntegrityReasonsLine summary={row.integrity} />
-                        <RowConsentWarning
-                          expiresAt={row.consent_expires_at}
-                          now={now}
-                        />
-                        <small className="mt-0.5 block text-xs text-muted-foreground">
-                          {stageLabels[row.stage]}
-                        </small>
-                        <RubricNotes row={row} />
                       </TableCell>
                       <TableCell className="px-3 py-2 text-sm text-foreground">
                         <span>{progressText(row, now)}</span>
@@ -570,9 +599,6 @@ export function PendingTable({
           );
         })}
       </Table>
-      <p className="m-0 text-xs text-muted-foreground">
-        Xếp theo ước tính của AI, chưa phải điểm.
-      </p>
     </div>
   );
 }

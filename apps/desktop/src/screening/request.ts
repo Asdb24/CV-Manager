@@ -42,7 +42,7 @@ function received<T>(result: Result<T>): T {
   const message = reason && !base.includes(reason) ? `${base} ${reason}` : base;
   const status = result.response.status;
   const refused = status >= 400 && !outcomeUnknown(status);
-  throw new IntakeError(code, message, refused);
+  throw new IntakeError(code, message, refused, status);
 }
 
 export async function call<T>(send: () => Promise<Result<T>>): Promise<T> {
