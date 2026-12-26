@@ -28,6 +28,7 @@ import {
   RECOMMENDATION_VARIANT,
   recommendationLabel,
 } from "../format";
+import { canApplyInBatch } from "./apply-proposals";
 import type { BoardRow } from "./client";
 import {
   bandTitle,
@@ -462,7 +463,7 @@ export function PendingTable({
                   const name = candidateName(row, blindOn, "ứng viên");
                   const change = changes?.get(row.application_id);
                   const selectable =
-                    selection !== undefined && hasPendingBoardProposal(row);
+                    selection !== undefined && canApplyInBatch(row);
                   return (
                     <TableRow key={row.application_id}>
                       <TableCell className="px-3 py-2">

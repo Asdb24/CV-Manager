@@ -139,6 +139,7 @@ export function BoardBulkApply({
   canWrite,
   blocked,
   eligibleCount,
+  closeReadingCount,
   selection,
   pendingHeadingRef,
   onReload,
@@ -148,6 +149,8 @@ export function BoardBulkApply({
   canWrite: boolean;
   blocked: boolean;
   eligibleCount: number;
+  /** Rows with a proposal that staff must open one by one. */
+  closeReadingCount: number;
   selection: BoardSelection;
   pendingHeadingRef: RefObject<HTMLHeadingElement | null>;
   onReload: () => void;
@@ -186,6 +189,11 @@ export function BoardBulkApply({
             />
             <span>Chọn tất cả ({String(eligibleCount)})</span>
           </label>
+          {closeReadingCount > 0 && (
+            <p className="m-0 min-w-0 flex-1 text-xs text-muted-foreground">
+              {`${String(closeReadingCount)} hồ sơ có nhãn “Nên đọc kỹ” cần mở từng hồ sơ để chấm.`}
+            </p>
+          )}
           <Button
             ref={applyButtonRef}
             type="button"

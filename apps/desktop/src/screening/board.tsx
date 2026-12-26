@@ -25,6 +25,7 @@ import {
   type BoardNotice,
   type NoticeSubject,
 } from "./board-notice";
+import { canApplyInBatch } from "./apply-proposals";
 import { BoardBulkApply, useBoardSelection } from "./board-selection";
 import { ConfirmedTable, PendingTable } from "./board-tables";
 import {
@@ -351,10 +352,9 @@ export function ScreeningBoardPage({
     () => (board ? pendingRows(board.items) : []),
     [board],
   );
-  const eligible = useMemo(
-    () => pending.filter(hasPendingBoardProposal),
-    [pending],
-  );
+  const eligible = useMemo(() => pending.filter(canApplyInBatch), [pending]);
+  const closeReadingCount =
+    pending.filter(hasPendingBoardProposal).length - eligible.length;
   const selection = useBoardSelection(runId, eligible, board !== null);
   const canBulkApply = writer && eligible.length > 0;
   const endingPendingCount = pending.filter(
@@ -624,6 +624,7 @@ export function ScreeningBoardPage({
               canWrite={writer}
               blocked={blocked}
               eligibleCount={eligible.length}
+              closeReadingCount={closeReadingCount}
               selection={selection}
               pendingHeadingRef={pendingHeadingRef}
               onReload={() => {

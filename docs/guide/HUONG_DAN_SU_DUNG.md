@@ -938,7 +938,7 @@ hiện thanh chọn nhanh:
 
 1. Đánh dấu từng hồ sơ cần áp dụng (chỉ các hàng có đề xuất AI dùng được mới có ô tích) hoặc đánh
    dấu **Chọn tất cả ({n})** để chọn mọi hồ sơ áp dụng được trong cả lượt, kể cả hàng đang gập hay
-   chưa bấm **Hiện thêm**.
+   chưa bấm **Hiện thêm**. Hồ sơ có nhãn **Nên đọc kỹ** không có ô tích: mở từng hồ sơ để chấm.
 2. Bấm **Áp dụng đề xuất AI ({k})**.
 3. Đọc tóm tắt trong hộp thoại, đánh dấu ô **Tôi đã xem các CV này và đồng ý chấm theo đề xuất của
    AI**, rồi bấm **Áp dụng**. Trong lúc chạy có thể bấm **Dừng** (phần mềm dừng sau khi xong hồ sơ

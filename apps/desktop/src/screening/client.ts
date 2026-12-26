@@ -105,18 +105,19 @@ export async function rescoreRun(
   );
 }
 
-/** Fetch one candidate record, e.g. for its current revision on PDF routes. */
-export async function getCandidate(
+/** The candidate's current revision, which the PDF routes ask for. */
+export async function candidateRevision(
   session: MemorySessionState,
   candidateId: string,
   signal?: AbortSignal,
-): Promise<CandidateRecord> {
-  return call(() =>
+): Promise<number> {
+  const candidate = await call(() =>
     session.client().GET("/staff/v1/candidates/{candidate_id}", {
       params: { path: { candidate_id: candidateId } },
       signal: signal ?? null,
     }),
   );
+  return candidate.revision;
 }
 
 /** Read a stored CV with the current parser, as "Đọc CV" does: the
@@ -128,7 +129,7 @@ export async function readCv(
   documentId: string,
   signal?: AbortSignal,
 ): Promise<ExtractionState> {
-  const candidate = await getCandidate(session, candidateId, signal);
+  const revision = await candidateRevision(session, candidateId, signal);
   const status = await call(() =>
     session
       .client({ timeoutMs: PDF_READING_TIMEOUT_MS })
@@ -137,7 +138,7 @@ export async function readCv(
         {
           params: {
             path: { candidate_id: candidateId, document_id: documentId },
-            query: { revision: candidate.revision },
+            query: { revision },
           },
           signal: signal ?? null,
         },

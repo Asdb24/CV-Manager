@@ -23,13 +23,24 @@ import {
   PdfRequestError,
   type PdfTarget,
 } from "../documents/client";
-import { getCandidate } from "./client";
+import { showIntegrityBadge } from "../applications/integrity";
+import { candidateRevision, type BoardRow } from "./client";
+import { hasPendingBoardProposal } from "./matching";
 import { IntakeError } from "./orchestrator";
 
 export const EVIDENCE_CAP_OVERRIDE_REASON =
   "Mức theo số bằng chứng trong CV, thấp hơn đề xuất AI.";
 
+export const NO_EVIDENCE_OVERRIDE_REASON =
+  "Chưa có bằng chứng trong CV cho mức AI đề xuất.";
+
 const CONNECTION_LOST = "Chưa nhận được kết quả. Kiểm tra kết nối rồi thử lại.";
+
+/** Whether a row's proposal may be applied together with others. A CV staff are asked to
+ * read closely is opened and scored on its own. */
+export function canApplyInBatch(row: BoardRow): boolean {
+  return hasPendingBoardProposal(row) && !showIntegrityBadge(row.integrity);
+}
 
 export type ApplyProposalTarget = Readonly<{
   application_id: string;
@@ -144,14 +155,9 @@ export async function applyProposalForApplication(
     if (!check.ok) return { kind: "skipped", reason: check.reason };
 
     if (context.reviewable_facts > 0) {
-      const candidate = await getCandidate(
-        session,
-        target.candidate_id,
-        signal,
-      );
       const pdfTarget: PdfTarget = {
         candidate_id: target.candidate_id,
-        revision: candidate.revision,
+        revision: await candidateRevision(session, target.candidate_id, signal),
       };
       const documentId = check.proposal.source.document_id;
       const factList = await pdfFacts(session, pdfTarget, documentId, signal);
@@ -197,7 +203,10 @@ export async function applyProposalForApplication(
     for (const item of proposal.criteria) {
       const level = applied.draft[item.criterion_key]?.level ?? null;
       if (item.level !== null && level !== item.level) {
-        overrideReasons[item.criterion_key] = EVIDENCE_CAP_OVERRIDE_REASON;
+        overrideReasons[item.criterion_key] =
+          level === null
+            ? NO_EVIDENCE_OVERRIDE_REASON
+            : EVIDENCE_CAP_OVERRIDE_REASON;
       }
     }
 

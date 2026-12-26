@@ -8355,6 +8355,10 @@ test("ScreeningBoardPage bulk AI bar counts hidden and collapsed rows, skips ine
       },
       ai_estimate: null,
     });
+    const band2CloseReading = makeBulkRow("b2-i", "Ứng viên Đọc Kỹ", {
+      integrity: { count: 1, codes: ["INSTRUCTION_LINE"] },
+      ai_estimate: null,
+    });
     const boardData = {
       run: {
         id: "run-bulk-1",
@@ -8366,7 +8370,14 @@ test("ScreeningBoardPage bulk AI bar counts hidden and collapsed rows, skips ine
         created_at: "2026-12-10T08:00:00Z",
         source: null,
       },
-      items: [...band0, band1Eligible, band2Queued, band2Failed, band2Replaced],
+      items: [
+        ...band0,
+        band1Eligible,
+        band2Queued,
+        band2Failed,
+        band2Replaced,
+        band2CloseReading,
+      ],
       partial_rule: SAMPLE_PARTIAL_RULE,
       ai_ms_per_cv: null,
       newer_rubric: null,
@@ -8432,7 +8443,9 @@ test("ScreeningBoardPage bulk AI bar counts hidden and collapsed rows, skips ine
         "Ứng viên Chờ AI",
         "Ứng viên Lỗi AI",
         "Ứng viên CV Mới",
+        "Ứng viên Đọc Kỹ",
       ]) {
+        assert.ok(writerView.text().includes(ineligible), ineligible);
         assert.equal(
           writerView.find(
             (n) =>
@@ -8443,6 +8456,13 @@ test("ScreeningBoardPage bulk AI bar counts hidden and collapsed rows, skips ine
           ineligible,
         );
       }
+
+      // A CV to read closely is counted apart and opened on its own.
+      assert.ok(
+        writerView
+          .text()
+          .includes("1 hồ sơ có nhãn “Nên đọc kỹ” cần mở từng hồ sơ để chấm."),
+      );
 
       // Select 1 row -> partial (k = 1), button enabled; then select all -> k = 56 (including hidden + collapsed).
       writerView
@@ -9461,7 +9481,10 @@ test("ScreeningBoardPage bulk AI Dừng stops after current application, blocks 
   });
 
   const prevDoc = globalThis.document;
+  const prevWindow = globalThis.window;
   globalThis.document = makeBulkDoc();
+  // Its own window: only this dialog may hold the page open here.
+  globalThis.window = new EventTarget();
   const view = mount(HarnessBoardPage, {
     session,
     runId: "run-bulk-stop",
@@ -9550,6 +9573,7 @@ test("ScreeningBoardPage bulk AI Dừng stops after current application, blocks 
     view.unmount();
     if (prevDoc === undefined) delete globalThis.document;
     else globalThis.document = prevDoc;
+    globalThis.window = prevWindow;
   }
 });
 
