@@ -1,15 +1,7 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { UiStateNotice } from "@cv/ui";
-import { focusLost } from "../focus";
 import {
   SupportWorkspaceView,
   type SupportMessagesViewState,
@@ -34,21 +26,18 @@ import {
   type SupportComposerViewState,
   type SupportControllerContext,
   type SupportControllerState,
-  type SupportScrollPlan,
   type SupportThreadsViewState,
 } from "./controller";
 import { SupportDeleteDialog, SupportPickerDialog } from "./dialogs";
 import {
   classifyComposerKeyDown,
   filterRecruitersForNewChat,
-  nextFocusTargetAfterDelete,
   resolveSupportThreadActivityStatus,
-  scrollTopAfterPrepend,
-  type DeleteFocusTarget,
   type StaffAccess,
   type StaffRecord,
   type SupportMessageRecord,
 } from "./model";
+import { useMessageFocus, type SupportMessageFocus } from "./use-message-focus";
 
 export {
   SupportWorkspaceView,
@@ -62,36 +51,6 @@ export {
 
 const isAbortError = (err: unknown): boolean =>
   err instanceof DOMException && err.name === "AbortError";
-
-function findMessageCard(
-  container: HTMLElement | null,
-  messageId: string,
-): HTMLElement | null {
-  if (!container) return null;
-  const cards = container.querySelectorAll<HTMLElement>("[data-message-id]");
-  return [...cards].find((el) => el.dataset.messageId === messageId) ?? null;
-}
-
-function focusMessageCardOrComposer(
-  container: HTMLElement | null,
-  messageId: string | null,
-  composer: HTMLTextAreaElement | null,
-  preventScroll = false,
-): void {
-  if (messageId) {
-    const card = findMessageCard(container, messageId);
-    if (card) {
-      card.focus({ preventScroll });
-      return;
-    }
-  }
-  const fallback = container?.querySelector<HTMLElement>("[data-message-id]");
-  if (fallback) {
-    fallback.focus({ preventScroll });
-    return;
-  }
-  composer?.focus();
-}
 
 export function SupportWorkspace({
   session,
@@ -161,26 +120,9 @@ export function SupportWorkspace({
     status: LoadStatus;
     users: StaffRecord[];
   }>({ open: false, status: "idle", users: [] });
-  const [scrollPlanSeq, setScrollPlanSeq] = useState(0);
 
-  const streamRef = useRef<HTMLDivElement | null>(null);
-  const composerRef = useRef<HTMLTextAreaElement | null>(null);
-  const threadListHeadingRef = useRef<HTMLHeadingElement | null>(null);
-  const chatHeadingRef = useRef<HTMLHeadingElement | null>(null);
-  const isNearBottomRef = useRef(true);
   const controllerRef = useRef<SupportController | null>(null);
-  const scrollPlanCounterRef = useRef(0);
-  const pendingScrollPlanRef = useRef<{
-    plan: SupportScrollPlan;
-    seq: number;
-  } | null>(null);
-
-  const dialogOpenerRef = useRef<HTMLElement | null>(null);
-  const focusAfterDeleteRef = useRef<DeleteFocusTarget | null>(null);
-  const pendingComposerFocusRef = useRef<{
-    threadId: string;
-    waitingForClose: boolean;
-  } | null>(null);
+  const focusRef = useRef<SupportMessageFocus | null>(null);
   const pickerCtrlRef = useRef<AbortController | null>(null);
   const pickerGenRef = useRef(0);
   const pickerOpenRef = useRef(false);
@@ -236,16 +178,16 @@ export function SupportWorkspace({
     const controller = createSupportController({
       client: apiClient,
       getVisibilityState: () => {
-        // One column with the list in front: the messages are on screen for nobody, so an
-        // arrival must stay unread.
-        if (streamRef.current?.clientHeight === 0) return "hidden";
+        if (focusRef.current) return focusRef.current.getVisibilityState();
         return typeof document !== "undefined"
           ? document.visibilityState
           : "visible";
       },
-      getIsNearBottom: () => isNearBottomRef.current,
-      captureStreamScrollHeight: () => streamRef.current?.scrollHeight ?? null,
-      captureStreamScrollTop: () => streamRef.current?.scrollTop ?? null,
+      getIsNearBottom: () => focusRef.current?.getIsNearBottom() ?? true,
+      captureStreamScrollHeight: () =>
+        focusRef.current?.captureStreamScrollHeight() ?? null,
+      captureStreamScrollTop: () =>
+        focusRef.current?.captureStreamScrollTop() ?? null,
       onStateChange: (nextState) => {
         setCtrlState(nextState);
       },
@@ -264,18 +206,10 @@ export function SupportWorkspace({
         onUnreadChangedRef.current?.();
       },
       onScrollPlan: (plan) => {
-        if (plan.kind === "bottom") {
-          isNearBottomRef.current = true;
-        }
-        scrollPlanCounterRef.current += 1;
-        pendingScrollPlanRef.current = {
-          plan,
-          seq: scrollPlanCounterRef.current,
-        };
-        setScrollPlanSeq(scrollPlanCounterRef.current);
+        focusRef.current?.scheduleScrollPlan(plan);
       },
       onFocusAfterSend: () => {
-        composerRef.current?.focus();
+        focusRef.current?.focusComposer();
       },
     });
     controllerRef.current = controller;
@@ -295,7 +229,7 @@ export function SupportWorkspace({
   useEffect(() => {
     setDraftPartner(null);
     setMobileShowList(true);
-    pendingComposerFocusRef.current = null;
+    focusRef.current?.clearPendingComposerFocus();
     pickerOpenRef.current = false;
     pickerGenRef.current += 1;
     pickerCtrlRef.current?.abort();
@@ -336,54 +270,6 @@ export function SupportWorkspace({
     };
   }, [ctrlState.activeThreadId]);
 
-  // Someone at the newest message stays there when the frame changes size: the pane comes back
-  // from behind the list, a notice or a taller composer takes room, or the window shrinks.
-  useEffect(() => {
-    const el = streamRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      if (el.clientHeight === 0 || !isNearBottomRef.current) return;
-      el.scrollTop = el.scrollHeight;
-      controllerRef.current?.handleStreamScroll(true);
-    });
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-    };
-  }, [ctrlState.activeThreadId, resolvedAccess]);
-
-  useLayoutEffect(() => {
-    const entry = pendingScrollPlanRef.current;
-    const el = streamRef.current;
-    if (!entry || !el) return;
-    pendingScrollPlanRef.current = null;
-    if (entry.plan.kind === "bottom") {
-      el.scrollTop = el.scrollHeight;
-      isNearBottomRef.current = true;
-      if (entry.plan.focusNewestMessage) {
-        const cards = el.querySelectorAll<HTMLElement>("[data-message-id]");
-        const newest = cards[cards.length - 1];
-        if (newest) newest.focus();
-      }
-      return;
-    }
-    if (entry.plan.beforeScrollHeight !== null) {
-      el.scrollTop = scrollTopAfterPrepend(
-        entry.plan.beforeScrollTop,
-        entry.plan.beforeScrollHeight,
-        el.scrollHeight,
-      );
-    }
-    if (entry.plan.focusMessageId) {
-      focusMessageCardOrComposer(
-        el,
-        entry.plan.focusMessageId,
-        composerRef.current,
-        true,
-      );
-    }
-  }, [ctrlState.messages.items, scrollPlanSeq]);
-
   const activeThreadId = ctrlState.activeThreadId;
   const activeSummary = useMemo(
     () =>
@@ -401,61 +287,20 @@ export function SupportWorkspace({
     threadsStatus: ctrlState.threads.status,
     messagesStatus: ctrlState.messages.status,
   });
-  const activeThreadStateRef = useRef({
-    activeThreadId,
-    activeThreadStatus,
-    messagesStatus: ctrlState.messages.status,
-    threadsStatus: ctrlState.threads.status,
-  });
-  activeThreadStateRef.current = {
-    activeThreadId,
-    activeThreadStatus,
-    messagesStatus: ctrlState.messages.status,
-    threadsStatus: ctrlState.threads.status,
-  };
 
-  useEffect(() => {
-    const pending = pendingComposerFocusRef.current;
-    if (!pending || pending.waitingForClose) return;
-    if (
-      activeThreadId === selectedThreadId &&
-      activeThreadId !== pending.threadId
-    ) {
-      pendingComposerFocusRef.current = null;
-      return;
-    }
-    if (activeThreadId !== pending.threadId) return;
-    if (activeThreadStatus === "active") {
-      pendingComposerFocusRef.current = null;
-      if (
-        typeof document !== "undefined" &&
-        (document.activeElement === chatHeadingRef.current ||
-          focusLost(document.activeElement, document.body))
-      ) {
-        composerRef.current?.focus();
-      }
-      return;
-    }
-    if (
-      activeThreadStatus === "inactive" ||
-      ctrlState.messages.status === "error" ||
-      ctrlState.threads.status === "error"
-    ) {
-      pendingComposerFocusRef.current = null;
-      if (
-        typeof document !== "undefined" &&
-        focusLost(document.activeElement, document.body)
-      ) {
-        chatHeadingRef.current?.focus();
-      }
-    }
-  }, [
+  const focus = useMessageFocus({
+    resolvedAccess,
+    selectedThreadId,
     activeThreadId,
     activeThreadStatus,
-    selectedThreadId,
-    ctrlState.messages.status,
-    ctrlState.threads.status,
-  ]);
+    threadsStatus: ctrlState.threads.status,
+    messagesStatus: ctrlState.messages.status,
+    messagesItems: ctrlState.messages.items,
+    onStreamNearBottomChange: (nearBottom) => {
+      controllerRef.current?.handleStreamScroll(nearBottom);
+    },
+  });
+  focusRef.current = focus;
 
   const handleConfirmDelete = async () => {
     const target = deleteDialog.target;
@@ -466,10 +311,7 @@ export function SupportWorkspace({
     setDeleteDialog({ target, deleting: true, error: "" });
     const res = await ctrl.deleteMessage(targetThreadId, target.id);
     if (res.ok) {
-      focusAfterDeleteRef.current = nextFocusTargetAfterDelete(
-        beforeItems,
-        target.id,
-      );
+      focus.rememberFocusAfterDelete(beforeItems, target.id);
       setDeleteDialog({ target: null, deleting: false, error: "" });
       return;
     }
@@ -568,10 +410,10 @@ export function SupportWorkspace({
         composer={ctrlState.composer}
         mobileShowList={mobileShowList}
         muteControl={muteControl}
-        streamRef={streamRef}
-        composerRef={composerRef}
-        threadListHeadingRef={threadListHeadingRef}
-        chatHeadingRef={chatHeadingRef}
+        streamRef={focus.streamRef}
+        composerRef={focus.composerRef}
+        threadListHeadingRef={focus.threadListHeadingRef}
+        chatHeadingRef={focus.chatHeadingRef}
         actions={{
           onRetryAccess: () => {
             void onAccessRecheckRef.current();
@@ -580,29 +422,20 @@ export function SupportWorkspace({
             void controllerRef.current?.loadThreads(false);
           },
           onSelectThread: (id) => {
-            pendingComposerFocusRef.current = null;
+            focus.clearPendingComposerFocus();
             setDraftPartner(null);
             setMobileShowList(false);
             onSelectThread(id);
-            requestAnimationFrame(() => {
-              // One column: the button just pressed is hidden with the list.
-              if (threadListHeadingRef.current?.offsetParent === null)
-                chatHeadingRef.current?.focus();
-            });
+            focus.focusChatHeadingIfListHidden();
           },
           onBackToThreads: () => {
             setMobileShowList(true);
-            requestAnimationFrame(() => {
-              threadListHeadingRef.current?.focus();
-            });
+            focus.focusThreadListHeading();
           },
           onOpenNewChat: () => {
-            pendingComposerFocusRef.current = null;
+            focus.clearPendingComposerFocus();
             if (!pickerOpenRef.current) {
-              dialogOpenerRef.current =
-                document.activeElement instanceof HTMLElement
-                  ? document.activeElement
-                  : null;
+              focus.captureDialogOpener();
             }
             void loadNewChatUsers();
           },
@@ -617,14 +450,7 @@ export function SupportWorkspace({
               );
             }
           },
-          onStreamScroll: () => {
-            const el = streamRef.current;
-            if (!el) return;
-            const nearBottom =
-              el.scrollHeight - el.scrollTop - el.clientHeight <= 64;
-            isNearBottomRef.current = nearBottom;
-            controllerRef.current?.handleStreamScroll(nearBottom);
-          },
+          onStreamScroll: focus.onStreamScroll,
           onJumpToLatest: () => {
             controllerRef.current?.jumpToLatest();
           },
@@ -647,10 +473,7 @@ export function SupportWorkspace({
             void controllerRef.current?.send();
           },
           onRequestDelete: (msg) => {
-            dialogOpenerRef.current =
-              document.activeElement instanceof HTMLElement
-                ? document.activeElement
-                : null;
+            focus.captureDialogOpener();
             setDeleteDialog({ target: msg, deleting: false, error: "" });
           },
         }}
@@ -666,30 +489,7 @@ export function SupportWorkspace({
         onConfirm={() => {
           void handleConfirmDelete();
         }}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          const target = focusAfterDeleteRef.current;
-          focusAfterDeleteRef.current = null;
-          const opener = dialogOpenerRef.current;
-          dialogOpenerRef.current = null;
-          if (target) {
-            if (target.kind === "composer") {
-              composerRef.current?.focus();
-            } else {
-              focusMessageCardOrComposer(
-                streamRef.current,
-                target.id,
-                composerRef.current,
-              );
-            }
-            return;
-          }
-          if (opener && opener.isConnected) {
-            opener.focus();
-          } else {
-            composerRef.current?.focus();
-          }
-        }}
+        onCloseAutoFocus={focus.onDeleteDialogCloseAutoFocus}
       />
 
       <SupportPickerDialog
@@ -704,50 +504,13 @@ export function SupportWorkspace({
           setDraftPartner(
             row.isNew ? { userId: row.userId, loginName: row.loginName } : null,
           );
-          pendingComposerFocusRef.current = row.isNew
-            ? { threadId: row.userId, waitingForClose: true }
-            : null;
+          focus.preparePickerPick(row.userId, row.isNew);
           setMobileShowList(false);
           closePickerDialog();
           onSelectThread(row.userId);
         }}
         onClose={closePickerDialog}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          const opener = dialogOpenerRef.current;
-          dialogOpenerRef.current = null;
-          const pending = pendingComposerFocusRef.current;
-          if (pending) {
-            const current = activeThreadStateRef.current;
-            if (
-              current.activeThreadId === pending.threadId &&
-              current.activeThreadStatus === "active"
-            ) {
-              pendingComposerFocusRef.current = null;
-              (composerRef.current ?? chatHeadingRef.current)?.focus();
-              return;
-            }
-            if (
-              current.activeThreadId === pending.threadId &&
-              (current.activeThreadStatus === "inactive" ||
-                current.messagesStatus === "error" ||
-                current.threadsStatus === "error")
-            ) {
-              pendingComposerFocusRef.current = null;
-              chatHeadingRef.current?.focus();
-              return;
-            }
-            pending.waitingForClose = false;
-            chatHeadingRef.current?.focus();
-            return;
-          }
-          // In one column the opener is still there but hidden with the list.
-          if (opener?.isConnected && opener.offsetParent !== null) {
-            opener.focus();
-          } else {
-            (composerRef.current ?? chatHeadingRef.current)?.focus();
-          }
-        }}
+        onCloseAutoFocus={focus.onPickerDialogCloseAutoFocus}
       />
     </>
   );
