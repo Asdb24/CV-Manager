@@ -231,8 +231,8 @@ export function FactChips({
             </div>
             {atLimit && (
               <p role="status" className="m-0 text-xs font-medium text-warning">
-                Đã chọn tối đa {EVIDENCE_PER_CRITERION_MAX} bằng chứng cho tiêu
-                chí này. Bỏ bớt để chọn mục khác.
+                Đã đủ {EVIDENCE_PER_CRITERION_MAX} bằng chứng, bỏ bớt để chọn
+                mục khác.
               </p>
             )}
             {!atLimit && context.facts.length > EVIDENCE_PER_CRITERION_MAX && (

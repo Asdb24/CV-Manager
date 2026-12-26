@@ -16,12 +16,13 @@ export type QuoteViewer = {
   opener: HTMLElement | null;
 };
 
+const UNAVAILABLE_CV_REASON = "do tệp đã gỡ hoặc hết quyền mở.";
+
 export function missingSourceText(source: AiProposalSource): string {
-  return `Không mở được phiên bản ${String(source.version_number)} của CV mà AI đã đọc: tệp đã bị gỡ hoặc không còn được phép mở. Hệ thống không mở phiên bản khác vì số trang của trích dẫn có thể không khớp.`;
+  return `Không mở được CV bản ${String(source.version_number)} mà AI đã đọc ${UNAVAILABLE_CV_REASON}`;
 }
 
-export const MISSING_UPLOAD =
-  "Không mở được bản CV của trích dẫn này: tệp đã bị gỡ hoặc không còn được phép mở.";
+export const MISSING_UPLOAD = `Không mở được bản CV của trích dẫn này ${UNAVAILABLE_CV_REASON}`;
 
 /**
  * Finds one upload (`PdfRecord.id`) of the application's candidate. Only that upload is

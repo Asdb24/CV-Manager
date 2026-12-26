@@ -29,7 +29,7 @@ const PROBABILITY_LEVELS = ["1", "2", "3", "4", "5"] as const;
 const UNAVAILABLE_REASONS: Record<string, string> = {
   ...LOCAL_AI_UNAVAILABLE_REASONS,
   LOCAL_AI_CHECKING:
-    "Hệ thống đang kiểm tra tệp mô hình AI; trang sẽ tự cập nhật khi kiểm tra xong.",
+    "Đang kiểm tra tệp mô hình AI, trang sẽ tự cập nhật.",
   AI_DISABLED: "Tính năng đề xuất AI đang tắt trong cấu hình hệ thống.",
   LOCAL_AI_PROMPT_MISMATCH:
     "Cấu hình chỉ thị AI chưa khớp bản kiểm định hiện tại.",
@@ -41,15 +41,15 @@ export const JOB_ERROR_MESSAGES: Record<string, string> = {
   AI_MODEL_MISSING: "Thiếu tệp mô hình AI.",
   AI_MODEL_CORRUPT: "Tệp mô hình AI bị hỏng hoặc không khớp mã kiểm tra.",
   AI_DEVICE_UNAVAILABLE:
-    "Không dùng được GPU đã chọn cho AI. Kiểm tra GPU hoặc chọn chạy bằng CPU, rồi bấm “Chạy lại”.",
+    "Không dùng được GPU đã chọn. Kiểm tra GPU hoặc chuyển sang CPU rồi chạy lại.",
   AI_MEMORY_UNAVAILABLE:
-    "Máy không còn đủ RAM trống để nạp mô hình AI. Đóng bớt ứng dụng khác rồi bấm “Chạy lại”.",
+    "Không đủ RAM trống để nạp AI. Đóng bớt ứng dụng rồi chạy lại.",
   AI_MEMORY_LIMIT:
-    "Mô hình AI dùng vượt mức RAM cho phép nên đã bị dừng. Đóng bớt ứng dụng khác rồi bấm “Chạy lại”.",
+    "AI dùng vượt mức RAM cho phép nên đã dừng. Đóng bớt ứng dụng rồi chạy lại.",
   AI_START_TIMEOUT:
-    "Mô hình AI không khởi động kịp thời gian cho phép. Bấm “Chạy lại” hoặc chấm tay.",
+    "AI không khởi động kịp. Bấm “Chạy lại” hoặc chấm tay.",
   AI_TIMEOUT:
-    "Mô hình AI không trả lời kịp thời gian cho phép. Bấm “Chạy lại” hoặc chấm tay.",
+    "AI không trả lời kịp. Bấm “Chạy lại” hoặc chấm tay.",
   AI_OUTPUT_INVALID:
     "Mô hình AI trả về kết quả không hợp lệ. Bấm “Chạy lại” hoặc chấm tay.",
   AI_CRASHED:
@@ -57,16 +57,16 @@ export const JOB_ERROR_MESSAGES: Record<string, string> = {
   AI_INTERRUPTED:
     "Lượt chạy AI bị ngắt trước khi xong. Bấm “Chạy lại” hoặc chấm tay.",
   AI_INPUT_TOO_LONG:
-    "CV và mô tả công việc quá dài để mô hình AI đọc hết; hãy chấm tay.",
+    "CV và mô tả công việc quá dài cho AI. Hãy chấm tay.",
   AI_JOB_WITHDRAWN:
-    "Hồ sơ, vị trí hoặc công ty đã được lưu trữ, CV đã được gỡ hoặc đồng ý xử lý dữ liệu không còn hiệu lực nên AI dừng lại.",
+    "AI đã dừng vì hồ sơ, vị trí hoặc công ty đã lưu trữ, CV bị gỡ hoặc hết đồng ý.",
   AI_CV_TEXT_MISSING:
-    "AI chưa có chữ của CV để đọc: CV chưa được đọc, hoặc không trang nào đọc được. Nếu chưa đọc, bấm “Đọc CV” ở mục “Thông tin trong CV” rồi bấm “Chạy lại”. Nếu đã đọc mà vẫn báo lỗi này, hãy tải lên bản PDF khác có lớp văn bản hoặc chấm tay.",
+    "CV chưa có chữ để AI đọc. Bấm “Đọc CV” ở tab Thông tin trong CV rồi chạy lại, hoặc tải PDF có chữ.",
   AI_CV_TEXT_INVALID:
-    "Không kiểm chứng được phần chữ đã đọc từ CV; hãy chấm tay.",
+    "Không kiểm chứng được phần chữ đọc từ CV. Hãy chấm tay.",
   AI_INPUT_INVALID: "Bộ tiêu chí hoặc dữ liệu đầu vào không dùng được cho AI.",
   AI_RUNNER_FAILED:
-    "Lượt chạy AI gặp lỗi không mong đợi; hãy thử lại hoặc chấm tay.",
+    "Lượt chạy AI gặp lỗi. Bấm “Chạy lại” hoặc chấm tay.",
 };
 
 function unavailableMessage(reason: string | null): string {
@@ -79,7 +79,7 @@ function unavailableMessage(reason: string | null): string {
 function jobErrorMessage(errorCode: string | null | undefined): string {
   return (
     (errorCode ? JOB_ERROR_MESSAGES[errorCode] : undefined) ??
-    "Lượt chạy AI không hoàn tất; bạn có thể thử chạy lại hoặc chấm tay."
+    "Lượt chạy AI chưa xong. Bấm “Chạy lại” hoặc chấm tay."
   );
 }
 
@@ -87,10 +87,10 @@ function jobErrorMessage(errorCode: string | null | undefined): string {
 function sourceNote(source: AiProposalSource): string | null {
   const version = String(source.version_number);
   if (source.state === "replaced") {
-    return `CV của ứng viên đã có phiên bản mới hơn sau khi AI chạy. Các trích dẫn thuộc phiên bản ${version} mà AI đã đọc; bấm số trang sẽ mở đúng phiên bản đó. Hãy chạy lại AI nếu muốn đánh giá theo CV mới.`;
+    return `AI đã đọc CV bản ${version} cũ hơn, chạy lại AI để đánh giá bản mới.`;
   }
   if (source.state === "unavailable") {
-    return `Phiên bản ${version} của CV mà AI đã đọc đã bị gỡ hoặc không còn được phép mở, nên không mở được trang của các trích dẫn. Hãy chạy lại AI hoặc chấm tay theo CV hiện có.`;
+    return `Không mở được CV bản ${version} mà AI đã đọc, hãy chạy lại AI hoặc chấm tay.`;
   }
   return null;
 }
@@ -171,7 +171,7 @@ export function AiTab({
       ? "Đã kiểm tra xong mô hình AI nhưng AI vẫn chưa khả dụng."
       : editable && ai.rubricReady
         ? "Đã kiểm tra xong mô hình AI. Bạn có thể chạy đề xuất AI."
-        : "Đã kiểm tra xong mô hình AI; AI đã sẵn sàng.";
+        : "Đã kiểm tra xong mô hình AI, AI đã sẵn sàng.";
   const hasCurrentProposal =
     proposal !== null && proposal.source.state === "current";
   const runLabel =
@@ -203,7 +203,7 @@ export function AiTab({
             Đề xuất AI
           </LevelHeading>
           <p className="m-0 text-[0.8125rem] text-muted-foreground">
-            Đề xuất của AI chỉ để tham khảo; nhân viên quyết định mức cuối cùng.
+            Đề xuất của AI chỉ để tham khảo.
           </p>
         </div>
         <Button
@@ -223,15 +223,13 @@ export function AiTab({
 
       {reviewFirst && editable && ai.rubricReady && (
         <p className="m-0 text-[0.8125rem] text-muted-foreground" role="note">
-          Xác nhận thông tin máy đọc từ CV ở tab Chấm điểm trước, rồi bấm “Dùng
-          tất cả đề xuất”.
+          Xác nhận thông tin CV ở tab Chấm điểm trước khi dùng đề xuất AI.
         </p>
       )}
 
       {mustAttest && editable && ai.rubricReady && proposal !== null && (
         <p className="m-0 text-[0.8125rem] text-muted-foreground" role="note">
-          Đánh dấu ô “Tôi đã đọc CV và chấm theo CV này” ở tab Chấm điểm trước,
-          rồi bấm “Dùng đề xuất” hoặc “Dùng tất cả đề xuất”.
+          Đánh dấu ô xác nhận đã đọc CV ở tab Chấm điểm để dùng đề xuất AI.
         </p>
       )}
 
@@ -252,17 +250,12 @@ export function AiTab({
             <strong>AI đang đánh giá…</strong>
             {ai.busy !== null && (
               <p>
-                AI đang đọc hồ sơ này cho một lượt sàng lọc theo bộ tiêu chí
-                khác. Kết quả đó là ước tính trên bảng sàng lọc, không hiện ở
-                đây; khi xong, bạn có thể chạy đề xuất AI theo bộ tiêu chí của
-                hồ sơ.
+                AI đang chạy ước tính cho lượt sàng lọc khác, chờ xong để chạy
+                tại đây.
               </p>
             )}
             {job?.state === "queued" && <p>Đang chờ đến lượt chạy.</p>}
-            <p>
-              Quá trình đánh giá có thể mất vài phút cho mỗi CV. Bạn vẫn có thể
-              chấm thủ công ở tab Chấm điểm trong lúc chờ.
-            </p>
+            <p>Bạn vẫn có thể chấm tay ở tab Chấm điểm trong lúc chờ.</p>
             {job !== null &&
               (job.state === "queued" || job.state === "running") && (
                 <AiWaitTime key={job.id} since={job.created_at} />
@@ -283,15 +276,13 @@ export function AiTab({
           ai.finished === "proposal" &&
           proposal !== null && (
             <p className="m-0 text-[0.8125rem] text-muted-foreground">
-              AI đã đề xuất xong lúc {formatTimestamp(proposal.created_at)}. Tóm
-              tắt ở bên dưới; đề xuất cho từng tiêu chí ở tab Chấm điểm, nơi
-              nhân viên quyết định mức.
+              AI đã đề xuất xong lúc {formatTimestamp(proposal.created_at)}, xem
+              gợi ý ở tab Chấm điểm.
             </p>
           )}
         {state !== "running" && ai.finished === "screening" && (
           <p className="m-0 text-[0.8125rem] text-muted-foreground">
-            Lượt sàng lọc không còn giữ AI cho hồ sơ này. Bạn có thể chạy đề
-            xuất AI theo bộ tiêu chí của hồ sơ.
+            Lượt sàng lọc đã chạy xong, bạn có thể chạy đề xuất AI ngay.
           </p>
         )}
       </div>
@@ -302,10 +293,7 @@ export function AiTab({
           role="note"
         >
           <strong>AI chưa khả dụng</strong>
-          <p>
-            {unavailableMessage(ai.unavailableReason)} Bạn vẫn có thể chấm thủ
-            công theo bộ tiêu chí.
-          </p>
+          <p>{unavailableMessage(ai.unavailableReason)}</p>
         </div>
       )}
 
@@ -407,8 +395,7 @@ export function AiTab({
                 <AccordionTrigger>Chi tiết kỹ thuật</AccordionTrigger>
                 <AccordionContent className="grid gap-2">
                   <p className="m-0 text-[0.8125rem] text-muted-foreground">
-                    Phân bố xác suất các mức 1–5. Dấu ✓ đánh dấu mức AI chọn cho
-                    từng tiêu chí.
+                    Dấu ✓ là mức AI chọn.
                   </p>
                   <div
                     className="max-w-full overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"

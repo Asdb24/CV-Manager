@@ -87,8 +87,8 @@ const SOURCE: Record<string, string> = {
 };
 
 export const REPORT_NOTES = [
-  "Tổng điểm và khuyến nghị do máy chủ tính từ các mức nhân viên đã xác nhận. “Chưa rõ” không được tính là 0.",
-  "Đề xuất của AI không phải điểm và không xuất hiện trong báo cáo này như một kết quả.",
+  "Tổng điểm tính từ các mức nhân viên xác nhận, “Chưa rõ” không được tính là 0.",
+  "Đề xuất của AI không phải điểm và không tính vào kết quả báo cáo.",
 ];
 
 /** The mandatory rule of a criterion in words, or null when it has none. */

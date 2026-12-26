@@ -228,11 +228,11 @@ test("sorts unknown criteria by exact numeric weight descending (not string orde
   assert.equal(kit.total, "Chưa đủ dữ liệu");
   assert.equal(
     kit.savedNote,
-    "Theo bản đánh giá đã lưu lúc lúc 2026-12-24T09:00:00+07:00; mức vừa chọn nhưng chưa lưu không có trong phiếu.",
+    "Theo bản đánh giá lưu lúc lúc 2026-12-24T09:00:00+07:00, không gồm thay đổi chưa lưu.",
   );
   assert.deepEqual(kit.missingParts, [
-    "Chưa có dòng thời gian của CV, nên phiếu không có câu hỏi về mốc thời gian.",
-    "Chưa có kết quả kiểm tra CV, nên phiếu không có mục này.",
+    "Chưa có dòng thời gian của CV.",
+    "Chưa có kết quả kiểm tra CV.",
   ]);
   assert.deepEqual(kit.notes, INTERVIEW_KIT_NOTES);
   assert.equal(
@@ -417,11 +417,11 @@ test("ignores stale AI proposals from another rubric and works cleanly with manu
   assert.equal(kit.recommendation, "Chưa chấm");
   assert.equal(
     kit.savedNote,
-    "Chưa có bản đánh giá nào được lưu; mức vừa chọn nhưng chưa lưu không có trong phiếu.",
+    "Chưa có đánh giá nào được lưu, không gồm thay đổi chưa lưu.",
   );
   assert.deepEqual(kit.missingParts, [
-    "Chưa có dòng thời gian của CV, nên phiếu không có câu hỏi về mốc thời gian.",
-    "Chưa có kết quả kiểm tra CV, nên phiếu không có mục này.",
+    "Chưa có dòng thời gian của CV.",
+    "Chưa có kết quả kiểm tra CV.",
   ]);
   assert.deepEqual(
     kit.unknownCriteria.map((c) => ({ key: c.key, status: c.status })),
@@ -463,7 +463,7 @@ test("ignores assessment history from an older rubric version", () => {
   assert.equal(kit.recommendation, "Chưa chấm");
   assert.equal(
     kit.savedNote,
-    "Chưa có bản đánh giá nào được lưu; mức vừa chọn nhưng chưa lưu không có trong phiếu.",
+    "Chưa có đánh giá nào được lưu, không gồm thay đổi chưa lưu.",
   );
   assert.equal(kit.unknownCriteria.length, 3);
   assert.ok(kit.unknownCriteria.every((item) => item.status === "Chưa chấm"));
@@ -523,8 +523,8 @@ test("ignores timeline and integrity reports belonging to a different applicatio
   assert.equal(kit.timelineNotesOmitted, 0);
   assert.deepEqual(kit.integrityHints, []);
   assert.deepEqual(kit.missingParts, [
-    "Chưa có dòng thời gian của CV, nên phiếu không có câu hỏi về mốc thời gian.",
-    "Chưa có kết quả kiểm tra CV, nên phiếu không có mục này.",
+    "Chưa có dòng thời gian của CV.",
+    "Chưa có kết quả kiểm tra CV.",
   ]);
 });
 
@@ -848,7 +848,7 @@ test("reports missingParts individually when only one CV report is ready and ret
     makeLabels(),
   );
   assert.deepEqual(missingIntegrity.missingParts, [
-    "Chưa có kết quả kiểm tra CV, nên phiếu không có mục này.",
+    "Chưa có kết quả kiểm tra CV.",
   ]);
 
   const missingTimeline = buildInterviewKit(
@@ -856,7 +856,7 @@ test("reports missingParts individually when only one CV report is ready and ret
     makeLabels(),
   );
   assert.deepEqual(missingTimeline.missingParts, [
-    "Chưa có dòng thời gian của CV, nên phiếu không có câu hỏi về mốc thời gian.",
+    "Chưa có dòng thời gian của CV.",
   ]);
 
   const bothReady = buildInterviewKit(

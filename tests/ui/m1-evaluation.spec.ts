@@ -102,7 +102,7 @@ test("review CV facts, score by citing them, revise and compare", async ({
   await expect(level("Kinh nghiệm Python", 2)).toBeEnabled();
   await expect(level("Kinh nghiệm Python", 3)).toBeDisabled();
   await expect(row("Kinh nghiệm Python")).toContainText(
-    "Mới có kỹ năng hoặc học vấn nên chỉ chọn được tới mức 2",
+    "Mới có kỹ năng hoặc học vấn nên tối đa mức 2",
   );
   await check(
     "Kinh nghiệm Python",
@@ -111,7 +111,7 @@ test("review CV facts, score by citing them, revise and compare", async ({
   await expect(level("Kinh nghiệm Python", 4)).toBeEnabled();
   await expect(level("Kinh nghiệm Python", 5)).toBeDisabled();
   await expect(row("Kinh nghiệm Python")).toContainText(
-    "Mới có 2 bằng chứng khác nhau nên chỉ chọn được tới mức 4",
+    "Mới có 2 bằng chứng nên tối đa mức 4",
   );
   await choose("Kinh nghiệm Python", 4);
   await check("Cơ sở dữ liệu", /^Thời lượng, con số[^:]*: 2 years PostgreSQL/u);

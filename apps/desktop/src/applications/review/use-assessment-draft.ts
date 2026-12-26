@@ -306,7 +306,7 @@ export function useAssessmentDraft(
       setMessage(
         loaded
           ? null
-          : "Đã lưu đánh giá, nhưng chưa làm mới đầy đủ từ máy chủ. Nếu có thay đổi khác, hãy tải lại màn hình.",
+          : "Đã lưu đánh giá nhưng chưa tải lại được dữ liệu mới. Tải lại màn hình nếu cần.",
       );
     } catch (error) {
       if (signal?.aborted) return;
@@ -325,15 +325,15 @@ export function useAssessmentDraft(
         setConflictCount((count) => count + 1);
         setMessage(
           loaded
-            ? "Đánh giá vừa được người khác lưu phiên bản mới. Bảng đang hiện phiên bản đó; nhập lại thay đổi của bạn nếu vẫn cần."
-            : "Đánh giá vừa được người khác lưu phiên bản mới, nhưng chưa đọc lại được phiên bản đó. Hãy tải lại màn hình trước khi lưu lại.",
+            ? "Người khác vừa lưu bản đánh giá mới và đã tải lên bảng. Nhập lại thay đổi nếu cần."
+            : "Người khác vừa lưu bản đánh giá mới nhưng chưa tải lại được. Tải lại màn hình trước khi lưu.",
         );
       } else if (failure?.code === "ASSESSMENT_PROPOSAL_INVALID") {
         // Saving again with the same proposal would fail the same way: unbind it
         // and keep the staff's levels so they can save without it.
         clearApplied();
         setMessage(
-          "Đề xuất AI đã gắn không còn dùng được cho hồ sơ này nên đã được bỏ gắn. Mức đã chọn vẫn giữ; lưu lại để ghi đánh giá không kèm đề xuất, hoặc chạy lại AI.",
+          "Đề xuất AI đã gắn không còn hợp lệ nên đã bỏ gắn. Bấm lưu lại không kèm AI hoặc chạy lại AI.",
         );
       } else {
         if (failure?.code && FACTS_CHANGED.has(failure.code)) {

@@ -102,8 +102,7 @@ function ScoreCard({
         />
       ) : (
         <p className="m-0 text-[0.8125rem] text-muted-foreground tabular-nums">
-          Chưa có bản đánh giá nào được lưu. Chỉ bản do nhân viên lưu mới được
-          tính điểm.
+          Chưa có bản đánh giá nào được lưu.
         </p>
       )}
     </section>
@@ -138,7 +137,7 @@ function ScoreBreakdown({
           Điểm theo tiêu chí
         </LevelHeading>
         <p className="mt-0.5 mb-0 text-[0.8125rem] text-muted-foreground">
-          Độ dài thanh theo trọng số; phần tô theo mức đã chấm.
+          Độ dài thanh theo trọng số, phần tô theo mức đã chấm.
         </p>
       </div>
       <ul className="m-0 grid list-none gap-3 p-0">
@@ -197,7 +196,7 @@ function ScoreBreakdown({
                 {weight === 0
                   ? "Không tính vào tổng (trọng số 0)"
                   : contribution === null
-                    ? "Chưa rõ, không tính là 0 và không có điểm đóng góp"
+                    ? "Chưa rõ, không có điểm đóng góp"
                     : `Đóng góp ${points.format(contribution)} / ${points.format(maximum)} điểm`}
                 {mandatoryLabel ? ` · ${mandatoryLabel}` : ""}
               </p>
@@ -205,11 +204,11 @@ function ScoreBreakdown({
           );
         })}
       </ul>
-      <p className="m-0 text-[0.8125rem] text-muted-foreground">
-        {weightedUnknown
-          ? "Còn tiêu chí có trọng số ở mức Chưa rõ nên hệ thống chưa tính tổng điểm. Mức Chưa rõ không được tính là 0."
-          : "Hệ thống tính tổng điểm bằng tổng (trọng số × mức) chia cho tổng trọng số, làm tròn hai chữ số. Phần đóng góp chỉ để giải thích tổng điểm."}
-      </p>
+      {weightedUnknown && (
+        <p className="m-0 text-[0.8125rem] text-muted-foreground">
+          Chưa có tổng điểm vì còn tiêu chí Chưa rõ.
+        </p>
+      )}
     </div>
   );
 }
@@ -356,8 +355,7 @@ export function HistoryTab({
             Lịch sử đánh giá
           </LevelHeading>
           <p className="m-0 text-[0.8125rem] text-muted-foreground">
-            Mỗi lần lưu thêm một phiên bản; phiên bản cũ không bị sửa. Chọn hai
-            phiên bản để so sánh.
+            Chọn hai phiên bản để so sánh.
           </p>
           <ol className="m-0 grid list-none gap-2 p-0">
             {context.history.map((item) => (
