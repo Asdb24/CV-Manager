@@ -48,8 +48,10 @@ export function CriterionAuthor({
     change({ ...value, ...patch });
   };
   const hasDuration = value.levels.some((level) => level.duration !== null);
+  const overSourceLimit = value.source_ids.length > bounds.source_limit;
+  const atSourceLimit = value.source_ids.length >= bounds.source_limit;
   const [advancedOpen, setAdvancedOpen] = useState(
-    () => value.source_ids.length === 0 || hasDuration,
+    () => value.source_ids.length === 0 || overSourceLimit || hasDuration,
   );
   const advancedId = `${idPrefix}-advanced`;
 
@@ -275,41 +277,60 @@ export function CriterionAuthor({
                     Thêm nguồn công việc trước khi duyệt.
                   </p>
                 ) : (
-                  <div className="flex flex-wrap gap-3">
-                    {sources.map((source) => {
-                      const boxId = `${idPrefix}-src-${source.id}`;
-                      return (
-                        <div
-                          key={source.id}
-                          className="flex items-center gap-2.5"
-                        >
-                          <Checkbox
-                            id={boxId}
-                            disabled={disabled}
-                            checked={value.source_ids.includes(source.id)}
-                            onCheckedChange={(checked) => {
-                              update({
-                                source_ids:
-                                  checked === true
-                                    ? [...value.source_ids, source.id]
-                                    : value.source_ids.filter(
-                                        (id) => id !== source.id,
-                                      ),
-                              });
-                            }}
-                          />
-                          <Label
-                            htmlFor={boxId}
-                            className="cursor-pointer font-medium"
+                  <>
+                    {(sources.length > bounds.source_limit ||
+                      overSourceLimit) && (
+                      <p className="m-0 text-xs text-muted-foreground">
+                        Chọn tối đa {String(bounds.source_limit)} nguồn cho mỗi
+                        tiêu chí.
+                      </p>
+                    )}
+                    <div className="flex flex-wrap gap-3">
+                      {sources.map((source) => {
+                        const boxId = `${idPrefix}-src-${source.id}`;
+                        const checked = value.source_ids.includes(source.id);
+                        return (
+                          <div
+                            key={source.id}
+                            className="flex items-center gap-2.5"
                           >
-                            {source.title} (bản {String(source.version)},{" "}
-                            {source.status === "approved" ? "đã duyệt" : "nháp"}
-                            )
-                          </Label>
-                        </div>
-                      );
-                    })}
-                  </div>
+                            <Checkbox
+                              id={boxId}
+                              disabled={disabled || (!checked && atSourceLimit)}
+                              checked={checked}
+                              onCheckedChange={(nextChecked) => {
+                                if (nextChecked === true) {
+                                  if (checked || atSourceLimit) return;
+                                  update({
+                                    source_ids: [
+                                      ...value.source_ids,
+                                      source.id,
+                                    ],
+                                  });
+                                } else {
+                                  update({
+                                    source_ids: value.source_ids.filter(
+                                      (id) => id !== source.id,
+                                    ),
+                                  });
+                                }
+                              }}
+                            />
+                            <Label
+                              htmlFor={boxId}
+                              className="cursor-pointer font-medium"
+                            >
+                              {source.title} (bản {String(source.version)},{" "}
+                              {source.status === "approved"
+                                ? "đã duyệt"
+                                : "nháp"}
+                              )
+                            </Label>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
                 )}
               </fieldset>
 

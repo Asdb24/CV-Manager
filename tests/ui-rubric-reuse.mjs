@@ -60,6 +60,7 @@ const SAMPLE_BOUNDS = {
   text_characters: 2000,
   decimal_characters: 12,
   criteria_limit: 20,
+  source_limit: 32,
   interval_limit: 10,
 };
 
@@ -1563,15 +1564,26 @@ test("a saved draft keeps the mark and an approved one clears it", async () => {
         selected: "pos-1",
         position: makePosition({ id: "pos-1" }),
         dirty: true,
+        dirtyAreas: {
+          title: false,
+          jd: false,
+          source: false,
+          jdSource: false,
+          rubric: true,
+        },
         title: "",
         jdContent: "",
         jdSource: "",
         referenceDate: "",
+        jdStart: null,
         sourceDraft: { title: "", content: "", provenance: "", license: "" },
         sourceBase: null,
+        sourceStart: null,
+        jdSourceDraft: null,
         definition: blankDefinition("jd-new", "Bộ tiêu chí"),
         definitionBase: null,
         definitionStart: null,
+        cutoffs: null,
         copiedFromJd: null,
         rubricFormSerial: 1,
         report: null,
@@ -1731,6 +1743,8 @@ test("applying a reused rubric in RubricTab focuses the in-form notice and folds
       onToggleReviewed: noop,
       onSaveRubric: noop,
       onUseRubric: draft.useRubric,
+      jdSourceDraft: draft.jdSourceDraft,
+      onJdSourceDraftChange: draft.setJdSourceDraft,
     });
   }
 
@@ -2686,4 +2700,229 @@ test("vitri-7: reusedDefinition fills missing policy.precedence while keeping cu
   });
   assert.equal(result.policy?.precedence, DEFAULT_POLICY.precedence);
   assert.deepEqual(result.policy?.intervals, fourIntervals);
+});
+
+test("2/vitri-5: reusedDefinition, applyAiDraft, RubricAssistant, and CriterionAuthor enforce bounds.source_limit and assistant ceiling 64", async () => {
+  const { RubricAssistant } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-assistant.tsx",
+  );
+  const { CriterionAuthor } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-criterion.tsx",
+  );
+
+  const makeManySources = (count) =>
+    Array.from({ length: count }, (_, idx) => ({
+      ...makeSource(`src-${String(idx + 1)}`, "approved"),
+      version: idx + 1,
+    }));
+
+  const sources33 = makeManySources(33);
+  const sources65 = makeManySources(65);
+  const expectedNewest32 = sources33.slice(-32).map((s) => s.id);
+  const expectedNewest32From65 = sources65.slice(-32).map((s) => s.id);
+  const expectedNewest64From65 = sources65.slice(-64).map((s) => s.id);
+
+  // 1. reusedDefinition caps attached approved sources to the newest sourceLimit.
+  const reused33 = reusedDefinition(makeDefinition(), {
+    positionTitle: "Kỹ sư Backend",
+    jdId: "jd-new",
+    sources: sources33,
+    rubrics: [],
+    sourceLimit: 32,
+  });
+  for (const criterion of reused33.criteria) {
+    assert.deepEqual(criterion.source_ids, expectedNewest32);
+  }
+  const reused65 = reusedDefinition(makeDefinition(), {
+    positionTitle: "Kỹ sư Backend",
+    jdId: "jd-new",
+    sources: sources65,
+    rubrics: [],
+    sourceLimit: 32,
+  });
+  for (const criterion of reused65.criteria) {
+    assert.deepEqual(criterion.source_ids, expectedNewest32From65);
+  }
+
+  // 2. usePositionDraft.applyAiDraft and reuseRubric pass bounds.source_limit.
+  const fakeSession = { ticket: () => 1 };
+  const unsourcedDef = makeDefinition({
+    criteria: [makeCriterion({ key: "k1", weight: "100", source_ids: [] })],
+  });
+  let draftState = null;
+  function DraftProbe({ sources, bounds }) {
+    draftState = usePositionDraft({
+      session: fakeSession,
+      authority: "auth-1",
+      scopeKey: "scope-v5",
+      store: new Map(),
+      initial: undefined,
+      selected: "pos-1",
+      position: makePosition({ id: "pos-1", current_jd_id: "jd-new" }),
+      jds: [],
+      sources,
+      rubrics: [],
+      bounds,
+    });
+    return null;
+  }
+  const draftView = mount(DraftProbe, {
+    sources: sources33,
+    bounds: { ...SAMPLE_BOUNDS, source_limit: 32 },
+  });
+  try {
+    assert.equal(
+      draftState.applyAiDraft(unsourcedDef, {
+        prompt_version: "rd-v1",
+        turn: 1,
+        definition: unsourcedDef,
+        notes_vi: "",
+        quality: { weight_total: "100", issues: [] },
+      }),
+      true,
+    );
+    await draftView.flush();
+    assert.deepEqual(
+      draftState.definition.criteria[0].source_ids,
+      expectedNewest32,
+    );
+  } finally {
+    draftView.unmount();
+  }
+
+  // 3. RubricAssistant sends at most min(bounds.source_limit, 64) newest sources and disables unchecked boxes at limit.
+  const jd1 = {
+    id: "jd-1",
+    position_id: "pos-1",
+    version: 1,
+    status: "approved",
+    content: "JD mẫu",
+    source: "Nội bộ",
+    reference_date: null,
+    previous_jd_id: null,
+    author_id: "user-1",
+    approved_by: "user-2",
+    created_at: "2026-12-01T09:00:00Z",
+  };
+  for (const [label, sources, sourceLimit, expectedIds] of [
+    ["33 sources, limit 32", sources33, 32, expectedNewest32],
+    ["65 sources, limit 32", sources65, 32, expectedNewest32From65],
+    [
+      "65 sources, limit 100 (capped at 64)",
+      sources65,
+      100,
+      expectedNewest64From65,
+    ],
+  ]) {
+    const posted = [];
+    const session = makeRealSession();
+    session.client = () => ({
+      POST: async (_path, options) => {
+        posted.push(options.body);
+        return {
+          response: { ok: true, status: 202 },
+          data: { draft_id: "d1" },
+        };
+      },
+      GET: async () => ({
+        response: { ok: true, status: 200 },
+        data: { state: "queued", queue_ahead: 0, result: null },
+      }),
+    });
+    const view = mount(RubricAssistant, {
+      session,
+      companyId: "comp-1",
+      positionId: `pos-${label}`,
+      jds: [jd1],
+      sources,
+      bounds: { ...SAMPLE_BOUNDS, source_limit: sourceLimit },
+      defaultJdId: jd1.id,
+      disabled: false,
+      onApply: () => true,
+    });
+    try {
+      const boxes = view.findAll((n) => n.props?.role === "checkbox");
+      const unchecked = boxes.filter((b) => b.props["aria-checked"] === false);
+      assert.ok(
+        unchecked.length > 0,
+        `${label}: oldest sources start unchecked`,
+      );
+      assert.equal(
+        unchecked[0].props.disabled,
+        true,
+        `${label}: unchecked box is disabled at source limit`,
+      );
+      view
+        .find((n) => n.type === "button" && n.text().includes("Để AI soạn"))
+        .props.onClick();
+      await view.flush();
+      await view.waitFor(() => posted.length === 1);
+      assert.deepEqual(posted[0].source_ids, expectedIds, label);
+    } finally {
+      view.unmount();
+      session.clear();
+    }
+  }
+
+  // 4. CriterionAuthor opens Nâng cao when over source_limit and blocks checking a 33rd source.
+  const overCriterion = makeCriterion({
+    source_ids: sources33.map((s) => s.id),
+  });
+  const overView = mount(CriterionAuthor, {
+    index: 0,
+    value: overCriterion,
+    change: noop,
+    sources: sources33,
+    bounds: { ...SAMPLE_BOUNDS, source_limit: 32 },
+    disabled: false,
+    weightMode: "exact",
+    importance: "important",
+    onImportanceChange: noop,
+  });
+  try {
+    const fold = overView.find(
+      (n) => n.props?.["data-fold"] === "criterion-advanced",
+    );
+    assert.equal(fold?.props["aria-expanded"], true);
+  } finally {
+    overView.unmount();
+  }
+
+  let currentCriterion = makeCriterion({ source_ids: expectedNewest32 });
+  function CriterionHarness() {
+    const [val, setVal] = HarnessReact.useState(currentCriterion);
+    currentCriterion = val;
+    return h(CriterionAuthor, {
+      index: 0,
+      value: val,
+      change: setVal,
+      sources: sources33,
+      bounds: { ...SAMPLE_BOUNDS, source_limit: 32 },
+      disabled: false,
+      weightMode: "exact",
+      importance: "important",
+      onImportanceChange: noop,
+    });
+  }
+  const critView = mount(CriterionHarness, {});
+  try {
+    critView
+      .find((n) => n.props?.["data-fold"] === "criterion-advanced")
+      .props.onClick();
+    await critView.flush();
+    const src1Box = critView.find(
+      (n) =>
+        n.props?.role === "checkbox" &&
+        String(n.props.id).endsWith("-src-src-1"),
+    );
+    assert.ok(src1Box);
+    assert.equal(src1Box.props["aria-checked"], false);
+    assert.equal(src1Box.props.disabled, true);
+    src1Box.props.onClick();
+    await critView.flush();
+    assert.equal(currentCriterion.source_ids.length, 32);
+    assert.equal(currentCriterion.source_ids.includes("src-1"), false);
+  } finally {
+    critView.unmount();
+  }
 });

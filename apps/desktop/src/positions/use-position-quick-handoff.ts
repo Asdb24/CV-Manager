@@ -25,7 +25,6 @@ import {
   keepPendingSourceRetry,
   pendingSourceRetry,
   type DeferredQuickNotice,
-  type DraftSnapshot,
   type SourceDraft,
 } from "./workspace-store";
 import type { OpenedPositionFocus } from "./next-step-focus";
@@ -35,6 +34,7 @@ export function usePositionQuickHandoff({
   authority,
   companyId,
   selected,
+  detailLoaded,
   busy,
   uncertain,
   dirty,
@@ -44,7 +44,6 @@ export function usePositionQuickHandoff({
   jds,
   sources,
   page,
-  restoredRef,
   dirtyRef,
   selectionLockedRef,
   aiDraftRef,
@@ -65,6 +64,7 @@ export function usePositionQuickHandoff({
   authority: string | null;
   companyId: string;
   selected: string | null;
+  detailLoaded: boolean;
   busy: boolean;
   uncertain: boolean;
   dirty: boolean;
@@ -74,7 +74,6 @@ export function usePositionQuickHandoff({
   jds: readonly JD[];
   sources: readonly JobSource[];
   page: PositionPage | null;
-  restoredRef: RefObject<DraftSnapshot | undefined>;
   dirtyRef: RefObject<boolean>;
   selectionLockedRef: RefObject<boolean>;
   aiDraftRef: RefObject<Definition | null>;
@@ -120,65 +119,85 @@ export function usePositionQuickHandoff({
     [session, authority, companyId, selected],
   );
 
-  // Clear an obsolete step-4 retry once an approved source exists or the position is archived.
+  // Clear an obsolete step-4 retry once this mount has read the position's detail
+  // and an approved source exists, the position is archived, or the current JD moved away.
   useEffect(() => {
-    if (sourceRetry === null || selected === null) return;
-    const archived = position?.id === selected && position.archived_at !== null;
+    if (!detailLoaded || sourceRetry === null || selected === null) return;
+    const active = position?.id === selected ? position : null;
+    if (active === null) return;
+    const archived = active.archived_at !== null;
     const hasApprovedSource = sources.some(
       (item) => item.position_id === selected && item.status === "approved",
     );
-    if (!archived && !hasApprovedSource) return;
+    const currentJd =
+      active.current_jd_id !== null
+        ? jds.find(
+            (jd) =>
+              jd.id === active.current_jd_id && jd.position_id === selected,
+          )
+        : undefined;
+    const jdChangedOrUnapproved =
+      active.current_jd_id === null ||
+      (sourceRetry.checkpoint.jdId !== null &&
+        active.current_jd_id !== sourceRetry.checkpoint.jdId) ||
+      (currentJd !== undefined
+        ? currentJd.status !== "approved"
+        : active.readiness.authored_requirements !== "approved");
+    if (!archived && !hasApprovedSource && !jdChangedOrUnapproved) return;
     keepPendingSourceRetry(session, authority, companyId, selected, null);
     setSourceRetry(null);
-  }, [sourceRetry, selected, position, sources, session, authority, companyId]);
+  }, [
+    detailLoaded,
+    sourceRetry,
+    selected,
+    position,
+    jds,
+    sources,
+    session,
+    authority,
+    companyId,
+  ]);
 
-  const takeQuickHandoff = useCallback(
-    (onMount: boolean): boolean => {
-      const handoff = consumeQuickPositionHandoff(authority, companyId);
-      if (!handoff) return false;
-      handoffHandledPositionRef.current = handoff.positionId;
-      const restoredSnapshot = onMount ? restoredRef.current : undefined;
-      const hasRestoredDirty = restoredSnapshot
-        ? restoredSnapshot.dirty
-        : dirtyRef.current || aiDraftRef.current !== null;
-      if (selectionLockedRef.current || hasRestoredDirty) {
-        onStatusReset();
-        setDeferredQuickNotice({
-          message: handoff.message,
-          positionId: handoff.positionId,
-        });
-        return true;
-      }
-      resetEditorState();
-      setDeferredQuickNotice(null);
-      onSelectTab(null);
-      onSelectPosition(handoff.positionId);
-      const retry = pendingSourceRetry(session, companyId, handoff.positionId);
-      setSourceRetry(retry);
+  const takeQuickHandoff = useCallback((): boolean => {
+    const handoff = consumeQuickPositionHandoff(authority, companyId);
+    if (!handoff) return false;
+    handoffHandledPositionRef.current = handoff.positionId;
+    const hasUnsaved = dirtyRef.current || aiDraftRef.current !== null;
+    if (selectionLockedRef.current || hasUnsaved) {
       onStatusReset();
-      if (retry === null && handoff.message !== "") {
-        onSuccess(handoff.message);
-      }
-      focusOpenedRef.current = "next-step";
+      setDeferredQuickNotice({
+        message: handoff.message,
+        positionId: handoff.positionId,
+      });
       return true;
-    },
-    [
-      authority,
-      companyId,
-      session,
-      restoredRef,
-      dirtyRef,
-      selectionLockedRef,
-      aiDraftRef,
-      focusOpenedRef,
-      handoffHandledPositionRef,
-      resetEditorState,
-      onSelectPosition,
-      onSelectTab,
-      onStatusReset,
-      onSuccess,
-    ],
-  );
+    }
+    resetEditorState();
+    setDeferredQuickNotice(null);
+    onSelectTab(null);
+    onSelectPosition(handoff.positionId);
+    const retry = pendingSourceRetry(session, companyId, handoff.positionId);
+    setSourceRetry(retry);
+    onStatusReset();
+    if (retry === null && handoff.message !== "") {
+      onSuccess(handoff.message);
+    }
+    focusOpenedRef.current = "next-step";
+    return true;
+  }, [
+    authority,
+    companyId,
+    session,
+    dirtyRef,
+    selectionLockedRef,
+    aiDraftRef,
+    focusOpenedRef,
+    handoffHandledPositionRef,
+    resetEditorState,
+    onSelectPosition,
+    onSelectTab,
+    onStatusReset,
+    onSuccess,
+  ]);
 
   const progress = useQuickCreateProgress(session, authority, companyId, {
     onBeforeOpen: () => {
@@ -190,7 +209,7 @@ export function usePositionQuickHandoff({
     onBackgroundSettled: (created) => {
       onRefresh();
       if (created === null || staffAuthorityKey(session) !== authority) return;
-      if (!takeQuickHandoff(false)) {
+      if (!takeQuickHandoff()) {
         onStatusReset();
         const baseMessage = createdQuickPositionMessage(created);
         const prefix = baseMessage.endsWith(".")
@@ -215,23 +234,26 @@ export function usePositionQuickHandoff({
   const keptJdSaved = quickCreateCheckpoint.jdSaved;
 
   useEffect(() => {
-    if (
-      quickCreateOpen ||
-      quickRunPending ||
-      keptPositionId === null ||
-      keptJdSaved
-    ) {
+    if (quickCreateOpen || quickRunPending || keptPositionId === null) {
       return;
     }
     const records = [
-      ...(position?.id === keptPositionId ? [position] : []),
+      ...(detailLoaded && position?.id === keptPositionId ? [position] : []),
       ...(page?.items.filter((item) => item.id === keptPositionId) ?? []),
     ];
     const reason = records.some((item) => item.archived_at !== null)
       ? "Vị trí vừa tạo đã được lưu trữ."
-      : records.some((item) => item.current_jd_id !== null)
+      : !keptJdSaved && records.some((item) => item.current_jd_id !== null)
         ? "Vị trí vừa tạo đã có mô tả công việc."
-        : null;
+        : keptJdSaved &&
+            detailLoaded &&
+            sources.some(
+              (item) =>
+                item.position_id === keptPositionId &&
+                item.status === "approved",
+            )
+          ? "Vị trí vừa tạo đã có nguồn đã duyệt."
+          : null;
     if (reason === null) return;
     clearQuickProgress();
     setDroppedQuickProgress(reason);
@@ -241,12 +263,14 @@ export function usePositionQuickHandoff({
     keptPositionId,
     keptJdSaved,
     clearQuickProgress,
+    detailLoaded,
     position,
     page,
+    sources,
   ]);
 
   useEffect(() => {
-    takeQuickHandoff(true);
+    takeQuickHandoff();
   }, [takeQuickHandoff]);
 
   useEffect(() => {
@@ -353,6 +377,7 @@ export function usePositionQuickHandoff({
 
   function retryQuickSource() {
     if (
+      !detailLoaded ||
       sourceRetry === null ||
       busy ||
       uncertain ||
@@ -362,15 +387,32 @@ export function usePositionQuickHandoff({
     ) {
       return;
     }
-    const currentJd =
-      position.current_jd_id !== null
-        ? jds.find(
-            (jd) =>
-              jd.id === position.current_jd_id &&
-              jd.position_id === position.id,
-          )
-        : undefined;
-    const jdForSource = currentJd ?? {
+    const targetJdId = sourceRetry.checkpoint.jdId;
+    if (
+      position.current_jd_id === null ||
+      (targetJdId !== null && position.current_jd_id !== targetJdId)
+    ) {
+      clearSourceRetryFor(selected);
+      return;
+    }
+    const matchedJd = jds.find(
+      (jd) =>
+        jd.id === (targetJdId ?? position.current_jd_id) &&
+        jd.position_id === position.id,
+    );
+    if (matchedJd !== undefined) {
+      if (matchedJd.status !== "approved") {
+        clearSourceRetryFor(selected);
+        return;
+      }
+    } else if (
+      jds.length > 0 ||
+      position.readiness.authored_requirements !== "approved"
+    ) {
+      clearSourceRetryFor(selected);
+      return;
+    }
+    const jdForSource = matchedJd ?? {
       version: sourceRetry.checkpoint.jdVersion ?? 1,
       source:
         sourceRetry.checkpoint.jdSource ??

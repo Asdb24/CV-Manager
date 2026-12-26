@@ -7,7 +7,7 @@ import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
 import { FoldButton } from "../fold-button";
 import { formatDate } from "../format";
-import { DEFAULT_JD_SOURCE, jdLengthProblem } from "./jd-source";
+import { DEFAULT_JD_SOURCE, jdFieldsMatch, jdLengthProblem } from "./jd-source";
 
 export function JdHistoryDetails({
   position,
@@ -304,9 +304,10 @@ export function JdComposerFieldset({
           } else if (
             !next &&
             currentJd &&
-            jdContent === currentJd.content &&
-            jdSource === (currentJd.source ?? "") &&
-            referenceDate === (currentJd.reference_date ?? "")
+            jdFieldsMatch(
+              { content: jdContent, source: jdSource, referenceDate },
+              currentJd,
+            )
           ) {
             onClearJdDraft?.();
           }

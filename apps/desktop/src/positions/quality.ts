@@ -1,5 +1,6 @@
 import type { Definition, Quality } from "@cv/api-client/position";
 import { criterionName } from "./criterion-name";
+import { equalContent } from "./workspace-store";
 
 type Issue = Quality["issues"][number];
 
@@ -91,4 +92,91 @@ export function qualityWarnings(
       criteria: criteriaOf(issueKeys(same), definition),
     };
   });
+}
+
+/** Keeps only warning ids that still exist in `report`. */
+export function keepPresentWarnings(
+  reviewed: readonly string[],
+  report: Quality | null,
+): string[] {
+  if (!report) return [];
+  const valid = new Set(
+    report.issues
+      .filter((issue) => issue.severity === "warning")
+      .map((issue) => issue.id),
+  );
+  return reviewed.filter((id) => valid.has(id));
+}
+
+function issueStillApplies(
+  issue: Issue,
+  before: Definition,
+  after: Definition,
+): boolean {
+  const key = issue.criterion_key;
+  if (key) {
+    const afterMatches = after.criteria.filter(
+      (criterion) => criterion.key === key,
+    );
+    if (afterMatches.length === 0) return false;
+    if (issue.code === "SEMANTIC_REVIEW") return true;
+    const beforeMatches = before.criteria.filter(
+      (criterion) => criterion.key === key,
+    );
+    return equalContent(beforeMatches, afterMatches);
+  }
+  if (issue.code === "WEIGHT_TOTAL_INVALID") {
+    return equalContent(
+      before.criteria.map((criterion) => criterion.weight),
+      after.criteria.map((criterion) => criterion.weight),
+    );
+  }
+  if (issue.code === "DUPLICATE_CRITERION") {
+    return equalContent(
+      before.criteria.map((criterion) => criterion.key),
+      after.criteria.map((criterion) => criterion.key),
+    );
+  }
+  if (issue.code === "DEFINITION_INCOMPLETE" || issue.field === "definition") {
+    return (
+      before.title === after.title &&
+      before.jd_id === after.jd_id &&
+      before.criteria.length === after.criteria.length
+    );
+  }
+  if (issue.field === "policy") {
+    return equalContent(before.policy, after.policy);
+  }
+  if (issue.field === "declared_engine") {
+    return equalContent(before.declared_engine, after.declared_engine);
+  }
+  if (issue.field === "source_ids") {
+    return equalContent(
+      before.criteria.map((criterion) => criterion.source_ids),
+      after.criteria.map((criterion) => criterion.source_ids),
+    );
+  }
+  return equalContent(before.criteria, after.criteria);
+}
+
+/**
+ * Single rule for which stored quality issues still apply after a definition changes
+ * (through editing, source attachment, copying a saved rubric, or applying an AI draft).
+ */
+export function reportAfterEdit(
+  report: Quality | null,
+  before: Definition,
+  after: Definition,
+): Quality | null {
+  if (!report) return null;
+  if (equalContent(before, after)) return report;
+  if (!equalContent(before.declared_engine, after.declared_engine)) {
+    return null;
+  }
+  const remaining = report.issues.filter((issue) =>
+    issueStillApplies(issue, before, after),
+  );
+  if (remaining.length === 0) return null;
+  if (remaining.length === report.issues.length) return report;
+  return { ...report, issues: remaining };
 }

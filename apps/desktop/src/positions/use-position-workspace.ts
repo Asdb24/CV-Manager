@@ -15,6 +15,7 @@ import {
   type StaffAccess,
 } from "@cv/api-client/company";
 import { describeRestore } from "../restore-summary";
+import type { JdDraftFields } from "./jd-source";
 import { canOpenQuickPosition } from "./quick-create-handoff";
 import { usePositionCommandRunner } from "./use-position-command-runner";
 import { usePositionDraft } from "./use-position-draft";
@@ -31,9 +32,9 @@ import {
   RequestFailure,
   commands,
   draftStore,
+  takeDetachedCommandOutcome,
   type PositionOpenRequest,
   type RubricCommandResult,
-  type SourceDraft,
 } from "./workspace-store";
 import type { OpenedPositionFocus } from "./next-step-focus";
 
@@ -88,6 +89,10 @@ export function usePositionWorkspace({
   const [sources, setSources] = useState<JobSource[]>([]);
   const [rubrics, setRubrics] = useState<Rubric[]>([]);
   const [bounds, setBounds] = useState<Bounds | null>(null);
+  const [loadedDetailKey, setLoadedDetailKey] = useState<string | null>(null);
+  const detailLoaded =
+    selected !== null &&
+    loadedDetailKey === JSON.stringify([scopeKey, selected]);
   const [serial, setSerial] = useState(0);
   const [loading, setLoading] = useState(true);
   const [readFailed, setReadFailed] = useState(false);
@@ -132,6 +137,8 @@ export function usePositionWorkspace({
   const clearSourceRetryRef = useRef<(positionId: string | null) => void>(
     () => {},
   );
+  const switchingAwayRef = useRef(false);
+  switchingAwayRef.current = false;
   const view = useRef(0);
 
   const draft = usePositionDraft({
@@ -145,21 +152,24 @@ export function usePositionWorkspace({
     jds,
     sources,
     rubrics,
+    bounds,
   });
   const restoreConflictRef = useRef(draft.restoreConflict);
   restoreConflictRef.current = draft.restoreConflict;
+  const jdDraftRef = useRef<JdDraftFields>({
+    content: draft.jdContent,
+    source: draft.jdSource,
+    referenceDate: draft.referenceDate,
+  });
+  jdDraftRef.current = {
+    content: draft.jdContent,
+    source: draft.jdSource,
+    referenceDate: draft.referenceDate,
+  };
 
   const refresh = useCallback(() => {
     setSerial((value) => value + 1);
   }, []);
-
-  const handleSourceSaved = useCallback(
-    (sourceBase: string, sourceDraft: SourceDraft) => {
-      draft.setSourceBase(sourceBase);
-      draft.setSourceDraft(sourceDraft);
-    },
-    [draft.setSourceBase, draft.setSourceDraft],
-  );
 
   const handleRubricSaved = useCallback(
     (rubric: Rubric) => {
@@ -182,6 +192,7 @@ export function usePositionWorkspace({
   }, [draft.setConflict, draft.setRestoreConflict]);
 
   const handleRestoreConflict = useCallback(() => {
+    restoreConflictRef.current = true;
     draft.setRestoreConflict(true);
     setRestoreAsked(false);
   }, [draft.setRestoreConflict]);
@@ -215,6 +226,7 @@ export function usePositionWorkspace({
   const runner = usePositionCommandRunner({
     session,
     authority,
+    companyId,
     scopeKey,
     store,
     selected,
@@ -228,7 +240,7 @@ export function usePositionWorkspace({
     onPositionSaved: setPosition,
     onRenameSaved: handleRenameSaved,
     onJdSaved: handleJdSaved,
-    onSourceSaved: handleSourceSaved,
+    onSourceSaved: draft.syncSavedSource,
     onAttachSource: handleAttachSource,
     onAttachSourceInvalid: handleAttachSourceInvalid,
     onRubricSaved: handleRubricSaved,
@@ -251,6 +263,11 @@ export function usePositionWorkspace({
 
   const resetEditorState = useCallback(() => {
     setPosition(null);
+    setJds([]);
+    setSources([]);
+    setRubrics([]);
+    setBounds(null);
+    setLoadedDetailKey(null);
     draft.resetDrafts();
     setRubricResult(null);
     focusCurrentRubricRef.current = false;
@@ -325,6 +342,7 @@ export function usePositionWorkspace({
     authority,
     companyId,
     selected,
+    detailLoaded,
     busy: runner.busy,
     uncertain: runner.uncertain,
     dirty: draft.dirty,
@@ -334,14 +352,16 @@ export function usePositionWorkspace({
     jds,
     sources,
     page,
-    restoredRef: restored,
     dirtyRef: draft.dirtyRef,
     selectionLockedRef,
     aiDraftRef: draft.aiDraftRef,
     focusOpenedRef,
     handoffHandledPositionRef,
     resetEditorState,
-    onSelectPosition: setSelected,
+    onSelectPosition: (id) => {
+      if (id !== currentSelected.current) switchingAwayRef.current = true;
+      setSelected(id);
+    },
     onSelectTab: setRequestedTab,
     onOpenPosition,
     onOpenCompany,
@@ -385,10 +405,10 @@ export function usePositionWorkspace({
     selected,
     loading,
     dirty: draft.dirty || draft.aiDraft !== null,
-    restoredRef: restored,
     focusOpenedRef,
     handoffHandledPositionRef,
     onOpen: (id, tab) => {
+      switchingAwayRef.current = true;
       resetEditorState();
       resetStatusBanners();
       setDeferredQuickNotice(null);
@@ -407,6 +427,7 @@ export function usePositionWorkspace({
         setJds([]);
         setSources([]);
         setRubrics([]);
+        setLoadedDetailKey(null);
         setLoading(false);
         return;
       }
@@ -440,9 +461,7 @@ export function usePositionWorkspace({
           if (!current()) return;
           const basePosition =
             restored.current?.position ?? currentPosition.current;
-          const hasUnsaved = restored.current
-            ? restored.current.dirty
-            : draft.dirtyRef.current;
+          const hasUnsaved = draft.dirtyRef.current;
           setPosition(detail.position);
           if (detail.position.archived_at !== null) {
             if (!restoreConflictRef.current) {
@@ -463,16 +482,36 @@ export function usePositionWorkspace({
               draft.setReviewed([]);
             }
           }
+          if (
+            basePosition &&
+            basePosition.id === detail.position.id &&
+            basePosition.current_jd_id !== detail.position.current_jd_id &&
+            !draft.jdDirtyRef.current &&
+            (jdDraftRef.current.content !== "" ||
+              jdDraftRef.current.source !== "" ||
+              jdDraftRef.current.referenceDate !== "")
+          ) {
+            const nextCurrentJd =
+              detail.position.current_jd_id !== null
+                ? detail.jds.find(
+                    (jd) => jd.id === detail.position.current_jd_id,
+                  )
+                : undefined;
+            if (nextCurrentJd) draft.useJd(nextCurrentJd, { asCurrent: true });
+            else draft.clearJdDraft();
+          }
           restored.current = undefined;
           setJds(detail.jds);
           setSources(detail.sources);
           setRubrics(detail.rubrics);
           setBounds(detail.bounds);
+          setLoadedDetailKey(JSON.stringify([scopeKey, detail.position.id]));
         } else {
           setPosition(null);
           setJds([]);
           setSources([]);
           setRubrics([]);
+          setLoadedDetailKey(null);
         }
       } catch (error) {
         if (
@@ -496,14 +535,18 @@ export function usePositionWorkspace({
       canRead,
       authority,
       companyId,
+      scopeKey,
       selected,
       after,
       query,
       includeArchived,
       draft.dirtyRef,
+      draft.jdDirtyRef,
       draft.setConflict,
       draft.setRestoreConflict,
       draft.setReviewed,
+      draft.useJd,
+      draft.clearJdDraft,
     ],
   );
 
@@ -515,6 +558,41 @@ export function usePositionWorkspace({
       controller.abort();
     };
   }, [load, serial]);
+
+  useEffect(() => {
+    if (switchingAwayRef.current) {
+      switchingAwayRef.current = false;
+      return;
+    }
+    if (!canRead || selected === null) return;
+    const outcome = takeDetachedCommandOutcome(session, companyId, selected);
+    if (!outcome) return;
+    if (outcome.kind === "success") {
+      setMessage("");
+      setSuccess(outcome.message);
+      setRubricResult(outcome.rubricResult);
+      setRestoredResult(outcome.restoredResult);
+      return;
+    }
+    setSuccess("");
+    setMessage(outcome.message);
+    setRubricResult(outcome.rubricResult);
+    if (outcome.quality !== null) {
+      draft.setReport(outcome.quality);
+      handleFocusRubricChecks();
+    }
+    if (outcome.conflict) draft.setConflict(true);
+    if (outcome.restoreConflict) handleRestoreConflict();
+  }, [
+    canRead,
+    session,
+    companyId,
+    selected,
+    draft.setReport,
+    draft.setConflict,
+    handleFocusRubricChecks,
+    handleRestoreConflict,
+  ]);
 
   usePositionFocus({
     selected,
@@ -566,6 +644,7 @@ export function usePositionWorkspace({
     sources,
     rubrics,
     bounds,
+    detailLoaded,
     loading,
     readFailed,
     busy: runner.busy,

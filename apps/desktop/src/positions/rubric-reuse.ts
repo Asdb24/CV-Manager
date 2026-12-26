@@ -1,5 +1,6 @@
 import type { Definition, JobSource, Rubric } from "@cv/api-client/position";
 import { reusedKeys } from "./criterion-key";
+import { defaultApprovedSourceIds } from "./jd-source";
 import { authoredPolicy } from "./rubric-policy";
 import { blankDefinition, defaultRubricTitle } from "./workspace-store";
 
@@ -14,6 +15,7 @@ interface ReuseTarget {
   jdId: string;
   sources: readonly JobSource[];
   rubrics: readonly Rubric[];
+  sourceLimit?: number | undefined;
   otherCompany?: boolean | undefined;
 }
 
@@ -32,9 +34,10 @@ export function reusedDefinition(
           ),
         ),
       );
-  const approvedSourceIds = target.sources
-    .filter((item) => item.status === "approved")
-    .map((item) => item.id);
+  const approvedSourceIds = defaultApprovedSourceIds(
+    target.sources,
+    target.sourceLimit,
+  );
   const previous = target.rubrics.at(-1)?.definition;
   const title =
     previous && previous.title.trim() !== ""

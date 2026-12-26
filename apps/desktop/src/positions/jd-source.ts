@@ -3,8 +3,60 @@ import type { SourceDraft } from "./workspace-store";
 
 export const DEFAULT_JD_SOURCE = "Nhân viên nhập trực tiếp";
 
+/** Matches SOURCE_CEILING in rubric_assist_contracts.py so assistant requests never exceed it. */
+export const RUBRIC_ASSIST_SOURCE_CEILING = 64;
+
+export type JdDraftFields = {
+  content: string;
+  source: string;
+  referenceDate: string;
+};
+
 export function jdSourceOrDefault(text: string): string {
   return text.trim() || DEFAULT_JD_SOURCE;
+}
+
+/** True when the three composer fields match a saved JD version. */
+export function jdFieldsMatch(
+  draft: JdDraftFields,
+  jd: Pick<JD, "content" | "source" | "reference_date">,
+): boolean {
+  return (
+    jd.content === draft.content &&
+    ((jd.source ?? "") === draft.source ||
+      jd.source === jdSourceOrDefault(draft.source)) &&
+    (jd.reference_date ?? "") === draft.referenceDate
+  );
+}
+
+/** True when all four fields of two source drafts or a saved source match. */
+export function sourceFieldsMatch(
+  left: SourceDraft,
+  right: Pick<JobSource, "title" | "content" | "provenance" | "license">,
+): boolean {
+  return (
+    left.title === right.title &&
+    left.content === right.content &&
+    left.provenance === right.provenance &&
+    left.license === right.license
+  );
+}
+
+/**
+ * Approved source IDs selected by default: API returns versions ascending, so
+ * slicing from the end keeps the newest `sourceLimit` versions when capped.
+ */
+export function defaultApprovedSourceIds(
+  sources: readonly Pick<JobSource, "id" | "status">[],
+  sourceLimit?: number,
+): string[] {
+  const approved = sources
+    .filter((source) => source.status === "approved")
+    .map((source) => source.id);
+  if (sourceLimit === undefined || sourceLimit <= 0) return approved;
+  return approved.length > sourceLimit
+    ? approved.slice(-sourceLimit)
+    : approved;
 }
 
 /** Why the text is too long to save, or null. The fields never cut a pasted text short. */
@@ -72,4 +124,30 @@ export function sourceDraftFromJd(
     ...sourceFieldsFromJd(jd),
     license: license.trim(),
   };
+}
+
+/** Merges staff edits over the JD-derived defaults for the current approved JD. */
+export function resolvedJdSourceDraft(
+  jd: Pick<JD, "version" | "source">,
+  edits: Partial<SourceDraft> | null,
+): SourceDraft {
+  const base = sourceDraftFromJd(jd, C5_JD_USAGE_RIGHT);
+  return edits ? { ...base, ...edits } : base;
+}
+
+/** Returns only the fields staff changed from this JD's defaults, or null if untouched. */
+export function jdSourceEdits(
+  jd: Pick<JD, "version" | "source">,
+  draft: SourceDraft,
+): Partial<SourceDraft> | null {
+  const base = sourceDraftFromJd(jd, C5_JD_USAGE_RIGHT);
+  const patch: Partial<SourceDraft> = {};
+  let changed = false;
+  for (const { key } of SOURCE_FIELDS) {
+    if (draft[key] !== base[key]) {
+      patch[key] = draft[key];
+      changed = true;
+    }
+  }
+  return changed ? patch : null;
 }

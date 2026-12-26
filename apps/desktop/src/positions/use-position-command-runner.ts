@@ -17,14 +17,18 @@ import {
 } from "@cv/api-client/position";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import { describeRestore } from "../restore-summary";
+import { keepPresentWarnings, reportAfterEdit } from "./quality";
 import { initialCutoffs } from "./rubric-policy";
 import { attachSourceToDefinition } from "./use-position-draft";
 import {
   RequestFailure,
   blankDefinition,
   commands,
+  keepDetachedCommandOutcome,
+  keepPendingSourceRetry,
   type CommandResult,
   type Completion,
+  type DraftDirtyAreas,
   type DraftSnapshot,
   type Pending,
   type RubricCommandResult,
@@ -62,9 +66,120 @@ function commandSuccessText(saved: CommandResult): string {
   return "Đã lưu thay đổi.";
 }
 
+function resolveSavedPosition(
+  saved: CommandResult,
+  snapshot: DraftSnapshot | undefined,
+): Position | null {
+  return (
+    saved.position ??
+    (snapshot?.position && saved.positionRevision !== undefined
+      ? { ...snapshot.position, revision: saved.positionRevision }
+      : (snapshot?.position ?? null))
+  );
+}
+
+function resolveSavedSourceDraft(
+  command: Pending,
+  saved: CommandResult,
+): SourceDraft | undefined {
+  return saved.source && !command.attachSource
+    ? {
+        title: saved.source.title,
+        content: saved.source.content,
+        provenance: saved.source.provenance,
+        license: saved.source.license,
+      }
+    : undefined;
+}
+
+function applyCommandToSnapshot(
+  command: Pending,
+  saved: CommandResult,
+  snapshot: DraftSnapshot,
+  savedPosition: Position | null,
+  savedSourceDraft: SourceDraft | undefined,
+): DraftSnapshot {
+  const nextAreas: DraftDirtyAreas = { ...snapshot.dirtyAreas };
+  const approvedSource = saved.source?.status === "approved";
+  const attachedDefinition =
+    saved.source && command.attachSource
+      ? attachSourceToDefinition(snapshot.definition, saved.source.id)
+      : undefined;
+  const attachedReport =
+    attachedDefinition !== undefined
+      ? reportAfterEdit(
+          snapshot.report,
+          snapshot.definition,
+          attachedDefinition,
+        )
+      : snapshot.report;
+  if (command.kind === "rename") nextAreas.title = false;
+  if (saved.jd) nextAreas.jd = false;
+  if (savedSourceDraft) nextAreas.source = false;
+  if (approvedSource) nextAreas.jdSource = false;
+  if (saved.rubric) nextAreas.rubric = false;
+  const dirty =
+    nextAreas.title ||
+    nextAreas.jd ||
+    nextAreas.source ||
+    nextAreas.jdSource ||
+    nextAreas.rubric;
+  return {
+    ...snapshot,
+    position: savedPosition,
+    conflict: false,
+    dirty,
+    dirtyAreas: nextAreas,
+    ...(command.kind === "rename" ? { title: "" } : {}),
+    ...(saved.jd
+      ? { jdContent: "", jdSource: "", referenceDate: "", jdStart: null }
+      : {}),
+    ...(saved.source && savedSourceDraft
+      ? {
+          sourceBase: saved.source.id,
+          sourceDraft: savedSourceDraft,
+          sourceStart: { base: saved.source.id, draft: savedSourceDraft },
+        }
+      : {}),
+    ...(approvedSource ? { jdSourceDraft: null } : {}),
+    ...(attachedDefinition !== undefined
+      ? {
+          definition: attachedDefinition,
+          report: attachedReport,
+          reviewed: keepPresentWarnings(snapshot.reviewed, attachedReport),
+        }
+      : {}),
+    ...(saved.rubric
+      ? saved.rubric.status === "approved"
+        ? {
+            rubricEditor: false,
+            aiDraft: null,
+            reused: null,
+            definition: blankDefinition(),
+            definitionBase: null,
+            definitionStart: null,
+            cutoffs: null,
+            copiedFromJd: null,
+            report: null,
+            reviewed: [],
+          }
+        : {
+            aiDraft: null,
+            definition: structuredClone(saved.rubric.definition),
+            definitionBase: saved.rubric.id,
+            definitionStart: structuredClone(saved.rubric.definition),
+            cutoffs: initialCutoffs(saved.rubric.definition.policy),
+            report: saved.rubric.quality,
+            reviewed: [],
+          }
+      : {}),
+  };
+}
+
 export function usePositionCommandRunner({
   session,
   authority,
+  companyId,
   scopeKey,
   store,
   selected,
@@ -96,6 +211,7 @@ export function usePositionCommandRunner({
 }: {
   session: MemorySessionState;
   authority: string | null;
+  companyId?: string | undefined;
   scopeKey: string;
   store: Map<string, DraftSnapshot>;
   selected: string | null;
@@ -109,7 +225,11 @@ export function usePositionCommandRunner({
   onPositionSaved: (position: Position | null) => void;
   onRenameSaved?: (() => void) | undefined;
   onJdSaved?: (() => void) | undefined;
-  onSourceSaved: (sourceBase: string, sourceDraft: SourceDraft) => void;
+  onSourceSaved: (
+    sourceBase: string,
+    sourceDraft: SourceDraft,
+    approved: boolean,
+  ) => void;
   onAttachSource?: ((sourceId: string) => void) | undefined;
   onAttachSourceInvalid?: (() => void) | undefined;
   onRubricSaved: (rubric: Rubric) => void;
@@ -156,66 +276,21 @@ export function usePositionCommandRunner({
         map.delete(scopeKey);
         restoredRef.current = undefined;
         const snapshot = store.get(scopeKey);
-        const savedPosition =
-          saved.position ??
-          (snapshot?.position && saved.positionRevision !== undefined
-            ? { ...snapshot.position, revision: saved.positionRevision }
-            : (snapshot?.position ?? null));
-        const patch = {
-          position: savedPosition,
-          conflict: false,
-          ...(command.kind === "rename" ? { title: "" } : {}),
-          ...(saved.jd
-            ? { jdContent: "", jdSource: "", referenceDate: "" }
-            : {}),
-          ...(saved.source && !command.attachSource
-            ? {
-                sourceBase: saved.source.id,
-                sourceDraft: {
-                  title: saved.source.title,
-                  content: saved.source.content,
-                  provenance: saved.source.provenance,
-                  license: saved.source.license,
-                },
-              }
-            : {}),
-          ...(saved.source && command.attachSource && snapshot
-            ? {
-                definition: attachSourceToDefinition(
-                  snapshot.definition,
-                  saved.source.id,
-                ),
-              }
-            : {}),
-          ...(saved.rubric
-            ? saved.rubric.status === "approved"
-              ? {
-                  rubricEditor: false,
-                  aiDraft: null,
-                  reused: null,
-                  definition: blankDefinition(),
-                  definitionBase: null,
-                  definitionStart: null,
-                  cutoffs: null,
-                  copiedFromJd: null,
-                  report: null,
-                  reviewed: [],
-                }
-              : {
-                  aiDraft: null,
-                  definition: structuredClone(saved.rubric.definition),
-                  definitionBase: saved.rubric.id,
-                  definitionStart: structuredClone(saved.rubric.definition),
-                  cutoffs: initialCutoffs(saved.rubric.definition.policy),
-                  report: saved.rubric.quality,
-                  reviewed: [],
-                }
-            : {}),
-        };
+        const savedPosition = resolveSavedPosition(saved, snapshot);
+        const savedSourceDraft = resolveSavedSourceDraft(command, saved);
         if (snapshot && session.isCurrent(snapshot.ticket)) {
-          store.set(scopeKey, { ...snapshot, ...patch });
+          store.set(
+            scopeKey,
+            applyCommandToSnapshot(
+              command,
+              saved,
+              snapshot,
+              savedPosition,
+              savedSourceDraft,
+            ),
+          );
         }
-        onPositionSaved(patch.position);
+        onPositionSaved(savedPosition);
         if (command.kind === "rename") {
           onRenameSaved?.();
         }
@@ -224,8 +299,12 @@ export function usePositionCommandRunner({
         }
         if (saved.source && command.attachSource) {
           onAttachSource?.(saved.source.id);
-        } else if (patch.sourceBase !== undefined && patch.sourceDraft) {
-          onSourceSaved(patch.sourceBase, patch.sourceDraft);
+        } else if (saved.source && savedSourceDraft) {
+          onSourceSaved(
+            saved.source.id,
+            savedSourceDraft,
+            saved.source.status === "approved",
+          );
         }
         if (saved.rubric) {
           onRubricSaved(saved.rubric);
@@ -313,16 +392,147 @@ export function usePositionCommandRunner({
     ],
   );
 
+  const settleDetached = useCallback(
+    (command: Pending, outcome: Completion) => {
+      if (
+        !session.isCurrent(command.ticket) ||
+        command.authority !== staffAuthorityKey(session) ||
+        map.get(scopeKey) !== command
+      ) {
+        return;
+      }
+      if (outcome.ok) {
+        const saved = outcome.value;
+        map.delete(scopeKey);
+        const snapshot = store.get(scopeKey);
+        const savedPosition = resolveSavedPosition(saved, snapshot);
+        const savedSourceDraft = resolveSavedSourceDraft(command, saved);
+        if (snapshot && session.isCurrent(snapshot.ticket)) {
+          store.set(
+            scopeKey,
+            applyCommandToSnapshot(
+              command,
+              saved,
+              snapshot,
+              savedPosition,
+              savedSourceDraft,
+            ),
+          );
+        }
+        if (
+          saved.source &&
+          command.attachSource &&
+          command.position !== null &&
+          companyId !== undefined
+        ) {
+          keepPendingSourceRetry(
+            session,
+            command.authority,
+            companyId,
+            command.position,
+            null,
+          );
+        }
+        if (companyId !== undefined) {
+          const successText = commandSuccessText(saved);
+          keepDetachedCommandOutcome(
+            session,
+            command.authority,
+            companyId,
+            command.position,
+            {
+              kind: "success",
+              message: successText,
+              rubricResult: saved.rubric
+                ? { kind: "success", text: successText }
+                : null,
+              restoredResult:
+                saved.restore && saved.position
+                  ? { id: saved.position.id, summary: saved.restore }
+                  : null,
+            },
+          );
+        }
+        return;
+      }
+      const error = outcome.error;
+      if (!(error instanceof RequestFailure) || outcomeUnknown(error.status)) {
+        return;
+      }
+      map.delete(scopeKey);
+      if (
+        command.attachSource &&
+        error.status === 422 &&
+        command.position !== null &&
+        companyId !== undefined
+      ) {
+        keepPendingSourceRetry(
+          session,
+          command.authority,
+          companyId,
+          command.position,
+          null,
+        );
+      }
+      if (companyId !== undefined) {
+        const editConflict = isEditConflict(error);
+        keepDetachedCommandOutcome(
+          session,
+          command.authority,
+          companyId,
+          command.position,
+          {
+            kind: "error",
+            message: error.message,
+            rubricResult:
+              command.kind === "rubric"
+                ? { kind: "error", text: error.message }
+                : null,
+            quality: error.quality ?? null,
+            conflict: editConflict,
+            restoreConflict:
+              command.kind === "restore" &&
+              error.status === 409 &&
+              editConflict,
+          },
+        );
+      }
+    },
+    [companyId, map, scopeKey, session, store],
+  );
+
+  const reconcileRef = useRef(reconcile);
+  reconcileRef.current = reconcile;
+  const observerRef = useRef<
+    ((command: Pending, outcome: Completion) => void) | null
+  >(null);
+
   useEffect(() => {
+    const observer = (command: Pending, outcome: Completion) => {
+      reconcileRef.current(command, outcome);
+    };
+    observerRef.current = observer;
     const command = map.get(scopeKey);
-    const attempt = command?.completion;
-    if (command && attempt) {
-      void attempt.then((outcome) => {
-        if (command.completion === attempt) reconcile(command, outcome);
-      });
+    if (command) {
+      command.observer = observer;
+      const attempt = command.completion;
+      if (attempt && !command.active) {
+        void attempt.then((outcome) => {
+          if (command.completion === attempt) {
+            reconcileRef.current(command, outcome);
+          }
+        });
+      }
     }
+    return () => {
+      if (observerRef.current === observer) observerRef.current = null;
+      const current = map.get(scopeKey);
+      if (current && current.observer === observer) {
+        current.observer = null;
+      }
+    };
     // canWrite: an answer that came while writing was not allowed is delivered once it is.
-  }, [map, scopeKey, reconcile, canWrite]);
+  }, [map, scopeKey, canWrite]);
 
   async function send(
     execute?: (key: string) => Promise<TransportResult>,
@@ -383,8 +593,18 @@ export function usePositionCommandRunner({
     onSetRubricResult?.(null);
     onSetRestoredResult(null);
     onSetConflict(false);
+    if (companyId !== undefined) {
+      keepDetachedCommandOutcome(
+        session,
+        authority,
+        companyId,
+        command.position,
+        null,
+      );
+    }
     const pending = command;
-    const completion: Promise<Completion> = Promise.resolve()
+    pending.observer = observerRef.current;
+    const settled: Promise<Completion> = Promise.resolve()
       .then(pending.execute)
       .then((saved): CommandResult => {
         const { position: savedPos, rubric: savedRubric, ...rest } = saved;
@@ -398,18 +618,27 @@ export function usePositionCommandRunner({
         };
       })
       .then(
-        (value) => {
+        (value): Completion => {
           pending.active = false;
           return { ok: true, value };
         },
-        (error: unknown) => {
+        (error: unknown): Completion => {
           pending.active = false;
           return { ok: false, error };
         },
-      );
-    pending.completion = completion;
-    const outcome = await completion;
-    if (pending.completion === completion) reconcile(pending, outcome);
+      )
+      .then((outcome) => {
+        if (pending.completion === settled) {
+          if (pending.observer) {
+            pending.observer(pending, outcome);
+          } else {
+            settleDetached(pending, outcome);
+          }
+        }
+        return outcome;
+      });
+    pending.completion = settled;
+    await settled;
   }
 
   return {

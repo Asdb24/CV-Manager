@@ -54,6 +54,13 @@ export function rubricProblems(
         criterion: index,
       });
     }
+
+    if (criterion.source_ids.length > bounds.source_limit) {
+      problems.push({
+        text: `Tiêu chí “${name}” đang gắn ${String(criterion.source_ids.length)} nguồn, tối đa ${String(bounds.source_limit)} nguồn.`,
+        criterion: index,
+      });
+    }
   });
 
   if (cutoffs !== null) {

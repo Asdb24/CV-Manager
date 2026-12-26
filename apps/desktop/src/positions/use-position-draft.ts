@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type {
+  Bounds,
   Definition,
   JD,
   JobSource,
@@ -10,7 +11,15 @@ import type {
   RubricDraftResult,
 } from "@cv/api-client/position";
 import { decimalInput } from "./exact-decimal";
-import { jdSourceOrDefault } from "./jd-source";
+import {
+  defaultApprovedSourceIds,
+  jdFieldsMatch,
+  jdSourceEdits,
+  resolvedJdSourceDraft,
+  sourceFieldsMatch,
+  type JdDraftFields,
+} from "./jd-source";
+import { keepPresentWarnings, reportAfterEdit } from "./quality";
 import {
   DEFAULT_ENGINE,
   authoredPolicy,
@@ -25,7 +34,9 @@ import {
   defaultRubricTitle,
   equalContent,
   type DraftSnapshot,
+  type JdStart,
   type SourceDraft,
+  type SourceStart,
 } from "./workspace-store";
 
 const REPLACE_RUBRIC_CONFIRM =
@@ -48,19 +59,6 @@ function prepareCopiedDefinition(
     },
     copiedFrom,
   };
-}
-
-function keepPresentWarnings(
-  reviewed: readonly string[],
-  report: Quality | null,
-): string[] {
-  if (!report) return [];
-  const valid = new Set(
-    report.issues
-      .filter((issue) => issue.severity === "warning")
-      .map((issue) => issue.id),
-  );
-  return reviewed.filter((id) => valid.has(id));
 }
 
 export function attachSourceToDefinition(
@@ -91,6 +89,7 @@ export function usePositionDraft({
   jds,
   sources,
   rubrics,
+  bounds = null,
 }: {
   session: MemorySessionState;
   authority: string | null;
@@ -102,6 +101,7 @@ export function usePositionDraft({
   jds: JD[];
   sources: JobSource[];
   rubrics: Rubric[];
+  bounds?: Bounds | null | undefined;
 }) {
   const [conflict, setConflict] = useState(initial?.conflict ?? false);
   const [restoreConflict, setRestoreConflict] = useState(false);
@@ -111,12 +111,20 @@ export function usePositionDraft({
   const [referenceDate, setReferenceDate] = useState(
     initial?.referenceDate ?? "",
   );
+  const [jdStart, setJdStart] = useState<JdStart | null>(
+    initial?.jdStart ?? null,
+  );
   const [sourceDraft, setSourceDraft] = useState<SourceDraft>(
     initial?.sourceDraft ?? blankSource,
   );
   const [sourceBase, setSourceBase] = useState<string | null>(
     initial?.sourceBase ?? null,
   );
+  const [sourceStart, setSourceStart] = useState<SourceStart | null>(
+    initial?.sourceStart ?? null,
+  );
+  const [jdSourceDraft, setJdSourceDraftState] =
+    useState<Partial<SourceDraft> | null>(initial?.jdSourceDraft ?? null);
   const [definition, setDefinition] = useState<Definition>(
     () => initial?.definition ?? blankDefinition(),
   );
@@ -158,14 +166,23 @@ export function usePositionDraft({
     initial?.reused ?? null,
   );
 
+  const currentJd =
+    position?.current_jd_id != null
+      ? jds.find((jd) => jd.id === position.current_jd_id)
+      : undefined;
   const jdEntered = !!(jdContent || jdSource || referenceDate);
-  const jdSaved = jds.some(
-    (jd) =>
-      jd.content === jdContent &&
-      ((jd.source ?? "") === jdSource ||
-        jd.source === jdSourceOrDefault(jdSource)) &&
-      (jd.reference_date ?? "") === referenceDate,
-  );
+  const jdSaved =
+    currentJd !== undefined &&
+    jdFieldsMatch(
+      { content: jdContent, source: jdSource, referenceDate },
+      currentJd,
+    );
+  const jdAtStart =
+    jdStart !== null &&
+    jdStart.jdId === position?.current_jd_id &&
+    jdContent === jdStart.fields.content &&
+    jdSource === jdStart.fields.source &&
+    referenceDate === jdStart.fields.referenceDate;
   const sourceEntered = Object.values(sourceDraft).some(
     (value) => value !== "",
   );
@@ -173,12 +190,23 @@ export function usePositionDraft({
     sourceBase !== null &&
     sources.some(
       (source) =>
-        source.id === sourceBase &&
-        source.title === sourceDraft.title &&
-        source.content === sourceDraft.content &&
-        source.provenance === sourceDraft.provenance &&
-        source.license === sourceDraft.license,
+        source.id === sourceBase && sourceFieldsMatch(sourceDraft, source),
     );
+  const sourceAtStart =
+    sourceStart !== null &&
+    sourceStart.base === sourceBase &&
+    sourceFieldsMatch(sourceDraft, sourceStart.draft);
+  const hasApprovedSource = sources.some(
+    (source) => source.status === "approved",
+  );
+  const jdSourceDirty =
+    jdSourceDraft !== null &&
+    !hasApprovedSource &&
+    (currentJd === undefined ||
+      jdSourceEdits(
+        currentJd,
+        resolvedJdSourceDraft(currentJd, jdSourceDraft),
+      ) !== null);
   const rubricSaved = rubrics.some(
     (rubric) =>
       rubric.id === definitionBase &&
@@ -194,22 +222,35 @@ export function usePositionDraft({
     (parsedCutoffs === null ||
       decimalInput(cutoffs.review) !== parsedCutoffs.review ||
       decimalInput(cutoffs.hire) !== parsedCutoffs.hire);
+  const titleDirty = !!title && title !== position?.title;
+  const jdDirty = jdEntered && !jdSaved && !jdAtStart;
+  const sourceDirty = sourceEntered && !sourceSaved && !sourceAtStart;
   const rubricDirty =
     rubricEditor &&
     ((!rubricSaved && !rubricAtStart) || reviewed.length > 0 || cutoffsDirty);
-  const jdDirty = jdEntered && !jdSaved;
   const dirty =
-    (!!title && title !== position?.title) ||
-    jdDirty ||
-    (sourceEntered && !sourceSaved) ||
-    rubricDirty;
+    titleDirty || jdDirty || sourceDirty || jdSourceDirty || rubricDirty;
 
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  const jdDirtyRef = useRef(jdDirty);
+  jdDirtyRef.current = jdDirty;
   const rubricDirtyRef = useRef(rubricDirty);
   rubricDirtyRef.current = rubricDirty;
   const aiDraftRef = useRef(aiDraft);
   aiDraftRef.current = aiDraft;
+  const currentJdIdRef = useRef(position?.current_jd_id ?? null);
+  currentJdIdRef.current = position?.current_jd_id ?? null;
+  const definitionRef = useRef(definition);
+  definitionRef.current = definition;
+  const reportRef = useRef(report);
+  reportRef.current = report;
+
+  useEffect(() => {
+    if (jdSourceDraft !== null && hasApprovedSource) {
+      setJdSourceDraftState(null);
+    }
+  }, [jdSourceDraft, hasApprovedSource]);
 
   useEffect(() => {
     store.set(scopeKey, {
@@ -218,12 +259,22 @@ export function usePositionDraft({
       selected,
       position,
       dirty,
+      dirtyAreas: {
+        title: titleDirty,
+        jd: jdDirty,
+        source: sourceDirty,
+        jdSource: jdSourceDirty,
+        rubric: rubricDirty,
+      },
       title,
       jdContent,
       jdSource,
       referenceDate,
+      jdStart,
       sourceDraft,
       sourceBase,
+      sourceStart,
+      jdSourceDraft,
       definition,
       definitionBase,
       definitionStart,
@@ -245,12 +296,20 @@ export function usePositionDraft({
     selected,
     position,
     dirty,
+    titleDirty,
+    jdDirty,
+    sourceDirty,
+    jdSourceDirty,
+    rubricDirty,
     title,
     jdContent,
     jdSource,
     referenceDate,
+    jdStart,
     sourceDraft,
     sourceBase,
+    sourceStart,
+    jdSourceDraft,
     definition,
     definitionBase,
     definitionStart,
@@ -295,6 +354,11 @@ export function usePositionDraft({
     setJdContent("");
     setJdSource("");
     setReferenceDate("");
+    setJdStart(null);
+  }, []);
+
+  const setJdSourceDraft = useCallback((jd: JD, next: SourceDraft) => {
+    setJdSourceDraftState(jdSourceEdits(jd, next));
   }, []);
 
   const resetDrafts = useCallback(() => {
@@ -302,30 +366,67 @@ export function usePositionDraft({
     clearRubricDraft();
     setSourceDraft(blankSource);
     setSourceBase(null);
+    setSourceStart(null);
+    setJdSourceDraftState(null);
     clearJdDraft();
     setConflict(false);
     setRestoreConflict(false);
   }, [clearJdDraft, clearRubricDraft]);
 
-  const useJd = useCallback((jd: JD) => {
-    setJdContent(jd.content);
-    setJdSource(jd.source ?? "");
-    setReferenceDate(jd.reference_date ?? "");
-  }, []);
+  const useJd = useCallback(
+    (jd: JD, options?: { asCurrent?: boolean | undefined }) => {
+      const next: JdDraftFields = {
+        content: jd.content,
+        source: jd.source ?? "",
+        referenceDate: jd.reference_date ?? "",
+      };
+      setJdContent(next.content);
+      setJdSource(next.source);
+      setReferenceDate(next.referenceDate);
+      const isCurrent =
+        options?.asCurrent === true || jd.id === currentJdIdRef.current;
+      setJdStart(isCurrent ? { jdId: jd.id, fields: next } : null);
+    },
+    [],
+  );
 
-  const useSource = useCallback((source: JobSource) => {
-    setSourceBase(source.id);
-    setSourceDraft({
-      title: source.title,
-      content: source.content,
-      provenance: source.provenance,
-      license: source.license,
-    });
-  }, []);
+  const syncSavedSource = useCallback(
+    (base: string, nextDraft: SourceDraft, approved = false) => {
+      setSourceBase(base);
+      setSourceDraft(nextDraft);
+      setSourceStart({ base, draft: nextDraft });
+      if (approved) setJdSourceDraftState(null);
+    },
+    [],
+  );
 
-  const attachSource = useCallback((sourceId: string) => {
-    setDefinition((current) => attachSourceToDefinition(current, sourceId));
-  }, []);
+  const useSource = useCallback(
+    (source: JobSource) => {
+      syncSavedSource(source.id, {
+        title: source.title,
+        content: source.content,
+        provenance: source.provenance,
+        license: source.license,
+      });
+    },
+    [syncSavedSource],
+  );
+
+  const attachSource = useCallback(
+    (sourceId: string) => {
+      const before = definitionRef.current;
+      const after = attachSourceToDefinition(before, sourceId);
+      setDefinition((current) => attachSourceToDefinition(current, sourceId));
+      if (after !== before) {
+        const nextReport = reportAfterEdit(reportRef.current, before, after);
+        if (nextReport !== reportRef.current) {
+          setReport(nextReport);
+        }
+      }
+      setJdSourceDraftState(null);
+    },
+    [setReport],
+  );
 
   const replaceRubric = useCallback(
     ({
@@ -394,26 +495,25 @@ export function usePositionDraft({
         copiedFrom,
         nextAiDraft: null,
         nextReused: null,
-        nextReport:
-          rubric.definition.policy === null ||
-          rubric.definition.policy.precedence == null ||
-          rubric.definition.declared_engine === null
-            ? null
-            : rubric.quality,
+        nextReport: reportAfterEdit(rubric.quality, rubric.definition, next),
       });
     },
     [position?.current_jd_id, replaceRubric],
   );
 
   const applyAiDraft = useCallback(
-    (nextDraft: Definition, result: RubricDraftResult) => {
+    (
+      nextDraft: Definition,
+      result: RubricDraftResult,
+      options?: { preserveEmptySources?: boolean | undefined },
+    ) => {
       const { next, copiedFrom } = prepareCopiedDefinition(
         nextDraft,
         position?.current_jd_id ?? null,
       );
-      const approvedSourceIds = sources
-        .filter((source) => source.status === "approved")
-        .map((source) => source.id);
+      const approvedSourceIds = options?.preserveEmptySources
+        ? []
+        : defaultApprovedSourceIds(sources, bounds?.source_limit);
       const withSources = attachSourceToDefinition(next, approvedSourceIds);
       return replaceRubric({
         next: withSources,
@@ -421,10 +521,10 @@ export function usePositionDraft({
         copiedFrom,
         nextAiDraft: structuredClone(withSources),
         nextReused: null,
-        nextReport: result.quality,
+        nextReport: reportAfterEdit(result.quality, nextDraft, withSources),
       });
     },
-    [position?.current_jd_id, sources, replaceRubric],
+    [position?.current_jd_id, sources, bounds?.source_limit, replaceRubric],
   );
 
   const reuseRubric = useCallback(
@@ -435,6 +535,7 @@ export function usePositionDraft({
         jdId: position.current_jd_id,
         sources,
         rubrics,
+        sourceLimit: bounds?.source_limit,
         otherCompany: from.companyName !== null,
       });
       return replaceRubric({
@@ -446,7 +547,14 @@ export function usePositionDraft({
         nextReport: null,
       });
     },
-    [position?.current_jd_id, position?.title, sources, rubrics, replaceRubric],
+    [
+      position?.current_jd_id,
+      position?.title,
+      sources,
+      rubrics,
+      bounds?.source_limit,
+      replaceRubric,
+    ],
   );
 
   return {
@@ -465,7 +573,8 @@ export function usePositionDraft({
     sourceDraft,
     setSourceDraft,
     sourceBase,
-    setSourceBase,
+    jdSourceDraft,
+    setJdSourceDraft,
     definition,
     setDefinition,
     definitionBase,
@@ -482,12 +591,14 @@ export function usePositionDraft({
     aiDraft,
     reused,
     jdDirty,
+    jdDirtyRef,
     rubricDirty,
     dirty,
     dirtyRef,
     aiDraftRef,
     clearJdDraft,
     clearRubricDraft,
+    syncSavedSource,
     syncSavedRubric,
     resetDrafts,
     useJd,

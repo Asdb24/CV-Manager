@@ -4,6 +4,8 @@ import { Button } from "@cv/ui/components/ui/button";
 import {
   QUICK_CREATE_JD_ERROR,
   QUICK_CREATE_POSITION_ERROR,
+  QUICK_CREATE_SOURCE_ERROR,
+  QUICK_CREATE_SOURCE_INCOMPLETE_TITLE,
   type QuickCreateCheckpoint,
 } from "./quick-create-validation";
 import type { QuickPositionError } from "./quick-create-types";
@@ -42,10 +44,13 @@ export function QuickPositionFeedbackNotices({
   const companyLocked = checkpoint.companyId !== null;
   const positionLocked = checkpoint.positionId !== null;
   const jdLocked = checkpoint.jdSaved;
+  const sourceLocked = checkpoint.sourceSaved;
   const hasPartialCreation = companyLocked || positionLocked;
   const positionPartialFailure =
     companyLocked && !positionLocked && error?.step === "position";
   const jdPartialFailure = positionLocked && !jdLocked && error?.step === "jd";
+  const sourcePartialFailure =
+    positionLocked && jdLocked && !sourceLocked && error?.step === "source";
   const jdStale = jdPartialFailure && error.stale === true;
 
   return (
@@ -136,6 +141,46 @@ export function QuickPositionFeedbackNotices({
         </UiStateNotice>
       )}
 
+      {sourcePartialFailure && (
+        <div
+          ref={errorSummaryRef}
+          tabIndex={-1}
+          className="focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <UiStateNotice
+            kind="error"
+            live={!jdUsageRightError}
+            className="my-0"
+            title={QUICK_CREATE_SOURCE_INCOMPLETE_TITLE}
+          >
+            <p className="m-0 text-sm text-muted-foreground">
+              Kiểm tra lại quyền sử dụng JD rồi bấm “Thử lại ghi nguồn” để tiếp
+              tục mà không tạo trùng vị trí hay mô tả công việc.
+            </p>
+            {!jdUsageRightError &&
+              error.message !== QUICK_CREATE_SOURCE_ERROR && (
+                <p className="mt-1 mb-0 text-sm text-muted-foreground">
+                  {error.message}
+                </p>
+              )}
+          </UiStateNotice>
+        </div>
+      )}
+
+      {positionLocked && jdLocked && !sourceLocked && !sourcePartialFailure && (
+        <UiStateNotice
+          kind="info"
+          live={false}
+          className="my-0"
+          title="Đang giữ tiến trình ghi nguồn cho vị trí đã tạo"
+        >
+          <p className="m-0 text-sm text-muted-foreground">
+            Vị trí và mô tả công việc đã được lưu. Bạn có thể tiếp tục ghi
+            nguồn, mở vị trí vừa tạo hoặc bắt đầu lại từ đầu.
+          </p>
+        </UiStateNotice>
+      )}
+
       {error?.step === "company" &&
         !companySelectError &&
         !newCompanyNameError &&
@@ -179,16 +224,6 @@ export function QuickPositionFeedbackNotices({
         </div>
       )}
 
-      {error?.step === "source" && !jdUsageRightError && (
-        <div
-          ref={errorSummaryRef}
-          tabIndex={-1}
-          className="focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <UiStateNotice kind="error" className="my-0" title={error.message} />
-        </div>
-      )}
-
       {closeConfirmVisible && hasPartialCreation && (
         <div
           ref={closeConfirmRef}
@@ -201,9 +236,11 @@ export function QuickPositionFeedbackNotices({
             title="Có dữ liệu đã tạo chưa hoàn tất toàn bộ bước"
           >
             <p className="m-0 text-sm text-muted-foreground">
-              {positionLocked
-                ? "Vị trí đã được tạo nhưng mô tả công việc chưa lưu. Nếu đóng ngay, tiến trình sẽ được giữ lại để tiếp tục sau và danh sách vị trí sẽ được tải lại."
-                : "Công ty đã được tạo nhưng vị trí chưa được tạo. Nếu đóng ngay, tiến trình sẽ được giữ lại để tiếp tục sau và danh sách sẽ được tải lại."}
+              {positionLocked && jdLocked
+                ? "Vị trí và mô tả công việc đã được lưu nhưng chưa ghi được nguồn. Nếu đóng ngay, tiến trình sẽ được giữ lại để tiếp tục sau và danh sách vị trí sẽ được tải lại."
+                : positionLocked
+                  ? "Vị trí đã được tạo nhưng mô tả công việc chưa lưu. Nếu đóng ngay, tiến trình sẽ được giữ lại để tiếp tục sau và danh sách vị trí sẽ được tải lại."
+                  : "Công ty đã được tạo nhưng vị trí chưa được tạo. Nếu đóng ngay, tiến trình sẽ được giữ lại để tiếp tục sau và danh sách sẽ được tải lại."}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Button
