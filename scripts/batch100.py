@@ -375,6 +375,12 @@ def intake_job(row: dict[str, Any] | None) -> dict[str, Any] | None:
     return job if isinstance(job, dict) else None
 
 
+def ai_job_active_or_done(job: dict[str, Any] | None) -> bool:
+    """matching.ts aiJobActiveOrDone: whether an AI job is active or completed (not a prior
+    failure)."""
+    return job is not None and job.get("state") in ("queued", "running", "completed")
+
+
 def job_record(
     job: dict[str, Any], document_id: str | None, quality: dict[str, Any] | None
 ) -> dict[str, Any]:
@@ -2267,9 +2273,14 @@ class Intake:
             if error.code != "AI_BUSY":
                 raise
             busy = error
-        # client.ts aiReads: the row is done only when the AI reads this row's CV.
+        # intake-ports.ts aiReads: the row is done only when the AI reads this row's CV;
+        # after AI_BUSY a prior failed job is not the job the row asked for.
         found = intake_job(self.board_row(application_id, "check"))
-        if found is not None and found.get("source_document_id") == row.document_id:
+        if (
+            found is not None
+            and found.get("source_document_id") == row.document_id
+            and (busy is None or ai_job_active_or_done(found))
+        ):
             row.step = "done"
             row.parked_until = None
             return

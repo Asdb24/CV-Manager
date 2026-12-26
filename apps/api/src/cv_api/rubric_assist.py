@@ -307,6 +307,8 @@ class RubricAssist:
         def work(client: ModelClient) -> _Drafted:
             output = write_draft(client, inp, local_ai)
             policy = (base.policy if base is not None else None) or DEFAULT_POLICY
+            if policy.precedence is None:
+                policy = policy.model_copy(update={"precedence": DEFAULT_POLICY.precedence})
             engine = (base.declared_engine if base is not None else None) or DEFAULT_ENGINE
             try:
                 definition = normalized_definition(

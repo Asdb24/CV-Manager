@@ -212,7 +212,6 @@ export function useGuardedRoute<T>(parse: (hash: string) => T): {
   useEffect(() => {
     if (Object.is(previousRoute.current, route)) return;
     previousRoute.current = route;
-    if (typeof requestAnimationFrame !== "function") return;
     let cancelled = false;
     const frame = requestAnimationFrame(() => {
       if (!cancelled && focusLost(document.activeElement, document.body))
@@ -220,8 +219,7 @@ export function useGuardedRoute<T>(parse: (hash: string) => T): {
     });
     return () => {
       cancelled = true;
-      if (typeof cancelAnimationFrame === "function")
-        cancelAnimationFrame(frame);
+      cancelAnimationFrame(frame);
     };
   }, [route]);
 

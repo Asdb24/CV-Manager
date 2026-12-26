@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
 import type { MemorySessionState } from "@cv/api-client/session";
@@ -27,6 +27,7 @@ import {
   CompanyLoadingNotice,
   CompanyWorkspaceBanners,
 } from "./status-banners";
+import { useCompanyReturnFocus } from "./use-return-focus";
 import { useCompanyWorkspace } from "./use-workspace";
 
 export type CompanyPresentationProps =
@@ -77,6 +78,8 @@ export function CompanyWorkspace(props: CompanyWorkspaceProps) {
     query,
     setQuery,
     page,
+    listStatus,
+    constraints,
     company,
     loading,
     failure,
@@ -110,6 +113,7 @@ export function CompanyWorkspace(props: CompanyWorkspaceProps) {
     selectedId,
     onSelect,
     blocked,
+    presentation: props.presentation,
   });
 
   const [deletingState, setDeletingState] = useState<{
@@ -179,7 +183,7 @@ export function CompanyWorkspace(props: CompanyWorkspaceProps) {
     [isPositions, authority, selectedId, canIntakePosition, company],
   );
 
-  const maxPageSize = page?.constraints.max_page_size;
+  const maxPageSize = constraints?.max_page_size;
   const pageTargets = useMemo(
     () => (page ? page.items.map(companyTarget) : null),
     [page],
@@ -206,6 +210,16 @@ export function CompanyWorkspace(props: CompanyWorkspaceProps) {
     pageTargets,
     query.after,
   );
+
+  const listRef = useRef<HTMLDivElement>(null);
+  useCompanyReturnFocus({
+    enabled: !isPositions,
+    selectedId,
+    canRead,
+    listStatus,
+    listRef,
+    headerRef: header,
+  });
 
   const deleteDialog = deleting && (
     <DeleteCompaniesDialog
@@ -382,49 +396,51 @@ export function CompanyWorkspace(props: CompanyWorkspaceProps) {
                   ))}
               </div>
             ) : (
-              <CompanyListView
-                search={search}
-                onSearchChange={setSearch}
-                query={query}
-                onSearchSubmit={() => {
-                  setSuccess("");
-                  setQuery((previous) => ({
-                    ...firstPage(previous),
-                    q: search,
-                    serial: previous.serial + 1,
-                  }));
-                }}
-                onToggleArchived={(archived) => {
-                  setSuccess("");
-                  setQuery((previous) => ({
-                    ...firstPage(previous),
-                    archived,
-                  }));
-                }}
-                onQueryChange={setQuery}
-                loading={loading}
-                page={page}
-                owners={owners}
-                canWrite={canWrite}
-                onSelect={onSelect}
-                selecting={
-                  canDelete
-                    ? {
-                        list: listSelection,
-                        disabled: bulkDisabled,
-                        onDelete: openDelete,
-                      }
-                    : undefined
-                }
-              />
+              <div ref={listRef} className="min-w-0">
+                <CompanyListView
+                  search={search}
+                  onSearchChange={setSearch}
+                  query={query}
+                  onSearchSubmit={() => {
+                    setSuccess("");
+                    setQuery((previous) => ({
+                      ...firstPage(previous),
+                      q: search,
+                      serial: previous.serial + 1,
+                    }));
+                  }}
+                  onToggleArchived={(archived) => {
+                    setSuccess("");
+                    setQuery((previous) => ({
+                      ...firstPage(previous),
+                      archived,
+                    }));
+                  }}
+                  onQueryChange={setQuery}
+                  loading={loading}
+                  page={page}
+                  owners={owners}
+                  canWrite={canWrite}
+                  onSelect={onSelect}
+                  selecting={
+                    canDelete
+                      ? {
+                          list: listSelection,
+                          disabled: bulkDisabled,
+                          onDelete: openDelete,
+                        }
+                      : undefined
+                  }
+                />
+              </div>
             )}
             {loading && <CompanyLoadingNotice />}
           </>
         )}
-        {editor && page && canWrite && (
+        {editor && constraints && canWrite && (
           <CompanyEditorDialogs
             editor={editor}
-            page={page}
+            constraints={constraints}
             owners={owners}
             ownerAfter={ownerAfter}
             draft={draft}
