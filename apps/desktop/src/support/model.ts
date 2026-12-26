@@ -42,8 +42,8 @@ export function resolveSupportThreadActivityStatus(
 
 export const SUPPORT_BODY_MAX_CHARS = 2000;
 export const SUPPORT_DEFAULT_PAGE = 50;
-export const CONNECTION_RETRY_ERROR =
-  "Mất kết nối tạm thời. Kiểm tra mạng rồi thử lại.";
+const SUPPORT_SEND_RETRY_ERROR =
+  "Chưa gửi được tin nhắn. Nội dung vẫn còn, hãy gửi lại.";
 const FORBIDDEN_UNICODE = /[\p{Cc}\p{Cf}\p{Cs}]/u;
 
 export type TextValidationResult =
@@ -493,7 +493,7 @@ export function classifySendError(
     kind: "retryable",
     clearIdempotencyKey: false,
     keepDraft: true,
-    message: CONNECTION_RETRY_ERROR,
+    message: SUPPORT_SEND_RETRY_ERROR,
   };
 }
 

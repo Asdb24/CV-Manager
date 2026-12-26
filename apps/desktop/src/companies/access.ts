@@ -6,11 +6,26 @@ import {
   type SessionTicket,
 } from "@cv/api-client/session";
 import type { ClientConfiguration } from "@cv/api-client/configuration";
-import {
-  DEFAULT_PASSWORD_LIMITS,
-  passwordPolicyText,
-  type PasswordLimits,
-} from "../accounts/view";
+
+export type PasswordLimits = {
+  password_min_characters: number;
+  password_max_characters: number;
+};
+
+export const DEFAULT_PASSWORD_LIMITS: PasswordLimits = {
+  password_min_characters: 15,
+  password_max_characters: 128,
+};
+
+export function passwordPolicyText(
+  limits: PasswordLimits,
+  includeControlHint = false,
+): string {
+  const range = `Mật khẩu từ ${String(limits.password_min_characters)} đến ${String(limits.password_max_characters)} ký tự`;
+  return includeControlHint
+    ? `${range}, không có ký tự điều khiển.`
+    : `${range}.`;
+}
 
 /** Whether this page load reloads the same document (F5), not a new or reopened tab. */
 function reloaded(): boolean {

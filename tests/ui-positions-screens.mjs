@@ -2462,9 +2462,7 @@ test("B3: single open criterion row keeps typed text across switches, shows Chư
       "Soạn theo JD bản 1, hiện dùng bản 2. Kiểm tra lại theo JD mới.",
     ),
   );
-  assert.ok(
-    formHtml.includes("Trọng số do AI gợi ý, sửa nếu khách hàng nêu khác."),
-  );
+  assert.ok(formHtml.includes("Trọng số AI gợi ý, khách hàng chưa xác nhận."));
 
   const historyHtml = render(
     h(RubricHistoryDetails, {
@@ -3121,9 +3119,7 @@ test("usePositionDraft drops stale report when copying fills null policy or engi
     await firstView.flush();
     assert.ok(firstView.text().includes("Bản nháp do AI đề xuất — cần duyệt"));
     assert.ok(
-      firstView
-        .text()
-        .includes("Trọng số do AI gợi ý, sửa nếu khách hàng nêu khác."),
+      firstView.text().includes("Trọng số AI gợi ý, khách hàng chưa xác nhận."),
     );
   } finally {
     firstView.unmount();
@@ -3137,7 +3133,7 @@ test("usePositionDraft drops stale report when copying fills null policy or engi
     assert.ok(
       remountedView
         .text()
-        .includes("Trọng số do AI gợi ý, sửa nếu khách hàng nêu khác."),
+        .includes("Trọng số AI gợi ý, khách hàng chưa xác nhận."),
     );
   } finally {
     remountedView.unmount();
@@ -4909,12 +4905,12 @@ test("C5: RubricSourceFromJd gating, validation, submission payload, and attachS
     assert.equal(c5Textareas[0].props.value, "JD bản 3");
     assert.equal(
       c5Textareas[1].props.value,
-      "Yêu cầu tuyển dụng trong JD bản 3 đã duyệt. Xem toàn văn ở thẻ Mô tả.",
+      "Yêu cầu tuyển dụng trong mô tả công việc (JD) bản 3 đã duyệt của vị trí này. Toàn văn xem ở thẻ Mô tả.",
     );
     assert.equal(c5Textareas[2].props.value, "Phòng kỹ thuật");
     assert.equal(
       c5Textareas[3].props.value,
-      "Khách hàng cung cấp JD này để tuyển dụng, chỉ dùng nội bộ.",
+      "Khách hàng cung cấp mô tả công việc này để tuyển dụng; dùng nội bộ để soạn tiêu chí và chấm hồ sơ.",
     );
 
     const submitBtn = () =>
@@ -4940,7 +4936,7 @@ test("C5: RubricSourceFromJd gating, validation, submission payload, and attachS
       {
         title: "JD bản 3",
         content:
-          "Yêu cầu tuyển dụng trong JD bản 3 đã duyệt. Xem toàn văn ở thẻ Mô tả.",
+          "Yêu cầu tuyển dụng trong mô tả công việc (JD) bản 3 đã duyệt của vị trí này. Toàn văn xem ở thẻ Mô tả.",
         provenance: "Phòng kỹ thuật",
         license: "Dùng nội bộ theo email khách hàng.",
       },

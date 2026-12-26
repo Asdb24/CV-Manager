@@ -3804,7 +3804,7 @@ test("cham-3: CandidateWorkspace hides Sửa hồ sơ while PDF list is loading 
         view
           .text()
           .includes(
-            "Hồ sơ đã có CV nên không sửa được, nếu sai hãy gỡ khỏi danh sách rồi nạp lại CV.",
+            "Hồ sơ đã có CV nên không sửa được. Nếu sai, gỡ khỏi danh sách rồi nạp lại CV; điểm đã chấm không chuyển theo.",
           ),
         false,
       );
@@ -3831,7 +3831,7 @@ test("cham-3: CandidateWorkspace hides Sửa hồ sơ while PDF list is loading 
         view
           .text()
           .includes(
-            "Hồ sơ đã có CV nên không sửa được, nếu sai hãy gỡ khỏi danh sách rồi nạp lại CV.",
+            "Hồ sơ đã có CV nên không sửa được. Nếu sai, gỡ khỏi danh sách rồi nạp lại CV; điểm đã chấm không chuyển theo.",
           ),
         false,
       );
@@ -3921,7 +3921,7 @@ test("cham-3: CandidateWorkspace hides Sửa hồ sơ while PDF list is loading 
         view
           .text()
           .includes(
-            "Hồ sơ đã có CV nên không sửa được, nếu sai hãy gỡ khỏi danh sách rồi nạp lại CV.",
+            "Hồ sơ đã có CV nên không sửa được. Nếu sai, gỡ khỏi danh sách rồi nạp lại CV; điểm đã chấm không chuyển theo.",
           ),
       );
       assert.equal(

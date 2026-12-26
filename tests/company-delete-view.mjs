@@ -1401,6 +1401,10 @@ test("DeleteCompaniesDialog focuses screen heading when opener is gone on close"
 });
 
 test("DeleteCompaniesDialog blocks unsupported legacy companies, excludes them from counts, and sends only deleted companies in only_in_companies", async () => {
+  assert.equal(
+    UNSUPPORTED_COMPANY_REASON,
+    "Dữ liệu từ bản cũ nên chưa xóa được. Hãy lưu trữ công ty và báo người phụ trách ứng dụng.",
+  );
   // 1. All selected companies unsupported -> shows name + reason, no XÓA input, no submit button.
   {
     const posts = [];

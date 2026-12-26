@@ -623,6 +623,24 @@ test("AiTab preserves live announcements, proposal disclaimer, probability mark,
   assert.ok(failedHtml.includes('role="alert"'));
   assert.ok(failedHtml.includes("Chạy đề xuất AI không thành công"));
   assert.ok(failedHtml.includes("Chạy lại"));
+
+  const screeningDoneHtml = renderWithUi(
+    React.createElement(AiTab, {
+      session: aiSession,
+      applicationId: APP_1,
+      canWrite: true,
+      ai: { ...aiState, proposal: null, finished: "screening" },
+      context: ctx,
+      editable: true,
+      reviewFirst: false,
+      mustAttest: false,
+      headingLevel: 3,
+    }),
+  );
+  assert.ok(
+    screeningDoneHtml.includes("Bạn có thể chạy đề xuất AI cho hồ sơ này."),
+  );
+  assert.equal(screeningDoneHtml.includes("Lượt sàng lọc đã chạy xong"), false);
 });
 
 test("TimelineSection and IntegrityTab hide candidate name in blind mode and avoid monospace on Vietnamese excerpts", () => {
@@ -7199,9 +7217,8 @@ test("N1 & N2: FactsTab shows Đọc CV when extraction is missing and StageDial
   const { FactsTab: HarnessFactsTab } = loadTsxModule(
     "apps/desktop/src/applications/review/facts-tab.tsx",
   );
-  const { usePdfFacts: useHarnessPdfFacts } = loadTsxModule(
-    "apps/desktop/src/documents/facts.tsx",
-  );
+  const { FACTS_EMPTY_MESSAGE, usePdfFacts: useHarnessPdfFacts } =
+    loadTsxModule("apps/desktop/src/documents/facts.tsx");
   const { StageDialog: HarnessStageDialog } = loadTsxModule(
     "apps/desktop/src/applications/stage-dialog.tsx",
   );
@@ -7272,7 +7289,10 @@ test("N1 & N2: FactsTab shows Đọc CV when extraction is missing and StageDial
     assert.ok(readBtn);
     readBtn.props.onClick();
     await factsView.waitFor(() => extractCalls === 1);
-    await factsView.waitFor(() => factsView.text().includes("Đã xem 0/0."));
+    await factsView.waitFor(() =>
+      factsView.text().includes(FACTS_EMPTY_MESSAGE),
+    );
+    assert.equal(factsView.text().includes("0/0"), false);
   } finally {
     factsView.unmount();
   }

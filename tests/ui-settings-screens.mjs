@@ -323,7 +323,7 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
   assert.ok(backupHtml.includes("Khôi phục từ bản sao lưu…"));
   assert.equal(
     backupHtml.includes(
-      "Các lần xóa và rút đồng ý sau lúc sao lưu sẽ được áp lại khi khôi phục.",
+      "Bản sao lưu cũ vẫn chứa dữ liệu của người đã bị xóa. Hãy tự xóa bản không cần nữa.",
     ),
     false,
   );
@@ -545,6 +545,8 @@ test("Accounts screens and dialogs preserve data-cv-screen, focus/escape rules, 
     const dialog = resetView.find((n) => n.props.role === "dialog");
     assert.ok(dialog);
     assert.equal(dialog.props["data-cv-screen"], "");
+    assert.match(resetView.text(), /Báo mật khẩu mới cho họ/u);
+    assert.doesNotMatch(resetView.text(), /Ghi lại mật khẩu mới/u);
     assert.match(resetView.text(), /bắt buộc đổi mật khẩu mới/u);
     assert.match(resetView.text(), /quản trị viên/u);
   } finally {

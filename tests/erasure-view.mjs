@@ -50,7 +50,10 @@ test("a due candidate is shown by a short id, never a name", () => {
     shortCandidateId("6214ce28-8aba-4813-86ba-5eb175340d48"),
     "Hồ sơ #6214CE28",
   );
-  assert.match(DUE_INTRO, /không hiện tên/u);
+  assert.equal(
+    DUE_INTRO,
+    "Nội dung các hồ sơ này đang bị khóa. Hồ sơ chỉ hết hạn đồng ý vẫn gia hạn được.",
+  );
   const item = (consent_status, openable = false) => ({
     candidate_id: "a",
     revision: 1,
@@ -188,6 +191,7 @@ test("ErasureDueView shows Mở hồ sơ only when item.openable is true and pas
 
     foldButton.props.onClick();
     await view.flush();
+    assert.ok(view.text().includes(DUE_INTRO));
 
     const openButtons = view.findAll(
       (node) => node.type === "button" && node.text().trim() === "Mở hồ sơ",
@@ -312,6 +316,7 @@ test("ErasureDueView shows uncapped total in the fold label, notes earliest cap 
 
     foldButton.props.onClick();
     await view.flush();
+    assert.ok(view.text().includes(DUE_INTRO));
     assert.ok(view.text().includes("Đang hiện 2 hồ sơ hết hạn sớm nhất."));
   } finally {
     view.unmount();

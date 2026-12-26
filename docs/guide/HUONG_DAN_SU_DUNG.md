@@ -85,8 +85,7 @@ dùng mạng để tải mô hình AI khi bạn bấm tải, và để hỏi phi
      tự đổi chữ hoa thành chữ thường.
    - **Mật khẩu**: từ 15 đến 128 ký tự. Một câu dễ nhớ là lựa chọn tốt.
    - **Nhập lại mật khẩu**: phải giống ô trên, nếu không sẽ hiện "Hai mật khẩu chưa khớp."
-   - Đánh dấu ô "Tôi hiểu đây là bản thử: chỉ nhập dữ liệu giả, không nhập hồ sơ của ứng viên
-     thật."
+   - Đánh dấu ô "Tôi hiểu đây là bản thử: chỉ nhập dữ liệu giả, không nhập ứng viên thật."
 3. Khi còn thiếu, ứng dụng hiện "Còn thiếu: {danh sách}." và khóa nút gửi.
 4. Bấm **Tạo và đăng nhập**. Nút đổi thành **Đang tạo…**. Xong, bạn được đăng nhập ngay.
 5. Ngay sau đó, màn **Thêm AI đề xuất điểm** hiện ra trong khung làm việc bình thường. Nếu máy còn
@@ -231,8 +230,7 @@ nhập**, **Đặt lại mật khẩu**). Mỗi lần tải 25 tài khoản; b�
    tên đăng nhập. Để trống thì ứng dụng hiện tên đăng nhập.
 4. Chọn **Vai trò**: **Quản trị viên** hoặc **Nhân viên tuyển dụng**.
 5. Nhập **Mật khẩu ban đầu** (15–128 ký tự).
-6. Bấm **Lưu tài khoản**. Thành công hiện "Đã tạo tài khoản. Nhân viên đăng nhập trên máy này bằng
-   tên và mật khẩu vừa đặt."
+6. Bấm **Lưu tài khoản**. Thành công hiện "Đã tạo tài khoản. Nhân viên đăng nhập trên máy này."
 7. Báo tên đăng nhập và mật khẩu ban đầu cho người dùng bằng kênh an toàn.
 
 ### Sửa tên hiển thị, vai trò hoặc vô hiệu hóa
@@ -259,8 +257,7 @@ Dùng khi một nhân viên quên mật khẩu hoặc mật khẩu bị lộ.
 1. Bấm **Đặt lại mật khẩu** ở dòng của tài khoản. Nút này không có ở dòng của chính bạn.
 2. Nhập **Mật khẩu mới** và **Nhập lại mật khẩu mới** (15–128 ký tự theo chính sách hiện tại).
    Nút **Hiện mật khẩu** / **Ẩn mật khẩu** cho xem lại hai ô.
-3. Bấm **Đặt lại mật khẩu**. Thành công hiện "Đã đặt lại mật khẩu cho … Mọi lần đăng nhập của
-   người này đã đăng xuất."
+3. Bấm **Đặt lại mật khẩu**. Thành công hiện "Đã đặt lại mật khẩu và đăng xuất …."
 4. Báo mật khẩu mới cho người đó qua kênh an toàn. Ứng dụng không hiện lại mật khẩu.
 
 Mọi phiên đang mở của người đó đóng ngay. Nếu hiện "Tài khoản đã thay đổi. Tải lại danh sách rồi
@@ -477,8 +474,8 @@ AI chỉ soạn bản nháp để bạn sửa; AI không lưu và không duyệt
    "Soạn bộ tiêu chí theo mô tả công việc."; bạn có thể giữ nguyên hoặc bổ sung kỹ năng, kinh
    nghiệm, điều bắt buộc (tối đa 1500 ký tự). Nếu vị trí có từ 2 nguồn đã duyệt trở lên, mở
    **Nâng cao** nếu muốn chọn bớt nguồn gắn cho bản nháp.
-2. Bấm **Để AI soạn** và chờ. Ứng dụng hiện "Đang chờ lượt chạy AI…" rồi "AI đang soạn bản nháp;
-   việc này có thể mất vài phút."
+2. Bấm **Để AI soạn** và chờ. Ứng dụng hiện "Đang chờ lượt AI, còn {n} việc trước." rồi "AI đang
+   soạn bản nháp; việc này có thể mất vài phút."
 3. Khi xong, bản nháp có nhãn **Đề xuất AI — cần duyệt**, kèm số tiêu chí, tổng trọng số, ghi chú
    của AI và cảnh báo. Ứng dụng tự đưa bản nháp vào biểu mẫu **Soạn bộ tiêu chí** (nếu muốn đưa
    lại sau khi sửa, bấm **Đưa vào biểu mẫu** hoặc **Đưa lại vào biểu mẫu**). Khi biểu mẫu mở ra,
@@ -599,7 +596,7 @@ bấm duyệt lại."
 Mỗi ứng viên phải gắn với năm chính sách: nguồn, đồng ý, lưu giữ, xóa dữ liệu và tài nguyên.
 Ứng dụng tự tạo (và gia hạn) chúng mỗi khi quản trị viên đăng nhập. Nhân viên tuyển dụng không tự
 tạo được, nên quản trị viên phải đăng nhập ít nhất một lần trước. Nếu **Cài đặt** báo "Chưa tạo
-được chính sách mặc định, nên chưa thêm được ứng viên. Thử lại.", quản trị viên bấm **Thử lại**
+được chính sách mặc định nên chưa thêm được ứng viên.", quản trị viên bấm **Thử lại**
 (hoặc **Tạo hoặc gia hạn chính sách**, xem [mục 18](#18-cài-đặt)).
 
 Trên trang danh sách **Ứng viên**, góc phải có hai nút: **Nạp CV** (đưa một hoặc nhiều tệp CV vào
@@ -684,7 +681,7 @@ Bấm **Xem hồ sơ để rà soát** để kiểm tra từng hồ sơ và tự
   3. Chọn **Đồng ý mới có hiệu lực đến** (tối đa 7 ngày kể từ lúc lưu và không quá hạn các chính
      sách của hồ sơ).
   4. Nhập **Ứng viên đã đồng ý lại bằng cách nào**, đánh dấu ô xác nhận rồi bấm **Gia hạn đồng ý**.
-  5. Thành công hiện "Đã gia hạn đồng ý đến …. CV, ứng tuyển và điểm chấm được giữ nguyên."
+  5. Thành công hiện "Đã gia hạn đồng ý đến …."
 
   Bạn có thể gia hạn nhiều lần. Nếu hồ sơ có lượt AI từng lỗi vì hết hạn đồng ý, sau khi gia hạn
   cần bấm chạy lại AI. Đồng ý đã rút lại thì không gia hạn được.
@@ -873,7 +870,7 @@ Các bước trong hộp thoại **Nạp CV**:
 
 ### Trong lúc nạp CV
 
-> **Giữ ứng dụng mở đến khi nạp xong.** Đóng ứng dụng sẽ dừng các CV còn lại. Lô nhiều CV có thể
+> **Giữ ứng dụng mở để không dừng các CV còn lại.** Lô nhiều CV có thể
 > mất nhiều giờ để AI đọc lần lượt từng hồ sơ; bạn vẫn dùng ứng dụng bình thường trong lúc chờ,
 > chỉ cần đừng tắt ứng dụng.
 
@@ -908,22 +905,22 @@ Bảng gồm hai nhóm (có thể gập hoặc mở):
     chưa đủ tiêu chí" kèm số, dòng "Đã rõ {p}% trọng số ({k}/{n} tiêu chí) — chưa đủ" và mục gập
     **Chi tiết** liệt kê các tiêu chí chưa rõ. Số này chỉ tính các tiêu chí AI đã rõ; "Chưa rõ"
     không được tính là 0. Hồ sơ chỉ có số này khi AI rõ đủ số tiêu chí và phần trọng số tối thiểu
-    (mặc định ít nhất 2 tiêu chí và 50% trọng số; mở mục **Cách xếp thứ tự** dưới bảng để xem
-    ngưỡng đang áp dụng). Nhóm xếp theo số giảm dần; hai số bằng nhau thì hồ sơ AI rõ nhiều trọng
-    số hơn đứng trước.
+    (mặc định ít nhất 2 tiêu chí và 50% trọng số). Nhóm xếp theo số giảm dần; hai số bằng nhau thì
+    hồ sơ AI rõ nhiều trọng số hơn đứng trước.
   - **AI chưa rõ đủ tiêu chí để ước tính ({n})**: cột ghi "AI mới rõ {k}/{n} tiêu chí" hoặc "AI
     chưa rõ tiêu chí nào, chưa ước tính". Nhóm xếp theo phần trọng số AI đã rõ. Thiếu thông tin
     không có nghĩa là hồ sơ yếu: nhân viên mở hồ sơ để chấm.
   - **Chưa có gợi ý của AI ({n})**: cột ghi "Chưa có", xếp theo thứ tự nạp.
 
-  Với tiêu chí bắt buộc, cột ghi thêm "Tiêu chí bắt buộc chưa rõ: …" hoặc "AI đề xuất mức {n} ở
-  tiêu chí bắt buộc “…” (yêu cầu từ mức {m}); nhân viên cần kiểm tra". Các ghi chú này không đổi
-  số và không đổi thứ tự. Ước tính AI, đủ hay chưa đủ tiêu chí, không được lưu và không vào báo
-  cáo, CSV, PDF hay màn **So sánh**.
+  Với tiêu chí bắt buộc, cột ghi thêm "Tiêu chí bắt buộc chưa rõ: …" hoặc "Bắt buộc “…”: AI gợi ý
+  mức {n}, yêu cầu từ mức {m}, cần kiểm tra". Các ghi chú này không đổi số và không đổi thứ tự.
+  Ước tính AI, đủ hay chưa đủ tiêu chí, không được lưu và không vào báo cáo, CSV, PDF hay màn
+  **So sánh**; dưới bảng ghi "Xếp theo ước tính của AI, chưa phải điểm."
 
 Cách làm việc với bảng:
 
-1. Bấm **Chấm điểm** ở một dòng để mở màn hình **Chấm điểm**.
+1. Bấm **Xem đề xuất** (ở hồ sơ AI đã đề xuất xong và chưa ai chấm) hoặc **Chấm điểm** (ở các hồ
+   sơ khác) để mở màn hình **Chấm điểm** — hai nút mở cùng một màn.
 2. Chấm và lưu. Nếu hồ sơ gắn cùng phiên bản bộ tiêu chí với lượt, hồ sơ chuyển sang nhóm **Đã
    chấm**. Hồ sơ gắn phiên bản khác vẫn ở nhóm **Chờ chấm**: dòng ghi "Đã chấm theo phiên bản {n}
    lúc …" và vẫn xếp theo ước tính AI.
@@ -1003,10 +1000,14 @@ không phải điểm.
 Mở bằng một trong các cách:
 
 - Trong hồ sơ ứng viên, khung **Vị trí đang ứng tuyển**, bấm **Chấm điểm**.
-- Trên bảng lượt sàng lọc, bấm **Chấm điểm**.
-- Trong **Báo cáo** hoặc tab **Hồ sơ** của vị trí, bấm **Chấm điểm**.
-- Mục **Chấm điểm** ở thanh bên, rồi chọn một hồ sơ và bấm **Chấm điểm**.
-- Trang **Tổng quan**, danh sách **Hồ sơ đang chờ chấm**, bấm **Chấm điểm**.
+- Trên bảng lượt sàng lọc, bấm **Xem đề xuất** hoặc **Chấm điểm**.
+- Trong **Báo cáo** hoặc tab **Hồ sơ** của vị trí, bấm **Xem đề xuất** hoặc **Chấm điểm**.
+- Mục **Chấm điểm** ở thanh bên, rồi chọn một hồ sơ và bấm **Xem đề xuất** hoặc **Chấm điểm**.
+- Trang **Tổng quan**, danh sách **Hồ sơ đang chờ chấm**, bấm **Xem đề xuất** hoặc **Chấm điểm**.
+
+Trên bảng lượt sàng lọc, bảng **Báo cáo**, tab **Hồ sơ** của vị trí, danh sách ở mục **Chấm điểm**
+và danh sách **Hồ sơ đang chờ chấm** ở **Tổng quan**, hồ sơ mà AI đã đề xuất xong và chưa ai chấm
+hiện nút **Xem đề xuất**, các hồ sơ khác hiện **Chấm điểm**. Hai nút mở cùng một màn.
 
 Thanh bên thu gọn để nhường chỗ cho CV. Đầu trang có:
 
@@ -1081,8 +1082,8 @@ Khi đã có đề xuất AI, mỗi tiêu chí có huy hiệu "AI: Mức N" ho�
 - Bấm **Dùng đề xuất** ở một tiêu chí, hoặc **Dùng tất cả đề xuất** ở dải đề xuất phía trên.
 - Ứng dụng thêm các thông tin AI gợi ý làm bằng chứng. Nếu bằng chứng không đủ cho mức AI đề xuất,
   mức bị hạ xuống giới hạn và ứng dụng nhắc chọn thêm bằng chứng về kinh nghiệm làm việc. Nếu không
-  có bằng chứng nào, tiêu chí vẫn để "Chưa rõ" và ứng dụng nhắc "AI đề xuất mức {n}/5. Chọn ít nhất
-  một bằng chứng trong CV để dùng mức này." Nếu AI để "Chưa rõ" và không gợi ý mục nào dùng được,
+  có bằng chứng nào, tiêu chí vẫn để "Chưa rõ" và ứng dụng nhắc "AI đề xuất mức {n}/5, chọn bằng
+  chứng trong CV để dùng." Nếu AI để "Chưa rõ" và không gợi ý mục nào dùng được,
   nút **Dùng đề xuất** của tiêu chí đó bị khóa.
 - Khi CV không có thông tin trích được, hãy tự đọc CV rồi đánh dấu **Tôi đã đọc CV và chấm theo CV
   này**. Trước đó **Dùng đề xuất** và **Dùng tất cả đề xuất** bị khóa.
@@ -1169,7 +1170,7 @@ lưu ngay khi bấm.
 
 - **Kết quả đã chấm · phiên bản N**: tổng điểm, khuyến nghị và phiên bản bộ tiêu chí.
 - **Điểm theo tiêu chí**: mức của từng tiêu chí, trọng số và phần đóng góp vào tổng. Tiêu chí
-  "Chưa rõ" ghi "Chưa rõ, không tính là 0 và không có điểm đóng góp". Trạng thái bắt buộc ghi
+  "Chưa rõ" ghi "Chưa rõ, không có điểm đóng góp". Trạng thái bắt buộc ghi
   "Đạt yêu cầu bắt buộc", "Chưa đạt yêu cầu bắt buộc" hoặc "Yêu cầu bắt buộc: chưa rõ".
 - **Lịch sử đánh giá**: mọi phiên bản đã lưu, người chấm, thời điểm và lý do. Đánh dấu hai phiên
   bản để so sánh chúng.
@@ -1191,9 +1192,9 @@ không có nhãn này. Có ba loại gợi ý:
 - "Kỹ năng liệt kê hoặc lặp nhiều": một dòng liệt kê từ 25 mục, hoặc một kỹ năng lặp từ 12 lần.
 
 Ở màn **Chấm điểm**, bấm nhãn đó để mở tab **Kiểm tra CV**. Nhãn trên bảng lượt sàng lọc chỉ để
-xem; bấm **Chấm điểm** ở dòng đó rồi bấm nhãn ở màn **Chấm điểm**. Mỗi gợi ý ghi loại, số trang,
-lời giải thích và trích dẫn. Bấm **Mở trang {n}** để đọc chỗ đó trong CV. Dòng có thể chứa thông
-tin cá nhân thì không hiện trích dẫn.
+xem; bấm **Xem đề xuất** hoặc **Chấm điểm** ở dòng đó rồi bấm nhãn ở màn **Chấm điểm**. Mỗi gợi ý
+ghi loại, số trang, lời giải thích và trích dẫn. Bấm **Mở trang {n}** để đọc chỗ đó trong CV. Dòng
+có thể chứa thông tin cá nhân thì không hiện trích dẫn.
 
 ### Dòng thời gian
 
@@ -1287,8 +1288,8 @@ Mức lớn trong mỗi ô là mức nhân viên đã xác nhận. Nhãn "AI đ�
    vị trí chỉ mở khi đã chọn công ty.
 3. Đọc các thẻ tổng hợp: **Giai đoạn**, **Đánh giá đã chấm**, **Khuyến nghị**, **Đề xuất AI**.
 4. Đọc bảng **Hồ sơ ứng tuyển**: sắp theo tổng điểm đã chấm; hồ sơ chưa có tổng nằm cuối trong hai
-   nhóm **Đã chấm, còn mục Chưa rõ ({n})** và **Chưa chấm ({n})**. Bấm **Chấm điểm** để mở một hồ
-   sơ.
+   nhóm **Đã chấm, còn mục Chưa rõ ({n})** và **Chưa chấm ({n})**. Bấm **Xem đề xuất** (khi AI đã
+   đề xuất xong và chưa ai chấm) hoặc **Chấm điểm** để mở một hồ sơ; hai nút mở cùng một màn.
 
 Cột **AI** chỉ cho biết tình trạng AI của hồ sơ. Đề xuất AI không được tính là điểm. Báo cáo không
 tự chuyển giai đoạn hay tự tuyển, loại ứng viên.
@@ -1347,7 +1348,7 @@ hết hạn hoặc đã rút lại đồng ý, hoặc có chính sách đã hế
 
 - Mỗi dòng ghi "Hồ sơ #XXXXXXXX" (không hiện tên vì liên hệ đã bị khóa), lý do và thời điểm.
 - Dòng phụ cho biết số hồ sơ ứng tuyển và các vị trí.
-- Dòng "Chính sách của hồ sơ chưa bắt đầu: kiểm tra ngày giờ của máy trước khi xóa" nghĩa là
+- Dòng "Chính sách chưa bắt đầu, kiểm tra ngày giờ của máy trước khi xóa" nghĩa là
   đồng hồ của máy đang chậm hơn ngày bắt đầu của chính sách. Hãy chỉnh lại ngày giờ; hồ sơ sẽ mở
   được như trước, không cần xóa.
 - Nút **Mở hồ sơ** (để xem hoặc **Gia hạn đồng ý** nếu đồng ý chỉ mới hết hạn, trừ các dòng nói
@@ -1417,7 +1418,7 @@ dụng tự hỏi.
 
 - "Chưa kiểm tra được phiên bản mới…" hoặc "Chưa tải được phiên bản mới…" — kiểm tra kết nối
   Internet rồi thử lại. Không có mạng thì mọi chức năng khác vẫn dùng được.
-- "Tệp tải về không đúng chữ ký của nhà phát hành…" — ứng dụng đã bỏ tệp đó và không thay đổi gì.
+- "Tệp tải về không đúng chữ ký nhà phát hành…" — ứng dụng đã bỏ tệp đó và không thay đổi gì.
   Thử lại; nếu vẫn báo như vậy thì đừng cài tệp lấy từ nơi khác, hãy báo người phụ trách dự án.
 - "Chưa chạy được bộ cài…" — kiểm tra ổ đĩa hệ thống còn chỗ trống và phần mềm diệt virus không
   chặn, rồi bấm **Cài và mở lại** lần nữa. Bản đã tải vẫn còn, không phải tải lại.
@@ -1454,8 +1455,8 @@ Có ba cách lấy mô hình:
    mục…** hoặc gõ đường dẫn vào ô **Nhập từ thư mục** (ví dụ `E:\CV-Manager-models`), rồi bấm
    **Nhập**.
 
-Khi đã có đủ hai mô hình, màn hình hiện "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng
-(vài giây)." Nếu máy chỉ có sẵn một mô hình, màn hình ghi còn thiếu một; hãy tải hoặc nhập nốt.
+Khi đã có đủ hai mô hình, màn hình hiện "Đã xong, AI sẵn sàng sau vài giây." Nếu máy chỉ có sẵn một
+mô hình, màn hình ghi còn thiếu một; hãy tải hoặc nhập nốt.
 
 Mở **Cách khác và chi tiết** và bấm **Kiểm tra tệp** để kiểm tra mã của từng tệp. Việc này có thể
 mất một đến vài phút. Kết quả là "Các tệp mô hình nguyên vẹn, khớp mã kiểm tra.", "Còn thiếu tệp
@@ -1496,11 +1497,10 @@ nhắc rằng thư mục không giới hạn quyền đọc: ai mở được �
 lưu.
 
 **Nhắc xóa bản cũ:** khi có bản sao lưu do ứng dụng này tạo đã cũ hơn 30 ngày, đầu phần này hiện
-"Có n bản sao lưu do ứng dụng này tạo đã cũ hơn 30 ngày…" và đường dẫn từng thư mục. Nếu không còn
-cần, xóa các thư mục đó bằng File Explorer. Bản nằm trên ổ USB đang rút ra hay thư mục chia sẻ đang
-không kết nối vẫn được nhắc, kèm "Chưa truy cập được …: hãy cắm ổ hoặc kết nối lại thư mục chia sẻ
-đó để kiểm tra hoặc xóa bản này." Lời nhắc cho một bản chỉ hết khi ổ của nó cắm vào và thư mục đã
-bị xóa. Bản sao lưu làm bằng lệnh không được nhắc.
+"Có n bản sao lưu cũ hơn 30 ngày chưa mã hóa…" và đường dẫn từng thư mục. Nếu không còn cần, xóa các
+thư mục đó bằng File Explorer. Bản nằm trên ổ USB đang rút ra hay thư mục chia sẻ đang không kết nối
+vẫn được nhắc, kèm "Chưa truy cập được …, hãy cắm ổ hoặc kết nối lại để kiểm tra." Lời nhắc cho một
+bản chỉ hết khi ổ của nó cắm vào và thư mục đã bị xóa. Bản sao lưu làm bằng lệnh không được nhắc.
 
 **Khôi phục** thay toàn bộ dữ liệu hiện tại (hồ sơ, CV, tài khoản, phiên đăng nhập) bằng dữ liệu
 lúc sao lưu. Những thay đổi tài khoản sau thời điểm đó (khóa tài khoản, đặt lại mật khẩu, tự đổi
@@ -1516,11 +1516,10 @@ liệu, nên tin nhắn và thông báo đã xóa không quay lại. Chỉ khôi
    mục…** hoặc gõ thư mục có các bản sao lưu (ví dụ `E:\Sao lưu CV Manager`) hoặc một thư mục
    `cv-backup-…`. Bấm **Kiểm tra**. Ứng dụng kiểm mã của từng tệp, có thể mất vài phút.
 2. Mỗi bản sao lưu tìm thấy hiện thời điểm sao lưu, số tệp CV, dung lượng và một trong: **Khôi phục
-   được**; **Khôi phục được; dữ liệu được nâng lên phiên bản này khi khôi phục**; **Do phiên bản mới
-   hơn tạo…**; **Của một bản cài khác…**; **Hỏng hoặc thiếu tệp…**; **Định dạng hoặc phiên bản cơ sở dữ
-   liệu mà phiên bản này không đọc được**. Bản khôi phục được còn ghi số
-   lần xóa ứng viên, rút đồng ý, thu hồi chính sách, xóa tin nhắn, xóa thông báo sau thời điểm đó
-   sẽ được làm lại.
+   được**; **Khôi phục được, dữ liệu sẽ tự nâng cấp**; **Do phiên bản mới hơn tạo…**; **Thuộc bản
+   cài khác…**; **Hỏng hoặc thiếu tệp…**; **Định dạng cơ sở dữ liệu không được phiên bản này hỗ
+   trợ**. Bản khôi phục được còn ghi số lần xóa ứng viên, rút đồng ý, thu hồi chính sách, xóa tin
+   nhắn, xóa thông báo sau thời điểm đó sẽ được làm lại.
 3. Bấm **Khôi phục…** ở bản cần dùng. Một hộp hỏi của Windows ghi đường dẫn bản sao lưu và những gì
    sẽ bị thay. Chọn **No** (**Không** trên Windows tiếng Việt) để thôi; chọn **Yes** (**Có**) để
    khôi phục.
@@ -1591,26 +1590,24 @@ việc bạn nên làm.
 
 ### Thiết lập và đăng nhập
 
-- "Không đăng nhập được. Kiểm tra tên đăng nhập và mật khẩu (phân biệt chữ hoa, chữ thường)…" —
-  gõ lại tên đăng nhập bằng chữ thường. Nếu đã sai nhiều lần, chờ một phút rồi thử lại.
-- "Tài khoản này đang có quá nhiều phiên mở…" — bấm **Đóng phiên cũ nhất và đăng nhập**.
+- "Không đăng nhập được. Kiểm tra tên đăng nhập và mật khẩu…" — gõ lại tên đăng nhập bằng chữ
+  thường. Nếu đã sai nhiều lần, chờ một phút rồi thử lại.
+- "Tài khoản đang có quá nhiều phiên mở…" — bấm **Đóng phiên cũ nhất và đăng nhập**.
 - "Phiên đã đóng hoặc quyền không còn hợp lệ. Đăng nhập lại để tiếp tục." — đăng nhập lại. Nếu
   vẫn không vào được, hỏi quản trị viên xem tài khoản có bị vô hiệu hóa không.
 - "Không kết nối được dịch vụ để đăng nhập." / "Chưa mở được không gian đã cấu hình. Kiểm tra
   dịch vụ và thử lại." — bấm **Thử lại**. Nếu vẫn lỗi, đóng và mở lại ứng dụng.
-- "Không lấy được mã thiết lập từ ứng dụng. Đóng và mở lại ứng dụng rồi thử lại." — làm theo
-  thông báo.
-- "Không tạo được quản trị viên: mã thiết lập đã hết hạn hoặc không còn hiệu lực…" — bấm tạo lại.
-- "Bản cài đặt này chưa hỗ trợ đăng nhập. Chỉ bản chạy trên máy này đăng nhập được." — bản cài
-  này không dùng được; liên hệ người cài đặt.
+- "Không lấy được mã thiết lập. Mở lại ứng dụng rồi thử lại." — làm theo thông báo.
+- "Mã thiết lập đã hết hạn. Bấm tạo lại để thử mã mới." — bấm tạo lại.
+- "Bản cài đặt này chưa hỗ trợ đăng nhập." — bản cài này không dùng được; liên hệ người cài đặt.
 - Quên mật khẩu quản trị viên: một quản trị viên khác đặt lại được (mục 5, **Đặt lại mật
   khẩu**). Nếu đây là quản trị viên duy nhất thì không có cách đặt lại trong ứng dụng.
 
 ### Kết nối và lưu
 
 - "Mất kết nối tạm thời, đang thử lại" — chờ. Các thao tác ghi bị khóa cho đến khi có kết nối.
-- "Chưa làm mới được dữ liệu. Đang hiển thị lần tải gần nhất, bản nháp vẫn được giữ…" — tiếp tục
-  làm việc; ứng dụng tự thử lại.
+- "Chưa làm mới được dữ liệu, đang hiển thị lần tải gần nhất." — tiếp tục làm việc; ứng dụng tự
+  thử lại.
 - "Chưa biết đã lưu được chưa" hoặc "Chưa xác nhận kết quả lưu" — bấm **Kiểm tra lại**, **Thử lại
   thao tác** hoặc **Tiếp tục thao tác**. Ứng dụng xác nhận lần lưu trước, không tạo bản ghi thứ
   hai.
@@ -1619,9 +1616,9 @@ việc bạn nên làm.
 
 ### Tài khoản, công ty, vị trí, bộ tiêu chí
 
-- "Đã đạt số tài khoản tối đa của công ty dịch vụ…" — đã có 100 tài khoản, kể cả tài khoản đã vô
-  hiệu hóa. Vô hiệu hóa thêm không giải phóng chỗ. Dùng lại một tài khoản đã vô hiệu hóa: đổi tên
-  hiển thị, đặt lại mật khẩu, kích hoạt lại.
+- "Đã đạt số tài khoản tối đa, tính cả tài khoản đã ngừng…" — đã có 100 tài khoản, kể cả tài khoản
+  đã vô hiệu hóa. Vô hiệu hóa thêm không giải phóng chỗ. Dùng lại một tài khoản đã vô hiệu hóa: đổi
+  tên hiển thị, đặt lại mật khẩu, kích hoạt lại.
 - "Tên đăng nhập đã được dùng. Chọn tên đăng nhập khác." — đổi tên đăng nhập.
 - "Công ty còn vị trí đang hoạt động. Lưu trữ từng vị trí của công ty trước, rồi lưu trữ công
   ty." — lưu trữ từng vị trí của công ty trước, rồi lưu trữ công ty.
@@ -1640,7 +1637,7 @@ việc bạn nên làm.
 
 ### Ứng viên và CV
 
-- "Chưa tạo được chính sách mặc định, nên chưa thêm được ứng viên. Thử lại." — quản trị viên bấm
+- "Chưa tạo được chính sách mặc định nên chưa thêm được ứng viên." — quản trị viên bấm
   **Thử lại** (hoặc **Tạo hoặc gia hạn chính sách**) ở **Cài đặt**.
 - "Chưa lưu được. Kiểm tra lại các ô báo lỗi rồi lưu lại." — xem dòng báo đỏ ngay dưới từng ô còn
   thiếu và điền đủ.
@@ -1675,18 +1672,15 @@ việc bạn nên làm.
 - "Ứng viên đã có hồ sơ cho vị trí trong phạm vi này." — mở hồ sơ ứng tuyển đã có.
 - "Vị trí cần mô tả công việc và bộ tiêu chí hiện tại đã được duyệt." — duyệt JD và bộ tiêu chí
   của vị trí.
-- "Chỉ quản trị viên có quyền mở lại hồ sơ đã tuyển hoặc không tiếp tục, kèm lý do." — nhờ quản
-  trị viên.
+- "Chỉ quản trị viên mới mở lại được hồ sơ này." — nhờ quản trị viên.
 - "Nhập lý do chuyển giai đoạn." — nhập lý do khi quay lại giai đoạn trước.
-- "Không đọc được chữ trong CV này. Mở hồ sơ để chấm tay hoặc tải bản PDF có chữ." — làm theo
-  thông báo.
-- "AI vẫn đang chạy một lượt cũ cho hồ sơ này…" — chờ rồi bấm **Thử lại**.
+- "Không đọc được chữ trong CV. Chấm tay hoặc tải bản PDF có chữ." — làm theo thông báo.
+- "AI đang chạy lượt cũ cho hồ sơ này…" — chờ rồi bấm **Thử lại**.
 
 ### Chấm điểm và AI
 
-- "Chưa mở được màn hình chấm điểm" kèm "Ứng viên đã được lưu trữ…" hoặc "…quyền hoặc đồng ý của
-  ứng viên chưa có hiệu lực…" — khôi phục ứng viên, hoặc xem hay gia hạn đồng ý trong hồ sơ ứng
-  viên.
+- "Chưa mở được màn hình chấm điểm" kèm "Ứng viên đã lưu trữ…" hoặc "Quyền hoặc đồng ý của ứng
+  viên chưa có hiệu lực…" — khôi phục ứng viên, hoặc xem hay gia hạn đồng ý trong hồ sơ ứng viên.
 - "Chưa có CV để xem" — tải CV ở mục **Tài liệu CV**. Bạn vẫn chấm được theo bộ tiêu chí.
 - "Ghi vì sao sửa rồi mới lưu được." — điền **Vì sao bạn sửa điểm? (bắt buộc)**.
 - "Mức đã chọn cao hơn mức mà bằng chứng cho phép…" — chọn thêm bằng chứng về kinh nghiệm làm việc hoặc
@@ -1695,8 +1689,8 @@ việc bạn nên làm.
   chứng hoặc để **Chưa rõ**.
 - "Một thông tin trong CV được trích dẫn đã bị loại hoặc vừa được xác nhận lại…" — tải lại rồi chọn lại bằng
   chứng.
-- "Đề xuất AI đã gắn không còn dùng được cho hồ sơ này nên đã được bỏ gắn…" — lưu lại không kèm
-  đề xuất, hoặc chạy lại AI.
+- "Đề xuất AI đã gắn không còn hợp lệ nên đã bỏ gắn…" — lưu lại không kèm đề xuất, hoặc chạy lại
+  AI.
 - "AI chưa khả dụng" — đọc lý do. Các lý do về tệp mô hình, chương trình chạy mô hình hay cấu hình
   là việc của quản trị viên. Trong lúc đó, chấm tay.
 - "Chạy đề xuất AI không thành công" — đọc lý do. Thiếu RAM thì đóng bớt chương trình rồi bấm
@@ -1706,9 +1700,10 @@ việc bạn nên làm.
 - "Hugging Face không cho tải tệp này…" — nhập gói mô hình từ USB chuẩn bị trên máy khác.
 - "Mất kết nối khi tải…" — bấm **Tải AI về** để tải tiếp từ chỗ đã dừng.
 - "Tệp nhận được không khớp mã kiểm tra nên đã bị bỏ…" — bấm lại **Tải AI về**.
-- "Thư mục này không có đủ hai tệp mô hình (đúng tên tệp)." hoặc "…không đúng kích thước, có thể
-  chưa chép xong." — chép lại cả thư mục `CV-Manager-models` rồi bấm **Nhập**.
-- "Ứng dụng đang dùng tệp mô hình cũ nên chưa thay được…" — đợi vài phút rồi thử lại.
+- "Thư mục này chưa có đủ hai tệp mô hình đúng tên." hoặc "Tệp mô hình sai kích thước, có thể chưa
+  chép xong…" — chép lại cả thư mục `CV-Manager-models` rồi bấm **Nhập**.
+- "Tệp mô hình đang bị chương trình khác giữ nên chưa kiểm tra hay thay được…" — đợi vài phút rồi
+  thử lại.
 - "Đang có một lần tải hoặc nhập khác chạy." — đợi lần đó xong, hoặc bấm **Dừng**.
 - "Chưa có bản chữ của CV" khi đang ẩn tên khi chấm — bấm **Hiện lại tên ứng viên** để xem PDF.
 - "Kết quả kiểm tra đã quá hạn giữ trong bộ nhớ; chạy lại kiểm tra." — chạy lại kiểm tra công
@@ -1716,33 +1711,34 @@ việc bạn nên làm.
 
 ### Sao lưu và khôi phục
 
-- "Không ghi được vào thư mục đã chọn…" — tạo thư mục trước, rồi gõ đủ đường dẫn, ví dụ
+- "Không ghi được vào thư mục này…" — tạo thư mục trước, rồi gõ đủ đường dẫn, ví dụ
   `E:\Sao lưu CV Manager`.
-- "Không lưu bản sao vào thư mục dữ liệu hay thư mục cài của ứng dụng…" — chọn thư mục khác, tốt
-  nhất trên ổ đĩa khác.
+- "Không lưu vào thư mục cài hoặc thư mục dữ liệu ứng dụng…" — chọn thư mục khác, tốt nhất trên ổ
+  đĩa khác.
 - "Ổ đĩa đích không đủ chỗ trống để sao lưu…" — giải phóng dung lượng hoặc chọn ổ khác.
-- "Ổ đĩa đích không giữ được quyền chỉ cho tài khoản này…" — chọn ổ đĩa khác.
+- "Ổ đĩa đích không hỗ trợ phân quyền ghi cho tài khoản này…" — chọn ổ đĩa khác.
 - "Bản sao lưu vừa ghi đọc lại không khớp…" — ổ đích có thể lỗi; thử ổ khác.
 - "Không sao lưu được cơ sở dữ liệu…" / "Kho tài liệu đang bận nên chưa sao lưu được…" — thử lại
   sau ít phút.
-- "Thiếu một tệp hồ sơ trong kho tài liệu…" / "Một tệp hồ sơ trong kho tài liệu không khớp mã kiểm
-  tra…" — gửi thư mục `logs` trong thư mục dữ liệu cho người phụ trách dự án.
+- "Thiếu tệp hồ sơ trong kho tài liệu…" / "Có tệp hồ sơ không khớp mã kiểm tra…" — gửi thư mục
+  `logs` trong thư mục dữ liệu cho người phụ trách dự án.
 - "Đang có một lần sao lưu hoặc khôi phục khác chạy…" — chờ lần đó xong.
-- "Đã dừng sao lưu. Không có bản sao lưu nào được tạo…" — bấm **Sao lưu ngay** khi muốn làm lại.
-- "Hãy mở ứng dụng một lần cho xong rồi sao lưu." / "Cơ sở dữ liệu của ứng dụng đã dừng…" — đóng
-  và mở lại ứng dụng, rồi sao lưu.
-- "Đang có một lần khôi phục chưa xong…" — đóng rồi mở lại ứng dụng, rồi sao lưu.
+- "Đã dừng sao lưu, chưa tạo bản sao lưu nào." — bấm **Sao lưu ngay** khi muốn làm lại.
+- "Hãy mở ứng dụng một lần cho xong rồi sao lưu." / "Cơ sở dữ liệu đã dừng…" — đóng và mở lại ứng
+  dụng, rồi sao lưu.
+- "Đang có lần khôi phục chưa xong…" — đóng rồi mở lại ứng dụng, rồi sao lưu.
 - "Không tìm thấy bản sao lưu trong thư mục này." — chọn thư mục chứa các thư mục `cv-backup-…`,
   hoặc chính một thư mục `cv-backup-…`.
 - "Bản sao lưu bị hỏng hoặc thiếu tệp…" / "…định dạng mà phiên bản này không đọc được." — dùng bản
   sao lưu khác. Dữ liệu hiện tại không đổi.
-- "Bản sao lưu do một phiên bản mới hơn của ứng dụng tạo…" — cài phiên bản đó rồi khôi phục.
-- "Bản sao lưu thuộc một bản cài khác…" — chỉ khôi phục được trên đúng máy, tài khoản Windows và
-  thư mục dữ liệu đã tạo ra nó.
-- "Chưa khôi phục. Dữ liệu hiện tại không thay đổi." — bạn đã chọn **No** ở hộp hỏi.
+- "Bản sao lưu tạo từ phiên bản ứng dụng mới hơn…" — cài phiên bản đó rồi khôi phục.
+- "Bản sao lưu thuộc máy hoặc tài khoản khác…" — chỉ khôi phục được trên đúng máy, tài khoản Windows
+  và thư mục dữ liệu đã tạo ra nó.
+- "Đã hủy khôi phục." — bạn đã chọn **No** ở hộp hỏi.
 - "Đang tải hoặc nhập mô hình AI…" — chờ xong, hoặc bấm **Dừng** ở phần **Mô hình AI**, rồi khôi
   phục.
-- "Ổ chứa dữ liệu không đủ chỗ để khôi phục…" — giải phóng thêm dung lượng trên ổ chứa dữ liệu.
+- "Ổ chứa dữ liệu không đủ chỗ trống để khôi phục…" — giải phóng thêm dung lượng trên ổ chứa dữ
+  liệu.
 - Khi mở lại ứng dụng để khôi phục, hộp báo "Chưa khôi phục được từ bản sao lưu. Ứng dụng sẽ mở
   tiếp với dữ liệu hiện tại." kèm lý do — dữ liệu hiện tại được giữ nguyên. Nếu lý do là không tìm
   thấy bản sao lưu, cắm lại ổ chứa nó rồi yêu cầu khôi phục lại. Lý do khác: gửi thư mục `logs` cho

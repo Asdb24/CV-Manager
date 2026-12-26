@@ -7,14 +7,16 @@ import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent } from "@cv/ui/components/ui/card";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
-import { AccountDialog } from "./dialog";
 import {
   DEFAULT_PASSWORD_LIMITS,
+  type PasswordLimits,
+} from "../companies/access";
+import { AccountDialog } from "./dialog";
+import {
   PASSWORD_CHANGE_PROMPT,
   passwordChangeProblem,
   submitPasswordChange,
 } from "./password-change";
-import type { PasswordLimits } from "./view";
 
 type BaseProps = {
   session: MemorySessionState;

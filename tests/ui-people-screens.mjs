@@ -644,7 +644,7 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
   assert.equal(detailHtml.includes("Phiên bản hồ sơ 3"), false);
   assert.ok(
     detailHtml.includes(
-      "Hồ sơ đã có CV nên không sửa được, nếu sai hãy gỡ khỏi danh sách rồi nạp lại CV.",
+      "Hồ sơ đã có CV nên không sửa được. Nếu sai, gỡ khỏi danh sách rồi nạp lại CV; điểm đã chấm không chuyển theo.",
     ),
   );
   assert.ok(detailHtml.includes("CV này từ đâu có?"));
@@ -764,7 +764,10 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
   assert.equal(confirmationMatches("DELETE"), false);
   assert.match(ERASE_WARNING, /Không thể hoàn tác/u);
   assert.match(ERASE_WARNING, /CSV đã xuất/u);
-  assert.match(DUE_INTRO, /không hiện tên/u);
+  assert.equal(
+    DUE_INTRO,
+    "Nội dung các hồ sơ này đang bị khóa. Hồ sơ chỉ hết hạn đồng ý vẫn gia hạn được.",
+  );
 
   const dueId = "6214ce28-8aba-4813-86ba-5eb175340d48";
   const triggerHtml = render(
@@ -1366,6 +1369,31 @@ test("Document screens preserve data-cv-screen, ARIA, and non-monospace Vietname
     }
   } finally {
     factsView.unmount();
+  }
+
+  // Empty facts list shows FACTS_EMPTY_MESSAGE without a meaningless 0/0 progress line or badge.
+  const emptyFactsSession = makeSession().session;
+  emptyFactsSession.client = () => ({
+    GET: async () => ({
+      response: { ok: true, status: 200 },
+      data: { facts: [] },
+    }),
+    POST: async () => ({ response: { ok: true, status: 200 }, data: {} }),
+  });
+  const emptyFactsView = mount(HarnessPdfFacts, {
+    session: emptyFactsSession,
+    target: { candidate_id: "cand-1", revision: 3 },
+    documentId: "doc-empty",
+    canWrite: true,
+    goTo: noop,
+  });
+  try {
+    await emptyFactsView.waitFor(() =>
+      emptyFactsView.text().includes(factsModule.FACTS_EMPTY_MESSAGE),
+    );
+    assert.equal(emptyFactsView.text().includes("0/0"), false);
+  } finally {
+    emptyFactsView.unmount();
   }
 });
 
@@ -2391,6 +2419,10 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
   assert.equal(emptySource.ok, false);
   assert.equal(emptySource.failure?.field, "source_description");
   assert.equal(emptySource.failure?.errors?.[0]?.code, "FIELD_REQUIRED");
+  assert.equal(
+    emptySource.failure?.message,
+    "Ô “Ghi rõ thêm về nguồn” còn trống.",
+  );
 
   const overSource = buildCandidateCommand({
     editor: { kind: "create", base: null },
@@ -2404,6 +2436,10 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
   assert.equal(overSource.ok, false);
   assert.equal(overSource.failure?.field, "source_description");
   assert.equal(overSource.failure?.errors?.[0]?.code, "VALUE_INVALID");
+  assert.equal(
+    overSource.failure?.message,
+    "Ô “Ghi rõ thêm về nguồn” tối đa 16 ký tự.",
+  );
 
   // Edit: normalizes correction_reason and rejects empty or over-limit normalized text.
   const baseCandidate = sampleCandidate();
@@ -4149,6 +4185,38 @@ test("missing source and ticks produce field errors, mark checkboxes invalid, an
     ],
   );
   assert.equal(onlyTicks.message, "Đánh dấu ô này nếu ứng viên đã đồng ý.");
+
+  const emptyBatchSource = batchCandidateConsent(
+    {
+      ...emptyDraft,
+      source_kind: "candidate_provided",
+      source_description: "   ",
+      consent_confirmed: true,
+      synthetic: true,
+    },
+    metadata,
+    true,
+  );
+  assert.equal(emptyBatchSource.ok, false);
+  assert.equal(emptyBatchSource.message, "Ô “Ghi rõ thêm về nguồn” còn trống.");
+
+  const maxSourceChars = metadata.constraints.source_characters;
+  const longBatchSource = batchCandidateConsent(
+    {
+      ...emptyDraft,
+      source_kind: "candidate_provided",
+      source_description: "a".repeat(maxSourceChars + 1),
+      consent_confirmed: true,
+      synthetic: true,
+    },
+    metadata,
+    true,
+  );
+  assert.equal(longBatchSource.ok, false);
+  assert.equal(
+    longBatchSource.message,
+    `Ô “Ghi rõ thêm về nguồn” tối đa ${String(maxSourceChars)} ký tự.`,
+  );
 
   // Batch consent rejects past expiry, > 7 days, and expiry later than any chosen policy.
   const now = Date.parse("2026-12-25T10:00:00+07:00");
@@ -6474,7 +6542,7 @@ test("CandidateWorkspace handles renewal flow, N2 action row, and refresh rules"
           view
             .text()
             .includes(
-              "Hồ sơ đã có CV nên không sửa được, nếu sai hãy gỡ khỏi danh sách rồi nạp lại CV.",
+              "Hồ sơ đã có CV nên không sửa được. Nếu sai, gỡ khỏi danh sách rồi nạp lại CV; điểm đã chấm không chuyển theo.",
             ) &&
           view.find(
             (n) =>

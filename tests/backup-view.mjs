@@ -197,10 +197,14 @@ test("backups older than 30 days are named for deletion, oldest first", () => {
   );
   assert.deepEqual(staleBackups([], now), []);
   assert.equal(reminderText([]), "");
-  assert.match(reminderText(stale), /^Có 2 bản sao lưu/u);
-  assert.match(reminderText(stale.slice(0, 1)), /^Có 1 bản sao lưu/u);
-  assert.match(reminderText(stale), /chưa mã hóa/u);
-  assert.match(reminderText(stale), /không tự xóa/u);
+  assert.equal(
+    reminderText(stale),
+    "Có 2 bản sao lưu cũ hơn 30 ngày, chưa mã hóa. Hãy tự xóa bản không cần nữa.",
+  );
+  assert.equal(
+    reminderText(stale.slice(0, 1)),
+    "Có 1 bản sao lưu cũ hơn 30 ngày, chưa mã hóa. Hãy tự xóa bản không cần nữa.",
+  );
 });
 
 // The runtime modules a backup, a check or a restore request goes through.
@@ -818,18 +822,23 @@ test("N4 & N5: BackupPanel folds details and restore, prefills source from newes
       false,
     );
 
-    // Opening "Chi tiết" reveals the full detailed sentences.
+    // Opening "Chi tiết" reveals the full detailed sentences in order.
     buttonNamed(view, "Chi tiết").props.onClick();
     await view.flush();
     assert.equal(buttonNamed(view, "Chi tiết").props["aria-expanded"], true);
-    assert.ok(view.text().includes("mật khẩu đã băm"));
-    assert.ok(
-      view
-        .text()
-        .includes(
-          "Các lần xóa và rút đồng ý sau lúc sao lưu sẽ được áp lại khi khôi phục.",
-        ),
-    );
+    const detailsText = view.text();
+    const expectedDetails = [
+      "Bản sao lưu không được mã hóa: ai mở được thư mục là đọc được hồ sơ, CV và mật khẩu đã băm.",
+      "Khôi phục thay toàn bộ dữ liệu hiện tại bằng dữ liệu lúc sao lưu, rồi mọi người phải đăng nhập lại.",
+      "Khóa tài khoản, đổi hay đặt lại mật khẩu sau lúc sao lưu sẽ mất, cần làm lại.",
+      "Bản sao lưu cũ vẫn chứa dữ liệu của người đã bị xóa. Hãy tự xóa bản không cần nữa.",
+    ];
+    let lastPos = -1;
+    for (const line of expectedDetails) {
+      const pos = detailsText.indexOf(line);
+      assert.ok(pos > lastPos, `missing or out-of-order detail: ${line}`);
+      lastPos = pos;
+    }
 
     // Backup "Chọn thư mục…" fills the backup field; null cancel keeps it.
     buttonNamed(view, "Chọn thư mục…").props.onClick();
@@ -860,7 +869,7 @@ test("N4 & N5: BackupPanel folds details and restore, prefills source from newes
       view
         .text()
         .includes(
-          "Mật khẩu trở về như lúc sao lưu, cần đổi lại cho tài khoản đã đổi sau đó.",
+          "Khóa tài khoản, đổi hay đặt lại mật khẩu sau lúc sao lưu sẽ mất, cần làm lại.",
         ),
     );
     assert.equal(

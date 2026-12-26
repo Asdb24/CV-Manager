@@ -11,8 +11,8 @@ import { Card, CardContent } from "@cv/ui/components/ui/card";
 import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
-import { DEFAULT_PASSWORD_LIMITS } from "../accounts/password-change";
 import {
+  DEFAULT_PASSWORD_LIMITS,
   LOGIN_NAME_MAX_LENGTH,
   loginNameRule,
   validSetupLoginName,

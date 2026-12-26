@@ -1,6 +1,5 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
 import {
-  CONNECTION_RETRY_ERROR,
   newIdempotencyKey,
   validateMultilineText,
   validateSingleLineText,
@@ -20,6 +19,8 @@ export type AnnouncementReceipts =
 export const ANNOUNCEMENT_TITLE_MAX_CHARS = 160;
 export const ANNOUNCEMENT_BODY_MAX_CHARS = 4000;
 export const ANNOUNCEMENT_DEFAULT_PAGE = 50;
+const ANNOUNCEMENT_RETRY_ERROR =
+  "Chưa thực hiện được. Nội dung vẫn còn, hãy thử lại.";
 
 export function validateAnnouncementTitle(raw: string): TextValidationResult {
   return validateSingleLineText(raw, ANNOUNCEMENT_TITLE_MAX_CHARS, {
@@ -197,7 +198,7 @@ export function classifyAnnouncementError(
   return {
     kind: "retryable",
     clearIdempotencyKey: false,
-    message: CONNECTION_RETRY_ERROR,
+    message: ANNOUNCEMENT_RETRY_ERROR,
   };
 }
 

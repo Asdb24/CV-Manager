@@ -908,7 +908,9 @@ test("case 2: 4-step create company + position + approved JD + approved source o
     .fill("Thiết kế API Python và tối ưu PostgreSQL.");
   await expect(
     dialog.getByRole("textbox", { name: "Quyền sử dụng JD", exact: true }),
-  ).toHaveValue("Khách hàng cung cấp JD này để tuyển dụng, chỉ dùng nội bộ.");
+  ).toHaveValue(
+    "Khách hàng cung cấp mô tả công việc này để tuyển dụng; dùng nội bộ để soạn tiêu chí và chấm hồ sơ.",
+  );
 
   await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -973,9 +975,10 @@ test("case 2: 4-step create company + position + approved JD + approved source o
     previous_id: null,
     title: "JD bản 1",
     content:
-      "Yêu cầu tuyển dụng trong JD bản 1 đã duyệt. Xem toàn văn ở thẻ Mô tả.",
+      "Yêu cầu tuyển dụng trong mô tả công việc (JD) bản 1 đã duyệt của vị trí này. Toàn văn xem ở thẻ Mô tả.",
     provenance: "Nhân viên nhập trực tiếp",
-    license: "Khách hàng cung cấp JD này để tuyển dụng, chỉ dùng nội bộ.",
+    license:
+      "Khách hàng cung cấp mô tả công việc này để tuyển dụng; dùng nội bộ để soạn tiêu chí và chấm hồ sơ.",
     status: "approved",
   });
   const postKeys = posts.map((req) => req.idempotencyKey);

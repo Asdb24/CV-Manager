@@ -13,22 +13,6 @@ import {
   loadTsxModule,
   mount,
 } from "./helpers/react-harness.mjs";
-import {
-  DISPLAY_NAME_PROBLEM,
-  REVOKE_ALL_UNCERTAIN,
-  displayNameDraft,
-  endReasonLabel,
-  passwordProblem,
-  resetDoneText,
-  resetWarnings,
-  revocable,
-  revokeOneText,
-  revokedText,
-  sessionStateLabel,
-  sessionsReadProblem,
-  staffLabel,
-  staffRefusalText,
-} from "../apps/desktop/src/accounts/view.ts";
 
 // Node test-only extension resolution for the application's extensionless imports.
 registerHooks({
@@ -60,6 +44,22 @@ registerHooks({
     }
   },
 });
+const {
+  DISPLAY_NAME_PROBLEM,
+  REVOKE_ALL_UNCERTAIN,
+  displayNameDraft,
+  endReasonLabel,
+  passwordProblem,
+  resetDoneText,
+  resetWarnings,
+  revocable,
+  revokeOneText,
+  revokedText,
+  sessionStateLabel,
+  sessionsReadProblem,
+  staffLabel,
+  staffRefusalText,
+} = await import("../apps/desktop/src/accounts/view.ts");
 const { AccountCommands, subscribeAuthorityScope } =
   await import("../apps/desktop/src/accounts/commands.ts");
 
@@ -252,8 +252,12 @@ test("a session list that cannot be read says why", () => {
 test("the reset dialog says the user must set a new password on next sign-in", () => {
   const recruiter = resetWarnings("recruiter");
   assert.equal(recruiter.length, 2);
-  assert.match(recruiter[0], /đăng xuất ngay/u);
+  assert.equal(
+    recruiter[0],
+    "Người này sẽ bị đăng xuất ngay. Báo mật khẩu mới cho họ, ứng dụng không hiện lại.",
+  );
   assert.doesNotMatch(recruiter[0], /phiên/iu);
+  assert.doesNotMatch(recruiter[0], /Ghi lại/iu);
   assert.match(recruiter[1], /bắt buộc đổi mật khẩu mới/u);
   const admin = resetWarnings("admin");
   assert.equal(admin.length, 3);

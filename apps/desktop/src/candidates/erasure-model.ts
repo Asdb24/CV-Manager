@@ -24,7 +24,7 @@ export function multiEraseWarning(count: number): string {
 }
 
 export const DUE_INTRO =
-  "Hồ sơ đang bị khóa nên không hiện tên, ứng dụng không tự xóa.";
+  "Nội dung các hồ sơ này đang bị khóa. Hồ sơ chỉ hết hạn đồng ý vẫn gia hạn được.";
 
 /** The word with the tone mark in either usual place, or without marks. */
 const ACCEPTED_CONFIRMATIONS = new Set([ERASE_CONFIRMATION, "XOÁ", "XOA"]);
