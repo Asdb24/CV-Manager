@@ -29,6 +29,12 @@ from test_local_ai_rubric_draft import wait_state
 from test_local_ai_supervisor import FakeLauncher, chat, option
 
 
+@pytest.fixture(autouse=True)
+def room_for_a_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests are about devices: they must not depend on what else the machine runs."""
+    monkeypatch.setattr(supervisor_module, "available_memory_bytes", lambda: 64 * 1024**3)
+
+
 def cv_input(
     years: int,
     marker: str = "",
@@ -341,12 +347,12 @@ def test_a_twin_that_fails_on_the_card_moves_the_whole_task_to_the_cpu(
         task_ttl_s=60.0,
     )
     monkeypatch.setattr(
-        runner, "_value", lambda statement, _params=(): "fairness_source_live_v1" in statement
+        runner, "_value", lambda statement, _params=(): "fairness_source_live_v2" in statement
     )
     owner = uuid4()
     inputs = (cv_input(2, "ORIGINAL"), cv_input(2, "TWIN-FAIL"))
     task_id = runner.submit_task(
-        EvaluationTask(owner=owner, source=(uuid4(), uuid4()), inputs=inputs, context="fc")
+        EvaluationTask(owner=owner, source=(uuid4(), uuid4(), uuid4()), inputs=inputs, context="fc")
     )
     runner.start()
     try:

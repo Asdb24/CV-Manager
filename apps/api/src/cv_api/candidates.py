@@ -233,7 +233,7 @@ class Candidates:
             )
         return result
 
-    def check_lengths(self, body: CandidateCreate | CandidateEdit | CandidateGuard) -> None:
+    def check_fields(self, body: CandidateCreate | CandidateEdit | CandidateGuard) -> None:
         contact_cap = max(self.constraints.email_characters, self.constraints.phone_characters)
         for name, cap in (
             ("display_name", self.constraints.name_characters),
@@ -249,6 +249,14 @@ class Candidates:
                 raise CandidateError(
                     "CANDIDATE_INPUT_INVALID", 422, "Kiểm tra giới hạn trường.", name
                 )
+        phone = getattr(body, "phone", None)
+        if phone is not None and not any(character.isdecimal() for character in phone):
+            raise CandidateError(
+                "CANDIDATE_INPUT_INVALID",
+                422,
+                "Số điện thoại phải có chữ số. Chưa có số thì để trống ô này.",
+                "phone",
+            )
 
     def command(
         self,
@@ -259,7 +267,7 @@ class Candidates:
         candidate: UUID | None = None,
     ) -> CandidateResult:
         bounds = self.constraints.model_dump()
-        self.check_lengths(body)
+        self.check_fields(body)
         payload = body.model_dump(mode="json", exclude={"expected_revision"})
         model = CandidateRestoreResult if op == "restore" else CandidateResult
         with self.transaction(proof, writing=True) as tx:
@@ -282,7 +290,7 @@ class Candidates:
     def renew(
         self, proof: str, key: UUID, candidate: UUID, body: CandidateConsentRenew
     ) -> CandidateResult:
-        self.check_lengths(body)
+        self.check_fields(body)
         with self.transaction(proof, writing=True) as tx:
             result = CandidateResult.model_validate(
                 self.value(

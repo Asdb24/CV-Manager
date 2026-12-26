@@ -17,6 +17,7 @@ from cv_api.applications import ApplicationError, Applications
 from cv_api.assessments import AssessmentError, Assessments
 from cv_api.auth_boundary import COMPANY_SELECTION_BODY_IDS, LISTED_ID_BYTES
 from cv_api.like import like_pattern
+from cv_api.pdf_extraction import FactReviewWrite
 from cv_api.pdf_routes import PdfReservation
 from cv_api.rubric_assist import RubricAssist, RubricAssistRefusal
 from cv_foundation.application_contracts import ApplicationMove
@@ -385,6 +386,17 @@ def test_nfd_vietnamese_text_is_counted_after_nfc_normalization() -> None:
     pdf_props = PdfReservation.model_json_schema()["properties"]
     assert pdf_props["file_name"]["minLength"] == 1
     assert pdf_props["file_name"]["maxLength"] == 255
+
+    # 2b. A corrected CV fact and its note.
+    fact = FactReviewWrite(
+        expected_revision=0,
+        decision="corrected",
+        value=_nfd("ệ" * 2000),
+        note=_nfd("ệ" * 10_000),
+    )
+    assert (fact.value, fact.note) == ("ệ" * 2000, "ệ" * 10_000)
+    with pytest.raises(ValidationError):
+        FactReviewWrite(expected_revision=0, decision="corrected", value=_nfd("ệ" * 2001))
 
     # 3. Assessment reasons normalized to NFC at the contract boundary before length checks.
     reason_cap = SETTINGS.resources.application_reason_characters

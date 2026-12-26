@@ -1404,3 +1404,23 @@ def test_check_installation_accepts_fenced_tenants_and_skips_fence_table_when_un
         restore._check_installation(make_work(fenced_agency), store)  # type: ignore[arg-type]
     assert code(unfenced_caught) == "BACKUP_FROM_OTHER_INSTALLATION"
     assert not queried_fence
+
+
+def test_a_destination_that_fails_before_the_first_copy_is_named_as_such(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unplugged(*_: Any, **__: Any) -> Any:
+        raise OSError(errno.EIO, "I/O error")
+
+    never: Any = None
+    monkeypatch.setattr(Path, "mkdir", unplugged)
+    with pytest.raises(StandaloneError) as caught:
+        backup._copy_documents(never, never, (), tmp_path / "documents")
+    assert code(caught) == "BACKUP_DESTINATION_INVALID"
+    monkeypatch.setattr(Path, "exists", unplugged)
+    with pytest.raises(StandaloneError) as caught:
+        backup._final_name(tmp_path, datetime.now(UTC))
+    assert code(caught) == "BACKUP_DESTINATION_INVALID"
+    # Tidying an unreadable folder up never replaces the error it follows.
+    monkeypatch.setattr(Path, "is_file", unplugged)
+    backup._discard_partial(tmp_path)

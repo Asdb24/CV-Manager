@@ -14,6 +14,7 @@ from cv_api.assessments import persistence_error
 from cv_api.errors import APPLICATION_ACCESS_DENIED
 from cv_foundation.database import _safe_error
 from network_fixture import network_workspace
+from psycopg import sql
 from psycopg.types.json import Jsonb
 from test_ai_proposal_sql import document_of, ready_attempt, store_upload
 from test_applications import (
@@ -373,6 +374,25 @@ def test_archived_application_refuses_new_writes_but_replays_a_committed_one(
     refused = write(r, application, 3, expected=1, reason="Sau khi lưu trữ")
     assert refused.status_code == 409 and refused.json()["code"] == "APPLICATION_LIFECYCLE_CONFLICT"
     assert counts(r) == (1, 1)
+
+
+@pytest.mark.parametrize("parent", ["position", "company"])
+def test_an_application_of_an_archived_position_or_company_takes_no_assessment(
+    recruitment: Recruitment, parent: str
+) -> None:
+    r = recruitment
+    application = r.create()
+    with r.workspace.connect() as db:
+        db.execute(
+            sql.SQL("UPDATE cv.{} SET removed_at=clock_timestamp() WHERE id=%s").format(
+                sql.Identifier(parent)
+            ),
+            (application["application"][f"{parent}_id"],),
+        )
+    refusal(write(r, application, 4), 409, "APPLICATION_LIFECYCLE_CONFLICT")
+    context = checked(r.workspace.client.get(path(application), headers=r.recruiter.headers()))
+    assert context["archived"] is True and context["current_revision"] == 0
+    assert counts(r) == (0, 0)
 
 
 def test_concurrent_first_saves_commit_one_and_conflict_the_other(

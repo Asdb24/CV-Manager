@@ -343,6 +343,25 @@ def test_a_failed_run_is_recorded_with_its_code() -> None:
     assert failed.record is not None and failed.record.ai_code == "AI_TIMEOUT"
 
 
+@pytest.mark.parametrize("now", [None, str(uuid4())])
+def test_a_cv_removed_or_replaced_while_it_was_compared_queues_no_ai(now: str | None) -> None:
+    class Changing(FakeTx):
+        reads = 0
+
+        def execute(self, statement: str, parameters: tuple[Any, ...]) -> Any:
+            if "fairness_source_v1" in statement:
+                self.reads += 1
+                if self.reads == 2:
+                    self.row = {**self.row, "document_id": now}
+            return super().execute(statement, parameters)
+
+    tx, runner = Changing(source(LABELLED)), FakeRunner()
+    with pytest.raises(IntegrityError) as caught:
+        Checks(tx, FakeAi(runner)).create("proof", uuid4(), FairnessCheckRequest(run_ai=True))
+    assert (caught.value.status, caught.value.record["code"]) == (409, "FAIRNESS_SOURCE_CHANGED")
+    assert runner.tasks == {} and tx.bodies == []
+
+
 def test_another_application_or_an_unknown_task_reads_as_interrupted() -> None:
     tx = FakeTx(source(LABELLED))
     runner = FakeRunner()
@@ -424,7 +443,7 @@ def run_task(live: list[bool]) -> tuple[Any, list[Any], list[int]]:
     checks: list[tuple[Any, ...]] = []
 
     def value(statement: str, parameters: tuple[Any, ...] = ()) -> Any:
-        if "fairness_source_live_v1" in statement:
+        if "fairness_source_live_v2" in statement:
             checks.append(parameters)
             return next(answers)
         return 0
@@ -439,12 +458,12 @@ def run_task(live: list[bool]) -> tuple[Any, list[Any], list[int]]:
         task_ttl_s=60.0,
     )
     runner._value = value  # type: ignore[method-assign]
-    scope, application = uuid4(), uuid4()
+    scope, application, document = uuid4(), uuid4(), uuid4()
     inputs = ("cv", "twin")
     task = runner.submit_task(
         EvaluationTask(
             owner=OWNER,
-            source=(scope, application),
+            source=(scope, application, document),
             inputs=cast(Any, inputs),
             context="check",
         )
@@ -454,7 +473,7 @@ def run_task(live: list[bool]) -> tuple[Any, list[Any], list[int]]:
         done = wait_state(runner, task, OWNER, "completed")
     finally:
         runner.stop()
-    assert checks and all(check == (scope, application) for check in checks)
+    assert checks and all(check == (scope, application, document) for check in checks)
     return done, given, sizes
 
 

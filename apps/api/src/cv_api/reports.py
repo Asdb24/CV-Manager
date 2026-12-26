@@ -90,8 +90,6 @@ class Reports:
             if session_lost(error):
                 raise ReportError("AUTH_DENIED", 401, STATUS_MESSAGES[401]) from None
             code = refusal_code(error)
-            if code == "CANDIDATE_ACCESS_DENIED":
-                code = "APPLICATION_ACCESS_DENIED"
             if code in REPORT_ERRORS:
                 raise fail(code) from None
             status, public = classify(error)

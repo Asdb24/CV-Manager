@@ -279,8 +279,8 @@
     "apps/api/migrations/versions/0070_ai_pace.sql": "24a116610379f42226d337a8c2441d45ca215ab3f2e1ab7bc4e3431bef598a15",
     "apps/api/migrations/versions/0070_ai_pace_down.sql": "e88d1fc04c46781476c4e0f98f95816d414f1a17afd84d87c27564387d8f56e7",
     "apps/api/migrations/versions/0071_visible_work.py": "0a2fc8d3e58388468b6d4a7c17fddb2e85fb8c66935827126e16cc291b084dc4",
-    "apps/api/migrations/versions/0071_visible_work.sql": "430e8355fc4a543e025bab7f4452ce5b931a4e121eb801deabf160fd5e6c4d92",
-    "apps/api/migrations/versions/0071_visible_work_down.sql": "15b52de248a2054b5efa1fcc6865298654a645851c957af1f5692c32bdd77254"
+    "apps/api/migrations/versions/0071_visible_work.sql": "cc0e65de415fb83682492cb7a61c1e5b3ec3dc7127793fae00de801c9b0f9103",
+    "apps/api/migrations/versions/0071_visible_work_down.sql": "8e5ced6c5b62bed08c957deecceaf7a4ad65220298a9dff6d77246af142ea25d"
   },
   "head": "0071_visible_work",
   "owner_phase": "M6-visible-work",

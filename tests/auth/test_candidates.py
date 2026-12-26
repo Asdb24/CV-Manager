@@ -341,6 +341,30 @@ def test_expired_consent_is_redacted_not_restorable(
     )
 
 
+@pytest.mark.parametrize("phone", ["-", "( ) . -"])
+def test_a_phone_needs_a_digit_and_an_older_one_without_is_nobodys_duplicate(
+    workspace: AuthWorkspace, candidates_fixture: CandidateFixture, phone: str
+) -> None:
+    w, f = workspace, candidates_fixture
+    refused = w.client.post(PREFIX, headers=f.authority.headers(), json={**f.body, "phone": phone})
+    assert (refused.status_code, refused.json()["code"]) == (422, "CANDIDATE_INPUT_INVALID")
+    assert [error["field"] for error in refused.json()["errors"]] == ["phone"]
+    first, second = (
+        create(w, f, email=f"{name}@example.invalid", phone=f"+84 0{name}")
+        for name in ("111", "222")
+    )
+    # As 0.1.1 stored a dash and "chưa có".
+    for stored in ("", "chưacó"):
+        with w.connect() as db:
+            db.execute("SET session_replication_role=replica")
+            db.execute("UPDATE cv.candidate_normalization SET phone_key=%s", (stored,))
+        for person in (first, second):
+            found = w.client.get(
+                f"{PREFIX}/{person['id']}/duplicates", headers=f.authority.headers()
+            )
+            assert found.status_code == 200 and found.json()["items"] == []
+
+
 def test_interrupted_transaction_has_no_contact_history_or_receipt_effects(
     workspace: AuthWorkspace,
     candidates_fixture: CandidateFixture,
