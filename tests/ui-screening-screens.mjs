@@ -10023,3 +10023,48 @@ test("usePdfFacts confirmAll preserves sequential confirmation, skips edited/rev
     view.unmount();
   }
 });
+
+test("PendingTable renders group header rows at text-sm", () => {
+  const sampleGroups = pendingGroups(
+    [SAMPLE_PENDING_FULL_ROW, SAMPLE_PENDING_PARTIAL_ROW],
+    {
+      canWrite: true,
+      autoQueue: false,
+      intakeActive: false,
+      failures: new Map(),
+    },
+  );
+  const html = render(
+    h(PendingTable, {
+      groups: sampleGroups,
+      working: null,
+      onRerun: noop,
+      onRead: noop,
+      changes: null,
+      now: Date.parse("2026-12-10T08:05:00Z"),
+      openGroups: openBands(new Map(), sampleGroups),
+      onToggleGroup: noop,
+      bandLimits: {},
+      onMoreBand: noop,
+    }),
+  );
+
+  const rowGroups = [
+    ...html.matchAll(/<th\b([^>]*scope="rowgroup"[^>]*)>([\s\S]*?)<\/th>/gu),
+  ];
+  assert.ok(rowGroups.length > 0);
+  for (const match of rowGroups) {
+    const thCls = /\bclass="([^"]*)"/u.exec(match[1])?.[1] ?? "";
+    const thClasses = thCls.split(/\s+/u);
+    assert.ok(thClasses.includes("text-sm"));
+    assert.ok(thClasses.includes("font-semibold"));
+    assert.equal(thClasses.includes("text-xs"), false);
+
+    const btnAttrs = /<button\b([^>]*)>/u.exec(match[2])?.[1] ?? "";
+    const btnCls = /\bclass="([^"]*)"/u.exec(btnAttrs)?.[1] ?? "";
+    const btnClasses = btnCls.split(/\s+/u);
+    assert.ok(btnClasses.includes("text-sm"));
+    assert.ok(btnClasses.includes("font-semibold"));
+    assert.equal(btnClasses.includes("text-xs"), false);
+  }
+});

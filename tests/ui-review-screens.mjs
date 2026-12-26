@@ -16841,3 +16841,103 @@ test("ReportTable labels open link Xem đề xuất only when AI completed and a
     setHarnessBlind(false);
   }
 });
+
+test("ReportTable sizes headers and group rows without wrapping", () => {
+  const rows = [
+    sampleRow({
+      application_id: "rep-hdr-scored",
+      candidate_name: "Trần Đã Chấm",
+    }),
+    sampleRow({
+      application_id: "rep-hdr-unknown",
+      candidate_name: "Lê Chưa Rõ",
+      score_group: "insufficient",
+      assessment: {
+        ...sampleRow().assessment,
+        total: null,
+        exact_total: null,
+        recommendation: "pending",
+        mandatory: "unknown",
+      },
+    }),
+    sampleRow({
+      application_id: "rep-hdr-unassessed",
+      candidate_name: "Nguyễn Chưa Chấm",
+      score_group: "insufficient",
+      assessment: null,
+    }),
+  ];
+  const html = renderWithUi(
+    React.createElement(ReportTable, {
+      rows,
+      showPosition: true,
+      label: "Báo cáo thử tiêu đề",
+      select: {
+        chosen: () => false,
+        block: () => null,
+        toggle: () => {},
+      },
+    }),
+  );
+
+  const thead = /<thead\b[^>]*>([\s\S]*?)<\/thead>/u.exec(html)?.[1];
+  assert.ok(thead, "ReportTable must render <thead>");
+  const colMatches = [...thead.matchAll(/<th\b([^>]*)>([\s\S]*?)<\/th>/gu)];
+  const colHeads = colMatches.map((m) => ({
+    classes: (/\bclass="([^"]*)"/u.exec(m[1])?.[1] ?? "").split(/\s+/u),
+    text: m[2].replace(/<[^>]+>/gu, "").trim(),
+  }));
+  assert.equal(colHeads.length, 8);
+  for (const head of colHeads) {
+    assert.ok(head.classes.includes("text-sm"), head.text);
+    assert.ok(head.classes.includes("whitespace-nowrap"), head.text);
+    assert.equal(head.classes.includes("whitespace-normal"), false, head.text);
+    assert.equal(head.classes.includes("text-xs"), false, head.text);
+  }
+  assert.equal(colHeads[0].text, "So sánh");
+  assert.ok(colHeads[0].classes.includes("w-px"));
+
+  const firstBody = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/u.exec(html)?.[1];
+  assert.ok(firstBody);
+  const firstTd = /<td\b([^>]*)>/u.exec(firstBody)?.[1] ?? "";
+  const firstTdClass = /\bclass="([^"]*)"/u.exec(firstTd)?.[1] ?? "";
+  assert.ok(firstTdClass.split(/\s+/u).includes("w-px"));
+
+  const groupMatches = [
+    ...html.matchAll(/<th\b([^>]*scope="colgroup"[^>]*)>/gu),
+  ];
+  assert.equal(groupMatches.length, 2);
+  for (const match of groupMatches) {
+    const cls = /\bclass="([^"]*)"/u.exec(match[1])?.[1] ?? "";
+    const classes = cls.split(/\s+/u);
+    assert.ok(classes.includes("text-sm"));
+    assert.ok(classes.includes("font-semibold"));
+    assert.ok(classes.includes("whitespace-normal"));
+    assert.equal(classes.includes("text-xs"), false);
+    assert.equal(classes.includes("font-bold"), false);
+  }
+
+  const compareHtml = renderWithUi(
+    React.createElement(CompareTable, {
+      columns: [
+        {
+          context: sampleContext({ application_id: APP_1 }),
+          name: "Ứng viên 1",
+          realName: "Ứng viên 1",
+        },
+        {
+          context: sampleContext({ application_id: APP_2 }),
+          name: "Ứng viên 2",
+          realName: "Ứng viên 2",
+        },
+      ],
+      pdf: { opening: false, open() {}, refuse() {} },
+    }),
+  );
+  const cHead = /<thead\b[^>]*>([\s\S]*?)<\/thead>/u.exec(compareHtml)?.[1];
+  assert.ok(cHead);
+  const cFirstTh = /<th\b([^>]*)>/u.exec(cHead)?.[1] ?? "";
+  const cFirstCls = /\bclass="([^"]*)"/u.exec(cFirstTh)?.[1] ?? "";
+  assert.ok(cFirstCls.split(/\s+/u).includes("whitespace-nowrap"));
+  assert.equal(cFirstCls.split(/\s+/u).includes("whitespace-normal"), false);
+});

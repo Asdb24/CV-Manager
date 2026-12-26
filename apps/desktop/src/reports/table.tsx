@@ -101,7 +101,7 @@ function SelectCell({ row, select }: { row: ReportRow; select: RowSelection }) {
   const chosen = select.chosen(row);
   const block = chosen ? null : select.block(row);
   return (
-    <TableCell className="w-12 px-3 py-2.5 align-top">
+    <TableCell className="w-px px-3 py-2.5 align-top">
       {/* Not disabled: a blocked box stays focusable, so its name with the reason is read,
           and ticking it puts the reason in the comparison bar. */}
       <Checkbox
@@ -253,31 +253,28 @@ export function ReportTable({
       <TableHeader>
         <TableRow>
           {select && (
-            <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+            <TableHead scope="col" className="w-px px-3 py-2.5">
               So sánh
             </TableHead>
           )}
-          <TableHead
-            scope="col"
-            className="min-w-[6.5rem] px-3 py-2.5 whitespace-normal"
-          >
+          <TableHead scope="col" className="min-w-[6.5rem] px-3 py-2.5">
             Ứng viên
           </TableHead>
           {showPosition && (
-            <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+            <TableHead scope="col" className="px-3 py-2.5">
               Vị trí
             </TableHead>
           )}
-          <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+          <TableHead scope="col" className="px-3 py-2.5">
             Giai đoạn
           </TableHead>
-          <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+          <TableHead scope="col" className="px-3 py-2.5">
             Tổng điểm đã chấm
           </TableHead>
-          <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+          <TableHead scope="col" className="px-3 py-2.5">
             Khuyến nghị &amp; bắt buộc
           </TableHead>
-          <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+          <TableHead scope="col" className="px-3 py-2.5">
             AI
           </TableHead>
           <TableHead scope="col" className="px-3 py-2.5">
@@ -294,7 +291,7 @@ export function ReportTable({
             <TableHead
               scope="colgroup"
               colSpan={columns}
-              className="border-t border-border bg-muted/85 px-3 py-2.5 text-left text-xs font-bold whitespace-normal text-muted-foreground"
+              className="border-t border-border bg-muted/85 px-3 py-2.5 text-left text-sm font-semibold whitespace-normal text-muted-foreground"
             >
               {UNKNOWN_TOTAL_GROUP} ({String(unknownTotal.length)})
             </TableHead>
@@ -312,7 +309,7 @@ export function ReportTable({
             <TableHead
               scope="colgroup"
               colSpan={columns}
-              className="border-t border-border bg-muted/85 px-3 py-2.5 text-left text-xs font-bold whitespace-normal text-muted-foreground"
+              className="border-t border-border bg-muted/85 px-3 py-2.5 text-left text-sm font-semibold whitespace-normal text-muted-foreground"
             >
               {UNASSESSED_GROUP} ({String(unassessed.length)})
             </TableHead>
