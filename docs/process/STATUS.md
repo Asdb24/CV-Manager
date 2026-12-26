@@ -1,7 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật 25/12/2026 (đối chiếu với `main` tại commit `ccfdedb2`, cộng bản 0.1.2
-đang làm; head schema: `0074_settled_work`, 74 migration `0001`–`0074`). Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
+Cập nhật 27/12/2026 (đối chiếu với `main` tại commit `49e275e0`, bản 1.1.4; head schema: `0074_settled_work`, 74 migration `0001`–`0074`). Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
 local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Sau buổi demo giữa kỳ (03/12/2026)
 dự án thêm kế hoạch nâng cấp 9 đợt theo góp ý của giáo viên; cả 9 đợt đã vào `main`. Đọc file
 này trước khi làm tiếp.
@@ -48,9 +47,12 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 26/12/2026 (`main` tại commit `5bab16b7`, v0.1.2 đã đăng).
+đâu. Cập nhật lần cuối: 27/12/2026 (`main` tại commit `49e275e0`, v1.1.4 đã đăng).
 
-- **Bản 1.1.4 (26/12/2026), bản sửa nhanh, đang chuẩn bị (PR #91):** ô xác nhận xóa nhận cả `XÓA`,
+- **Bản 1.1.4 (27/12/2026), bản sửa nhanh, đã đăng:**
+  [v1.1.4](https://github.com/Asdb24/CV-Manager/releases/tag/v1.1.4) (PR #91), bộ cài do
+  [lượt chạy tay của `release.yml`](https://github.com/Asdb24/CV-Manager/actions/runs/51988356250)
+  dựng từ `49e275e0`. Ô xác nhận xóa nhận cả `XÓA`,
   `XOÁ` và `XOA`; nút mở hồ sơ ghi **Xem đề xuất** khi AI đọc xong; chữ giải thích trên giao diện
   được rút gọn; nút cỡ nhỏ (`size="sm"`) cao 36px, vùng bấm vẫn 44px; tiêu đề cột của bảng bằng cỡ
   chữ trong bảng và không xuống dòng; bảng lượt sàng lọc chọn được nhiều hồ sơ rồi **Áp dụng đề xuất
