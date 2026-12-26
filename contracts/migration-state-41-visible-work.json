@@ -279,7 +279,7 @@
     "apps/api/migrations/versions/0070_ai_pace.sql": "24a116610379f42226d337a8c2441d45ca215ab3f2e1ab7bc4e3431bef598a15",
     "apps/api/migrations/versions/0070_ai_pace_down.sql": "e88d1fc04c46781476c4e0f98f95816d414f1a17afd84d87c27564387d8f56e7",
     "apps/api/migrations/versions/0071_visible_work.py": "0a2fc8d3e58388468b6d4a7c17fddb2e85fb8c66935827126e16cc291b084dc4",
-    "apps/api/migrations/versions/0071_visible_work.sql": "6cbdc77feb06941c12e8af898f6847ca922d3e7fb0473b686e70166347328d43",
+    "apps/api/migrations/versions/0071_visible_work.sql": "8d11174d408fb3686cb038be881da3be56ac8735dff1d7cc114f9e45232bbfbf",
     "apps/api/migrations/versions/0071_visible_work_down.sql": "07ab8f2cd4d3a4316a56e2fcdbd57dc0017baacf87a8a53976569d4f43b2e271"
   },
   "head": "0071_visible_work",

@@ -1532,6 +1532,7 @@ def test_consent_dates_come_only_with_visible_rows(recruitment: Recruitment) -> 
         "screening_board_v4",
         "screening_item_state_v1",
         "screening_item_add_v2",
+        "ai_job_create_v1",
         "ai_job_create_v2",
     ],
 )
@@ -1542,15 +1543,15 @@ def test_company_deletion_and_screening_never_deadlock(recruitment: Recruitment,
     application = apply(r, "Lê Văn Không Kẹt Khóa (hư cấu)")
     checked(add(r, run, application))
     # The deletion stops here holding the company but, for a write, not yet the application.
-    writes = call in ("screening_item_add_v2", "ai_job_create_v2")
-    held = (
-        (
-            "SELECT 1 FROM cv.ai_assessment_job WHERE id=%s FOR SHARE",
-            create_job(r, application)["job"]["id"],
-        )
-        if writes
-        else ("SELECT 1 FROM cv.application WHERE id=%s FOR SHARE", app_id(application))
-    )
+    writes = call in ("screening_item_add_v2", "ai_job_create_v1", "ai_job_create_v2")
+    if writes:
+        job_id = str(create_job(r, application)["job"]["id"])
+        if call == "ai_job_create_v1":
+            # Settle the job so ai_job_create_v1 passes AI_BUSY and reaches application_get_v1.
+            fail_job(r, job_id, "AI_TIMEOUT")
+        held = ("SELECT 1 FROM cv.ai_assessment_job WHERE id=%s FOR SHARE", job_id)
+    else:
+        held = ("SELECT 1 FROM cv.application WHERE id=%s FOR SHARE", app_id(application))
     company_record = checked(
         r.workspace.client.get(f"/staff/v1/companies/{company}", headers=r.admin.headers())
     )
@@ -1585,11 +1586,16 @@ def test_company_deletion_and_screening_never_deadlock(recruitment: Recruitment,
                 "screening_board_v4": (run, definition),
                 "screening_item_state_v1": (run, app_id(application)),
                 "screening_item_add_v2": (run, app_id(application), uuid4()),
+                "ai_job_create_v1": (app_id(application), uuid4(), uuid4(), "0" * 64),
                 "ai_job_create_v2": (app_id(application), run, uuid4(), uuid4(), "0" * 64),
             }
             found = db.execute(
                 f"SELECT cv.{call}({','.join(['%s'] * len(values[call]))})", values[call]
             ).fetchone()
+            if call == "ai_job_create_v1":
+                # AiAssessments.create calls candidate_name (application_get_v1) in the same
+                # transaction, which takes the company share lock.
+                db.execute("SELECT cv.application_get_v1(%s)", (app_id(application),)).fetchone()
             db.execute("SET CONSTRAINTS ALL IMMEDIATE")
             db.execute("SELECT cv.auth_validate_transaction()")
         assert found is not None
