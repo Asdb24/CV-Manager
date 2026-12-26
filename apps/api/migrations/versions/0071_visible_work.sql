@@ -626,6 +626,8 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_NOT_FOUND' USING ERRCODE='P1208'; END IF;
  fingerprint:=cv.canonical_digest_v1(jsonb_build_array(a.scope_id,target));
  prior:=cv.phase12_command_begin_v1('evaluation.ai_job',key,fingerprint);
+ -- Lock the company first, as company_delete_v2 does; the API calls application_get_v1 next.
+ PERFORM cv.application_parents_lock_v1(a);
  PERFORM cv.lock_scope_v2(a.scope_id);
  -- Serialize job creation per application, like assessment writes.
  SELECT * INTO a FROM cv.application WHERE (tenant_id,id)=(t,target) FOR UPDATE;
