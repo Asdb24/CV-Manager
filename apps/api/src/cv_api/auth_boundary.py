@@ -10,6 +10,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from cv_api.pdf_validation import MAX_PDF_INPUT_BYTES
 
+# Set on every staff and public response, in place of what the route wrote.
+GUARDED_HEADERS = {b"cache-control": b"no-store", b"x-content-type-options": b"nosniff"}
 PDF_CONTENT_PATH = re.compile(r"/staff/v1/candidates/[^/]+/pdfs/[^/]+/content\Z")
 PDF_BODY_PATH = re.compile(r"/staff/v1/candidates/[^/]+/pdfs/uploads/[^/]+/bytes\Z")
 # A dropped CV read in memory to prefill the batch intake; its route bounds the body itself.
@@ -263,11 +265,15 @@ class AuthenticationBoundary:
 
         async def guarded_send(message: Message) -> None:
             if message["type"] == "http.response.start" and (private or public):
-                response_headers = list(message.get("headers", []))
-                response_headers.extend(
-                    [(b"cache-control", b"no-store"), (b"x-content-type-options", b"nosniff")]
-                )
-                message = {**message, "headers": response_headers}
+                message = {
+                    **message,
+                    "headers": [
+                        header
+                        for header in message.get("headers", [])
+                        if header[0].lower() not in GUARDED_HEADERS
+                    ]
+                    + list(GUARDED_HEADERS.items()),
+                }
             await send(message)
 
         await self.app(scope, replay, guarded_send)

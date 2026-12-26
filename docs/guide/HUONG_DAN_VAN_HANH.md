@@ -48,8 +48,7 @@ của Windows tính theo kiểu MiB, GiB nhưng ghi chữ MB, GB.
   xem số **Khả dụng** (**Available**). Thiếu RAM thì AI báo lỗi; đóng bớt chương trình rồi chạy
   lại. Không dùng AI thì chấm tay vẫn chạy bình thường.
 - **Ổ đĩa**:
-  - bộ cài: chưa đo cho bản kèm Vulkan (bản 0.1.1 khoảng 70 MB); thư mục cài cần thêm khoảng 86 MB
-    khi giải nén cho bản Vulkan;
+  - bộ cài: khoảng 75 MB; thư mục cài có thêm khoảng 86 MB cho phần chạy trên card đồ họa;
   - hai tệp mô hình AI tổng khoảng 5,6 GB; khi tải hay nhập lần đầu, ổ chứa thư mục dữ liệu
     (thường là ổ C:) cần còn trống khoảng 6,2 GB (cỡ hai tệp cộng 512 MiB dự phòng);
   - dữ liệu (cơ sở dữ liệu, CV) tăng dần theo lượng dùng. Mỗi CV PDF tối đa 10 MB. Kho CV luôn
@@ -530,7 +529,9 @@ Trợ lý soạn bộ tiêu chí luôn chạy bằng CPU.
 
 Kết quả trên GPU có thể khác CPU chút ít. Đo trên 24 CV phát triển với một laptop RTX 4060: 130/142
 tiêu chí (91,5%) cho cùng mức; thời gian trung bình mỗi CV khoảng 307 giây trên CPU và 70 giây trên
-CUDA. Số đo cho Vulkan trên 24 CV phát triển và trên lô 5 CV trong ứng dụng: chưa đo.
+CUDA. Bản Vulkan của bộ cài, đo sau đó ở chế độ theo lô trên cùng máy: 137/148 tiêu chí (92,6%) cùng
+mức; khoảng 45 giây mỗi CV so với 233 giây trên CPU. Cả lô 5 CV trong ứng dụng xong sau gần 3 phút
+trên card và hơn 11 phút trên CPU.
 
 ### Đặt thêm bản CUDA cho card NVIDIA (tùy chọn)
 

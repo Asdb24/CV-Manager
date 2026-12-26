@@ -133,15 +133,24 @@ replaces=True)`, tức không còn kết quả nào của card); chạy lại t�
 Máy RTX 4060 Laptop, cắm sạc. Lệnh: `ai_check` từng nhóm của `tests/fixtures/ai/corpus/dev`, chế
 độ tuần tự, CPU một lần, CUDA hai lần, cấu hình phát triển; so bằng `scripts.gpu_backend compare`.
 
+| So sánh                 | Tiêu chí cùng mức | Cùng trạng thái AI 1 | Cùng trích dẫn  | Thời gian mỗi CV       |
+| ----------------------- | ----------------- | -------------------- | --------------- | ---------------------- |
+| CPU so với CUDA         | 130/142 (91,5%)   | 129/142 (90,8%)      | 105/142 (73,9%) | 307 s → 70 s (4,4 lần) |
+| CUDA lần 1 so với lần 2 | 148/148 (100%)    | 148/148              | 148/148         | 70 s, 74 s             |
+
+Bản Vulkan của bộ cài đo ngày 25–26/12/2026, cùng máy (driver NVIDIA 621.47, cắm sạc), cùng 24 CV
+nhưng ở chế độ theo lô như ứng dụng 0.1.2 đang chạy, nên thời gian không so thẳng được với bảng trên:
+
 | So sánh                   | Tiêu chí cùng mức | Cùng trạng thái AI 1 | Cùng trích dẫn  | Thời gian mỗi CV       |
 | ------------------------- | ----------------- | -------------------- | --------------- | ---------------------- |
-| CPU so với CUDA           | 130/142 (91,5%)   | 129/142 (90,8%)      | 105/142 (73,9%) | 307 s → 70 s (4,4 lần) |
-| CUDA lần 1 so với lần 2   | 148/148 (100%)    | 148/148              | 148/148         | 70 s, 74 s             |
-| CPU so với Vulkan         | chưa đo           | chưa đo              | chưa đo         | chưa đo                |
-| Vulkan lần 1 so với lần 2 | chưa đo           | chưa đo              | chưa đo         | chưa đo                |
+| CPU so với Vulkan         | 137/148 (92,6%)   | 136/148 (91,9%)      | 113/148 (76,4%) | 233 s → 45 s (5,1 lần) |
+| Vulkan lần 1 so với lần 2 | 148/148 (100%)    | 148/148              | 148/148         | 64 s, 45 s             |
 
-- **CUDA lặp lại y hệt chính nó.**
-- **So với CPU, 12/142 tiêu chí khác mức:**
+- **Cả CUDA lẫn Vulkan đều lặp lại y hệt chính nó.**
+- **Vulkan so với CPU, 11/148 tiêu chí khác mức:** 8 tiêu chí một bên có mức, bên kia "Chưa rõ";
+  1 tiêu chí lệch một bậc; 2 tiêu chí lệch hai bậc (CPU mức 3, Vulkan mức 1).
+- Lúc đo CPU máy có chạy thêm bài thử khác, nên thời gian CPU có thể dài hơn thực tế một chút.
+- **CUDA so với CPU, 12/142 tiêu chí khác mức:**
   - 10 tiêu chí: một bên có mức, bên kia "Chưa rõ";
   - 2 tiêu chí: lệch một bậc.
 - Chưa có nhãn nên chưa biết bên nào đúng hơn; nguyên nhân là phép tính dấu phẩy động khác nhau
@@ -150,19 +159,21 @@ Máy RTX 4060 Laptop, cắm sạc. Lệnh: `ai_check` từng nhóm của `tests/
 - Chủ dự án quyết định ưu tiên GPU (05/12), nên `auto_select` của CUDA và Vulkan là `true` và
   cấu hình phát triển dùng `device: "auto"`. Cấu hình kiểm thử vẫn là `cpu`.
 
-## Số đo cần hoàn tất trước phát hành 0.1.2
+## Số đo cho bản 0.1.2
 
-Ghi kèm tên máy, phiên bản driver và ngày đo sau khi thực hiện:
+Máy RTX 4060 Laptop, cắm sạc, driver NVIDIA 621.47, ngày 26/12/2026. Lô 5 CV đo bằng
+`scripts/batch100.py` trên một bản cài tạm có `llama-vulkan\` và không có `runtime-cuda\`,
+`device: "auto"`; thời gian tính từ lúc tạo lượt sàng lọc tới kết quả AI cuối cùng.
 
-| Hạng mục đo                                                                                                        | Kết quả | Máy / driver / ngày |
-| ------------------------------------------------------------------------------------------------------------------ | ------- | ------------------- |
-| Cổng A: 5 CV trên Vulkan (lặp 2 lượt, RTX 4060 cắm sạc, tạm dời `runtime-cuda\`)                                   | chưa đo | chưa đo             |
-| Cổng B: request AI 1 đầu tiên của lô 1 so với lô 2 (kiểm cache shader Vulkan)                                      | chưa đo | chưa đo             |
-| Chất lượng 24 CV phát triển: `ai_check` Vulkan × 2 và `gpu_backend compare` với CPU                                | chưa đo | chưa đo             |
-| Cổng C: bộ cài trên máy ảo không card và laptop chỉ có đồ họa tích hợp (5 CV, câu thiết bị, không hộp lỗi Windows) | chưa đo | chưa đo             |
-| Cổng D: đổi tên một tệp trong `payload\llama-vulkan\`, lô sau chạy bằng CPU và hoàn tất                            | chưa đo | chưa đo             |
-| Laptop đồ họa lai có card tích hợp bị từ chối: thời gian thử lại mỗi 10 phút                                       | chưa đo | chưa đo             |
-| Dung lượng tệp bộ cài 0.1.2 sau khi kèm `llama-vulkan\`                                                            | chưa đo | chưa đo             |
+| Hạng mục đo                                                                  | Kết quả                                                                                                                              |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Lô 5 CV trên Vulkan, hai lượt, mỗi lượt một bản cài mới                      | 172 giây và 166 giây; CV đầu 60 và 55 giây (gồm kiểm tra card và nạp mô hình), 4 CV sau khoảng 27 giây mỗi CV; VRAM cao nhất 3,3 GiB |
+| Cùng lô 5 CV khi thiếu tệp `ggml-vulkan.dll` trong `payload\llama-vulkan\`   | Tự chạy bằng CPU, cả 5 CV hoàn tất, 675 giây (chậm hơn khoảng 4 lần)                                                                 |
+| Chất lượng 24 CV phát triển, Vulkan so với CPU                               | 137/148 tiêu chí cùng mức (bảng ở trên)                                                                                              |
+| Dung lượng tệp bộ cài 0.1.2                                                  | Khoảng 75 MB (bản 0.1.1: 71 MB)                                                                                                      |
+| Request AI 1 đầu tiên của lô thứ hai trên cùng bản cài (bộ nhớ đệm shader)   | chưa đo                                                                                                                              |
+| Máy không có card và laptop chỉ có đồ họa tích hợp                           | chưa đo: chưa có máy để thử                                                                                                          |
+| Laptop đồ họa lai có card tích hợp bị từ chối: thời gian thử lại mỗi 10 phút | chưa đo                                                                                                                              |
 
 ## Kiểm định
 
@@ -172,6 +183,6 @@ Ghi kèm tên máy, phiên bản driver và ngày đo sau khi thực hiện:
   `device=cuda`, so mức, trạng thái "Chưa rõ" và trích dẫn từng tiêu chí; đo R1 (lặp lại), R2
   (RAM), R3 (thời gian).
 - `auto_select` chỉ bật khi chủ dự án cho phép: CUDA ngày 06/12, sau khi chấp nhận mức khác biệt đo
-  được; Vulkan theo quyết định 05/12, số đo ghi ở bảng trên trước khi phát hành 0.1.2.
+  được; Vulkan theo quyết định 05/12, số đo ghi ở các bảng trên.
 - Khi đóng băng định nghĩa để chạy holdout, thiết bị là một phần của định nghĩa
   (`docs/process/AI_QUALIFICATION.md`, mục 1).
