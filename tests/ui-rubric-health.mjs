@@ -3569,3 +3569,41 @@ test("attack 4: <th scope='row' class='... rubric-health-row-head'> DOM uses cv-
     assert.ok(m[0].includes("[overflow-wrap:break-word]"));
   }
 });
+
+test("RubricHealthContent wraps only column headers over 24 chars", () => {
+  const html = renderWithUi(
+    React.createElement(RubricHealthContent, {
+      companyId: COMPANY_ID,
+      versionsState: {
+        kind: "ready",
+        versions: sampleVersions(),
+        approvedRubricId: RUBRIC_V2,
+      },
+      selectedRubricId: RUBRIC_V2,
+      reportState: { kind: "ready", report: sufficientReport() },
+      onSelectRubric() {},
+      onRetryVersions() {},
+      onRetryReport() {},
+    }),
+  );
+
+  const thead = /<thead\b[^>]*>([\s\S]*?)<\/thead>/u.exec(html)?.[1];
+  assert.ok(thead, "RubricHealthContent must render <thead>");
+  const headMatches = [...thead.matchAll(/<th\b([^>]*)>([\s\S]*?)<\/th>/gu)];
+  assert.equal(headMatches.length, 6);
+
+  for (const match of headMatches) {
+    const cls = /\bclass="([^"]*)"/u.exec(match[1])?.[1] ?? "";
+    const classes = cls.split(/\s+/u);
+    const label = match[2].replace(/<[^>]+>/gu, "").trim();
+    assert.ok(classes.includes("text-sm"), label);
+    assert.equal(classes.includes("text-xs"), false, label);
+    if (label.length <= 24) {
+      assert.ok(classes.includes("whitespace-nowrap"), label);
+      assert.equal(classes.includes("whitespace-normal"), false, label);
+    } else {
+      assert.ok(classes.includes("whitespace-normal"), label);
+      assert.ok(classes.some((c) => c.startsWith("min-w-")), label);
+    }
+  }
+});

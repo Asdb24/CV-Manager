@@ -6160,3 +6160,42 @@ test("In a browser with real main.tsx CSS load order, .cv-theme wrapper, and com
     await browser.close();
   }
 });
+
+test("TableHead uses text-sm and whitespace-nowrap without text-xs", () => {
+  const { Table, TableHeader, TableRow, TableHead } = loadTsModule(
+    "packages/ui/src/components/ui/table.tsx",
+  );
+
+  const html = renderToStaticMarkup(
+    React.createElement(
+      Table,
+      null,
+      React.createElement(
+        TableHeader,
+        null,
+        React.createElement(
+          TableRow,
+          null,
+          React.createElement(TableHead, null, "Ứng viên"),
+        ),
+      ),
+    ),
+  );
+  const [head] = findElements(html, "th");
+  assert(head, "TableHead must render <th>");
+  assert.equal(head["data-slot"], "cv-table-head");
+  const classes = (head.class ?? "").split(/\s+/u);
+  assert(
+    classes.includes("text-sm"),
+    `TableHead must include text-sm, got "${head.class}"`,
+  );
+  assert(
+    classes.includes("whitespace-nowrap"),
+    `TableHead must include whitespace-nowrap, got "${head.class}"`,
+  );
+  assert.equal(
+    classes.includes("text-xs"),
+    false,
+    `TableHead must not include text-xs, got "${head.class}"`,
+  );
+});

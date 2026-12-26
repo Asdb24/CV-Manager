@@ -453,22 +453,25 @@ function RubricHealthBody(p: {
           </TableCaption>
           <TableHeader>
             <TableRow>
-              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+              <TableHead scope="col" className="px-3 py-2.5">
                 Tiêu chí
               </TableHead>
-              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+              <TableHead scope="col" className="px-3 py-2.5">
                 Điểm cần chú ý
               </TableHead>
-              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+              <TableHead scope="col" className="px-3 py-2.5">
                 Số hồ sơ theo mức
               </TableHead>
-              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+              <TableHead scope="col" className="px-3 py-2.5">
                 Chưa rõ
               </TableHead>
-              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+              <TableHead scope="col" className="px-3 py-2.5">
                 Yêu cầu bắt buộc
               </TableHead>
-              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+              <TableHead
+                scope="col"
+                className="min-w-[10rem] px-3 py-2.5 whitespace-normal"
+              >
                 So với đề xuất AI (số đếm)
               </TableHead>
             </TableRow>

@@ -363,7 +363,7 @@ export function CompareTable({
           <tr>
             <th
               scope="col"
-              className="w-[11.5rem] border-b border-border bg-muted/80 px-3 py-3 text-left align-bottom whitespace-normal [overflow-wrap:break-word] lg:w-[13rem]"
+              className="w-[11.5rem] border-b border-border bg-muted/80 px-3 py-3 text-left align-bottom whitespace-nowrap lg:w-[13rem]"
             >
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                 <IconArrowsDiff

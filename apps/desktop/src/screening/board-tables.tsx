@@ -439,7 +439,7 @@ export function PendingTable({
                 <TableHead
                   scope="rowgroup"
                   colSpan={colSpan}
-                  className="p-0 text-xs font-semibold text-foreground whitespace-normal"
+                  className="p-0 text-sm font-semibold text-foreground whitespace-normal"
                 >
                   <FoldButton
                     open={isOpen}
@@ -447,7 +447,7 @@ export function PendingTable({
                       onToggleGroup(band);
                     }}
                     controls={bodyId}
-                    className="w-full px-3 py-2 text-xs"
+                    className="w-full px-3 py-2"
                   >
                     <span>
                       {bandTitle(band, items.length)}
