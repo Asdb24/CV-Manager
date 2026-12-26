@@ -1,5 +1,6 @@
 """Authenticated staff PDF extraction with a database-bound run lease."""
 
+import logging
 import unicodedata
 from datetime import datetime
 from hashlib import sha256
@@ -8,7 +9,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from cv_foundation.contracts import SafeError
-from cv_foundation.database import Transaction
+from cv_foundation.database import PersistenceError, Transaction
 from cv_foundation.settings import ClosedModel, Resources
 from cv_worker.pdf_extract import (
     ExtractionError,
@@ -25,10 +26,21 @@ from pydantic import Field, ValidationError, field_validator
 
 from cv_api.auth_boundary import pdf_byte_limit
 from cv_api.auth_routes import OperationKey, StaffProof
+from cv_api.authentication import AuthenticationError
 from cv_api.documents import DocumentError, Documents
 from cv_api.pdf_routes import Revision
 
+logger = logging.getLogger(__name__)
 Item = Annotated[int, Path(ge=1, le=10_000)]
+_FAILURE_CODES = frozenset(
+    {
+        "EXTRACTION_INTERRUPTED",
+        "EXTRACTION_TIMEOUT",
+        "EXTRACTION_PDF_INVALID",
+        "EXTRACTION_SOURCE_UNAVAILABLE",
+        "EXTRACTION_WORKER_FAILURE",
+    }
+)
 
 
 def _validated[Output: ClosedModel](model: type[Output], body: object) -> Output:
@@ -139,6 +151,7 @@ class FactReviewResult(ClosedModel):
 class Claim(ClosedModel):
     state: Literal["cached", "busy", "claimed"]
     lease: UUID | None = None
+    lease_secret: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     timeout_ms: int | None = None
     content_digest: str | None = None
     reusable_digest: str | None = None
@@ -294,78 +307,100 @@ def router(configured: Documents | None, resources: Resources) -> APIRouter:
             raise DocumentError("PDF_EXTRACTION_BUSY")
         if claim.state == "cached":
             return status(candidate_id, document_id, revision, token)
-        if claim.lease is None or claim.content_digest is None or claim.timeout_ms is None:
+        if (
+            claim.lease is None
+            or claim.lease_secret is None
+            or claim.content_digest is None
+            or claim.timeout_ms is None
+        ):
             raise DocumentError("PDF_EXTRACTION_UNAVAILABLE")
-        payload = digest = error = None
+        lease = claim.lease
+        lease_secret = bytes.fromhex(claim.lease_secret)
+        payload: str | None = None
+        digest: str | None = None
+        error: str | None = None
+        settled = False
         try:
-            data = service.read(
-                token,
-                candidate_id,
-                revision,
-                document_id,
-                admitted_pdf=True,
-                max_read_bytes=byte_limit,
-            )
-            remaining = claim.timeout_ms - int((monotonic() - started) * 1000)
-            if remaining <= 0:
-                raise ExtractionError("EXTRACTION_TIMEOUT")
-            digest = claim.reusable_digest
-            if digest is None:
-                result = run_pdf_extraction(
-                    data,
-                    content_digest=claim.content_digest,
-                    max_pages=resources.max_pdf_pages,
-                    max_characters=resources.max_text_characters,
-                    timeout_ms=remaining,
-                    expected_definition=definition,
-                )
-                encoded = canonical_result(result)
-                payload = encoded.decode("utf-8")
-                digest = sha256(encoded).hexdigest()
-        except ExtractionError as exc:
-            error = str(exc)
-        except DocumentError as exc:
-            if str(exc) not in {"STORAGE_UNAVAILABLE", "PDF_UPLOAD_LIMIT"}:
-                raise
-            error = "EXTRACTION_SOURCE_UNAVAILABLE"
-
-        def finish(tx: Transaction, failure: str | None, verification: str | None = None) -> None:
-            tx.execute(
-                "SELECT cv.staff_pdf_parse_finish_v1("
-                "%s,%s,%s,%s,%s,%s::cv.digest,%s::cv.digest,%s,%s,%s::cv.digest)",
-                (
-                    *args,
-                    claim.lease,
-                    definition,
-                    digest if failure is None else None,
-                    payload if failure is None else None,
-                    failure,
-                    verification,
-                ),
-            )
-
-        if error is None:
-            if digest is None:
-                raise DocumentError("PDF_EXTRACTION_UNAVAILABLE")
             try:
-                service.finish_verified_pdf(
+                data = service.read(
                     token,
                     candidate_id,
                     revision,
                     document_id,
-                    claim.lease,
-                    definition,
-                    digest,
-                    lambda tx, proof: finish(tx, None, proof),
-                    max_bytes=byte_limit,
+                    admitted_pdf=True,
+                    max_read_bytes=byte_limit,
                 )
+                remaining = claim.timeout_ms - int((monotonic() - started) * 1000)
+                if remaining <= 0:
+                    raise ExtractionError("EXTRACTION_TIMEOUT")
+                digest = claim.reusable_digest
+                if digest is None:
+                    result = run_pdf_extraction(
+                        data,
+                        content_digest=claim.content_digest,
+                        max_pages=resources.max_pdf_pages,
+                        max_characters=resources.max_text_characters,
+                        timeout_ms=remaining,
+                        expected_definition=definition,
+                    )
+                    encoded = canonical_result(result)
+                    payload = encoded.decode("utf-8")
+                    digest = sha256(encoded).hexdigest()
+            except ExtractionError as exc:
+                error = str(exc)
             except DocumentError as exc:
-                if str(exc) != "STORAGE_UNAVAILABLE":
+                if str(exc) not in {"STORAGE_UNAVAILABLE", "PDF_UPLOAD_LIMIT"}:
                     raise
                 error = "EXTRACTION_SOURCE_UNAVAILABLE"
-        if error is not None:
-            with service._staff(token) as tx:
-                finish(tx, error)
+
+            def finish(
+                tx: Transaction, failure: str | None, verification: str | None = None
+            ) -> None:
+                tx.execute(
+                    "SELECT cv.staff_pdf_parse_finish_v1("
+                    "%s,%s,%s,%s,%s,%s::cv.digest,%s::cv.digest,%s,%s,%s::cv.digest)",
+                    (
+                        *args,
+                        lease,
+                        definition,
+                        digest if failure is None else None,
+                        payload if failure is None else None,
+                        failure,
+                        verification,
+                    ),
+                )
+
+            if error is None:
+                if digest is None:
+                    raise DocumentError("PDF_EXTRACTION_UNAVAILABLE")
+                try:
+                    service.finish_verified_pdf(
+                        token,
+                        candidate_id,
+                        revision,
+                        document_id,
+                        lease,
+                        definition,
+                        digest,
+                        lambda tx, proof: finish(tx, None, proof),
+                        max_bytes=byte_limit,
+                    )
+                    settled = True
+                except DocumentError as exc:
+                    if str(exc) != "STORAGE_UNAVAILABLE":
+                        raise
+                    error = "EXTRACTION_SOURCE_UNAVAILABLE"
+            if error is not None:
+                with service._staff(token) as tx:
+                    finish(tx, error)
+                settled = True
+        finally:
+            if not settled:
+                failure = error if error in _FAILURE_CODES else "EXTRACTION_INTERRUPTED"
+                try:
+                    service.release_pdf_extraction(lease, lease_secret, failure)
+                except (DocumentError, PersistenceError, AuthenticationError) as exc:
+                    logger.warning("PDF_EXTRACTION_RELEASE_FAILED code=%s", exc)
         if error == "EXTRACTION_SOURCE_UNAVAILABLE":
             raise DocumentError("STORAGE_UNAVAILABLE")
         return status(candidate_id, document_id, revision, token)

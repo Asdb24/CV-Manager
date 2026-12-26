@@ -8,7 +8,7 @@ import {
 } from "./run";
 
 export function useDeleteRun(
-  remove: (target: DeleteTarget) => Promise<DeleteOutcome>,
+  remove: (target: DeleteTarget, retried: boolean) => Promise<DeleteOutcome>,
 ): {
   run: DeleteRun | null;
   running: boolean;
@@ -61,7 +61,7 @@ export function useDeleteRun(
       try {
         const result = await advance(
           initial,
-          (target) => removeRef.current(target),
+          (target, retried) => removeRef.current(target, retried),
           () => stopRef.current,
           (next) => {
             runRef.current = next;

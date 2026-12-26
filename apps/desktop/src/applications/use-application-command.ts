@@ -13,22 +13,20 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import type { Candidate } from "../candidates/client";
 import {
   applicationCommands,
+  commandValidForCandidate,
   currentApplicationCommand,
   notifyApplicationCommands,
   peekApplicationCommand,
+  recordSettledApplicationCommand,
   subscribeApplicationCommands,
+  takeSettledApplicationCommand,
   type ApplicationCommand,
+  type ApplicationCommandCompletion,
 } from "./commands";
 
 export type ApplicationRequest =
   | { kind: "create"; positionId: string }
   | { kind: "move"; base: Application; body: ApplicationMove };
-
-type SettledResult = Awaited<NonNullable<ApplicationCommand["completion"]>>;
-type PendingDelivery = {
-  operation: ApplicationCommand;
-  result: SettledResult;
-};
 
 function matchesTarget(
   session: MemorySessionState,
@@ -44,6 +42,47 @@ function matchesTarget(
     state.candidate.consent_status === "active" &&
     state.candidate.archived_at === null
   );
+}
+
+/**
+ * Checks whether an idle unresolved command belonging to another candidate still
+ * points to an existing, active candidate in the same scope; clears it otherwise.
+ */
+async function verifyForeignCommand(
+  session: MemorySessionState,
+  operation: ApplicationCommand,
+  signal: AbortSignal,
+): Promise<void> {
+  try {
+    const result = await session
+      .client()
+      .GET("/staff/v1/candidates/{candidate_id}", {
+        params: { path: { candidate_id: operation.candidateId } },
+        signal,
+      });
+    if (
+      signal.aborted ||
+      !session.isCurrent(operation.ticket) ||
+      applicationCommands.current(session) !== operation ||
+      operation.active ||
+      operation.completion !== null
+    ) {
+      return;
+    }
+    const status = result.response.status;
+    const gone =
+      (status === 404 && result.error?.code === "CANDIDATE_NOT_FOUND") ||
+      status === 403 ||
+      (result.response.ok &&
+        result.data !== undefined &&
+        !commandValidForCandidate(operation, result.data));
+    if (gone) {
+      applicationCommands.complete(session, operation.candidateId, operation);
+      notifyApplicationCommands(session);
+    }
+  } catch {
+    // Keep the unresolved command intact on transient network or abort errors.
+  }
 }
 
 /**
@@ -103,7 +142,6 @@ export function useApplicationCommand(options: {
     null,
   );
   const watched = useRef<ApplicationCommand | null>(null);
-  const pendingDelivery = useRef<PendingDelivery | null>(null);
   const alive = useRef(true);
   const current = useRef({
     authority,
@@ -128,7 +166,6 @@ export function useApplicationCommand(options: {
     alive.current = true;
     return () => {
       alive.current = false;
-      pendingDelivery.current = null;
       // An unresolved write may have committed. Its exact key/body stay in memory.
     };
   }, []);
@@ -149,13 +186,12 @@ export function useApplicationCommand(options: {
   }, [session, syncCommand]);
 
   useEffect(() => {
-    pendingDelivery.current = null;
     setFailure(null);
     setFailedCommand(null);
   }, [session, authority, candidate.id, candidate.privacy_epoch]);
 
   const deliver = useCallback(
-    (operation: ApplicationCommand, result: SettledResult) => {
+    (operation: ApplicationCommand, result: ApplicationCommandCompletion) => {
       const finished = current.current;
       setWorking(false);
       if (result.ok) {
@@ -189,7 +225,6 @@ export function useApplicationCommand(options: {
     )
       return;
     watched.current = operation;
-    pendingDelivery.current = null;
     setWorking(true);
     setFailure(null);
     setFailedCommand(null);
@@ -213,7 +248,9 @@ export function useApplicationCommand(options: {
           const settled =
             applicationCommands.current(session) === operation &&
             session.isCurrent(operation.ticket);
+          const result = { ok: true as const, value, settled };
           if (settled) {
+            recordSettledApplicationCommand(session, operation, result);
             applicationCommands.complete(
               session,
               operation.candidateId,
@@ -221,18 +258,20 @@ export function useApplicationCommand(options: {
             );
             notifyApplicationCommands(session);
           }
-          return { ok: true as const, value, settled };
+          return result;
         },
         (error: unknown) => {
           operation.active = false;
           const settled =
             applicationCommands.current(session) === operation &&
             session.isCurrent(operation.ticket);
+          const result = { ok: false as const, error, settled };
           if (settled) {
             const observed = applicationFailure(error);
             if (outcomeUnknown(observed.status)) {
               operation.completion = null;
             } else {
+              recordSettledApplicationCommand(session, operation, result);
               applicationCommands.complete(
                 session,
                 operation.candidateId,
@@ -241,7 +280,7 @@ export function useApplicationCommand(options: {
             }
             notifyApplicationCommands(session);
           }
-          return { ok: false as const, error, settled };
+          return result;
         },
       );
     }
@@ -261,28 +300,38 @@ export function useApplicationCommand(options: {
       return;
     }
     if (!finished.canRead || !finished.canWrite) {
-      pendingDelivery.current = { operation, result };
       if (stillWatching) {
         setWorking(false);
         syncCommand(peekApplicationCommand(session, finished.candidate));
       }
       return;
     }
+    if (result.ok || !outcomeUnknown(applicationFailure(result.error).status)) {
+      const taken = takeSettledApplicationCommand(
+        session,
+        finished.candidate,
+        operation,
+      );
+      if (!taken) {
+        if (stillWatching) {
+          setWorking(false);
+          syncCommand(peekApplicationCommand(session, finished.candidate));
+        }
+        return;
+      }
+    }
     deliver(operation, result);
   }
 
   useEffect(() => {
-    const pending = pendingDelivery.current;
-    if (pending) {
-      if (!matchesTarget(session, pending.operation, current.current)) {
-        pendingDelivery.current = null;
-      } else if (canRead && canWrite) {
-        pendingDelivery.current = null;
-        deliver(pending.operation, pending.result);
+    const previous = currentApplicationCommand(session, candidate);
+    if (canRead && canWrite) {
+      const settled = takeSettledApplicationCommand(session, candidate);
+      if (settled) {
+        deliver(settled.operation, settled.result);
         return;
       }
     }
-    const previous = currentApplicationCommand(session, candidate);
     syncCommand(previous);
     if (
       canRead &&
@@ -308,6 +357,23 @@ export function useApplicationCommand(options: {
     syncCommand,
     deliver,
   ]);
+
+  useEffect(() => {
+    if (
+      !canRead ||
+      !canWrite ||
+      !command ||
+      command.candidateId === candidate.id ||
+      command.active ||
+      command.completion !== null
+    )
+      return;
+    const controller = new AbortController();
+    void verifyForeignCommand(session, command, controller.signal);
+    return () => {
+      controller.abort();
+    };
+  }, [session, canRead, canWrite, candidate.id, command, snapshot.active]);
 
   function begin(request: ApplicationRequest): boolean {
     if (

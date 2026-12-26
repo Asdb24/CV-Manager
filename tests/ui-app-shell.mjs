@@ -1335,9 +1335,10 @@ test("R23: staying returns focus to a connected opener, or to main h1 when opene
       mainSource,
       /function openPosition\(\s*companyId: string,\s*positionId: string,?\s*\)\s*\{\s*go\(companyHash\("positions",\s*companyId\),\s*\(\)\s*=>\s*\{\s*setPositionRequest\(\{\s*companyId,\s*positionId\s*\}\);\s*focusHeading\(\);\s*\}\);/u,
     );
+    assert.match(navBlock, /\bopenCompany: openCompanyRoute,/u);
     assert.match(
-      navBlock,
-      /openCompany:\s*\(companyId\)\s*=>\s*\{\s*go\(companyHash\("companies",\s*companyId\),\s*focusHeading\);/u,
+      mainSource,
+      /function openCompanyRoute\(id: string \| null\)\s*\{\s*go\(companyHash\("companies",\s*id\),\s*focusHeading\);/u,
     );
     assert.match(
       navBlock,

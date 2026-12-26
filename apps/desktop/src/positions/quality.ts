@@ -108,6 +108,38 @@ export function keepPresentWarnings(
   return reviewed.filter((id) => valid.has(id));
 }
 
+function criterionIssueSlice(
+  code: string,
+  criterion: Definition["criteria"][number],
+): unknown {
+  switch (code) {
+    case "WEIGHT_INVALID":
+      return criterion.weight;
+    case "CRITERION_INCOMPLETE":
+    case "PROTECTED_FEATURE":
+      return [criterion.title, criterion.description];
+    case "LEVELS_INCOMPLETE":
+      return criterion.levels.map((anchor) => anchor.level);
+    case "LEVEL_DESCRIPTION_MISSING":
+    case "DUPLICATE_LEVEL_DESCRIPTION":
+      return criterion.levels.map((anchor) => [
+        anchor.level,
+        anchor.description,
+      ]);
+    case "EVIDENCE_UNDEFINED":
+      return criterion.evidence_requirement;
+    case "SOURCE_REFERENCE_REQUIRED":
+      return criterion.source_ids;
+    case "DURATION_INCOMPLETE":
+    case "DURATION_RANGE_INVALID":
+    case "DURATION_OVERLAP":
+    case "DURATION_GAP":
+      return criterion.levels.map((anchor) => [anchor.level, anchor.duration]);
+    default:
+      return criterion;
+  }
+}
+
 function issueStillApplies(
   issue: Issue,
   before: Definition,
@@ -123,7 +155,14 @@ function issueStillApplies(
     const beforeMatches = before.criteria.filter(
       (criterion) => criterion.key === key,
     );
-    return equalContent(beforeMatches, afterMatches);
+    return equalContent(
+      beforeMatches.map((criterion) =>
+        criterionIssueSlice(issue.code, criterion),
+      ),
+      afterMatches.map((criterion) =>
+        criterionIssueSlice(issue.code, criterion),
+      ),
+    );
   }
   if (issue.code === "WEIGHT_TOTAL_INVALID") {
     return equalContent(
@@ -140,7 +179,6 @@ function issueStillApplies(
   if (issue.code === "DEFINITION_INCOMPLETE" || issue.field === "definition") {
     return (
       before.title === after.title &&
-      before.jd_id === after.jd_id &&
       before.criteria.length === after.criteria.length
     );
   }
@@ -149,12 +187,6 @@ function issueStillApplies(
   }
   if (issue.field === "declared_engine") {
     return equalContent(before.declared_engine, after.declared_engine);
-  }
-  if (issue.field === "source_ids") {
-    return equalContent(
-      before.criteria.map((criterion) => criterion.source_ids),
-      after.criteria.map((criterion) => criterion.source_ids),
-    );
   }
   return equalContent(before.criteria, after.criteria);
 }
@@ -176,7 +208,20 @@ export function reportAfterEdit(
   const remaining = report.issues.filter((issue) =>
     issueStillApplies(issue, before, after),
   );
-  if (remaining.length === 0) return null;
-  if (remaining.length === report.issues.length) return report;
-  return { ...report, issues: remaining };
+  const semanticKeys = new Set<string>();
+  for (const issue of remaining) {
+    if (issue.code === "SEMANTIC_REVIEW" && issue.criterion_key) {
+      semanticKeys.add(issue.criterion_key);
+    }
+  }
+  const criteriaKeys = after.criteria.map((criterion) => criterion.key.trim());
+  const semanticComplete =
+    new Set(criteriaKeys).size === criteriaKeys.length &&
+    criteriaKeys.every((key) => key !== "" && semanticKeys.has(key));
+  const nextIssues = semanticComplete
+    ? remaining
+    : remaining.filter((issue) => issue.code !== "SEMANTIC_REVIEW");
+  if (nextIssues.length === 0) return null;
+  if (nextIssues.length === report.issues.length) return report;
+  return { ...report, issues: nextIssues };
 }

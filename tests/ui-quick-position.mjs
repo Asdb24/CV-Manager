@@ -125,8 +125,11 @@ const { QuickPositionDialog } =
 const { QuickPositionFormContent } =
   await import("../apps/desktop/src/positions/quick-create-form.tsx");
 
-const { PositionQuickProgressNotice } =
-  await import("../apps/desktop/src/positions/workspace-notices.tsx");
+const {
+  PositionDeferredQuickNotice,
+  PositionQuickProgressNotice,
+  statusNoticeKind,
+} = await import("../apps/desktop/src/positions/workspace-notices.tsx");
 
 // Minimal browser/build-time global shims required only because workspace.tsx
 // transitively imports screening/store.ts (top-level window listener) and
@@ -3828,4 +3831,54 @@ test("2r2/10: QuickPositionFormContent and QuickPositionFeedbackNotices have no 
     ),
   );
   assert.equal(noJdHtml.includes("Lỗi nguồn không chạm tới."), false);
+});
+
+test("final/11: PositionDeferredQuickNotice and statusNoticeKind render incomplete step-4 messages with kind='info', not green kind='success'", () => {
+  assert.equal(statusNoticeKind(QUICK_CREATE_SOURCE_INCOMPLETE_TITLE), "info");
+  assert.equal(
+    statusNoticeKind(
+      `${QUICK_CREATE_SOURCE_INCOMPLETE_TITLE}. Vị trí thuộc công ty Mẫu.`,
+    ),
+    "info",
+  );
+  assert.equal(
+    statusNoticeKind("Đã tạo vị trí, duyệt mô tả công việc và ghi làm nguồn."),
+    "success",
+  );
+
+  const incompleteHtml = renderWithUi(
+    React.createElement(PositionDeferredQuickNotice, {
+      notice: {
+        message: QUICK_CREATE_SOURCE_INCOMPLETE_TITLE,
+        positionId: "pos-1",
+      },
+      uncertain: false,
+      selectionLocked: false,
+      onOpen: () => {},
+    }),
+  );
+  assert.ok(incompleteHtml.includes(QUICK_CREATE_SOURCE_INCOMPLETE_TITLE));
+  assert.equal(
+    incompleteHtml.includes("text-success"),
+    false,
+    "incomplete step-4 deferred notice must not show green success styling",
+  );
+  assert.equal(
+    incompleteHtml.includes("circle-check"),
+    false,
+    "incomplete step-4 deferred notice must not show the green checkmark icon",
+  );
+
+  const completeHtml = renderWithUi(
+    React.createElement(PositionDeferredQuickNotice, {
+      notice: {
+        message: "Đã tạo vị trí, duyệt mô tả công việc và ghi làm nguồn.",
+        positionId: "pos-1",
+      },
+      uncertain: false,
+      selectionLocked: false,
+      onOpen: () => {},
+    }),
+  );
+  assert.ok(completeHtml.includes("text-success"));
 });

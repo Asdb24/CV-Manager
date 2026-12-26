@@ -15,8 +15,15 @@ from conftest import AuthWorkspace, make_workspace
 from cv_api import candidates, documents, pdf_extraction
 from cv_api.app import create_app
 from cv_foundation import database
+from cv_foundation.document_storage import LocalFileStorage, ServerFileStorage, StorageError
 from cv_foundation.migration_ledger import current_migrations
-from cv_worker.pdf_extract import canonical_result, run_pdf_extraction
+from cv_worker.pdf_extract import (
+    ExtractionError,
+    canonical_result,
+    definition_digest,
+    parser_definition,
+    run_pdf_extraction,
+)
 from cv_worker.pdf_normalization import Extraction
 from fastapi.testclient import TestClient
 from pypdf import PdfReader, PdfWriter
@@ -804,26 +811,47 @@ def test_revocation_between_worker_and_commit_blocks_publication(
         assert db.execute("SELECT count(*) FROM cv.staff_pdf_extraction").fetchone() == (0,)
 
 
+def _claim_sql(
+    case: Scenario, document_id: str, actor: dict[str, Any], *, revision: int = 1
+) -> dict[str, Any]:
+    resources = case.settings().resources
+    definition = definition_digest(
+        parser_definition(resources.max_pdf_pages, resources.max_text_characters)
+    )
+    root_digest = case.service().files.root_binding()
+    with case.workspace.connect("cv_runtime") as db:
+        bind(db, case.workspace, actor)
+        db.execute(
+            "SELECT cv.storage_use_root_v1(%s,%s::cv.digest)",
+            (case.workspace.settings.realm, root_digest),
+        )
+        row = db.execute(
+            "SELECT cv.staff_pdf_parse_claim_v1(%s,%s,%s,%s,%s::cv.digest,%s,%s)",
+            (
+                case.workspace.settings.realm,
+                case.candidate_id,
+                revision,
+                document_id,
+                definition,
+                60000,
+                1,
+            ),
+        ).fetchone()
+        finish(db)
+    assert row is not None
+    return dict(row[0])
+
+
 def test_interrupted_lease_is_recoverable_and_erasure_cascades(
-    scenario: Scenario, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    scenario: Scenario, client: TestClient
 ) -> None:
     document = upload(client, scenario, pdf(message=b"Python"))
     auth = headers(scenario.business.recruiter)
     url = path(scenario, document)
 
-    def interrupted(*args: object, **kwargs: object) -> Extraction:
-        raise RuntimeError("SYNTHETIC worker vanished after claim")
-
-    with (
-        TestClient(
-            create_app(scenario.settings()),
-            base_url=str(scenario.workspace.client.base_url),
-            raise_server_exceptions=False,
-        ) as interrupted_client,
-        monkeypatch.context() as patch,
-    ):
-        patch.setattr(pdf_extraction, "run_pdf_extraction", interrupted)
-        assert interrupted_client.post(url + "?revision=1", headers=auth).status_code == 500
+    # Simulate a process killed after claim before any cleanup could run.
+    claimed = _claim_sql(scenario, str(document["document_id"]), scenario.business.recruiter)
+    assert claimed["state"] == "claimed"
     busy = client.post(url + "?revision=1", headers=auth)
     assert busy.status_code == 503 and busy.json()["code"] == "PDF_EXTRACTION_BUSY"
     with scenario.workspace.connect() as db:
@@ -848,6 +876,276 @@ def test_interrupted_lease_is_recoverable_and_erasure_cascades(
         assert db.execute("SELECT count(*) FROM cv.staff_pdf_parse_attempt").fetchone() == (0,)
     assert scenario.service().reconcile(scenario.admin) == 1
     readback("extraction_erasure", derived_results=0, parse_attempts=0, physical_erasure=True)
+
+
+@pytest.mark.parametrize(
+    ("failure_mode", "expected_status", "expected_code", "expected_attempt_error"),
+    [
+        ("read_session_expired", 401, "AUTH_DENIED", "EXTRACTION_INTERRUPTED"),
+        ("read_revision_conflict", 409, "STORAGE_CONFLICT", "EXTRACTION_INTERRUPTED"),
+        ("read_storage_io_failed", 503, "STORAGE_IO_FAILED", "EXTRACTION_INTERRUPTED"),
+        ("worker_exception", 500, None, "EXTRACTION_INTERRUPTED"),
+        ("finish_session_expired", 401, "AUTH_DENIED", "EXTRACTION_INTERRUPTED"),
+        ("finish_error_session_expired", 401, "AUTH_DENIED", "EXTRACTION_TIMEOUT"),
+    ],
+)
+def test_failed_extraction_releases_lease_immediately_for_other_candidates(
+    scenario: Scenario,
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    failure_mode: str,
+    expected_status: int,
+    expected_code: str | None,
+    expected_attempt_error: str,
+) -> None:
+    """With worker_concurrency=1, any post-claim failure closes its own lease immediately so
+    another candidate's extraction is never blocked with 503 PDF_EXTRACTION_BUSY."""
+    first = upload(client, scenario, pdf(message=b"Python candidate one"))
+    other = Scenario(
+        scenario.workspace,
+        scenario.business,
+        create_candidate(
+            scenario.workspace,
+            scenario.business,
+            display_name="SYNTHETIC candidate two",
+            email=f"second-{uuid4().hex[:8]}@example.invalid",
+        ),
+        scenario.root,
+    )
+    second = upload(client, other, pdf(message=b"SQL candidate two"))
+    recruiter = headers(scenario.business.recruiter)
+    admin = headers(scenario.business.admin)
+    first_url = path(scenario, first) + "?revision=1"
+    second_url = path(other, second) + "?revision=1"
+
+    def revoke_recruiter() -> None:
+        with scenario.workspace.connect() as db:
+            db.execute(
+                "UPDATE cv.staff_session SET revoked_at=clock_timestamp() WHERE id=%s",
+                (scenario.business.recruiter["identity"]["session_id"],),
+            )
+
+    original_read = documents.Documents.read
+
+    def read_with_session_expired(self: documents.Documents, *args: Any, **kwargs: Any) -> bytes:
+        revoke_recruiter()
+        return original_read(self, *args, **kwargs)
+
+    def read_with_revision_conflict(self: documents.Documents, *args: Any, **kwargs: Any) -> bytes:
+        edited = scenario.workspace.client.post(
+            f"/staff/v1/candidates/{scenario.candidate_id}",
+            headers=headers(scenario.business.admin),
+            json={
+                **scenario.business.body,
+                "email": f"edited-{uuid4().hex[:8]}@example.invalid",
+                "expected_revision": 1,
+                "correction_reason": "SYNTHETIC revision bump during extraction",
+                "display_name": "SYNTHETIC edited during extraction",
+            },
+        )
+        assert edited.status_code == 200, edited.json()
+        return original_read(self, *args, **kwargs)
+
+    def read_io_failed(*args: Any, **kwargs: Any) -> bytes:
+        raise StorageError("STORAGE_IO_FAILED")
+
+    def worker_crash(*args: Any, **kwargs: Any) -> Extraction:
+        raise RuntimeError("SYNTHETIC worker crash after claim")
+
+    def expire_after_worker(*args: Any, **kwargs: Any) -> Extraction:
+        result = run_pdf_extraction(*args, **kwargs)
+        revoke_recruiter()
+        return result
+
+    def expire_on_timeout(*args: Any, **kwargs: Any) -> Extraction:
+        revoke_recruiter()
+        raise ExtractionError("EXTRACTION_TIMEOUT")
+
+    with (
+        TestClient(
+            create_app(scenario.settings()),
+            base_url=str(scenario.workspace.client.base_url),
+            raise_server_exceptions=False,
+        ) as active_client,
+        monkeypatch.context() as patch,
+    ):
+        if failure_mode == "read_session_expired":
+            patch.setattr(documents.Documents, "read", read_with_session_expired)
+        elif failure_mode == "read_revision_conflict":
+            patch.setattr(documents.Documents, "read", read_with_revision_conflict)
+        elif failure_mode == "read_storage_io_failed":
+            patch.setattr(LocalFileStorage, "read_verified", read_io_failed)
+            patch.setattr(ServerFileStorage, "read_verified", read_io_failed)
+        elif failure_mode == "worker_exception":
+            patch.setattr(pdf_extraction, "run_pdf_extraction", worker_crash)
+        elif failure_mode == "finish_session_expired":
+            patch.setattr(pdf_extraction, "run_pdf_extraction", expire_after_worker)
+        else:
+            patch.setattr(pdf_extraction, "run_pdf_extraction", expire_on_timeout)
+        failed = active_client.post(first_url, headers=recruiter)
+
+    assert failed.status_code == expected_status, failed.text
+    if expected_code is not None:
+        assert failed.json()["code"] == expected_code
+
+    with scenario.workspace.connect() as db:
+        attempts = db.execute(
+            "SELECT state, error_code, closed_at IS NOT NULL FROM cv.staff_pdf_parse_attempt"
+        ).fetchall()
+    assert attempts == [("failed", expected_attempt_error, True)]
+
+    # Another candidate's extraction runs immediately instead of returning 503 PDF_EXTRACTION_BUSY.
+    unblocked = client.post(second_url, headers=admin)
+    assert unblocked.status_code == 200, unblocked.json()
+    assert unblocked.json()["state"] == "complete"
+
+
+def test_claim_sweeps_stale_attempts_and_release_protects_other_live_work(
+    scenario: Scenario, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """claim_v1 sweeps abandoned leases whose session ended or document revision changed across
+    the installation, while leaving genuinely running work of another caller untouched."""
+    other = Scenario(
+        scenario.workspace,
+        scenario.business,
+        create_candidate(
+            scenario.workspace,
+            scenario.business,
+            display_name="SYNTHETIC sweep candidate two",
+            email=f"sweep-{uuid4().hex[:8]}@example.invalid",
+        ),
+        scenario.root,
+    )
+    admin = headers(scenario.business.admin)
+    recruiter = headers(scenario.business.recruiter)
+
+    # 1. Abandoned lease whose staff session was logged out is swept by another candidate's claim.
+    c1_doc1 = upload(client, scenario, pdf(message=b"Python one"))
+    c2_doc1 = upload(client, other, pdf(message=b"SQL one"))
+    disposable = scenario.workspace.login()
+    claimed_dead = _claim_sql(scenario, str(c1_doc1["document_id"]), disposable)
+    assert claimed_dead["state"] == "claimed"
+    logged_out = scenario.workspace.client.post("/auth/v1/logout", headers=headers(disposable))
+    assert logged_out.status_code == 200
+    after_logout = client.post(path(other, c2_doc1) + "?revision=1", headers=admin)
+    assert after_logout.status_code == 200 and after_logout.json()["state"] == "complete"
+    with scenario.workspace.connect() as db:
+        assert db.execute(
+            "SELECT state, error_code FROM cv.staff_pdf_parse_attempt WHERE id=%s",
+            (claimed_dead["lease"],),
+        ).fetchone() == ("failed", "EXTRACTION_INTERRUPTED")
+
+    # 2. Abandoned lease whose document revision changed is swept by another candidate's claim.
+    c1_doc2 = upload(client, scenario, pdf(message=b"Python two"), filename="cv2.pdf")
+    c2_doc2 = upload(client, other, pdf(message=b"SQL two"), filename="cv2.pdf")
+    claimed_drifted = _claim_sql(scenario, str(c1_doc2["document_id"]), scenario.business.recruiter)
+    assert claimed_drifted["state"] == "claimed"
+    removed = client.post(
+        base(scenario) + f"/{c1_doc2['document_id']}/remove?revision=1",
+        headers=recruiter,
+        json={"document_revision": c1_doc2["revision"]},
+    )
+    assert removed.status_code == 200
+    after_drift = client.post(path(other, c2_doc2) + "?revision=1", headers=recruiter)
+    assert after_drift.status_code == 200 and after_drift.json()["state"] == "complete"
+    with scenario.workspace.connect() as db:
+        assert db.execute(
+            "SELECT state, error_code FROM cv.staff_pdf_parse_attempt WHERE id=%s",
+            (claimed_drifted["lease"],),
+        ).fetchone() == ("failed", "EXTRACTION_INTERRUPTED")
+
+    # 3. Live running work of another caller is neither swept nor closable with a wrong secret.
+    c1_doc3 = upload(client, scenario, pdf(message=b"Python three"), filename="cv3.pdf")
+    c2_doc3 = upload(client, other, pdf(message=b"SQL three"), filename="cv3.pdf")
+    observed_while_running: dict[str, Any] = {}
+
+    def probe_while_c1_runs(*args: Any, **kwargs: Any) -> Extraction:
+        with scenario.workspace.connect() as db:
+            row = db.execute(
+                "SELECT id FROM cv.staff_pdf_parse_attempt "
+                "WHERE document_id=%s AND state='running'",
+                (c1_doc3["document_id"],),
+            ).fetchone()
+        assert row is not None
+        live_lease = row[0]
+        with scenario.workspace.connect("cv_runtime") as db:
+            wrong = db.execute(
+                "SELECT cv.staff_pdf_parse_release_v1(%s,%s,%s)",
+                (live_lease, b"\x00" * 32, "EXTRACTION_INTERRUPTED"),
+            ).fetchone()
+        observed_while_running["wrong_secret_released"] = wrong[0] if wrong else None
+        busy_other = _claim_sql(other, str(c2_doc3["document_id"]), scenario.business.admin)
+        observed_while_running["other_claim"] = busy_other["state"]
+        with scenario.workspace.connect() as db:
+            still = db.execute(
+                "SELECT state FROM cv.staff_pdf_parse_attempt WHERE id=%s",
+                (live_lease,),
+            ).fetchone()
+        observed_while_running["still_state"] = still[0] if still else None
+        return run_pdf_extraction(*args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(pdf_extraction, "run_pdf_extraction", probe_while_c1_runs)
+        completed = client.post(path(scenario, c1_doc3) + "?revision=1", headers=recruiter)
+    assert completed.status_code == 200 and completed.json()["state"] == "complete"
+    assert observed_while_running == {
+        "wrong_secret_released": False,
+        "other_claim": "busy",
+        "still_state": "running",
+    }
+
+    # 4. With concurrency=2, a failing run closes ONLY its own lease; another user's live run
+    # stays running and completes normally.
+    c1_doc4 = upload(client, scenario, pdf(message=b"Python four"), filename="cv4.pdf")
+    c2_doc4 = upload(client, other, pdf(message=b"SQL four"), filename="cv4.pdf")
+    base_settings = scenario.settings()
+    cap2_resources = base_settings.resources.model_copy(update={"worker_concurrency": 2})
+    cap2_settings = base_settings.model_copy(update={"resources": cap2_resources})
+    failing_session = scenario.workspace.login()
+    concurrent_obs: dict[str, Any] = {}
+    original_read = documents.Documents.read
+
+    with TestClient(
+        create_app(cap2_settings), base_url=str(scenario.workspace.client.base_url)
+    ) as cap2_client:
+
+        def fail_c2_during_c1(*args: Any, **kwargs: Any) -> Extraction:
+            def logout_then_read(self: documents.Documents, *rargs: Any, **rkwargs: Any) -> bytes:
+                ended = scenario.workspace.client.post(
+                    "/auth/v1/logout", headers=headers(failing_session)
+                )
+                assert ended.status_code == 200
+                return original_read(self, *rargs, **rkwargs)
+
+            with monkeypatch.context() as inner:
+                inner.setattr(documents.Documents, "read", logout_then_read)
+                c2_failed = cap2_client.post(
+                    path(other, c2_doc4) + "?revision=1", headers=headers(failing_session)
+                )
+            concurrent_obs["c2_status"] = c2_failed.status_code
+            concurrent_obs["c2_code"] = c2_failed.json()["code"]
+            with scenario.workspace.connect() as db:
+                concurrent_obs["c1_state"] = db.execute(
+                    "SELECT state FROM cv.staff_pdf_parse_attempt WHERE document_id=%s",
+                    (c1_doc4["document_id"],),
+                ).fetchone()
+                concurrent_obs["c2_state"] = db.execute(
+                    "SELECT state, error_code FROM cv.staff_pdf_parse_attempt WHERE document_id=%s",
+                    (c2_doc4["document_id"],),
+                ).fetchone()
+            return run_pdf_extraction(*args, **kwargs)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(pdf_extraction, "run_pdf_extraction", fail_c2_during_c1)
+            c1_done = cap2_client.post(path(scenario, c1_doc4) + "?revision=1", headers=recruiter)
+
+    assert c1_done.status_code == 200 and c1_done.json()["state"] == "complete"
+    assert concurrent_obs == {
+        "c2_status": 401,
+        "c2_code": "AUTH_DENIED",
+        "c1_state": ("running",),
+        "c2_state": ("failed", "EXTRACTION_INTERRUPTED"),
+    }
 
 
 def test_forward_migration_retains_predecessor_and_denies_direct_reads(

@@ -569,7 +569,9 @@ export type AskedRows = ReadonlyMap<string, string | null>;
 
 /** Staff asked for this row and no newer job has answered them yet. */
 function stillAsked(row: BoardRow, asked: AskedRows): boolean {
-  return asked.get(row.application_id) === (row.ai_job?.id ?? null);
+  return (
+    !row.confirmed && asked.get(row.application_id) === (row.ai_job?.id ?? null)
+  );
 }
 
 /** What the queue does by itself: the whole run (a rescore run) and the rows staff asked
@@ -800,7 +802,7 @@ export function readStepSettled(
   row: BoardRow | undefined,
   documentId?: string | null,
 ): boolean {
-  if (!row) return true;
+  if (!row || row.confirmed) return true;
   const { document } = row;
   if (document.upload !== "ready" || document.document_id === null) return true;
   if (documentId !== undefined && document.document_id !== documentId)
@@ -817,7 +819,7 @@ export function queueFailureSettled(
   row: BoardRow | undefined,
   mark: QueueStepMark,
 ): boolean {
-  if (!row) return true;
+  if (!row || row.confirmed) return true;
   if (mark.step === "read") return readStepSettled(row, mark.documentId);
   return (row.ai_job?.id ?? null) !== mark.jobId || !readableCv(row);
 }

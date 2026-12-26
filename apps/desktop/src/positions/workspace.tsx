@@ -26,6 +26,7 @@ import {
   PositionDeferredQuickNotice,
   PositionQuickProgressNotice,
   PositionSourceRetryNotice,
+  statusNoticeKind,
 } from "./workspace-notices";
 import {
   equalContent,
@@ -331,7 +332,7 @@ export function PositionWorkspace({
       )}
       {ws.successMessage && (
         <UiStateNotice
-          kind="success"
+          kind={statusNoticeKind(ws.successMessage)}
           className="my-0"
           title={ws.successMessage}
         />

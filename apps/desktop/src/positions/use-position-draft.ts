@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type {
   Bounds,
@@ -20,14 +27,12 @@ import {
   type JdDraftFields,
 } from "./jd-source";
 import { keepPresentWarnings, reportAfterEdit } from "./quality";
+import { initialCutoffs, policyCutoffs, type Cutoffs } from "./rubric-policy";
 import {
-  DEFAULT_ENGINE,
-  authoredPolicy,
-  initialCutoffs,
-  policyCutoffs,
-  type Cutoffs,
-} from "./rubric-policy";
-import { reusedDefinition, type ReusedRubric } from "./rubric-reuse";
+  prepareCopiedDefinition,
+  reusedDefinition,
+  type ReusedRubric,
+} from "./rubric-reuse";
 import {
   blankDefinition,
   blankSource,
@@ -41,25 +46,6 @@ import {
 
 const REPLACE_RUBRIC_CONFIRM =
   "Biểu mẫu bộ tiêu chí đang có nội dung chưa lưu. Thay bằng bộ tiêu chí khác và bỏ phần đang soạn?";
-
-function prepareCopiedDefinition(
-  source: Definition,
-  currentJdId: string | null,
-): { next: Definition; copiedFrom: string | null } {
-  const copy = structuredClone(source);
-  const jdId = currentJdId ?? "";
-  const copiedFrom =
-    jdId !== "" && copy.jd_id !== "" && copy.jd_id !== jdId ? copy.jd_id : null;
-  return {
-    next: {
-      ...copy,
-      jd_id: jdId || copy.jd_id,
-      policy: authoredPolicy(copy.policy),
-      declared_engine: copy.declared_engine ?? { ...DEFAULT_ENGINE },
-    },
-    copiedFrom,
-  };
-}
 
 export function attachSourceToDefinition(
   definition: Definition,
@@ -90,6 +76,9 @@ export function usePositionDraft({
   sources,
   rubrics,
   bounds = null,
+  companyArchived = false,
+  restoredRef,
+  onPositionSynced,
 }: {
   session: MemorySessionState;
   authority: string | null;
@@ -102,6 +91,9 @@ export function usePositionDraft({
   sources: JobSource[];
   rubrics: Rubric[];
   bounds?: Bounds | null | undefined;
+  companyArchived?: boolean | undefined;
+  restoredRef?: RefObject<DraftSnapshot | undefined> | undefined;
+  onPositionSynced?: ((position: Position | null) => void) | undefined;
 }) {
   const [conflict, setConflict] = useState(initial?.conflict ?? false);
   const [restoreConflict, setRestoreConflict] = useState(false);
@@ -199,9 +191,21 @@ export function usePositionDraft({
   const hasApprovedSource = sources.some(
     (source) => source.status === "approved",
   );
+  const currentJdApproved =
+    currentJd !== undefined
+      ? currentJd.status === "approved"
+      : position !== null &&
+        position.current_jd_id !== null &&
+        position.readiness.authored_requirements === "approved";
+  const jdSourceEditable =
+    !hasApprovedSource &&
+    !companyArchived &&
+    position !== null &&
+    position.archived_at === null &&
+    currentJdApproved;
   const jdSourceDirty =
     jdSourceDraft !== null &&
-    !hasApprovedSource &&
+    jdSourceEditable &&
     (currentJd === undefined ||
       jdSourceEdits(
         currentJd,
@@ -246,14 +250,81 @@ export function usePositionDraft({
   const reportRef = useRef(report);
   reportRef.current = report;
 
-  useEffect(() => {
-    if (jdSourceDraft !== null && hasApprovedSource) {
-      setJdSourceDraftState(null);
+  const initialScopeRef = useRef(scopeKey);
+  const lastSnapshotRef = useRef<DraftSnapshot | undefined>(initial);
+  const hydratedRef = useRef(false);
+  const pendingResyncRef = useRef(false);
+
+  const resyncIfStale = useCallback((): boolean => {
+    if (hydratedRef.current || initialScopeRef.current !== scopeKey) {
+      return false;
     }
-  }, [jdSourceDraft, hasApprovedSource]);
+    const stored = store.get(scopeKey);
+    if (
+      stored === undefined ||
+      stored === lastSnapshotRef.current ||
+      stored.authority !== authority ||
+      !session.isCurrent(stored.ticket)
+    ) {
+      return false;
+    }
+    hydratedRef.current = true;
+    lastSnapshotRef.current = stored;
+    pendingResyncRef.current = true;
+    dirtyRef.current = stored.dirty;
+    jdDirtyRef.current = stored.dirtyAreas.jd;
+    rubricDirtyRef.current = stored.dirtyAreas.rubric;
+    aiDraftRef.current = stored.aiDraft;
+    currentJdIdRef.current = stored.position?.current_jd_id ?? null;
+    definitionRef.current = stored.definition;
+    reportRef.current = stored.report;
+    if (restoredRef) restoredRef.current = stored;
+    onPositionSynced?.(stored.position);
+    setConflict(stored.conflict);
+    setTitle(stored.title);
+    setJdContent(stored.jdContent);
+    setJdSource(stored.jdSource);
+    setReferenceDate(stored.referenceDate);
+    setJdStart(stored.jdStart);
+    setSourceDraft(stored.sourceDraft);
+    setSourceBase(stored.sourceBase);
+    setSourceStart(stored.sourceStart);
+    setJdSourceDraftState(stored.jdSourceDraft);
+    setDefinition(stored.definition);
+    setDefinitionBase(stored.definitionBase);
+    setDefinitionStart(stored.definitionStart);
+    setCutoffs(stored.cutoffs);
+    setCopiedFromJd(stored.copiedFromJd);
+    setRubricFormSerial(stored.rubricFormSerial);
+    setReportState(stored.report);
+    setReviewed(keepPresentWarnings(stored.reviewed, stored.report));
+    setRubricEditor(stored.rubricEditor);
+    setAiDraft(stored.aiDraft);
+    setReused(stored.reused);
+    return true;
+  }, [authority, onPositionSynced, restoredRef, scopeKey, session, store]);
+
+  useLayoutEffect(() => {
+    resyncIfStale();
+  }, [resyncIfStale]);
 
   useEffect(() => {
-    store.set(scopeKey, {
+    if (jdSourceDraft !== null && !jdSourceEditable) {
+      setJdSourceDraftState(null);
+    }
+  }, [jdSourceDraft, jdSourceEditable]);
+
+  useEffect(() => {
+    if (pendingResyncRef.current) {
+      pendingResyncRef.current = false;
+      return;
+    }
+    if (resyncIfStale()) {
+      pendingResyncRef.current = false;
+      return;
+    }
+    hydratedRef.current = true;
+    const nextSnapshot: DraftSnapshot = {
       authority,
       ticket: session.ticket(),
       selected,
@@ -287,8 +358,11 @@ export function usePositionDraft({
       aiDraft,
       reused,
       conflict,
-    });
+    };
+    store.set(scopeKey, nextSnapshot);
+    lastSnapshotRef.current = nextSnapshot;
   }, [
+    resyncIfStale,
     store,
     scopeKey,
     authority,
@@ -350,11 +424,12 @@ export function usePositionDraft({
     [setReport],
   );
 
-  const clearJdDraft = useCallback(() => {
+  const clearJdDraft = useCallback((dropJdSource = false) => {
     setJdContent("");
     setJdSource("");
     setReferenceDate("");
     setJdStart(null);
+    if (dropJdSource) setJdSourceDraftState(null);
   }, []);
 
   const setJdSourceDraft = useCallback((jd: JD, next: SourceDraft) => {

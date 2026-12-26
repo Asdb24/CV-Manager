@@ -12,7 +12,7 @@ from uuid import uuid4
 import psycopg
 import pytest
 from role_business_fixture import create_candidate
-from test_ai_proposal_sql import store_upload
+from test_ai_proposal_sql import claim, complete, create_job, proposal, runtime, store_upload
 from test_applications import Recruitment, checked, refusal
 from test_integrity_signals import extract, recruitment
 from test_screening import app_id, apply
@@ -404,3 +404,195 @@ def test_erasure_with_more_than_100_edits_reports_complete(recruitment: Recruitm
     assert {state["status"] for state in receipt["requests"]} == {"database_purged"}
     assert footprint(r, candidate)["scopes"] == 0
     assert due(r)["files_pending"] == 0
+
+
+def _wait_blocked_by(r: Recruitment, holder_pid: int, future: Any) -> bool:
+    deadline = time.monotonic() + r.workspace.configuration.lock_timeout_ms / 1000
+    waited = False
+    while not waited and not future.done() and time.monotonic() < deadline:
+        with r.workspace.connect() as observer:
+            waited = observer.execute(
+                "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE %s=ANY(pg_blocking_pids(pid)))",
+                (holder_pid,),
+            ).fetchone() == (True,)
+        if not waited:
+            time.sleep(0.01)
+    return waited
+
+
+@pytest.mark.parametrize(
+    "operation",
+    ["edit", "archive", "withdraw", "restore", "restore_replay", "renew", "stage_move"],
+)
+def test_candidate_writes_and_stage_move_lock_candidate_before_profile(
+    recruitment: Recruitment, operation: str
+) -> None:
+    """Every candidate write, consent renewal and stage move must lock cv.candidate before
+    cv.candidate_profile_v2 so a mid-flight candidate_erase_v2 or candidate_only_in_companies_v1
+    never deadlocks (40P01)."""
+    r = recruitment
+    application = apply(r, f"Ứng viên Khóa {operation} (hư cấu)")
+    candidate = candidate_of(application)
+    aid = app_id(application)
+
+    key: str | None = None
+    payload: dict[str, Any]
+    if operation == "edit":
+        url = f"/staff/v1/candidates/{candidate}"
+        payload = {
+            **r.business.body,
+            "display_name": "Ứng viên Sửa Khóa (hư cấu)",
+            "expected_revision": 1,
+            "correction_reason": "Hiệu chỉnh khóa đồng thời (hư cấu)",
+        }
+    elif operation == "archive":
+        url = f"/staff/v1/candidates/{candidate}/archive"
+        payload = {"expected_revision": 1, "reason": "Lưu trữ khóa đồng thời (hư cấu)"}
+    elif operation == "withdraw":
+        url = f"/staff/v1/candidates/{candidate}/withdraw"
+        payload = {"expected_revision": 1, "reason": "Rút đồng ý khóa đồng thời (hư cấu)"}
+    elif operation in {"restore", "restore_replay"}:
+        checked(
+            r.workspace.client.post(
+                f"/staff/v1/candidates/{candidate}/archive",
+                headers=r.recruiter.headers(),
+                json={"expected_revision": 1, "reason": "Lưu trữ trước khôi phục (hư cấu)"},
+            )
+        )
+        key = str(uuid4())
+        url = f"/staff/v1/candidates/{candidate}/restore"
+        payload = {"expected_revision": 2, "reason": "Khôi phục khóa đồng thời (hư cấu)"}
+        if operation == "restore_replay":
+            # Keep a removed application so restore_summary_v1 calls application_candidate_v1.
+            with r.workspace.connect() as db:
+                db.execute(
+                    "UPDATE cv.application SET removed_at=clock_timestamp() WHERE id=%s",
+                    (aid,),
+                )
+            checked(r.workspace.client.post(url, headers=r.recruiter.headers(key), json=payload))
+    elif operation == "renew":
+        with r.workspace.connect() as db:
+            later = db.execute("SELECT clock_timestamp() + interval '20 minutes'").fetchone()
+        assert later is not None
+        url = f"/staff/v1/candidates/{candidate}/consent-renewal"
+        payload = {
+            "expected_revision": 1,
+            "reason": "Gia hạn khóa đồng thời (hư cấu)",
+            "consent_expires_at": later[0].isoformat(),
+            "consent_confirmed": True,
+            "contact": None,
+        }
+    else:
+        url = f"/staff/v1/applications/{aid}/stage"
+        payload = {"expected_revision": 1, "target_stage": "evaluating", "reason": None}
+
+    def request() -> Any:
+        return r.workspace.client.post(url, headers=r.recruiter.headers(key), json=payload)
+
+    timeout = r.workspace.settings.network.request_timeout_ms / 1000
+    with r.workspace.connect() as holder:
+        # Step 1 of candidate_erase_v2 and candidate_only_in_companies_v1.
+        holder.execute(
+            "SELECT 1 FROM cv.candidate WHERE (tenant_id,id)=(%s,%s) FOR UPDATE",
+            (r.admin.tenant, candidate),
+        )
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(request)
+            try:
+                waited = _wait_blocked_by(r, holder.info.backend_pid, pending)
+                assert waited, f"{operation} did not wait on cv.candidate"
+                # Step 2 of candidate_erase_v2 / candidate_only_in_companies_v1:
+                # deadlocks (40P01) if `operation` locked candidate_profile_v2 first.
+                holder.execute(
+                    "SELECT 1 FROM cv.candidate_profile_v2 "
+                    "WHERE (tenant_id,candidate_id)=(%s,%s) FOR UPDATE",
+                    (r.admin.tenant, candidate),
+                )
+            finally:
+                holder.rollback()
+            response = pending.result(timeout=timeout)
+
+    body_out = checked(response)
+    if operation == "stage_move":
+        assert body_out["application"]["stage"] == "evaluating"
+        assert body_out["application"]["revision"] == 2
+    elif operation == "restore_replay":
+        assert body_out["replayed"] is True
+        assert body_out["restore"]["archived_related_ids"] == [aid]
+    elif operation == "restore":
+        assert body_out["candidate"]["revision"] == 3
+    else:
+        assert body_out["candidate"]["revision"] == 2
+
+
+def test_ai_job_complete_serializes_with_candidate_erasure_without_deadlock(
+    recruitment: Recruitment,
+) -> None:
+    """ai_job_complete_v1 locks candidate/profile/privacy_scope before ai_assessment_job so it
+    cannot deadlock (40P01) with candidate_erase_v2's privacy_scope deletion cascade."""
+    r = recruitment
+    application = apply(r, "Ứng viên Khóa AI Xóa (hư cấu)")
+    candidate = candidate_of(application)
+    [scope] = scopes_of(r, candidate)
+    first_job = create_job(r, application)["job"]
+    assert claim(r, first_job["id"])["state"] == "running"
+    timeout = r.workspace.settings.network.request_timeout_ms / 1000
+
+    # Part 1: hold candidate/profile/privacy_scope FOR UPDATE (mid-flight candidate_erase_v2
+    # right before DELETE FROM cv.privacy_scope), then take ai_assessment_job FOR UPDATE.
+    # Without ai_job_lock_live_v1 (0073), ai_job_complete_v1 locks ai_assessment_job first and
+    # blocks on privacy_scope FOR KEY SHARE, causing a 40P01 deadlock here.
+    with r.workspace.connect() as holder:
+        holder.execute(
+            "SELECT 1 FROM cv.candidate WHERE (tenant_id,id)=(%s,%s) FOR UPDATE",
+            (r.admin.tenant, candidate),
+        )
+        holder.execute(
+            "SELECT 1 FROM cv.candidate_profile_v2 "
+            "WHERE (tenant_id,candidate_id)=(%s,%s) FOR UPDATE",
+            (r.admin.tenant, candidate),
+        )
+        holder.execute(
+            "SELECT 1 FROM cv.privacy_scope WHERE (tenant_id,id)=(%s,%s) FOR UPDATE",
+            (r.admin.tenant, scope),
+        )
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(complete, r, first_job["id"], proposal())
+            try:
+                waited = _wait_blocked_by(r, holder.info.backend_pid, pending)
+                assert waited, "ai_job_complete_v1 did not wait on erasure locks"
+                holder.execute(
+                    "SELECT 1 FROM cv.ai_assessment_job WHERE id=%s FOR UPDATE",
+                    (first_job["id"],),
+                )
+            finally:
+                holder.rollback()
+            stored = pending.result(timeout=timeout)
+    assert stored["job_id"] == first_job["id"]
+
+    # Part 2: real committed candidate_erase_v2 racing with a second running AI job completion.
+    second_job = create_job(r, application)["job"]
+    assert claim(r, second_job["id"])["state"] == "running"
+    with runtime(r, r.admin.token) as eraser:
+        eraser.execute("SELECT cv.candidate_erase_v2(%s,%s)", (candidate, 1))
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending_complete = pool.submit(complete, r, second_job["id"], proposal())
+            waited = _wait_blocked_by(r, eraser.info.backend_pid, pending_complete)
+            eraser.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            eraser.execute("SELECT cv.auth_validate_transaction()")
+            eraser.commit()
+            with pytest.raises(psycopg.Error, match="AI_JOB_NOT_FOUND") as err:
+                pending_complete.result(timeout=timeout)
+    assert waited
+    assert err.value.sqlstate == "P1703"
+    assert footprint(r, candidate) == {
+        "scopes": 0,
+        "applications": 0,
+        "profiles": 0,
+        "contacts": 0,
+    }
+    with r.workspace.connect() as db:
+        assert db.execute(
+            "SELECT count(*) FROM cv.ai_assessment_proposal WHERE application_id=%s",
+            (app_id(application),),
+        ).fetchone() == (0,)

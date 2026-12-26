@@ -11,7 +11,7 @@ import { IDLE_POLL_MAX_MS } from "./matching";
 type BoardAccessState =
   | { kind: "loading" }
   | { kind: "ready"; canWrite: boolean }
-  | { kind: "failed" };
+  | { kind: "failed"; retrying: boolean };
 
 /**
  * Checks whether the current session may write on a screening board.
@@ -37,19 +37,29 @@ export function useBoardAccess({
   const [attempt, setAttempt] = useState(0);
   const [failures, setFailures] = useState(0);
   const failedRef = useRef(false);
+  const inFlightRef = useRef(false);
   const lastAuthorityRef = useRef(authority);
 
   const retry = useCallback(() => {
+    if (blocked) return;
     failedRef.current = false;
     setFailures(0);
+    setAccess((previous) =>
+      previous.kind === "failed" && !previous.retrying
+        ? { kind: "failed", retrying: true }
+        : previous,
+    );
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     setAttempt((value) => value + 1);
-  }, []);
+  }, [blocked]);
 
   const retryIfFailed = useCallback(() => {
-    if (!failedRef.current) return;
+    if (blocked || !failedRef.current || inFlightRef.current) return;
     failedRef.current = false;
+    inFlightRef.current = true;
     setAttempt((value) => value + 1);
-  }, []);
+  }, [blocked]);
 
   useEffect(() => {
     const authorityChanged = lastAuthorityRef.current !== authority;
@@ -59,12 +69,22 @@ export function useBoardAccess({
       setFailures(0);
       setAccess({ kind: "loading" });
     }
-    if (blocked) return;
+    if (blocked) {
+      inFlightRef.current = false;
+      setAccess((previous) =>
+        previous.kind === "failed" && previous.retrying
+          ? { kind: "failed", retrying: false }
+          : previous,
+      );
+      return;
+    }
     const controller = new AbortController();
     failedRef.current = false;
+    inFlightRef.current = true;
     void readStaffAccess(session, controller.signal).then(
       (result) => {
         if (controller.signal.aborted) return;
+        inFlightRef.current = false;
         failedRef.current = false;
         setFailures(0);
         setAccess({
@@ -76,6 +96,7 @@ export function useBoardAccess({
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
+        inFlightRef.current = false;
         if (authorityLost(error) || !session.identity()) {
           failedRef.current = false;
           setFailures(0);
@@ -84,13 +105,16 @@ export function useBoardAccess({
           failedRef.current = true;
           setFailures((count) => count + 1);
           setAccess((previous) =>
-            previous.kind === "failed" ? previous : { kind: "failed" },
+            previous.kind === "failed" && !previous.retrying
+              ? previous
+              : { kind: "failed", retrying: false },
           );
         }
       },
     );
     return () => {
       controller.abort();
+      inFlightRef.current = false;
     };
   }, [session, authority, blocked, attempt]);
 

@@ -5,6 +5,7 @@ from typing import Literal
 
 import pytest
 from cv_api.ai_assessments import evaluation_input, redacted_pages
+from cv_worker.cv_names import cv_names
 from cv_worker.local_ai.ai1 import EvaluationInput
 from cv_worker.local_ai.citations import (
     REDACTED,
@@ -626,3 +627,21 @@ def test_cover_page_without_text_still_hides_candidate_name_on_page_two(
     ]
     assert locate("Nguyễn Thị Lan Anh", labelled_redacted[2]) is None
     assert locate("xây dựng API.", labelled_redacted[2]) is not None
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        (
+            "NGUYỄN AN\nHọ và tên: Nguyễn Văn An\nBệnh viện Bạch Mai\nLê Lợi",
+            ["Nguyễn Văn An", "NGUYỄN AN"],
+        ),
+        ("NGUYỄN VĂN AN\nHọ và tên: Nguyễn Văn An", ["Nguyễn Văn An"]),
+        ("TRẦN THỊ BÌNH\nHọ và tên:\nTrần Thị Bình", ["Trần Thị Bình"]),
+        ("Họ và tên: Nguyễn Văn An\nBệnh viện Bạch Mai\nLê Lợi", ["Nguyễn Văn An"]),
+        ("NGUYỄN VĂN AN\nLập trình viên", ["NGUYỄN VĂN AN"]),
+        ("Kinh nghiệm\n2019", []),
+    ],
+)
+def test_every_form_of_the_candidates_name_is_found(text: str, names: list[str]) -> None:
+    assert cv_names(text) == names

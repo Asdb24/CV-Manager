@@ -29,7 +29,8 @@ export function DeleteCandidatesDialog({
   onReload?: (() => void) | undefined;
 }) {
   const remove = useCallback(
-    (target: DeleteTarget) => removeCandidate(session, target),
+    (target: DeleteTarget, retried: boolean) =>
+      removeCandidate(session, target, undefined, retried),
     [session],
   );
   const { run, running, stopping, start, resume, stop } = useDeleteRun(remove);

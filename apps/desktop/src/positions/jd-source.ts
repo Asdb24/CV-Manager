@@ -59,6 +59,80 @@ export function defaultApprovedSourceIds(
     : approved;
 }
 
+/**
+ * Resolves assistant-selected approved source IDs within `maxSources`, keeping
+ * explicit manual picks ahead of newest defaults and flagging any overflow.
+ */
+export function resolveAssistantSources(
+  approvedSources: readonly Pick<JobSource, "id" | "status">[],
+  pickedSources: Readonly<Record<string, boolean>>,
+  maxSources: number,
+) {
+  const defaultSelectedIds = new Set(
+    defaultApprovedSourceIds(approvedSources, maxSources),
+  );
+  const explicitSelected = approvedSources
+    .filter((source) => pickedSources[source.id] === true)
+    .map((source) => source.id);
+  const keptExplicit =
+    explicitSelected.length > maxSources
+      ? explicitSelected.slice(-maxSources)
+      : explicitSelected;
+  const remainingSlots = Math.max(0, maxSources - keptExplicit.length);
+  const defaultFallback = approvedSources
+    .filter(
+      (source) =>
+        pickedSources[source.id] === undefined &&
+        defaultSelectedIds.has(source.id),
+    )
+    .map((source) => source.id);
+  const keptDefaults =
+    remainingSlots > 0 ? defaultFallback.slice(-remainingSlots) : [];
+  const selectedSet = new Set([...keptExplicit, ...keptDefaults]);
+  const sourceIds = approvedSources
+    .filter((source) => selectedSet.has(source.id))
+    .map((source) => source.id);
+  const hasOverflow =
+    explicitSelected.length > keptExplicit.length ||
+    defaultFallback.length > keptDefaults.length;
+  return {
+    defaultSelectedIds,
+    defaultFallback,
+    selectedSet,
+    sourceIds,
+    hasOverflow,
+  };
+}
+
+/** Syncs `pickedSources` when an overflow occurs so capped entries never re-check themselves. */
+export function reconcileAssistantPickedSources(
+  approvedSources: readonly Pick<JobSource, "id" | "status">[],
+  pickedSources: Record<string, boolean>,
+  maxSources: number,
+): Record<string, boolean> {
+  const resolved = resolveAssistantSources(
+    approvedSources,
+    pickedSources,
+    maxSources,
+  );
+  if (!resolved.hasOverflow) return pickedSources;
+  const approvedIds = new Set(approvedSources.map((source) => source.id));
+  const next: Record<string, boolean> = {};
+  for (const [id, checked] of Object.entries(pickedSources)) {
+    if (!approvedIds.has(id)) continue;
+    if (checked && !resolved.selectedSet.has(id)) continue;
+    if (checked !== resolved.defaultSelectedIds.has(id)) {
+      next[id] = checked;
+    }
+  }
+  for (const id of resolved.defaultFallback) {
+    if (!resolved.selectedSet.has(id)) {
+      next[id] = false;
+    }
+  }
+  return next;
+}
+
 /** Why the text is too long to save, or null. The fields never cut a pasted text short. */
 export function jdLengthProblem(
   content: string,

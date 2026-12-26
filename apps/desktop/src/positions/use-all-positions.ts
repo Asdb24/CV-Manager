@@ -30,6 +30,7 @@ const INITIAL_FILTER: AllPositionsFilter = {
 
 interface FetchState {
   authority: string | null;
+  pageKey: string | null;
   page: AllPositionsPage | null;
   loading: boolean;
   error: string;
@@ -42,6 +43,7 @@ function initialFetchState(
 ): FetchState {
   return {
     authority,
+    pageKey: null,
     page: null,
     loading,
     error: "",
@@ -74,6 +76,14 @@ export function useAllPositions(
   loadingRef.current = fetchState.loading;
 
   const currentAfter = filter.cursorStack[filter.pageIndex] ?? null;
+  const requestKey = JSON.stringify([
+    authority,
+    filter.query,
+    filter.includeArchived,
+    filter.pageIndex,
+    currentAfter,
+  ]);
+  const page = fetchState.pageKey === requestKey ? fetchState.page : null;
 
   const startLoading = useCallback(() => {
     if (!enabled || authority === null) return;
@@ -150,6 +160,7 @@ export function useAllPositions(
           prev.authority === expectedAuthority
             ? {
                 ...prev,
+                pageKey: requestKey,
                 page: result,
                 loading: false,
                 error: "",
@@ -170,6 +181,7 @@ export function useAllPositions(
             prev.authority === expectedAuthority
               ? {
                   ...prev,
+                  pageKey: null,
                   page: null,
                   loading: false,
                   error: "",
@@ -185,6 +197,7 @@ export function useAllPositions(
           prev.authority === expectedAuthority
             ? {
                 ...prev,
+                pageKey: null,
                 page: null,
                 loading: false,
                 error: message,
@@ -204,6 +217,7 @@ export function useAllPositions(
     authority,
     enabled,
     currentAfter,
+    requestKey,
     filter.query,
     filter.includeArchived,
     filter.pageIndex,
@@ -257,7 +271,7 @@ export function useAllPositions(
 
   const next = useCallback(() => {
     if (!enabled || loadingRef.current) return;
-    const nextAfter = fetchState.page?.next_after ?? null;
+    const nextAfter = page?.next_after ?? null;
     if (!nextAfter) return;
     startLoading();
     setFilter((prev) => ({
@@ -268,7 +282,7 @@ export function useAllPositions(
       ],
       pageIndex: prev.pageIndex + 1,
     }));
-  }, [enabled, fetchState.page?.next_after, setFilter, startLoading]);
+  }, [enabled, page?.next_after, setFilter, startLoading]);
 
   const previous = useCallback(() => {
     if (!enabled || loadingRef.current || filter.pageIndex <= 0) return;
@@ -291,8 +305,8 @@ export function useAllPositions(
   const pageNumber = String(filter.pageIndex + 1);
   const statusText = fetchState.loading
     ? LOADING_MESSAGE
-    : fetchState.page !== null
-      ? `Trang ${pageNumber}: ${String(fetchState.page.items.length)} vị trí`
+    : page !== null
+      ? `Trang ${pageNumber}: ${String(page.items.length)} vị trí`
       : "";
 
   return {
@@ -302,13 +316,13 @@ export function useAllPositions(
     includeArchived: filter.includeArchived,
     setIncludeArchived,
     pageIndex: filter.pageIndex,
-    page: fetchState.page,
+    page,
     loading: fetchState.loading,
     error: fetchState.error,
     denied: fetchState.denied,
     statusText,
     hasPrevious: filter.pageIndex > 0,
-    hasNext: Boolean(fetchState.page?.next_after),
+    hasNext: Boolean(page?.next_after),
     submit,
     clear,
     next,

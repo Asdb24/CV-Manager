@@ -22,6 +22,7 @@ import { usePdfFacts } from "../documents/facts";
 import { CvAiSource, CvPageTarget } from "../documents/page-target";
 import { PdfPane } from "../documents/viewer";
 import { rememberScreen } from "../screen-memory";
+import { clearApplicationCommandFor } from "./commands";
 import { AssessmentPanel } from "./review/assessment-panel";
 import {
   BlindNameProvider,
@@ -52,6 +53,8 @@ type Failure = {
 
 const CONNECTION =
   "Chưa đọc được hồ sơ ứng tuyển. Kiểm tra kết nối rồi bấm Thử lại.";
+const NOT_FOUND_OR_DENIED =
+  "Không tìm thấy hồ sơ ứng tuyển này hoặc bạn không có quyền xem.";
 
 /**
  * One application on one screen: the CV the assessment and the AI read stays on the left;
@@ -86,12 +89,29 @@ export function ReviewScreen({
     rememberScreen(session, `screening.return:${runId}`, applicationId);
   }, [session, runId, applicationId]);
   const timeline = useCvTimeline(session, applicationId, factsVersion);
+  const handleCandidateUpdated = useCallback(
+    (candidate: Candidate) => {
+      setLoaded((previous) =>
+        previous &&
+        previous.application.id === applicationId &&
+        previous.candidate.id === candidate.id
+          ? { ...previous, candidate }
+          : previous,
+      );
+    },
+    [applicationId],
+  );
+  const handleAccessLost = useCallback(() => {
+    setAttempt((count) => count + 1);
+  }, []);
   const cv = useReviewCv({
     session,
     applicationId,
     blindOn,
     paneRef: pane,
     workRef: work,
+    onCandidateUpdated: handleCandidateUpdated,
+    onAccessLost: handleAccessLost,
   });
   const currentLoaded =
     loaded && loaded.application.id === applicationId ? loaded : null;
@@ -108,13 +128,12 @@ export function ReviewScreen({
   });
   const handleMoved = useCallback((updated: Application) => {
     setLoaded((previous) =>
-      previous && previous.application.id === updated.id
+      previous &&
+      previous.application.id === updated.id &&
+      updated.revision >= previous.application.revision
         ? { ...previous, application: updated }
         : previous,
     );
-  }, []);
-  const handleAccessLost = useCallback(() => {
-    setAttempt((count) => count + 1);
   }, []);
 
   const { applyInitial, reset: resetCv, cancelRetry } = cv;
@@ -138,10 +157,10 @@ export function ReviewScreen({
           resetCv();
           const status = applicationResult.response.status;
           if (status === 403 || status === 404) {
+            clearApplicationCommandFor(session, { applicationId });
             setFailure({
               applicationId,
-              message:
-                "Không tìm thấy hồ sơ ứng tuyển này hoặc bạn không có quyền xem.",
+              message: NOT_FOUND_OR_DENIED,
               candidateId: null,
               retry: false,
             });
@@ -168,6 +187,17 @@ export function ReviewScreen({
         if (!candidateResult.response.ok || !candidateResult.data) {
           setLoaded(null);
           resetCv();
+          const status = candidateResult.response.status;
+          if (status === 403 || status === 404) {
+            clearApplicationCommandFor(session, { candidateId });
+            setFailure({
+              applicationId,
+              message: NOT_FOUND_OR_DENIED,
+              candidateId: null,
+              retry: false,
+            });
+            return;
+          }
           setFailure({
             applicationId,
             message: "Không đọc được thông tin ứng viên của hồ sơ này.",
@@ -179,6 +209,7 @@ export function ReviewScreen({
         const candidate = candidateResult.data;
         // Same rule and wording as the applications of the candidate profile.
         if (candidate.consent_status !== "active" || candidate.archived_at) {
+          clearApplicationCommandFor(session, { candidateId });
           setLoaded(null);
           resetCv();
           setFailure({
@@ -215,13 +246,20 @@ export function ReviewScreen({
         const canWriteBase =
           staffAccessMatches(session, access) &&
           access.permissions.includes("candidate.write");
+        const checked = checkedCandidate(candidate);
         setLoaded({
           application,
-          candidate: checkedCandidate(candidate),
+          candidate: checked,
           access,
           canWriteBase,
         });
-        applyInitial(applicationId, target, documents, latest);
+        applyInitial(
+          applicationId,
+          target,
+          checked.scope_id,
+          documents,
+          latest,
+        );
         setFailure(null);
       } catch {
         if (!aborted()) {

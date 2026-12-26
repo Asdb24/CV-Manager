@@ -150,8 +150,8 @@ export function DeleteCompaniesDialog({
   const companyRunner = useDeleteRun(removeCompany);
 
   const removePerson = useCallback(
-    (target: DeleteTarget): Promise<DeleteOutcome> =>
-      removeCandidate(session, target, deletedCompanyIdsRef.current),
+    (target: DeleteTarget, retried: boolean): Promise<DeleteOutcome> =>
+      removeCandidate(session, target, deletedCompanyIdsRef.current, retried),
     [session],
   );
   const peopleRunner = useDeleteRun(removePerson);

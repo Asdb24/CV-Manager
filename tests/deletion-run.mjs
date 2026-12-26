@@ -439,3 +439,147 @@ test("useDeleteRun prevents window unload only while a deletion run is active", 
     view.unmount();
   }
 });
+
+test("advance passes retried=true only when resuming an interrupted target", async () => {
+  const calls = [];
+  let failSecond = true;
+  const first = await advance(
+    newRun(targets),
+    async (target, retried) => {
+      calls.push({ id: target.id, retried });
+      if (target.id === "2" && failSecond) {
+        failSecond = false;
+        return { kind: "interrupted", reason: "Mất phản hồi." };
+      }
+      return { kind: "deleted", filesPending: false };
+    },
+    () => false,
+    () => {},
+  );
+  assert.equal(first.position, 1);
+  assert.equal(first.interruption, "Mất phản hồi.");
+  assert.deepEqual(calls, [
+    { id: "1", retried: false },
+    { id: "2", retried: false },
+  ]);
+
+  const resumed = await advance(
+    first,
+    async (target, retried) => {
+      calls.push({ id: target.id, retried });
+      return { kind: "deleted", filesPending: false };
+    },
+    () => false,
+    () => {},
+  );
+  assert.equal(finished(resumed), true);
+  assert.deepEqual(calls, [
+    { id: "1", retried: false },
+    { id: "2", retried: false },
+    { id: "2", retried: true },
+    { id: "3", retried: false },
+  ]);
+
+  // Stopping cleanly (no interruption) keeps retried=false on the next target.
+  let stop = false;
+  const stoppedCalls = [];
+  const paused = await advance(
+    newRun(targets),
+    async (target, retried) => {
+      stoppedCalls.push({ id: target.id, retried });
+      if (target.id === "1") stop = true;
+      return { kind: "deleted", filesPending: false };
+    },
+    () => stop,
+    () => {},
+  );
+  assert.equal(paused.stopped, true);
+  assert.equal(paused.interruption, null);
+
+  await advance(
+    paused,
+    async (target, retried) => {
+      stoppedCalls.push({ id: target.id, retried });
+      return { kind: "deleted", filesPending: false };
+    },
+    () => false,
+    () => {},
+  );
+  assert.deepEqual(stoppedCalls, [
+    { id: "1", retried: false },
+    { id: "2", retried: false },
+    { id: "3", retried: false },
+  ]);
+});
+
+test("nguoi-8: removeCandidate checks erasure/due files_pending only on a retried 404", async () => {
+  const target = { id: "c1", label: "Nguyễn A", revision: 3 };
+  const makeSession = (dueReply) => {
+    const getPaths = [];
+    const session = {
+      client: () => ({
+        POST: async () => ({
+          response: { ok: false, status: 404 },
+          error: { code: "CANDIDATE_NOT_FOUND", message: "Không thấy." },
+        }),
+        GET: async (apiPath) => {
+          getPaths.push(apiPath);
+          return dueReply;
+        },
+      }),
+    };
+    return { session, getPaths };
+  };
+
+  // First-try 404 does not query /staff/v1/erasure/due.
+  {
+    const { session, getPaths } = makeSession({
+      response: { ok: true, status: 200 },
+      data: { items: [], total: 0, files_pending: 2 },
+    });
+    assert.deepEqual(await removeCandidate(session, target), {
+      kind: "deleted",
+      filesPending: false,
+    });
+    assert.deepEqual(getPaths, []);
+  }
+
+  // Retried 404 with files_pending > 0 reports filesPending: true.
+  {
+    const { session, getPaths } = makeSession({
+      response: { ok: true, status: 200 },
+      data: { items: [], total: 0, files_pending: 2 },
+    });
+    assert.deepEqual(await removeCandidate(session, target, undefined, true), {
+      kind: "deleted",
+      filesPending: true,
+    });
+    assert.deepEqual(getPaths, ["/staff/v1/erasure/due"]);
+  }
+
+  // Retried 404 with files_pending === 0 reports filesPending: false.
+  {
+    const { session, getPaths } = makeSession({
+      response: { ok: true, status: 200 },
+      data: { items: [], total: 0, files_pending: 0 },
+    });
+    assert.deepEqual(await removeCandidate(session, target, undefined, true), {
+      kind: "deleted",
+      filesPending: false,
+    });
+    assert.deepEqual(getPaths, ["/staff/v1/erasure/due"]);
+  }
+
+  // Retried 404 when /staff/v1/erasure/due fails conservatively reports filesPending: true.
+  {
+    const { session, getPaths } = makeSession({
+      response: { ok: false, status: 503 },
+      error: { code: "DATABASE_UNAVAILABLE", message: "Mất kết nối." },
+    });
+    assert.deepEqual(await removeCandidate(session, target, undefined, true), {
+      kind: "deleted",
+      filesPending: true,
+    });
+    assert.deepEqual(getPaths, ["/staff/v1/erasure/due"]);
+  }
+});

@@ -3,7 +3,7 @@ import { IconArrowLeft, IconPlus, IconUpload } from "@tabler/icons-react";
 import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { InfoHint } from "@cv/ui/components/ui/info-hint";
-import { staleRefreshNotice } from "../refresh";
+import { accessCheckFailedNotice, staleRefreshNotice } from "../refresh";
 import type { CandidateFailure } from "./client";
 import type { CandidateCommand } from "./commands";
 
@@ -18,6 +18,7 @@ export function CandidateWorkspaceBanners({
   hasMetadata,
   busy,
   accessLoading,
+  accessFailed = false,
   failure,
   success,
   stale,
@@ -43,6 +44,7 @@ export function CandidateWorkspaceBanners({
   hasMetadata: boolean;
   busy: boolean;
   accessLoading: boolean;
+  accessFailed?: boolean | undefined;
   failure: CandidateFailure | null;
   success: string;
   stale: boolean;
@@ -109,7 +111,7 @@ export function CandidateWorkspaceBanners({
           Kiểm tra kết nối và phiên đăng nhập để tiếp tục.
         </UiStateNotice>
       )}
-      {failure && (
+      {failure && !accessFailed && (
         <UiStateNotice
           kind="error"
           title={
@@ -167,13 +169,21 @@ export function CandidateWorkspaceBanners({
       )}
       {!canRead && !blocked && (
         <UiStateNotice
-          kind={accessLoading ? "loading" : "denied"}
+          kind={accessLoading ? "loading" : accessFailed ? "error" : "denied"}
           title={
             accessLoading
               ? "Đang xác nhận quyền xem hồ sơ…"
-              : "Chưa có quyền xem hồ sơ ứng viên"
+              : accessFailed
+                ? accessCheckFailedNotice
+                : "Chưa có quyền xem hồ sơ ứng viên"
           }
         >
+          {accessFailed && (
+            <p className="m-0">
+              {failure?.message ??
+                "Kiểm tra kết nối rồi bấm Kiểm tra lại quyền."}
+            </p>
+          )}
           <div className="mt-3">
             <Button
               variant="outline"

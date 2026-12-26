@@ -103,6 +103,19 @@ export function ApplicationsWorkspace({
     }
   }
 
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      listReads.clear();
+      detailReads.clear();
+      historyReads.clear();
+      listOperation.current = null;
+      historyOperation.current = null;
+      // An unresolved write may have committed. Its exact key/body stay in memory.
+    };
+  }, [listReads, detailReads, historyReads]);
+
   const cmd = useApplicationCommand({
     session,
     repository,
@@ -138,19 +151,6 @@ export function ApplicationsWorkspace({
 
   const { command, working } = cmd;
   const activeFailure = cmd.failure ?? readFailure;
-
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-      listReads.clear();
-      detailReads.clear();
-      historyReads.clear();
-      listOperation.current = null;
-      historyOperation.current = null;
-      // An unresolved write may have committed. Its exact key/body stay in memory.
-    };
-  }, [listReads, detailReads, historyReads]);
 
   async function loadList(after: string | null) {
     if (!canRead) return;

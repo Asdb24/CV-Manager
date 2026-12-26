@@ -736,3 +736,111 @@ test("DeleteCandidatesDialog calls onReload after a 0-deleted interrupted run, r
     }
   }
 });
+
+test("nguoi-8: DeleteCandidatesDialog reports pending CV files when resumed erasure gets 404", async () => {
+  const filesWarning =
+    "Một số tệp CV trên máy chưa xóa xong. Mở màn Ứng viên để ứng dụng xóa tiếp; mục “Hồ sơ hết hạn đồng ý” cho biết còn bao nhiêu lần xóa đang chờ.";
+
+  async function runResumed404(dueReply) {
+    let postCalls = 0;
+    let dueCalls = 0;
+    const closed = [];
+    const view = mount(DeleteCandidatesDialog, {
+      session: {
+        client: () => ({
+          POST: async () => {
+            postCalls += 1;
+            if (postCalls === 1) {
+              return {
+                response: { ok: false, status: 503 },
+                error: {
+                  code: "DATABASE_UNAVAILABLE",
+                  message: "Mất phản hồi.",
+                },
+              };
+            }
+            return {
+              response: { ok: false, status: 404 },
+              error: {
+                code: "CANDIDATE_NOT_FOUND",
+                message: "Không còn ứng viên.",
+              },
+            };
+          },
+          GET: async (apiPath) => {
+            assert.equal(apiPath, "/staff/v1/erasure/due");
+            dueCalls += 1;
+            return dueReply;
+          },
+        }),
+      },
+      targets: [{ id: "u1", label: "Nguyễn Văn A", revision: 1 }],
+      onClose: (ids) => {
+        closed.push(ids);
+      },
+    });
+    try {
+      view
+        .find((n) => n.type === "input")
+        .props.onChange({ target: { value: "XÓA" } });
+      await view.flush();
+      view
+        .find((n) => n.type === "form")
+        .props.onSubmit({ preventDefault() {} });
+      await view.waitFor(
+        () =>
+          view.text().includes("Mất phản hồi.") &&
+          findButton(view, "Tiếp tục xóa") !== null,
+      );
+      assert.equal(dueCalls, 0);
+
+      findButton(view, "Tiếp tục xóa").props.onClick();
+      await view.flush();
+      await view.waitFor(() =>
+        view.text().includes("Đã xóa vĩnh viễn 1 ứng viên."),
+      );
+      const reportText = view.text();
+      findButton(view, "Đóng").props.onClick();
+      await view.flush();
+      return { reportText, dueCalls, postCalls, closed };
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // 1. Committed erasure left CV files pending -> warning is shown on resumed 404.
+  {
+    const result = await runResumed404({
+      response: { ok: true, status: 200 },
+      data: { items: [], total: 0, files_pending: 1 },
+    });
+    assert.equal(result.postCalls, 2);
+    assert.equal(result.dueCalls, 1);
+    assert.ok(result.reportText.includes(filesWarning));
+    assert.deepEqual(result.closed, [["u1"]]);
+  }
+
+  // 2. Committed erasure finished deleting files -> no pending-files warning.
+  {
+    const result = await runResumed404({
+      response: { ok: true, status: 200 },
+      data: { items: [], total: 0, files_pending: 0 },
+    });
+    assert.equal(result.postCalls, 2);
+    assert.equal(result.dueCalls, 1);
+    assert.equal(result.reportText.includes(filesWarning), false);
+    assert.deepEqual(result.closed, [["u1"]]);
+  }
+
+  // 3. Reading /staff/v1/erasure/due fails -> conservatively shows pending-files warning.
+  {
+    const result = await runResumed404({
+      response: { ok: false, status: 503 },
+      error: { code: "DATABASE_UNAVAILABLE", message: "Mất kết nối." },
+    });
+    assert.equal(result.postCalls, 2);
+    assert.equal(result.dueCalls, 1);
+    assert.ok(result.reportText.includes(filesWarning));
+    assert.deepEqual(result.closed, [["u1"]]);
+  }
+});

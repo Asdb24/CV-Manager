@@ -264,6 +264,7 @@ export function useCandidateWorkspace({
       return;
     }
     setAccessState((prev) => ({ ...prev, status: "checking" }));
+    setFailure(null);
     try {
       const result = await slots.metadata.run(session, (signal) =>
         readStaffAccess(session, signal),

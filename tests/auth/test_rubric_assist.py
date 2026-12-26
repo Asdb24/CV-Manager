@@ -239,6 +239,58 @@ def test_first_draft_on_position_without_rubric_carries_both_defaults(ai: AiCase
     assert not [issue for issue in result["quality"]["issues"] if issue["severity"] == "error"]
 
 
+def test_draft_on_position_with_incomplete_saved_draft_fills_missing_defaults(ai: AiCase) -> None:
+    r = ai.r
+    company, position, jd, source = setup_job(r.workspace, r.admin)
+    incomplete_definition = {
+        "title": "",
+        "jd_id": jd["id"],
+        "calculation": "ordinal-1-5-unknown-v1",
+        "unknown": "positive_weight_blocks_total_zero_weight_ignored_mandatory_separate",
+        "rounding": "half_up_once_two_decimal_places",
+        "criteria": [],
+        "policy": {**DEFAULT_POLICY.model_dump(mode="json"), "intervals": []},
+        "declared_engine": {
+            **DEFAULT_ENGINE.model_dump(mode="json"),
+            "profile_reference": "",
+        },
+    }
+    saved = checked(
+        r.workspace.client.post(
+            f"/staff/v1/companies/{company}/positions/{position['id']}/rubric-definitions",
+            headers=r.admin.headers(),
+            json={
+                "expected_revision": position["revision"],
+                "previous_id": None,
+                "status": "draft",
+                "definition": incomplete_definition,
+                "reviewed_warnings": [],
+            },
+        ),
+        201,
+    )
+    incomplete = replace(
+        r,
+        position={
+            "company_id": company,
+            "position_id": position["id"],
+            "position_revision": saved["position_revision"],
+            "jd_id": jd["id"],
+        },
+    )
+    accepted = checked(ask(incomplete, sources=[source["id"]], jd=jd["id"]), 202)
+    done = finished(incomplete, accepted["draft_id"])
+    assert (done["state"], done["error_code"], done["queue_ahead"]) == ("completed", None, 0)
+    result = done["result"]
+    definition = result["definition"]
+    assert definition["title"] == f"Bộ tiêu chí {position['title']}"
+    assert definition["policy"] == DEFAULT_POLICY.model_dump(mode="json")
+    assert definition["declared_engine"] == DEFAULT_ENGINE.model_dump(mode="json")
+    codes = {issue["code"] for issue in result["quality"]["issues"]}
+    assert not ({"DEFINITION_INCOMPLETE", "POLICY_MISSING", "ENGINE_REFERENCE_MISSING"} & codes)
+    assert not [issue for issue in result["quality"]["issues"] if issue["severity"] == "error"]
+
+
 def test_a_draft_waits_for_the_running_batch_and_no_batch_starts_before_it(ai: AiCase) -> None:
     r = ai.r
     first = r.create()

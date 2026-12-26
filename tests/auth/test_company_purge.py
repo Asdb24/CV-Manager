@@ -33,7 +33,14 @@ from test_applications import (
     setup_recruitment,
 )
 from test_assessments import write
-from test_candidate_erasure import answer_after_commit, due, erase, footprint
+from test_candidate_erasure import (
+    answer_after_commit,
+    due,
+    erase,
+    footprint,
+    rows_left,
+    scopes_of,
+)
 from test_companies import PREFIX
 from test_screening import add, app_id, apply, open_run
 from test_staff_chat import sent
@@ -1027,6 +1034,113 @@ def test_step_two_erasure_after_company_delete_keeps_candidates_of_kept_company(
     )
     assert footprint(r, u_only_c1)["applications"] == 1
     assert footprint(r, u_both)["applications"] == 1
+
+
+def test_unapplied_candidate_is_not_erased_after_unrelated_company_purge(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    empty_company = str(r.position["company_id"])
+    unapplied = str(r.candidate["id"])
+
+    checked(delete_request(r, empty_company, company_revision(r, empty_company), 1, 0))
+    refusal(
+        erase(r, unapplied, expected_revision=1, only_in_companies=[empty_company]),
+        409,
+        "CANDIDATE_APPLIED_ELSEWHERE",
+    )
+    assert footprint(r, unapplied)["scopes"] == 1
+
+
+def test_candidate_of_separately_deleted_company_is_not_erased_by_other_company_batch(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    company_a = str(r.position["company_id"])
+    second = approved_position(r.workspace, r.admin)
+    company_b = str(second["company_id"])
+    pos_b = str(second["position_id"])
+
+    cand_y = str(r.create()["application"]["candidate_id"])
+    cand_x = str(apply(r, "Ứng viên Chỉ Công ty B (hư cấu)", pos_b)["application"]["candidate_id"])
+    x_scopes = scopes_of(r, cand_x)
+    y_scopes = scopes_of(r, cand_y)
+
+    preview = checked(preview_request(r, [company_a, company_b]))
+    assert {item["id"] for item in preview["leaving"]} == {cand_y, cand_x}
+
+    # Admin 1 fails on A (revision conflict) and deletes only B -> deletedIds = [company_b].
+    refusal(
+        delete_request(r, company_a, company_revision(r, company_a) + 3, 1, 1),
+        409,
+        "COMPANY_REVISION_CONFLICT",
+    )
+    checked(delete_request(r, company_b, company_revision(r, company_b), 1, 1))
+
+    # Admin 2 deletes A separately while keeping candidates -> cand_y now has 0 applications.
+    checked(delete_request(r, company_a, company_revision(r, company_a), 1, 1))
+
+    # Admin 1's step 2 passes only_in_companies=[company_b]: cand_y never applied to B and stays.
+    refusal(
+        erase(r, cand_y, expected_revision=1, only_in_companies=[company_b]),
+        409,
+        "CANDIDATE_APPLIED_ELSEWHERE",
+    )
+    assert footprint(r, cand_y)["scopes"] == 1
+
+    # cand_x did belong to company_b, so step 2 erases cand_x and cascades purge tracking rows.
+    checked(erase(r, cand_x, expected_revision=1, only_in_companies=[company_b]))
+    assert set(footprint(r, cand_x).values()) == {0}
+    assert rows_left(r, x_scopes) == {}
+
+    # Erasing cand_y against company_a (where cand_y actually applied) succeeds and cleans up too.
+    checked(erase(r, cand_y, expected_revision=1, only_in_companies=[company_a]))
+    assert set(footprint(r, cand_y).values()) == {0}
+    assert rows_left(r, y_scopes) == {}
+
+
+def test_candidate_across_two_companies_leaves_only_with_final_company_and_tracking_is_locked(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    company_a = str(r.position["company_id"])
+    second = approved_position(r.workspace, r.admin)
+    company_b = str(second["company_id"])
+    pos_b = str(second["position_id"])
+
+    cand_z = str(r.create()["application"]["candidate_id"])
+    apply_candidate(r, cand_z, pos_b)
+    z_scopes = scopes_of(r, cand_z)
+
+    # First delete A while Z still has an application in B: Z must stay.
+    checked(delete_request(r, company_a, company_revision(r, company_a), 1, 1))
+    refusal(
+        erase(r, cand_z, expected_revision=1, only_in_companies=[company_a]),
+        409,
+        "CANDIDATE_APPLIED_ELSEWHERE",
+    )
+    assert footprint(r, cand_z)["applications"] == 1
+
+    # Later delete B: preview shows Z leaving, step 2 erases Z and removes all tracking rows.
+    preview_b = checked(preview_request(r, [company_b]))
+    assert preview_b["leaving"] == [{"id": cand_z, "revision": 1}]
+    checked(delete_request(r, company_b, company_revision(r, company_b), 1, 1))
+    checked(erase(r, cand_z, expected_revision=1, only_in_companies=[company_b]))
+    assert set(footprint(r, cand_z).values()) == {0}
+    assert rows_left(r, z_scopes) == {}
+
+    with r.workspace.connect() as db:
+        db.execute("SET LOCAL ROLE cv_guard")
+        assert db.execute(
+            "SELECT count(*) FROM cv.company_purge_candidate WHERE candidate_id=%s",
+            (cand_z,),
+        ).fetchone() == (0,)
+        assert db.execute(
+            "SELECT has_table_privilege('cv_runtime','cv.company_purge_candidate','SELECT'),"
+            "has_table_privilege('cv_runtime','cv.company_purge_candidate','INSERT'),"
+            "has_table_privilege('cv_public','cv.company_purge_candidate','SELECT'),"
+            "has_table_privilege('cv_probe','cv.company_purge_candidate','SELECT')"
+        ).fetchone() == (False, False, False, False)
 
 
 def _strip_parens(expr: str) -> str:

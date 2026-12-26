@@ -259,3 +259,36 @@ def test_the_whole_name_is_hidden_when_the_recorded_one_is_only_a_part(
 ) -> None:
     shown = read(source(extracted(f"{opening}\nKế toán")), recorded).pages[0].text
     assert shown == f"{REDACTED}\nKế toán"
+
+
+@pytest.mark.parametrize(
+    ("banner", "labelled"),
+    [
+        ("NGUYỄN AN\nKỹ sư phần mềm", "Nguyễn Văn An"),
+        ("THANH NHÀN\nTRẦN THỊ\nKỹ sư phần mềm", "Trần Thị Thanh Nhàn"),
+        ("DAVID NGUYEN\nKỹ sư phần mềm", "Nguyễn Văn An"),
+        ("AN NGUYỄN\nKỹ sư phần mềm", "Nguyễn Văn An"),
+    ],
+)
+def test_a_headline_name_above_a_labelled_name_is_hidden_in_blind_view_and_ai_input(
+    banner: str, labelled: str
+) -> None:
+    cv = (
+        f"{banner}\n"
+        f"Họ và tên: {labelled}\n"
+        "Bệnh viện Bạch Mai\n"
+        "Lê Lợi\n"
+        "Kinh nghiệm\n"
+        f"03/2019 – nay: {labelled} làm việc tại Bệnh viện Bạch Mai, Lê Lợi.\n"
+    )
+    row = source(extracted(cv))
+    redacted = redacted_pages(row, labelled)
+    assert not isinstance(redacted, str)
+    ai_text = as_ai1_reads(redacted[2])[0]
+    blind_text = read(row, labelled).pages[0].text
+    for view in (ai_text, blind_text):
+        for part in banner.splitlines()[:-1]:
+            assert part not in view
+        assert labelled not in view
+        assert "Bệnh viện Bạch Mai" in view
+        assert "Lê Lợi" in view
