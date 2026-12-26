@@ -15,10 +15,13 @@ import {
 } from "./client";
 import {
   queueAsks,
+  queueFailureSettled,
   queueReads,
+  readStepSettled,
   rescoreTitle,
   RUN_TITLE_CHARACTERS,
   type QueueScope,
+  type QueueStepMark,
 } from "./matching";
 import { IntakeError, readCvOutcome, runAiOutcome } from "./orchestrator";
 
@@ -243,11 +246,16 @@ function stepOpen(
   item: BoardRow,
   step: QueueStep,
   scope: QueueScope,
-  rereading: ReadonlySet<string>,
+  rereading: ReadonlyMap<string, string>,
 ): boolean {
+  const docId = item.document.document_id;
   return step === "ai"
     ? queueAsks(item, scope)
-    : queueReads(item, scope, rereading.has(item.application_id));
+    : queueReads(
+        item,
+        scope,
+        docId !== null && rereading.get(item.application_id) === docId,
+      );
 }
 
 export type RunAiQueue = Readonly<{
@@ -258,6 +266,8 @@ export type RunAiQueue = Readonly<{
   resume: () => void;
   /** Record that staff read this row's CV directly, without unpausing the queue. */
   noteRead: (applicationId: string) => void;
+  /** Record that staff queued AI for this row directly, without unpausing the queue. */
+  noteAi: (applicationId: string) => void;
 }>;
 
 /**
@@ -296,7 +306,8 @@ export function useRunAiQueue({
   // Remembers each application whose last queued step ("read" or "ai") succeeded,
   // until a reloaded board reflects that result (or the run/session changes).
   const sent = useRef(new Map<string, QueueStep>());
-  const rereading = useRef(new Set<string>());
+  const rereading = useRef(new Map<string, string>());
+  const failureMeta = useRef(new Map<string, QueueStepMark>());
   const unknown = useRef(0);
   const sending = useRef(false);
   const lifetime = useRef<AbortController | null>(null);
@@ -311,6 +322,7 @@ export function useRunAiQueue({
     parked.current.clear();
     sent.current.clear();
     rereading.current.clear();
+    failureMeta.current.clear();
     unknown.current = 0;
     sending.current = false;
     setPaused(null);
@@ -322,14 +334,45 @@ export function useRunAiQueue({
   }, [session, authority, boardRunId]);
 
   useEffect(() => {
-    if (!board || sent.current.size === 0) return;
+    if (
+      !board ||
+      (sent.current.size === 0 &&
+        rereading.current.size === 0 &&
+        failureMeta.current.size === 0)
+    ) {
+      return;
+    }
     const byId = new Map<string, BoardRow>();
     for (const item of board.items) byId.set(item.application_id, item);
+    for (const [applicationId, documentId] of [...rereading.current]) {
+      if (readStepSettled(byId.get(applicationId), documentId)) {
+        rereading.current.delete(applicationId);
+      }
+    }
     for (const [applicationId, step] of sent.current) {
       const item = byId.get(applicationId);
       if (!item || !stepOpen(item, step, scope, rereading.current)) {
         sent.current.delete(applicationId);
       }
+    }
+    const cleared: string[] = [];
+    for (const [applicationId, mark] of failureMeta.current) {
+      if (queueFailureSettled(byId.get(applicationId), mark)) {
+        failureMeta.current.delete(applicationId);
+        cleared.push(applicationId);
+      }
+    }
+    if (cleared.length > 0) {
+      setFailures((previous) => {
+        let next: Map<string, string> | null = null;
+        for (const id of cleared) {
+          if (previous.has(id)) {
+            next ??= new Map(previous);
+            next.delete(id);
+          }
+        }
+        return next ?? previous;
+      });
     }
   }, [board, scope]);
 
@@ -390,12 +433,14 @@ export function useRunAiQueue({
         case "queued":
           parked.current.delete(applicationId);
           sent.current.set(applicationId, step);
-          if (step === "read") rereading.current.delete(applicationId);
+          rereading.current.delete(applicationId);
           queued.current();
           break;
         case "park":
           parked.current.set(applicationId, Date.now() + outcome.ms);
-          if (step === "read") rereading.current.add(applicationId);
+          if (step === "read" && row.document.document_id !== null) {
+            rereading.current.set(applicationId, row.document.document_id);
+          }
           setTurn((value) => value + 1);
           break;
         case "pause":
@@ -404,6 +449,12 @@ export function useRunAiQueue({
         case "fail":
           parked.current.delete(applicationId);
           if (step === "read") rereading.current.delete(applicationId);
+          failureMeta.current.set(
+            applicationId,
+            step === "read"
+              ? { step: "read", documentId: row.document.document_id }
+              : { step: "ai", jobId: row.ai_job?.id ?? null },
+          );
           setFailures((previous) =>
             new Map(previous).set(applicationId, outcome.message),
           );
@@ -452,6 +503,18 @@ export function useRunAiQueue({
           (item) => test(item) && !failures.has(item.application_id),
         ).length
       : 0;
+  const markManual = (step: QueueStep, applicationId: string) => {
+    parked.current.delete(applicationId);
+    sent.current.set(applicationId, step);
+    rereading.current.delete(applicationId);
+    failureMeta.current.delete(applicationId);
+    setFailures((previous) => {
+      if (!previous.has(applicationId)) return previous;
+      const next = new Map(previous);
+      next.delete(applicationId);
+      return next;
+    });
+  };
   return {
     waiting: left((item) => stepOpen(item, "ai", scope, rereading.current)),
     reading: left((item) => stepOpen(item, "read", scope, rereading.current)),
@@ -461,20 +524,16 @@ export function useRunAiQueue({
       parked.current.clear();
       sent.current.clear();
       rereading.current.clear();
+      failureMeta.current.clear();
       unknown.current = 0;
       setFailures(new Map());
       setPaused(null);
     },
     noteRead: (applicationId) => {
-      parked.current.delete(applicationId);
-      sent.current.set(applicationId, "read");
-      rereading.current.delete(applicationId);
-      setFailures((previous) => {
-        if (!previous.has(applicationId)) return previous;
-        const next = new Map(previous);
-        next.delete(applicationId);
-        return next;
-      });
+      markManual("read", applicationId);
+    },
+    noteAi: (applicationId) => {
+      markManual("ai", applicationId);
     },
   };
 }

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { IconArrowLeft, IconEye } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { Definition } from "@cv/api-client/position";
@@ -8,7 +7,7 @@ import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { InfoHint } from "@cv/ui/components/ui/info-hint";
 import { PositionApplications } from "../reports/position-applications";
-import { ScreeningEntry } from "../screening/entry";
+import { ScreeningEntry, type IntakeTarget } from "../screening/entry";
 import { withoutRenamedKeys } from "./criterion-key";
 import { JdComposerFieldset, JdHistoryDetails } from "./jd-editor";
 import { canUseJdAsSource } from "./jd-source";
@@ -55,6 +54,7 @@ export function PositionWorkspace({
   onOpenRequestTaken,
   onOpenPosition,
   onOpenCompany,
+  onOpenIntake,
 }: {
   session: MemorySessionState;
   access: StaffAccess;
@@ -66,8 +66,8 @@ export function PositionWorkspace({
   onOpenPosition?:
     ((companyId: string, positionId: string) => void) | undefined;
   onOpenCompany?: ((companyId: string) => void) | undefined;
+  onOpenIntake: (target: IntakeTarget) => void;
 }) {
-  const [intakePositionId, setIntakePositionId] = useState<string | null>(null);
   const ws = usePositionWorkspace({
     session,
     access,
@@ -424,7 +424,12 @@ export function PositionWorkspace({
         canWrite={ws.canWrite}
         canIntake={ws.canIntake}
         onIntake={() => {
-          setIntakePositionId(ws.selected);
+          if (activePosition) {
+            onOpenIntake({
+              positionId: activePosition.id,
+              positionTitle: activePosition.title,
+            });
+          }
         }}
         companyArchived={archived}
         dirty={ws.dirty}
@@ -579,10 +584,7 @@ export function PositionWorkspace({
                   positionTitle={activePosition.title}
                   canIntake={ws.canIntake}
                   readiness={activePosition.readiness}
-                  intakeOpen={intakePositionId === activePosition.id}
-                  onIntakeOpenChange={(open) => {
-                    setIntakePositionId(open ? activePosition.id : null);
-                  }}
+                  onOpenIntake={onOpenIntake}
                 />
                 <PositionApplications
                   key={activePosition.id}

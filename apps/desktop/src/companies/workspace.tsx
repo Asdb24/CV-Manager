@@ -1,9 +1,13 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
 import type { MemorySessionState } from "@cv/api-client/session";
+import { clientConfiguration } from "../client-configuration";
 import { firstPage } from "../cursor-pages";
 import type { DeleteTarget } from "../deletion/run";
+import { SYNTHETIC_ONLY } from "../refresh";
+import type { IntakeTarget } from "../screening/entry";
+import { IntakeDialog } from "../screening/intake-dialog";
 import type { ReadPage } from "../selection/selection";
 import { useSelection } from "../selection/use-selection";
 import type { DesktopAccess } from "./access";
@@ -122,6 +126,59 @@ export function CompanyWorkspace(props: CompanyWorkspaceProps) {
     setDeletingState({ authority, targets });
   }
 
+  const [intakeState, setIntakeState] = useState<{
+    authority: string | null;
+    companyId: string;
+    positionId: string;
+    positionTitle: string;
+  } | null>(null);
+  const canIntakePosition =
+    canRead &&
+    !blocked &&
+    roleAccess !== null &&
+    roleAccess.permissions.includes("position.read") &&
+    roleAccess.permissions.includes("candidate.write");
+  const keepIntakeOpen =
+    blocked ||
+    roleAccess === null ||
+    (canIntakePosition && (company === null || company.archived_at === null));
+  const intake =
+    isPositions &&
+    authority !== null &&
+    keepIntakeOpen &&
+    intakeState !== null &&
+    intakeState.authority === authority &&
+    intakeState.companyId === selectedId
+      ? intakeState
+      : null;
+
+  useEffect(() => {
+    if (intakeState !== null && intake === null) {
+      setIntakeState(null);
+    }
+  }, [intakeState, intake]);
+
+  const openIntake = useCallback(
+    (target: IntakeTarget) => {
+      if (
+        !isPositions ||
+        !authority ||
+        !selectedId ||
+        !canIntakePosition ||
+        !company ||
+        company.archived_at !== null
+      )
+        return;
+      setIntakeState({
+        authority,
+        companyId: selectedId,
+        positionId: target.positionId,
+        positionTitle: target.positionTitle,
+      });
+    },
+    [isPositions, authority, selectedId, canIntakePosition, company],
+  );
+
   const maxPageSize = page?.constraints.max_page_size;
   const pageTargets = useMemo(
     () => (page ? page.items.map(companyTarget) : null),
@@ -166,6 +223,28 @@ export function CompanyWorkspace(props: CompanyWorkspaceProps) {
     />
   );
 
+  const intakeDialog = intake && (
+    <IntakeDialog
+      key={JSON.stringify([
+        intake.authority,
+        intake.companyId,
+        intake.positionId,
+      ])}
+      session={session}
+      positionId={intake.positionId}
+      positionTitle={intake.positionTitle}
+      progressIntervalMs={clientConfiguration().company_ui.session_recheck_ms}
+      syntheticAttestation={SYNTHETIC_ONLY}
+      onClose={() => {
+        setIntakeState(null);
+      }}
+      onStarted={(runId) => {
+        setIntakeState(null);
+        window.location.hash = `screening/${encodeURIComponent(runId)}`;
+      }}
+    />
+  );
+
   if (blocked)
     return (
       <>
@@ -175,6 +254,7 @@ export function CompanyWorkspace(props: CompanyWorkspaceProps) {
           }}
         />
         {deleteDialog}
+        {intakeDialog}
       </>
     );
 
@@ -269,6 +349,7 @@ export function CompanyWorkspace(props: CompanyWorkspaceProps) {
                       onOpenCompany={(targetCompanyId) => {
                         onSelect(targetCompanyId);
                       }}
+                      onOpenIntake={openIntake}
                       companyHeader={
                         mergePositionHeader
                           ? {
@@ -372,6 +453,7 @@ export function CompanyWorkspace(props: CompanyWorkspaceProps) {
         )}
       </div>
       {deleteDialog}
+      {intakeDialog}
     </>
   );
 }

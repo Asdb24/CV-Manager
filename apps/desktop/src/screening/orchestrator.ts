@@ -136,8 +136,14 @@ export interface IntakePorts {
   ): Promise<ExtractionState>;
   requestAi(applicationId: string, key: string): Promise<void>;
   /** Whether the application's newest AI job reads this CV. A job reads the
-   * newest CV of its scope when it is queued, which may not be the row's. */
-  aiReads(applicationId: string, documentId: string): Promise<boolean>;
+   * newest CV of its scope when it is queued, which may not be the row's. When
+   * `afterBusy` is true, only an active or completed job counts so a prior
+   * failed job does not mask another rubric's running job. */
+  aiReads(
+    applicationId: string,
+    documentId: string,
+    afterBusy?: boolean,
+  ): Promise<boolean>;
   /** The candidate's current revision, after a storage step was refused as stale. */
   reloadCandidate(candidateId: string): Promise<CandidateRef>;
   /** Read the row's PDF once, before any record is made for it, and keep it for `upload`. */
@@ -481,7 +487,7 @@ export async function advance(
       // CV of the scope, which another run may have uploaded meanwhile: then
       // this row's CV is not the one the AI reads, and the row says so. The
       // same key replays the same job, so a retry gives the same answer.
-      if (await ports.aiReads(applicationId, documentId))
+      if (await ports.aiReads(applicationId, documentId, busy !== null))
         return { ...row, step: "done", parkedUntil: null };
       if (busy) throw busy;
       throw replaced;

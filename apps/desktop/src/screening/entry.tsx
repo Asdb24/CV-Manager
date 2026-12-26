@@ -5,18 +5,18 @@ import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent } from "@cv/ui/components/ui/card";
-import { clientConfiguration } from "../client-configuration";
 import { formatTimestamp } from "../format";
 import {
   positionReadinessReason,
   type PositionReadiness,
 } from "../positions/readiness";
-import { SYNTHETIC_ONLY } from "../refresh";
 import { listRuns, type ScreeningRun } from "./client";
-import { IntakeDialog } from "./intake-dialog";
 import { IntakeError } from "./orchestrator";
 
-const configuration = clientConfiguration();
+export type IntakeTarget = {
+  positionId: string;
+  positionTitle: string;
+};
 
 /** "Nạp CV" on a position: open a batch, and the position's earlier runs. */
 export function ScreeningEntry({
@@ -25,16 +25,14 @@ export function ScreeningEntry({
   positionTitle,
   canIntake,
   readiness,
-  intakeOpen,
-  onIntakeOpenChange,
+  onOpenIntake,
 }: {
   session: MemorySessionState;
   positionId: string;
   positionTitle: string;
   canIntake: boolean;
   readiness: PositionReadiness;
-  intakeOpen: boolean;
-  onIntakeOpenChange: (open: boolean) => void;
+  onOpenIntake: (target: IntakeTarget) => void;
 }) {
   const reasonId = useId();
   const [runs, setRuns] = useState<ScreeningRun[] | null>(null);
@@ -102,7 +100,8 @@ export function ScreeningEntry({
                   disabled={notReadyReason !== null}
                   aria-describedby={notReadyReason ? reasonId : undefined}
                   onClick={() => {
-                    if (notReadyReason === null) onIntakeOpenChange(true);
+                    if (notReadyReason !== null) return;
+                    onOpenIntake({ positionId, positionTitle });
                   }}
                 >
                   <IconUpload className="size-4" aria-hidden="true" />
@@ -147,23 +146,6 @@ export function ScreeningEntry({
                 </li>
               ))}
             </ul>
-          )}
-
-          {intakeOpen && notReadyReason === null && (
-            <IntakeDialog
-              session={session}
-              positionId={positionId}
-              positionTitle={positionTitle}
-              progressIntervalMs={configuration.company_ui.session_recheck_ms}
-              syntheticAttestation={SYNTHETIC_ONLY}
-              onClose={() => {
-                onIntakeOpenChange(false);
-              }}
-              onStarted={(runId) => {
-                onIntakeOpenChange(false);
-                window.location.hash = `screening/${encodeURIComponent(runId)}`;
-              }}
-            />
           )}
         </section>
       </CardContent>

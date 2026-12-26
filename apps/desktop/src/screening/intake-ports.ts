@@ -12,7 +12,7 @@ import {
   type PdfRecord,
 } from "../documents/client";
 import { PDF_READING_TIMEOUT_MS } from "../documents/timeouts";
-import { allPages, intakeJob, pdfChoice } from "./matching";
+import { aiJobActiveOrDone, allPages, intakeJob, pdfChoice } from "./matching";
 import {
   IntakeError,
   type CandidateRef,
@@ -96,9 +96,10 @@ export function intakePorts(
     releaseFile() {
       prepared = null;
     },
-    async aiReads(applicationId, documentId) {
-      const row = await boardRow(applicationId);
-      return intakeJob(row)?.source_document_id === documentId;
+    async aiReads(applicationId, documentId, afterBusy = false) {
+      const job = intakeJob(await boardRow(applicationId));
+      if (job?.source_document_id !== documentId) return false;
+      return !afterBusy || aiJobActiveOrDone(job);
     },
     async sleep(ms) {
       const stop = new AbortController();

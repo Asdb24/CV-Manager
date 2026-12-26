@@ -9652,3 +9652,451 @@ test("CandidateWorkspace refreshes revisions after conflict/reload and disables 
     }
   }
 });
+
+test("CompanyWorkspace keeps IntakeDialog and its draft/idempotency key across transient blocked outages and closes fail-closed on lost access or authority change", async () => {
+  const { CompanyWorkspace: HarnessCompanyWorkspace } = loadTsxModule(
+    "apps/desktop/src/companies/workspace.tsx",
+  );
+  const { MemorySessionState: HarnessSessionState } = loadTsxModule(
+    "packages/api-client/src/session.ts",
+  );
+  const { intakeFor: harnessIntakeFor } = loadTsxModule(
+    "apps/desktop/src/screening/store.ts",
+  );
+
+  const findIn = (node, pred) => {
+    if (!node || typeof node !== "object") return null;
+    if (pred(node)) return node;
+    for (const child of node.children ?? []) {
+      const hit = findIn(child, pred);
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  const identityA = {
+    instance_id: "00000000-0000-4000-8000-000000000001",
+    tenant_id: "00000000-0000-4000-8000-000000000002",
+    user_id: "00000000-0000-4000-8000-000000000003",
+    session_id: "00000000-0000-4000-8000-000000000004",
+    login_name: "recruiter.nap1",
+    display_name: "Nguyễn Minh Anh",
+    role: "recruiter",
+    expires_at: "2099-01-01T00:00:00Z",
+  };
+  const identityB = {
+    ...identityA,
+    user_id: "00000000-0000-4000-8000-000000000099",
+    session_id: "00000000-0000-4000-8000-000000000098",
+    login_name: "recruiter.other",
+  };
+  const session = new HarnessSessionState({
+    instanceId: identityA.instance_id,
+    realmKey: TEST_CONFIG.realm_key,
+    mode: "standalone",
+    origin: TEST_CONFIG.api_origin,
+    timeoutMs: 1000,
+  });
+  assert.equal(
+    session.accept(session.ticket(), {
+      token: "synthetic-nap1-token",
+      identity: identityA,
+    }),
+    true,
+  );
+
+  const readyPosition = {
+    id: "pos-1",
+    company_id: "comp-1",
+    title: "Kỹ sư Backend (mẫu)",
+    revision: 2,
+    archived_at: null,
+    current_jd_id: "jd-1",
+    readiness: {
+      authored_requirements: "approved",
+      rubric_id: "rub-1",
+      recommendation_policy_id: "pol-1",
+      rating_contract: "ordinal-1-5-unknown-v1",
+      rubric_binding: "defined_unqualified",
+      ai_execution: "unavailable",
+      total_out_of_5: null,
+    },
+  };
+
+  let currentPermissions = [
+    "company.read",
+    "position.read",
+    "candidate.read",
+    "candidate.write",
+  ];
+  let failCreateRun = true;
+  const runCreateKeys = [];
+
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity: session.identity(),
+            permissions: currentPermissions,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/companies") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [sampleCompany()],
+            next_after: null,
+            constraints: COMPANY_CONSTRAINTS,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/company-owners") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: OWNERS, next_after: null },
+        };
+      }
+      if (apiPath === "/staff/v1/companies/{company_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleCompany(),
+        };
+      }
+      if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [readyPosition],
+            next_after: null,
+            constraints: {
+              title_characters: 200,
+              jd_content_characters: 20000,
+              jd_source_characters: 500,
+              search_characters: 120,
+              max_page_size: 50,
+            },
+          },
+        };
+      }
+      if (
+        apiPath === "/staff/v1/companies/{company_id}/positions/{position_id}"
+      ) {
+        return { response: { ok: true, status: 200 }, data: readyPosition };
+      }
+      if (
+        apiPath ===
+          "/staff/v1/companies/{company_id}/positions/{position_id}/jd-versions" ||
+        apiPath ===
+          "/staff/v1/companies/{company_id}/positions/{position_id}/job-source-versions"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after_version: null },
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [],
+            next_after_version: null,
+            bounds: {
+              text_characters: 2000,
+              decimal_characters: 12,
+              criteria_limit: 20,
+              interval_limit: 10,
+            },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/screening-runs") {
+        return { response: { ok: true, status: 200 }, data: { items: [] } };
+      }
+      if (apiPath === "/staff/v1/reports/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after: null, sort: "total_desc" },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/metadata") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleMetadata(),
+        };
+      }
+      if (apiPath === "/staff/v1/intake/limits") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { max_bytes: 10 * 1024 * 1024 },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after: null },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/intake/preview") {
+        const file = options.bodySerializer();
+        return {
+          response: { ok: true, status: 200 },
+          data:
+            file.name === "cv-1.pdf"
+              ? {
+                  display_name: "",
+                  contacts: [{ kind: "email", value: "mot@example.test" }],
+                }
+              : {
+                  display_name: "Trần Hai",
+                  contacts: [{ kind: "email", value: "hai@example.test" }],
+                },
+        };
+      }
+      if (apiPath === "/staff/v1/screening-runs") {
+        runCreateKeys.push(options.params.header["Idempotency-Key"]);
+        if (failCreateRun) {
+          return {
+            response: { ok: false, status: 503 },
+            error: { code: "UPSTREAM_TIMEOUT", message: "Mất kết nối." },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: { run: { id: "run-nap-1" } },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates") {
+        return {
+          response: { ok: false, status: 401 },
+          error: { code: "AUTH_DENIED", message: "Dừng kiểm thử." },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const baseProps = {
+    presentation: "positions",
+    selectedId: "comp-1",
+    session,
+    access: {
+      configuration: TEST_CONFIG,
+      session,
+      recheck: async () => true,
+    },
+    onSelect: noop,
+    blocked: false,
+    onOpenPosition: noop,
+  };
+
+  const hadLocation = "location" in globalThis.window;
+  const prevLocation = globalThis.window.location;
+  globalThis.window.location = { hash: "" };
+
+  const view = mount(HarnessCompanyWorkspace, baseProps);
+  const openIntakeFromEntry = async () => {
+    const positionBtn = () =>
+      view.find(
+        (n) => n.type === "button" && n.text().includes("Kỹ sư Backend (mẫu)"),
+      );
+    const applicantsTab = () =>
+      view.find(
+        (n) =>
+          n.type === "button" &&
+          n.props.role === "tab" &&
+          n.text().trim() === "Hồ sơ",
+      );
+    if (!applicantsTab()) {
+      await view.waitFor(() => positionBtn() !== null);
+      positionBtn().props.onClick();
+      await view.flush();
+      await view.waitFor(() => applicantsTab() !== null);
+    }
+    applicantsTab().props.onClick();
+    await view.flush();
+    const entrySection = () =>
+      view.find((n) => n.props["aria-labelledby"] === "screening-pos-1");
+    await view.waitFor(() => entrySection() !== null);
+    const openBtn = findIn(
+      entrySection(),
+      (n) => n.type === "button" && n.text().includes("Nạp CV"),
+    );
+    assert.ok(openBtn);
+    openBtn.props.onClick();
+    await view.flush();
+    await view.waitFor(
+      () =>
+        view.find((n) => n.props.role === "dialog") !== null &&
+        !view.text().includes("Đang tải chính sách ứng viên"),
+    );
+  };
+
+  try {
+    await openIntakeFromEntry();
+    assert.equal(view.findAll((n) => n.props.role === "dialog").length, 1);
+
+    const picker = view.find(
+      (n) => n.type === "input" && n.props.type === "file",
+    );
+    assert.ok(picker);
+    picker.props.onChange({
+      target: {
+        files: [
+          new File(["%PDF-1.4"], "cv-1.pdf", { type: "application/pdf" }),
+          new File(["%PDF-1.4"], "cv-2.pdf", { type: "application/pdf" }),
+        ],
+        value: "",
+      },
+    });
+    await view.waitFor(
+      () =>
+        view.text().includes("Bắt đầu nạp 2 CV") &&
+        view.text().includes("Cần xử lý (1)") &&
+        !view.text().includes("Đang kiểm tra trùng"),
+    );
+
+    const nameInput = view.find(
+      (n) => n.props["aria-label"] === "Họ và tên của cv-1.pdf",
+    );
+    assert.ok(nameInput);
+    nameInput.props.onChange({ target: { value: "Nguyễn Đã Sửa" } });
+    await view.flush();
+
+    const readyToggle = view.find(
+      (n) => n.props["data-ready-toggle"] !== undefined,
+    );
+    assert.ok(readyToggle);
+    readyToggle.props.onClick();
+    await view.flush();
+
+    view
+      .find(
+        (n) =>
+          n.props.role === "option" &&
+          n.props["data-value"] === "candidate_provided",
+      )
+      .props.onClick({});
+    await view.flush();
+    view
+      .find((n) => n.props["data-field"] === "consent_confirmed")
+      .props.onClick();
+    await view.flush();
+    view.find((n) => n.props["data-field"] === "synthetic").props.onClick();
+    await view.flush();
+
+    const intakeForm = () =>
+      view.find((n) => n.type === "form" && n.props["aria-label"] === "Nạp CV");
+    intakeForm().props.onSubmit({ preventDefault() {} });
+    await view.flush();
+    await view.waitFor(
+      () =>
+        runCreateKeys.length === 1 &&
+        view.find(
+          (n) =>
+            n.type === "input" && n.props["aria-label"] === "Tên lượt sàng lọc",
+        )?.props.disabled === true,
+    );
+
+    // Transient outage: blocked=true hides company/position DOM but keeps IntakeDialog mounted.
+    view.rerender({ ...baseProps, blocked: true });
+    await view.flush();
+    assert.ok(view.text().includes("Kết nối gián đoạn"));
+    assert.equal(
+      view.find((n) => n.props.className?.includes("company-workspace")),
+      null,
+    );
+    assert.equal(view.text().includes("Công ty Mẫu Phương Đông"), false);
+    assert.equal(view.findAll((n) => n.props.role === "dialog").length, 1);
+    assert.ok(view.text().includes("Bắt đầu nạp 2 CV"));
+    assert.ok(view.text().includes("cv-1.pdf"));
+    assert.ok(view.text().includes("cv-2.pdf"));
+    assert.ok(view.text().includes("Nguyễn Đã Sửa"));
+    assert.equal(
+      view.find(
+        (n) =>
+          n.type === "input" && n.props["aria-label"] === "Tên lượt sàng lọc",
+      )?.props.disabled,
+      true,
+    );
+
+    // Recovery: blocked=false reloads workspace while keeping the exact same IntakeDialog & Idempotency-Key.
+    failCreateRun = false;
+    view.rerender({ ...baseProps, blocked: false });
+    await view.flush();
+    await view.waitFor(() => view.text().includes("Công ty Mẫu Phương Đông"));
+    assert.equal(view.findAll((n) => n.props.role === "dialog").length, 1);
+
+    intakeForm().props.onSubmit({ preventDefault() {} });
+    await view.flush();
+    await view.waitFor(
+      () =>
+        runCreateKeys.length === 2 &&
+        view.find((n) => n.props.role === "dialog") === null,
+    );
+    assert.equal(runCreateKeys[1], runCreateKeys[0]);
+    assert.ok(globalThis.window.location.hash.endsWith("screening/run-nap-1"));
+    harnessIntakeFor(session, "run-nap-1")?.stop();
+
+    // Fail-closed 1: losing candidate.write after blocked->false closes IntakeDialog and never auto-reopens it.
+    await openIntakeFromEntry();
+    view.rerender({ ...baseProps, blocked: true });
+    await view.flush();
+    assert.equal(view.findAll((n) => n.props.role === "dialog").length, 1);
+
+    currentPermissions = ["company.read", "position.read", "candidate.read"];
+    view.rerender({ ...baseProps, blocked: false });
+    await view.flush();
+    await view.waitFor(
+      () => view.find((n) => n.props.role === "dialog") === null,
+    );
+
+    currentPermissions = [
+      "company.read",
+      "position.read",
+      "candidate.read",
+      "candidate.write",
+    ];
+    view.rerender({ ...baseProps, blocked: true });
+    await view.flush();
+    view.rerender({ ...baseProps, blocked: false });
+    await view.flush();
+    await view.waitFor(() => view.text().includes("Công ty Mẫu Phương Đông"));
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+
+    // Fail-closed 2: switching authority/account immediately closes an open IntakeDialog.
+    await openIntakeFromEntry();
+    assert.equal(view.findAll((n) => n.props.role === "dialog").length, 1);
+    session.clear();
+    assert.equal(
+      session.accept(session.ticket(), {
+        token: "synthetic-nap1-token-b",
+        identity: identityB,
+      }),
+      true,
+    );
+    view.rerender({ ...baseProps });
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+  } finally {
+    harnessIntakeFor(session, "run-nap-1")?.stop();
+    session.clear();
+    view.unmount();
+    if (hadLocation) globalThis.window.location = prevLocation;
+    else delete globalThis.window.location;
+  }
+});

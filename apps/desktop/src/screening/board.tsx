@@ -7,7 +7,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import { IconArrowLeft } from "@tabler/icons-react";
-import { readStaffAccess, staffAccessMatches } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
@@ -18,7 +17,6 @@ import {
   useBlindScoring,
 } from "../applications/review/blind-pane";
 import { FoldButton } from "../fold-button";
-import { authorityLost } from "../refresh";
 import { takeScreen } from "../screen-memory";
 import { CONSENT_WARNING_DAYS, consentLeft } from "../format";
 import { AiStatus } from "./ai-status";
@@ -54,16 +52,12 @@ import { IntakeProgress } from "./progress";
 import { aiQueueNote, type AiQueueOrder } from "./queue-note";
 import { CV_READ_FAILED, RescoreAction, useRunAiQueue } from "./rescore";
 import { intakeFor } from "./store";
+import { useBoardAccess } from "./use-board-access";
 
 type State =
   | { kind: "loading" }
   | { kind: "ready"; board: ScreeningBoard }
   | { kind: "failed"; message: string; board: ScreeningBoard | null };
-
-type AccessState =
-  | { kind: "loading" }
-  | { kind: "ready"; canWrite: boolean }
-  | { kind: "failed" };
 
 /** One run's board: staff-confirmed scores and AI estimates in separate sections. */
 export function ScreeningBoardPage({
@@ -88,15 +82,17 @@ export function ScreeningBoardPage({
   const [state, setState] = useState<State>({ kind: "loading" });
   const blindOn = useBlindScoring();
   const [attempt, setAttempt] = useState(0);
-  const [accessAttempt, setAccessAttempt] = useState(0);
   const [working, setWorking] = useState<string | null>(null);
   // The rows staff sent to the AI together, each with the job it had then.
   const [asked, setAsked] = useState<AskedRows>(() => new Map());
   const [notice, setNotice] = useState<BoardNotice | null>(null);
   const noticeLine = useRef<HTMLParagraphElement>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [access, setAccess] = useState<AccessState>({ kind: "loading" });
-  const accessFailedRef = useRef(false);
+  const {
+    access,
+    retry: retryAccess,
+    retryIfFailed: retryAccessIfFailed,
+  } = useBoardAccess({ session, blocked, pollMs });
   const [source, setSource] = useState<ScreeningBoard | null>(null);
   const [confirmedOpen, setConfirmedOpen] = useState(true);
   const [confirmedLimit, setConfirmedLimit] = useState(GROUP_PAGE_SIZE);
@@ -124,6 +120,7 @@ export function ScreeningBoardPage({
     let lastLoadMs = 0;
     let due = false;
     let idle = false;
+    let hadError = false;
     const stopped = () => controller.signal.aborted;
     const plan = () => {
       if (stopped()) return;
@@ -148,13 +145,14 @@ export function ScreeningBoardPage({
         latest = board;
         setState({ kind: "ready", board });
         setNow(Date.now());
-        if (accessFailedRef.current) {
-          accessFailedRef.current = false;
-          setAccessAttempt((value) => value + 1);
+        if (hadError) {
+          hadError = false;
+          retryAccessIfFailed();
         }
       } catch (error) {
         lastLoadMs = Math.max(0, Date.now() - started);
         if (controller.signal.aborted) return;
+        hadError = true;
         setState((previous) => ({
           kind: "failed",
           message:
@@ -180,41 +178,7 @@ export function ScreeningBoardPage({
       document.removeEventListener("visibilitychange", shown);
       wake.current = () => {};
     };
-  }, [session, runId, blocked, pollMs, attempt]);
-
-  useEffect(() => {
-    if (blocked) return;
-    const controller = new AbortController();
-    accessFailedRef.current = false;
-    setAccess((previous) =>
-      previous.kind === "failed" ? { kind: "loading" } : previous,
-    );
-    void readStaffAccess(session, controller.signal).then(
-      (result) => {
-        if (controller.signal.aborted) return;
-        accessFailedRef.current = false;
-        setAccess({
-          kind: "ready",
-          canWrite:
-            staffAccessMatches(session, result) &&
-            result.permissions.includes("candidate.write"),
-        });
-      },
-      (error: unknown) => {
-        if (controller.signal.aborted) return;
-        if (authorityLost(error) || !session.identity()) {
-          accessFailedRef.current = false;
-          setAccess({ kind: "ready", canWrite: false });
-        } else {
-          accessFailedRef.current = true;
-          setAccess({ kind: "failed" });
-        }
-      },
-    );
-    return () => {
-      controller.abort();
-    };
-  }, [session, blocked, accessAttempt]);
+  }, [session, runId, blocked, pollMs, attempt, retryAccessIfFailed]);
 
   const board = state.kind === "loading" ? null : state.board;
   const sourceId = board?.run.source?.id ?? null;
@@ -341,6 +305,7 @@ export function ScreeningBoardPage({
       row,
       async () => {
         await runBoardAi(session, runId, row);
+        aiQueue.noteAi(row.application_id);
         return { kind: "ai_queued", subject };
       },
       {
@@ -366,6 +331,7 @@ export function ScreeningBoardPage({
           return { kind: "read_done", subject };
         }
         if (state === "unreadable") {
+          aiQueue.noteRead(row.application_id);
           return { kind: "read_unreadable", subject };
         }
         return { kind: "text", text: CV_READ_FAILED };
@@ -513,7 +479,7 @@ export function ScreeningBoardPage({
               variant="outline"
               onClick={() => {
                 setAttempt((value) => value + 1);
-                setAccessAttempt((value) => value + 1);
+                retryAccess();
               }}
             >
               Thử lại
@@ -532,9 +498,7 @@ export function ScreeningBoardPage({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => {
-                setAccessAttempt((value) => value + 1);
-              }}
+              onClick={retryAccess}
             >
               Thử lại
             </Button>

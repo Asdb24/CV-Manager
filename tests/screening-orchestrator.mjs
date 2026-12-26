@@ -46,6 +46,8 @@ import {
   exactValue,
   pendingRows,
   needsRunAi,
+  queueAsks,
+  queueReads,
   awaitsReading,
   rowActions,
   needsStaff,
@@ -1399,7 +1401,13 @@ const statusRow = (changes = {}) => ({
     extraction: "complete",
     extraction_error: null,
   },
-  ai_job: { id: "j", state: "completed", error_code: null },
+  confirmed: null,
+  ai_job: {
+    id: "j",
+    state: "completed",
+    error_code: null,
+    source_document_id: "d",
+  },
   ai_proposal: {
     id: "p",
     job_id: "j",
@@ -1666,6 +1674,46 @@ test("a rescore asks the AI only for a readable CV with no job on the run's rubr
     const document = { ...statusRow().document, upload };
     assert.equal(needsRunAi(statusRow({ ai_job: null, document })), false);
   }
+  // A completed job from an earlier CV re-opens AI for pending rows, never for confirmed ones.
+  const wholeRun = { all: true, asked: new Map() };
+  const replaced = statusRow({
+    document: { ...statusRow().document, document_id: "doc-2" },
+    ai_job: { ...statusRow().ai_job, source_document_id: "doc-1" },
+  });
+  assert.equal(needsRunAi(replaced), true);
+  assert.equal(queueAsks(replaced, wholeRun), true);
+  const confirmedReplaced = {
+    ...replaced,
+    confirmed: {
+      total: "4.00",
+      recommendation: "tot",
+      assessed_at: "2026-12-18T10:00:00Z",
+      ai_assisted: false,
+    },
+  };
+  assert.equal(needsRunAi(confirmedReplaced), false);
+  assert.equal(queueAsks(confirmedReplaced, wholeRun), false);
+  assert.equal(
+    queueReads(
+      {
+        ...confirmedReplaced,
+        document: { ...confirmedReplaced.document, extraction: "pending" },
+      },
+      wholeRun,
+      false,
+    ),
+    false,
+  );
+  // Staleness relies solely on source_document_id !== document_id (never null or ai_proposal fallback).
+  assert.equal(
+    needsRunAi(
+      statusRow({
+        ai_job: { ...statusRow().ai_job, source_document_id: null },
+        ai_proposal: { ...statusRow().ai_proposal, source_state: "replaced" },
+      }),
+    ),
+    false,
+  );
 });
 
 test("the rank change compares AI orders of the applications both runs estimate", () => {
@@ -2528,6 +2576,20 @@ test("a row problem names the control that fixes it", () => {
   );
   assert.deepEqual(rowProblem(failed, null), {
     text: "Chưa kiểm tra được ứng viên trùng. Bấm Kiểm tra lại.",
+    at: "check",
+  });
+
+  const failedWithReason = draft(
+    "failed-reason",
+    { email: "f@example.test", phone: "" },
+    {
+      check: "failed",
+      checkError: "Nhập email hoặc số điện thoại đầy đủ hơn.",
+      matches: null,
+    },
+  );
+  assert.deepEqual(rowProblem(failedWithReason, null), {
+    text: "Nhập email hoặc số điện thoại đầy đủ hơn.",
     at: "check",
   });
 
