@@ -347,7 +347,9 @@ export function useCandidateWorkspace({
       editor?.kind === "edit" &&
       !blocked &&
       detail !== null &&
-      pdfPresence === "present" &&
+      (pdfPresence === "present" ||
+        detail.archived_at !== null ||
+        detail.consent_status !== "active") &&
       !pending &&
       !command
     )

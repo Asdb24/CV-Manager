@@ -3421,3 +3421,163 @@ test("IntakePositionDialog hides stale page data when paused mid-pagination or m
     }
   }
 });
+
+test("IntakePositionDialog distinguishes a position shifted to another page from one that no longer accepts CVs after pause", async () => {
+  const posNew = samplePosition({ id: "pos-new", title: "Kỹ sư Mới Tạo" });
+  const pos1 = samplePosition({ id: "pos-1", title: "Kỹ sư Trang 1 Đầu" });
+  const pos2 = samplePosition({ id: "pos-2", title: "Kỹ sư Cuối Trang 1" });
+  const pos3 = samplePosition({ id: "pos-3", title: "Kỹ sư Trang 2 Đầu" });
+  const pos4 = samplePosition({ id: "pos-4", title: "Kỹ sư Trang 2 Cuối" });
+
+  let page1Items = [pos1, pos2];
+  let page2Items = [pos3, pos4];
+  const { session } = makeSessionAndAccess(
+    ["position.read"],
+    async (apiPath, options) => {
+      if (apiPath === "/staff/v1/positions") {
+        const query = options?.params?.query ?? {};
+        if (query.after === "cur-2") {
+          return {
+            response: { ok: true, status: 200 },
+            data: positionsPage(page2Items, null),
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: positionsPage(page1Items, "cur-2"),
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  );
+
+  const baseProps = {
+    session,
+    blocked: false,
+    accessFailed: false,
+    onClose: noop,
+    onSelect: noop,
+    onOpenPositions: noop,
+  };
+  const view = mount(IntakePositionDialog, baseProps);
+  const radios = () => view.findAll((n) => n.props.role === "radio");
+  const radioByTitle = (title) =>
+    view.find((n) => n.props.role === "radio" && n.text().includes(title));
+  const continueBtn = () =>
+    view.find((n) => n.type === "button" && n.text().trim() === "Tiếp tục");
+  const nextBtn = () =>
+    view.find((n) => n.type === "button" && n.text().trim() === "Trang tiếp");
+  try {
+    // 1. Page 1 picked item pushed to Page 2 during pause -> reports "không còn ở trang hiện tại", not "không còn nhận CV".
+    await view.waitFor(
+      () =>
+        radioByTitle("Kỹ sư Cuối Trang 1") !== null &&
+        !view.text().includes("Đang tải danh sách vị trí"),
+    );
+    radioByTitle("Kỹ sư Cuối Trang 1").props.onClick();
+    await view.flush();
+    assert.equal(
+      radioByTitle("Kỹ sư Cuối Trang 1")?.props["aria-checked"],
+      true,
+    );
+    assert.equal(continueBtn().props.disabled, false);
+
+    view.rerender({ ...baseProps, accessFailed: true });
+    await view.flush();
+    page1Items = [posNew, pos1];
+    view.rerender({ ...baseProps, accessFailed: false });
+    await view.waitFor(
+      () =>
+        radioByTitle("Kỹ sư Mới Tạo") !== null &&
+        !view.text().includes("Đang tải danh sách vị trí"),
+    );
+    assert.equal(continueBtn().props.disabled, true);
+    assert.equal(
+      radios().some((radio) => radio.props["aria-checked"] === true),
+      false,
+    );
+    assert.ok(
+      view
+        .text()
+        .includes(
+          "Vị trí đã chọn không còn ở trang hiện tại. Tìm theo tên hoặc chọn vị trí khác để tiếp tục.",
+        ),
+    );
+    assert.equal(
+      view.text().includes("Vị trí đã chọn không còn nhận CV."),
+      false,
+    );
+
+    // 2. Multi-page list where picked item stays on Page 1 but becomes unready -> still reports "không còn nhận CV".
+    radioByTitle("Kỹ sư Mới Tạo").props.onClick();
+    await view.flush();
+    assert.equal(radioByTitle("Kỹ sư Mới Tạo")?.props["aria-checked"], true);
+    assert.equal(continueBtn().props.disabled, false);
+
+    view.rerender({ ...baseProps, blocked: true });
+    await view.flush();
+    page1Items = [
+      samplePosition({ ...posNew, readiness: { rubric_id: null } }),
+      pos1,
+    ];
+    view.rerender({ ...baseProps, blocked: false });
+    await view.waitFor(
+      () =>
+        view.text().includes("Chưa nhận được CV") &&
+        !view.text().includes("Đang tải danh sách vị trí"),
+    );
+    assert.equal(continueBtn().props.disabled, true);
+    assert.ok(
+      view
+        .text()
+        .includes(
+          "Vị trí đã chọn không còn nhận CV. Chọn một vị trí khác để tiếp tục.",
+        ),
+    );
+    assert.equal(
+      view.text().includes("Vị trí đã chọn không còn ở trang hiện tại."),
+      false,
+    );
+
+    // 3. Page 2 (hasPrevious === true, hasNext === false) picked item shifts off page -> reports "không còn ở trang hiện tại".
+    nextBtn().props.onClick();
+    await view.flush();
+    await view.waitFor(
+      () =>
+        radioByTitle("Kỹ sư Trang 2 Đầu") !== null &&
+        !view.text().includes("Đang tải danh sách vị trí"),
+    );
+    radioByTitle("Kỹ sư Trang 2 Đầu").props.onClick();
+    await view.flush();
+    assert.equal(
+      radioByTitle("Kỹ sư Trang 2 Đầu")?.props["aria-checked"],
+      true,
+    );
+    assert.equal(continueBtn().props.disabled, false);
+
+    view.rerender({ ...baseProps, blocked: true });
+    await view.flush();
+    page2Items = [pos4];
+    view.rerender({ ...baseProps, blocked: false });
+    await view.waitFor(
+      () =>
+        radios().length === 1 &&
+        !view.text().includes("Đang tải danh sách vị trí"),
+    );
+    assert.equal(continueBtn().props.disabled, true);
+    assert.ok(
+      view
+        .text()
+        .includes(
+          "Vị trí đã chọn không còn ở trang hiện tại. Tìm theo tên hoặc chọn vị trí khác để tiếp tục.",
+        ),
+    );
+    assert.equal(
+      view.text().includes("Vị trí đã chọn không còn nhận CV."),
+      false,
+    );
+  } finally {
+    view.unmount();
+    session.clear();
+  }
+});

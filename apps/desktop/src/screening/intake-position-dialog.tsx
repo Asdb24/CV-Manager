@@ -70,11 +70,13 @@ export function IntakePositionDialog({
     !list.loading && page !== null && list.query === "" && list.pageIndex === 0
       ? singleReadyPosition(page.items, page.next_after)
       : null;
-  const pickedItem =
+  const pickedOnPage =
     pickedId !== null && page !== null
-      ? (page.items.find(
-          (item) => item.id === pickedId && isPositionReadyForIntake(item),
-        ) ?? null)
+      ? (page.items.find((item) => item.id === pickedId) ?? null)
+      : null;
+  const pickedItem =
+    pickedOnPage !== null && isPositionReadyForIntake(pickedOnPage)
+      ? pickedOnPage
       : null;
   const selected: SelectedPosition | null =
     list.loading || page === null
@@ -136,6 +138,11 @@ export function IntakePositionDialog({
     page !== null &&
     pickedId !== null &&
     pickedItem === null;
+
+  const pickedMissingOnOtherPage =
+    pickedUnavailable &&
+    pickedOnPage === null &&
+    (list.hasPrevious || list.hasNext);
 
   return (
     <Dialog
@@ -324,7 +331,11 @@ export function IntakePositionDialog({
               <UiStateNotice
                 kind="info"
                 className="my-0"
-                title="Vị trí đã chọn không còn nhận CV. Chọn một vị trí khác để tiếp tục."
+                title={
+                  pickedMissingOnOtherPage
+                    ? "Vị trí đã chọn không còn ở trang hiện tại. Tìm theo tên hoặc chọn vị trí khác để tiếp tục."
+                    : "Vị trí đã chọn không còn nhận CV. Chọn một vị trí khác để tiếp tục."
+                }
               />
             )}
 

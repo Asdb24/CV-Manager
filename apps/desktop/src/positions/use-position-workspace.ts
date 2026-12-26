@@ -465,7 +465,7 @@ export function usePositionWorkspace({
           if (!current()) return;
           const basePosition =
             restored.current?.position ?? currentPosition.current;
-          const hasUnsaved = draft.dirtyRef.current;
+          const hasUnsaved = draft.hasUnsavedFor(detail);
           setPosition(detail.position);
           if (detail.position.archived_at !== null) {
             if (!restoreConflictRef.current) {
@@ -544,7 +544,7 @@ export function usePositionWorkspace({
       after,
       query,
       includeArchived,
-      draft.dirtyRef,
+      draft.hasUnsavedFor,
       draft.jdDirtyRef,
       draft.setConflict,
       draft.setRestoreConflict,
@@ -565,7 +565,6 @@ export function usePositionWorkspace({
 
   useEffect(() => {
     if (switchingAwayRef.current) {
-      switchingAwayRef.current = false;
       discardDetachedDraftOutcome(session, authority, companyId, selected);
       return;
     }

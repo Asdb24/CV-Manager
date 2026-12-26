@@ -20,11 +20,13 @@ import type {
 import { decimalInput } from "./exact-decimal";
 import {
   defaultApprovedSourceIds,
+  isJdSourceEditable,
   jdFieldsMatch,
   jdSourceEdits,
   resolvedJdSourceDraft,
   sourceFieldsMatch,
   type JdDraftFields,
+  type JdSourceContext,
 } from "./jd-source";
 import { keepPresentWarnings, reportAfterEdit } from "./quality";
 import { initialCutoffs, policyCutoffs, type Cutoffs } from "./rubric-policy";
@@ -188,21 +190,10 @@ export function usePositionDraft({
     sourceStart !== null &&
     sourceStart.base === sourceBase &&
     sourceFieldsMatch(sourceDraft, sourceStart.draft);
-  const hasApprovedSource = sources.some(
-    (source) => source.status === "approved",
+  const jdSourceEditable = isJdSourceEditable(
+    { position, jds, sources },
+    companyArchived,
   );
-  const currentJdApproved =
-    currentJd !== undefined
-      ? currentJd.status === "approved"
-      : position !== null &&
-        position.current_jd_id !== null &&
-        position.readiness.authored_requirements === "approved";
-  const jdSourceEditable =
-    !hasApprovedSource &&
-    !companyArchived &&
-    position !== null &&
-    position.archived_at === null &&
-    currentJdApproved;
   const jdSourceDirty =
     jdSourceDraft !== null &&
     jdSourceEditable &&
@@ -232,11 +223,15 @@ export function usePositionDraft({
   const rubricDirty =
     rubricEditor &&
     ((!rubricSaved && !rubricAtStart) || reviewed.length > 0 || cutoffsDirty);
-  const dirty =
-    titleDirty || jdDirty || sourceDirty || jdSourceDirty || rubricDirty;
+  const nonJdSourceDirty = titleDirty || jdDirty || sourceDirty || rubricDirty;
+  const dirty = nonJdSourceDirty || jdSourceDirty;
 
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  const nonJdSourceDirtyRef = useRef(nonJdSourceDirty);
+  nonJdSourceDirtyRef.current = nonJdSourceDirty;
+  const companyArchivedRef = useRef(companyArchived);
+  companyArchivedRef.current = companyArchived;
   const jdDirtyRef = useRef(jdDirty);
   jdDirtyRef.current = jdDirty;
   const rubricDirtyRef = useRef(rubricDirty);
@@ -271,9 +266,12 @@ export function usePositionDraft({
     hydratedRef.current = true;
     lastSnapshotRef.current = stored;
     pendingResyncRef.current = true;
+    const areas = stored.dirtyAreas;
     dirtyRef.current = stored.dirty;
-    jdDirtyRef.current = stored.dirtyAreas.jd;
-    rubricDirtyRef.current = stored.dirtyAreas.rubric;
+    nonJdSourceDirtyRef.current =
+      areas.title || areas.jd || areas.source || areas.rubric;
+    jdDirtyRef.current = areas.jd;
+    rubricDirtyRef.current = areas.rubric;
     aiDraftRef.current = stored.aiDraft;
     currentJdIdRef.current = stored.position?.current_jd_id ?? null;
     definitionRef.current = stored.definition;
@@ -311,8 +309,11 @@ export function usePositionDraft({
   useEffect(() => {
     if (jdSourceDraft !== null && !jdSourceEditable) {
       setJdSourceDraftState(null);
+      if (!nonJdSourceDirty && !restoreConflict) {
+        setConflict(false);
+      }
     }
-  }, [jdSourceDraft, jdSourceEditable]);
+  }, [jdSourceDraft, jdSourceEditable, nonJdSourceDirty, restoreConflict]);
 
   useEffect(() => {
     if (pendingResyncRef.current) {
@@ -397,6 +398,14 @@ export function usePositionDraft({
     reused,
     conflict,
   ]);
+
+  const hasUnsavedFor = useCallback(
+    (next: JdSourceContext) =>
+      isJdSourceEditable(next, companyArchivedRef.current)
+        ? dirtyRef.current
+        : nonJdSourceDirtyRef.current,
+    [],
+  );
 
   const clearRubricDraft = useCallback(() => {
     setRubricEditor(false);
@@ -670,6 +679,7 @@ export function usePositionDraft({
     rubricDirty,
     dirty,
     dirtyRef,
+    hasUnsavedFor,
     aiDraftRef,
     clearJdDraft,
     clearRubricDraft,

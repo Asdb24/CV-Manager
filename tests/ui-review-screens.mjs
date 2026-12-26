@@ -16377,3 +16377,341 @@ test("outcomeUnknown command for an erased (404), denied (403), or archived cand
     }
   }
 });
+
+test("StageControl and ReviewScreen suppress stale settled stage-move success when the application already advanced to a newer revision", async () => {
+  const { StageControl: HarnessStageControl } = loadTsxModule(
+    "apps/desktop/src/applications/review/stage-control.tsx",
+  );
+  const { ReviewScreen: HarnessReviewScreen } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+  const { ApplicationsWorkspace: HarnessApplicationsWorkspace } = loadTsxModule(
+    "apps/desktop/src/applications/workspace.tsx",
+  );
+  const { applicationCommands } = loadTsxModule(
+    "apps/desktop/src/applications/commands.ts",
+  );
+  const { staffAuthorityKey } = loadTsxModule(
+    "packages/api-client/src/company.ts",
+  );
+
+  function createDeferred() {
+    let resolve;
+    const promise = new Promise((res) => {
+      resolve = res;
+    });
+    return { promise, resolve };
+  }
+
+  const candidate = {
+    id: "cand-stale-stage",
+    display_name: REAL_NAME,
+    consent_status: "active",
+    consent_expires_at: "2099-01-01T00:00:00+07:00",
+    archived_at: null,
+    scope_id: "scope-1",
+    privacy_epoch: "epoch-1",
+    revision: 1,
+    score: null,
+  };
+  const appRev1 = {
+    id: APP_1,
+    candidate_id: candidate.id,
+    company_id: "comp-1",
+    company_name: "Công ty Mẫu",
+    position_id: POS_1,
+    position_title: "Kỹ sư Backend",
+    stage: "received",
+    stage_label: "Đã nhận",
+    revision: 1,
+    jd_version: 1,
+    rubric_version: 2,
+    scope_id: "scope-1",
+    score: null,
+    archived_at: null,
+  };
+  const appRev2 = {
+    ...appRev1,
+    stage: "evaluating",
+    stage_label: "Đang đánh giá",
+    revision: 2,
+  };
+  const appRev3Interview = {
+    ...appRev1,
+    stage: "interview",
+    stage_label: "Phỏng vấn",
+    revision: 3,
+  };
+  const appRev3Closed = {
+    ...appRev1,
+    stage: "not_continuing",
+    stage_label: "Không tiếp tục",
+    revision: 3,
+  };
+
+  async function settleBackgroundMove(serverApp, key) {
+    const postArrived = createDeferred();
+    const postRelease = createDeferred();
+    const session = makeMockSession({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/access") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              identity: session.identity(),
+              permissions: [
+                "candidate.read",
+                "candidate.write",
+                "company.read",
+                "position.read",
+              ],
+              constraints: { reason_characters: 500 },
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/applications") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [appRev1],
+              next_after: null,
+              constraints: {
+                page_size: 25,
+                max_page_size: 100,
+                reason_characters: 500,
+              },
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}") {
+          return { response: { ok: true, status: 200 }, data: serverApp };
+        }
+        if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+          return { response: { ok: true, status: 200 }, data: candidate };
+        }
+        if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [], next_after: null },
+          };
+        }
+        if (
+          apiPath ===
+          "/staff/v1/applications/{application_id}/ai-assessments/latest"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { job: null, busy: null, proposal: null },
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+          return {
+            response: { ok: true, status: 200 },
+            data: sampleContext({
+              application_id: APP_1,
+              current_revision: 0,
+              history: [],
+              facts: [],
+              reviewable_facts: 0,
+            }),
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}/timeline") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              application_id: APP_1,
+              state: "unavailable",
+              document_id: null,
+              version_number: null,
+              version: "tl-v1",
+              as_of: { year: 2026, month: 12 },
+              work_months: 0,
+              omitted: 0,
+              notes_omitted: 0,
+              spans: [],
+              notes: [],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}/integrity") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              application_id: APP_1,
+              state: "unavailable",
+              document_id: null,
+              version_number: null,
+              version: "ig-v1",
+              items: [],
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      POST: async (apiPath) => {
+        if (apiPath === "/staff/v1/applications/{application_id}/stage") {
+          postArrived.resolve();
+          await postRelease.promise;
+          return {
+            response: { ok: true, status: 200 },
+            data: { application: appRev2 },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+    const access = {
+      identity: session.identity(),
+      permissions: [
+        "candidate.read",
+        "candidate.write",
+        "company.read",
+        "position.read",
+      ],
+    };
+    applicationCommands.begin(session, candidate.id, {
+      kind: "move",
+      id: appRev1.id,
+      base: appRev1,
+      body: { expected_revision: 1, target_stage: "evaluating", reason: null },
+      key,
+      authority: staffAuthorityKey(session),
+      ticket: session.ticket(),
+      candidateId: candidate.id,
+      scopeId: candidate.scope_id,
+      privacyEpoch: candidate.privacy_epoch,
+      selectionAtStart: appRev1.id,
+      active: false,
+      completion: null,
+    });
+    const ws = mount(HarnessApplicationsWorkspace, {
+      session,
+      candidate,
+      access,
+      blocked: false,
+      onOpenCandidate() {},
+      onOpenPositions() {},
+    });
+    try {
+      await ws.waitFor(
+        () =>
+          ws.find(
+            (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại",
+          ) !== null,
+      );
+      ws.find(
+        (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại",
+      ).props.onClick();
+      await postArrived.promise;
+      await ws.flush();
+      ws.unmount();
+      postRelease.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      assert.equal(applicationCommands.current(session), null);
+      return { session, access };
+    } catch (error) {
+      postRelease.resolve();
+      applicationCommands.purge(session);
+      ws.unmount();
+      session.clear();
+      throw error;
+    }
+  }
+
+  // Part A: ReviewScreen loads newer revision 3 ("Phỏng vấn" / "Không tiếp tục") -> no contradictory rev 2 success text.
+  for (const currentApp of [appRev3Interview, appRev3Closed]) {
+    const { session } = await settleBackgroundMove(
+      currentApp,
+      `key-stale-review-${currentApp.stage}`,
+    );
+    const reviewView = mount(HarnessReviewScreen, {
+      session,
+      applicationId: APP_1,
+      openReview() {},
+      blocked: false,
+    });
+    try {
+      await reviewView.waitFor(() =>
+        reviewView.text().includes(currentApp.stage_label),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await reviewView.flush();
+      assert.ok(reviewView.text().includes(currentApp.stage_label));
+      assert.equal(
+        reviewView.text().includes("Đã chuyển sang giai đoạn Đang đánh giá."),
+        false,
+        currentApp.stage,
+      );
+    } finally {
+      applicationCommands.purge(session);
+      reviewView.unmount();
+      session.clear();
+    }
+  }
+
+  // Part B: Direct StageControl skips onMoved and stale success when revision < current, but shows success when equal.
+  {
+    const { session, access } = await settleBackgroundMove(
+      appRev3Interview,
+      "key-stale-direct",
+    );
+    const moved = [];
+    const stageView = mount(HarnessStageControl, {
+      session,
+      application: appRev3Interview,
+      candidate,
+      access,
+      blocked: false,
+      onMoved(next) {
+        moved.push(next);
+      },
+      onAccessLost() {},
+    });
+    try {
+      await stageView.flush();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await stageView.flush();
+      assert.equal(moved.length, 0);
+      assert.ok(stageView.text().includes("Phỏng vấn · Chuyển giai đoạn"));
+      assert.equal(
+        stageView.text().includes("Đã chuyển sang giai đoạn Đang đánh giá."),
+        false,
+      );
+    } finally {
+      applicationCommands.purge(session);
+      stageView.unmount();
+      session.clear();
+    }
+  }
+
+  {
+    const { session, access } = await settleBackgroundMove(
+      appRev2,
+      "key-equal-rev",
+    );
+    const moved = [];
+    const stageView = mount(HarnessStageControl, {
+      session,
+      application: appRev2,
+      candidate,
+      access,
+      blocked: false,
+      onMoved(next) {
+        moved.push(next);
+      },
+      onAccessLost() {},
+    });
+    try {
+      await stageView.waitFor(() =>
+        stageView.text().includes("Đã chuyển sang giai đoạn Đang đánh giá."),
+      );
+      assert.equal(moved.length, 1);
+      assert.equal(moved[0].revision, 2);
+    } finally {
+      applicationCommands.purge(session);
+      stageView.unmount();
+      session.clear();
+    }
+  }
+});

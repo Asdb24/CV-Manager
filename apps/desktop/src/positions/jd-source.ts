@@ -1,4 +1,4 @@
-import type { JD, JobSource } from "@cv/api-client/position";
+import type { JD, JobSource, Position } from "@cv/api-client/position";
 import type { SourceDraft } from "./workspace-store";
 
 export const DEFAULT_JD_SOURCE = "Nhân viên nhập trực tiếp";
@@ -170,6 +170,33 @@ export function canUseJdAsSource({
   return (
     !hasSourceRetry &&
     currentJd?.status === "approved" &&
+    !sources.some((source) => source.status === "approved")
+  );
+}
+
+export type JdSourceContext = {
+  position: Position | null;
+  jds: readonly JD[];
+  sources: readonly JobSource[];
+};
+
+/** True when the JD-as-source draft form is valid for this position snapshot. */
+export function isJdSourceEditable(
+  { position, jds, sources }: JdSourceContext,
+  companyArchived: boolean,
+): boolean {
+  if (companyArchived || position === null || position.archived_at !== null) {
+    return false;
+  }
+  if (position.current_jd_id === null) {
+    return false;
+  }
+  const currentJd = jds.find((jd) => jd.id === position.current_jd_id);
+  if (currentJd !== undefined) {
+    return canUseJdAsSource({ currentJd, sources, hasSourceRetry: false });
+  }
+  return (
+    position.readiness.authored_requirements === "approved" &&
     !sources.some((source) => source.status === "approved")
   );
 }

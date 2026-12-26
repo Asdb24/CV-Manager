@@ -169,11 +169,13 @@ export function StageControl({
       setReloadError(null);
       setReloadedNotice("");
       if (operation.kind === "move" && operation.id === application.id) {
-        onMoved(result.application);
         setOpen(false);
-        setSuccess(
-          `Đã chuyển sang giai đoạn ${result.application.stage_label}.`,
-        );
+        if (result.application.revision >= application.revision) {
+          onMoved(result.application);
+          setSuccess(
+            `Đã chuyển sang giai đoạn ${result.application.stage_label}.`,
+          );
+        }
       } else if (operation.kind === "move") {
         setSuccess(
           `Đã chuyển giai đoạn hồ sơ vị trí ${result.application.position_title} sang ${result.application.stage_label}.`,
