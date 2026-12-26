@@ -1,4 +1,5 @@
 import type { components } from "./generated/staff";
+import { LARGE_OPERATION_TIMEOUT_MS } from "./company";
 import type { MemorySessionState } from "./session";
 
 export type ReportSummary = components["schemas"]["ReportSummary"];
@@ -141,7 +142,7 @@ export class ReportRepository {
     let result;
     try {
       result = await this.session
-        .client()
+        .client({ timeoutMs: LARGE_OPERATION_TIMEOUT_MS })
         .GET("/staff/v1/reports/applications.csv", {
           params: { query: { ...scopeQuery(scope), sort } },
           parseAs: "blob",

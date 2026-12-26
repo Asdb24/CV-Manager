@@ -350,7 +350,7 @@ export function SupportWorkspace({
     return () => {
       observer.disconnect();
     };
-  }, [ctrlState.activeThreadId]);
+  }, [ctrlState.activeThreadId, resolvedAccess]);
 
   useLayoutEffect(() => {
     const entry = pendingScrollPlanRef.current;

@@ -334,20 +334,16 @@ export function CandidatePdfs({
                     aria-label="Chọn tệp PDF"
                     onChange={(event) => {
                       if (event.target.files?.length) {
-                        const remaining =
-                          limits.queue_size -
-                          items.filter((item) => item.phase !== "complete")
-                            .length;
-                        setNotice(
-                          event.target.files.length > remaining
-                            ? "Hàng đợi đã đầy. Một số tệp chưa được thêm."
-                            : "",
-                        );
-                        queue.add(
+                        const rejected = queue.add(
                           { candidate_id: targetId, revision },
                           event.target.files,
                           limits.max_bytes,
                           limits.queue_size,
+                        );
+                        setNotice(
+                          rejected > 0
+                            ? "Hàng đợi đã đầy. Một số tệp chưa được thêm."
+                            : "",
                         );
                       }
                       event.target.value = "";

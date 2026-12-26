@@ -3061,6 +3061,228 @@ test("unreadable local PDFs fail with INTAKE_FILE_UNREADABLE and uploadPdf reads
   );
 });
 
+test("2/cham-12: UploadQueue.add ignores stopped phases from other candidates and returns rejected count while still capping active uploads", async () => {
+  const bytes = new TextEncoder().encode("%PDF-1.4\n%queue-capacity\n");
+  const hashBuf = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = Array.from(new Uint8Array(hashBuf), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  const validPdf = (name) =>
+    new File([bytes], name, { type: "application/pdf" });
+
+  let docSeq = 0;
+  let extractionState = "complete";
+  let holdUpload = null;
+  const uploadPosts = [];
+
+  await withHttpServer(
+    async (req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      const uploadMatch =
+        /^\/staff\/v1\/candidates\/([^/?]+)\/pdfs\/uploads(?:\?.*)?$/u.exec(
+          req.url,
+        );
+      if (req.method === "POST" && uploadMatch) {
+        await readJson(req);
+        uploadPosts.push(uploadMatch[1]);
+        if (holdUpload) await holdUpload.promise;
+        res.end("{}");
+        return;
+      }
+      if (req.method === "GET" && req.url.includes("/progress")) {
+        res.end(JSON.stringify({ received_bytes: 0 }));
+        return;
+      }
+      if (req.method === "PUT" && req.url.includes("/bytes")) {
+        for await (const _chunk of req) {
+          // Drain upload bytes before answering.
+        }
+        docSeq += 1;
+        res.end(
+          JSON.stringify({
+            id: `doc-${String(docSeq)}`,
+            document_id: `doc-${String(docSeq)}`,
+            revision: 1,
+            state: "finalized",
+            byte_count: bytes.byteLength,
+            content_digest: digest,
+            integrity_verified_at: "2026-12-20T09:00:00Z",
+            security_state: "not_required",
+            parser_state: "pending",
+            removed_at: null,
+            invalidated_at: null,
+            file_name: "cv.pdf",
+            page_count: 1,
+            version_number: docSeq,
+          }),
+        );
+        return;
+      }
+      const candMatch = /^\/staff\/v1\/candidates\/([^/?]+)(?:\?.*)?$/u.exec(
+        req.url,
+      );
+      if (req.method === "GET" && candMatch) {
+        res.end(
+          JSON.stringify({
+            id: candMatch[1],
+            revision: 1,
+            scope_id: "scope-1",
+          }),
+        );
+        return;
+      }
+      if (req.method === "POST" && req.url.includes("/extraction")) {
+        res.end(JSON.stringify({ state: extractionState }));
+        return;
+      }
+      res.statusCode = 404;
+      res.end("{}");
+    },
+    async (origin) => {
+      const { session } = makeSession(origin);
+      let queueRef = null;
+      function Probe() {
+        queueRef = usePdfUploads();
+        const items = HarnessReact.useSyncExternalStore(
+          queueRef.subscribe,
+          queueRef.snapshot,
+          queueRef.snapshot,
+        );
+        return h("div", null, items.map((item) => item.phase).join(","));
+      }
+      const view = mount(
+        () => h(PdfUploads, { session, progressIntervalMs: 5000 }, h(Probe)),
+        {},
+      );
+      const hasPhase = (name, phase) => {
+        const list = queueRef.snapshot();
+        return list.some((item) => item.name === name && item.phase === phase);
+      };
+      const isCand1Failed = (item) =>
+        item.target.candidate_id === "cand-1" && item.phase === "failed";
+      try {
+        // 1. Two failed items on cand-1 (queueSize = 2) must not block a valid upload for cand-2.
+        assert.equal(
+          queueRef.add(
+            { candidate_id: "cand-1", revision: 1 },
+            [new File([], "e1.pdf"), new File([], "e2.pdf")],
+            1_000_000,
+            2,
+          ),
+          0,
+        );
+        await view.flush();
+        assert.equal(queueRef.snapshot().filter(isCand1Failed).length, 2);
+
+        assert.equal(
+          queueRef.add(
+            { candidate_id: "cand-2", revision: 1 },
+            [validPdf("cand2-a.pdf")],
+            1_000_000,
+            2,
+          ),
+          0,
+        );
+        await view.waitFor(() => hasPhase("cand2-a.pdf", "complete"));
+        assert.ok(uploadPosts.includes("cand-2"));
+        assert.equal(
+          queueRef.snapshot().filter(isCand1Failed).length,
+          2,
+          "stopped failures of cand-1 must stay visible when cand-2 uploads",
+        );
+
+        // 2. Two stopped items in unreadable + cancelled phases on cand-1 must not block cand-2.
+        queueRef.clear();
+        await view.flush();
+        extractionState = "unreadable";
+        assert.equal(
+          queueRef.add(
+            { candidate_id: "cand-1", revision: 1 },
+            [validPdf("scan.pdf")],
+            1_000_000,
+            2,
+          ),
+          0,
+        );
+        await view.waitFor(() => hasPhase("scan.pdf", "unreadable"));
+
+        holdUpload = createDeferred();
+        assert.equal(
+          queueRef.add(
+            { candidate_id: "cand-1", revision: 1 },
+            [validPdf("cancel-me.pdf")],
+            1_000_000,
+            2,
+          ),
+          0,
+        );
+        await view.waitFor(() => hasPhase("cancel-me.pdf", "sending"));
+        const list = queueRef.snapshot();
+        const sending = list.find((item) => item.name === "cancel-me.pdf");
+        queueRef.cancel(sending.id);
+        holdUpload.resolve();
+        holdUpload = null;
+        await view.waitFor(() => hasPhase("cancel-me.pdf", "cancelled"));
+
+        extractionState = "complete";
+        assert.equal(
+          queueRef.add(
+            { candidate_id: "cand-2", revision: 1 },
+            [validPdf("cand2-b.pdf")],
+            1_000_000,
+            2,
+          ),
+          0,
+        );
+        await view.waitFor(() => hasPhase("cand2-b.pdf", "complete"));
+
+        // 3. Two genuinely active items (sending + waiting) still fill queueSize = 2 and reject a 3rd file.
+        queueRef.clear();
+        await view.flush();
+        holdUpload = createDeferred();
+        assert.equal(
+          queueRef.add(
+            { candidate_id: "cand-1", revision: 1 },
+            [validPdf("active-1.pdf"), validPdf("active-2.pdf")],
+            1_000_000,
+            2,
+          ),
+          0,
+        );
+        await view.waitFor(
+          () =>
+            hasPhase("active-1.pdf", "sending") &&
+            hasPhase("active-2.pdf", "waiting"),
+        );
+
+        assert.equal(
+          queueRef.add(
+            { candidate_id: "cand-2", revision: 1 },
+            [validPdf("blocked.pdf")],
+            1_000_000,
+            2,
+          ),
+          1,
+        );
+        await view.flush();
+        const afterBlocked = queueRef.snapshot();
+        assert.equal(afterBlocked.length, 2);
+        assert.equal(
+          afterBlocked.some((item) => item.target.candidate_id === "cand-2"),
+          false,
+        );
+      } finally {
+        if (holdUpload) {
+          holdUpload.resolve();
+          holdUpload = null;
+        }
+        view.unmount();
+        session.clear();
+      }
+    },
+  );
+});
+
 test("positions read() preserves server error codes on RequestFailure", async () => {
   await assert.rejects(
     read(

@@ -287,7 +287,7 @@ test("OverviewDesk 403 forbidden keeps WorkflowGuide and shows permission notice
 
   const session = fakeSession(async () => ({
     response: { ok: false, status: 403 },
-    error: { code: "FORBIDDEN", message: "Không có quyền." },
+    error: { code: "ACCESS_DENIED", message: "Không có quyền." },
   }));
 
   const view = mount(OverviewDesk, {
@@ -1341,7 +1341,7 @@ test("OverviewDesk hides newcomer copy and offers retry when rows are empty and 
       if (summaryMode === "forbidden") {
         return {
           response: { ok: false, status: 403 },
-          error: { code: "FORBIDDEN", message: "Không có quyền." },
+          error: { code: "ACCESS_DENIED", message: "Không có quyền." },
         };
       }
       return {
@@ -1661,6 +1661,157 @@ test("Tạo vị trí opens the quick position dialog when staff can write posit
     if (proto && typeof prevContains !== "function") {
       if (hadOwnContains) proto.contains = prevContains;
       else delete proto.contains;
+    }
+  }
+});
+
+test("2/khung-1: OverviewDesk treats 403 APPLICATION_ACCESS_DENIED as retryable error instead of missing role permission", async () => {
+  setBlindScoring(false);
+  const accessDeniedMsg =
+    "Ứng viên đã gỡ khỏi danh sách, hoặc đồng ý xử lý dữ liệu đã hết hạn hay đã rút lại. Mở hồ sơ ứng viên để kiểm tra.";
+
+  // 1. Both summary and applications return 403 APPLICATION_ACCESS_DENIED, then succeed on retry.
+  {
+    let fail = true;
+    const loadedCounts = [];
+    const session = fakeSession(async (apiPath) => {
+      if (fail) {
+        return {
+          response: { ok: false, status: 403 },
+          error: {
+            code: "APPLICATION_ACCESS_DENIED",
+            message: accessDeniedMsg,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/summary") {
+        return { response: { ok: true, status: 200 }, data: sampleSummary() };
+      }
+      if (apiPath === "/staff/v1/reports/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            sort: "total_desc",
+            limit: 25,
+            next_after: null,
+            constraints: { page_size: 25, max_page_size: 100 },
+            items: sampleRows(),
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    });
+
+    const view = mount(OverviewDesk, {
+      session,
+      navigate: () => {},
+      openReview: () => {},
+      onSummaryLoaded: (count) => loadedCounts.push(count),
+      permissions: [],
+      openPosition: () => {},
+      openCompany: () => {},
+    });
+    try {
+      await view.waitFor(
+        () => view.findAll((n) => n.props.role === "alert").length === 2,
+      );
+      assert.deepEqual(loadedCounts, []);
+      const text = view.text();
+      assert.equal(text.includes("Chưa có quyền xem số liệu."), false);
+      assert.equal(text.includes("Chưa có quyền xem danh sách hồ sơ."), false);
+      assert.ok(text.includes("Hồ sơ đang chờ chấm"));
+      assert.ok(
+        view
+          .findAll((n) => n.props.role === "alert")
+          .every((n) => n.text().includes(accessDeniedMsg)),
+      );
+
+      fail = false;
+      const retryBtn = view.find(
+        (n) => n.type === "button" && n.text().includes("Thử lại"),
+      );
+      assert.ok(retryBtn);
+      retryBtn.props.onClick();
+      await view.flush();
+
+      await view.waitFor(
+        () =>
+          view.text().includes("Tổng hồ sơ ứng tuyển") &&
+          view.text().includes("Lê Thu Hương"),
+      );
+      assert.deepEqual(loadedCounts, [4]);
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // 2. Only applications returns 403 APPLICATION_ACCESS_DENIED while summary succeeds.
+  {
+    let rowsFail = true;
+    const session = fakeSession(async (apiPath) => {
+      if (apiPath === "/staff/v1/reports/summary") {
+        return { response: { ok: true, status: 200 }, data: sampleSummary() };
+      }
+      if (apiPath === "/staff/v1/reports/applications") {
+        if (rowsFail) {
+          return {
+            response: { ok: false, status: 403 },
+            error: {
+              code: "APPLICATION_ACCESS_DENIED",
+              message: accessDeniedMsg,
+            },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            sort: "total_desc",
+            limit: 25,
+            next_after: null,
+            constraints: { page_size: 25, max_page_size: 100 },
+            items: sampleRows(),
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    });
+
+    const view = mount(OverviewDesk, {
+      session,
+      navigate: () => {},
+      openReview: () => {},
+      permissions: [],
+      openPosition: () => {},
+      openCompany: () => {},
+    });
+    try {
+      await view.waitFor(
+        () =>
+          view.text().includes("Tổng hồ sơ ứng tuyển") &&
+          view.find((n) => n.props.role === "alert") !== null,
+      );
+      assert.equal(
+        view.text().includes("Chưa có quyền xem danh sách hồ sơ."),
+        false,
+      );
+      assert.ok(
+        view
+          .find((n) => n.props.role === "alert")
+          .text()
+          .includes(accessDeniedMsg),
+      );
+      rowsFail = false;
+      const retryBtn = view.find(
+        (n) => n.type === "button" && n.text().includes("Thử lại"),
+      );
+      assert.ok(retryBtn);
+      retryBtn.props.onClick();
+      await view.flush();
+      await view.waitFor(() => view.text().includes("Lê Thu Hương"));
+    } finally {
+      view.unmount();
     }
   }
 });

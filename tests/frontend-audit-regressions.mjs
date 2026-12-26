@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
+import { registerHooks } from "node:module";
+import path from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 import {
   React as HarnessReact,
   loadTsxModule,
@@ -2120,5 +2123,215 @@ test("RestoreDialog, CompanyDialog, CandidateDialog, AccountDialog and PositionW
       globalThis.document.querySelector = prevQuery;
       view.unmount();
     }
+  }
+});
+
+test("2/cham-11: PdfPane waits for quoteMarks on same-page jumps, avoids stale marks/flashes, repeats same quote, and keeps scroll on clearQuote", async () => {
+  const makeDeferred = () => {
+    let resolve;
+    const promise = new Promise((res) => {
+      resolve = res;
+    });
+    return { promise, resolve };
+  };
+  const mockPdfUrl = pathToFileURL(
+    path.join(import.meta.dirname, "__pdfjs-dist-mock__.cjs"),
+  ).href;
+  const hook = registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (specifier === "pdfjs-dist") {
+        return { url: mockPdfUrl, format: "commonjs", shortCircuit: true };
+      }
+      return nextResolve(specifier, context);
+    },
+    load(url, context, nextLoad) {
+      if (url === mockPdfUrl) {
+        return {
+          format: "commonjs",
+          shortCircuit: true,
+          source:
+            "module.exports = { get GlobalWorkerOptions() { return globalThis.__CV_TEST_PDFJS__.GlobalWorkerOptions; }, getDocument(...args) { return globalThis.__CV_TEST_PDFJS__.getDocument(...args); } };",
+        };
+      }
+      return nextLoad(url, context);
+    },
+  });
+
+  const prevDpr = globalThis.devicePixelRatio;
+  globalThis.devicePixelRatio = 1;
+  let renderCalls = 0;
+  let onTextRequested = null;
+  const waitTextRequest = () =>
+    new Promise((resolve) => {
+      onTextRequested = resolve;
+    });
+  const textItems = {
+    items: [
+      {
+        str: "đoạn trên ở đầu trang",
+        width: 200,
+        transform: [12, 0, 0, 12, 48, 900],
+      },
+      {
+        str: "đoạn dưới ở cuối trang",
+        width: 200,
+        transform: [12, 0, 0, 12, 48, 200],
+      },
+    ],
+  };
+  const fakeDocument = {
+    numPages: 2,
+    getPage: async () => ({
+      getViewport: ({ scale }) => ({
+        width: 600 * scale,
+        height: 1000 * scale,
+        transform: [scale, 0, 0, -scale, 0, 1000 * scale],
+      }),
+      render: () => {
+        renderCalls += 1;
+        return { promise: Promise.resolve(), cancel() {} };
+      },
+      getTextContent: () => {
+        const deferred = makeDeferred();
+        onTextRequested?.(deferred);
+        onTextRequested = null;
+        return deferred.promise;
+      },
+    }),
+  };
+  globalThis.__CV_TEST_PDFJS__ = {
+    GlobalWorkerOptions: { workerSrc: "" },
+    getDocument: () => ({
+      promise: Promise.resolve(fakeDocument),
+      destroy: async () => {},
+    }),
+  };
+
+  const { PdfPane } = loadTsxModule("apps/desktop/src/documents/viewer.tsx");
+  const session = makeSessionDouble("PdfPane", {
+    GET: async () => ({
+      response: {
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "application/pdf" }),
+      },
+      data: new ArrayBuffer(8),
+    }),
+  });
+  const baseProps = {
+    session,
+    target: { candidate_id: "cand-1", revision: 1 },
+    record: {
+      id: "doc-1",
+      revision: 1,
+      version_number: 1,
+      file_name: "cv.pdf",
+      page_count: 2,
+      removed_at: null,
+      invalidated_at: null,
+      security_state: "not_required",
+      integrity_verified_at: "2026-12-20T09:00:00Z",
+    },
+    setPage: () => {},
+    clearQuote: () => {},
+  };
+
+  const scrollCalls = [];
+  const view = mount(PdfPane, { ...baseProps, page: 1, quote: null });
+  try {
+    const box = view.find((n) =>
+      String(n.props.className ?? "").includes("pdf-viewer-pages"),
+    );
+    const frame = view.find((n) => n.props.className === "pdf-page-frame");
+    assert.ok(box && frame);
+    box.clientWidth = 600;
+    box.clientHeight = 400;
+    frame.offsetTop = 0;
+    frame.offsetLeft = 0;
+    frame.clientHeight = 1000;
+    frame.clientWidth = 600;
+    box.querySelector = (selector) =>
+      selector === ".pdf-page-frame" ? frame : null;
+    box.scrollTo = (options) => {
+      scrollCalls.push(options);
+    };
+
+    await view.waitFor(() => renderCalls === 1 && scrollCalls.length === 1);
+    assert.deepEqual(scrollCalls[0], { top: 0, left: 0 });
+    scrollCalls.length = 0;
+    const marks = () =>
+      view.findAll((n) => n.props.className === "pdf-quote-mark");
+
+    // 1. Same-page jump to bottom quote: no false missing flash or early scroll before getTextContent resolves.
+    const wait1 = waitTextRequest();
+    view.rerender({
+      ...baseProps,
+      page: 1,
+      quote: { text: "đoạn dưới ở cuối trang", seq: 1 },
+    });
+    const text1 = await wait1;
+    await view.flush();
+    assert.equal(
+      view.text().includes("Không định vị được đoạn này trên trang"),
+      false,
+    );
+    assert.equal(scrollCalls.length, 0);
+
+    text1.resolve(textItems);
+    await view.waitFor(() => marks().length > 0 && scrollCalls.length === 1);
+    assert.ok(scrollCalls[0].top > 400);
+
+    // 2. Switching to top quote on same page hides old marks while pending, then scrolls near top.
+    scrollCalls.length = 0;
+    const wait2 = waitTextRequest();
+    view.rerender({
+      ...baseProps,
+      page: 1,
+      quote: { text: "đoạn trên ở đầu trang", seq: 2 },
+    });
+    const text2 = await wait2;
+    await view.flush();
+    assert.equal(marks().length, 0);
+    assert.equal(
+      view.text().includes("Không định vị được đoạn này trên trang"),
+      false,
+    );
+    assert.equal(scrollCalls.length, 0);
+
+    text2.resolve(textItems);
+    await view.waitFor(() => marks().length > 0 && scrollCalls.length === 1);
+    assert.ok(scrollCalls[0].top < 100);
+
+    // 3. Re-clicking the exact same quote (seq: 3) scrolls again immediately without repainting canvas.
+    const rendersBeforeRepeat = renderCalls;
+    scrollCalls.length = 0;
+    view.rerender({
+      ...baseProps,
+      page: 1,
+      quote: { text: "đoạn trên ở đầu trang", seq: 3 },
+    });
+    await view.flush();
+    assert.equal(renderCalls, rendersBeforeRepeat);
+    assert.equal(scrollCalls.length, 1);
+    assert.ok(scrollCalls[0].top < 100);
+
+    // 4. Clearing quote on the same page ("Bỏ chọn") does not yank scroll back to top.
+    const rendersBeforeClear = renderCalls;
+    scrollCalls.length = 0;
+    view.rerender({ ...baseProps, page: 1, quote: null });
+    await view.waitFor(() => renderCalls > rendersBeforeClear);
+    await view.flush();
+    assert.equal(scrollCalls.length, 0);
+
+    // 5. Turning to page 2 resets scroll to the top of the new page.
+    view.rerender({ ...baseProps, page: 2, quote: null });
+    await view.waitFor(() => scrollCalls.length === 1);
+    assert.deepEqual(scrollCalls[0], { top: 0, left: 0 });
+  } finally {
+    view.unmount();
+    hook.deregister();
+    delete globalThis.__CV_TEST_PDFJS__;
+    if (prevDpr === undefined) delete globalThis.devicePixelRatio;
+    else globalThis.devicePixelRatio = prevDpr;
   }
 });

@@ -133,7 +133,11 @@ function createAddress(announce) {
       return;
     const before = entries[index].hash;
     index = nextIndex;
-    if (entries[index].hash !== before) queueMicrotask(announce);
+    const hashChanged = entries[index].hash !== before;
+    queueMicrotask(() => {
+      announce("popstate", { state: entries[index].state });
+      if (hashChanged) announce("hashchange");
+    });
   };
   return {
     location: {
@@ -148,7 +152,9 @@ function createAddress(announce) {
         entries.splice(index + 1);
         entries.push({ hash: next, state: null });
         index = entries.length - 1;
-        queueMicrotask(announce);
+        queueMicrotask(() => {
+          announce("hashchange");
+        });
       },
     },
     history: {
@@ -226,10 +232,8 @@ function toggleGlobals(install) {
         (listeners.get(t) ?? listeners.set(t, new Set()).get(t)).add(fn),
       removeEventListener: (t, fn) => listeners.get(t)?.delete(fn),
       dispatchEvent: (e) => listeners.get(e.type)?.forEach((fn) => fn(e)),
-      ...createAddress(() =>
-        listeners
-          .get("hashchange")
-          ?.forEach((fn) => fn({ type: "hashchange" })),
+      ...createAddress((type, detail) =>
+        listeners.get(type)?.forEach((fn) => fn({ type, ...detail })),
       ),
       setTimeout: globalThis.setTimeout.bind(globalThis),
       clearTimeout: globalThis.clearTimeout.bind(globalThis),

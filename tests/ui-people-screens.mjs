@@ -7950,6 +7950,241 @@ test("CandidatePdfs shows pre-upload contact hint only before the first CV", asy
   }
 });
 
+test("CandidatePdfs uses UploadQueue capacity: stopped items of another candidate show no queue-full notice, while active items filling the queue do", async () => {
+  const { CandidatePdfs: HarnessCandidatePdfs } = loadTsxModule(
+    "apps/desktop/src/documents/workspace.tsx",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+  const candA = sampleCandidate({
+    id: "cand-queue-a",
+    revision: 1,
+    display_name: "Ứng viên A (giả định)",
+  });
+  const candB = sampleCandidate({
+    id: "cand-queue-b",
+    revision: 1,
+    display_name: "Ứng viên B (giả định)",
+  });
+  const byId = new Map([
+    [candA.id, candA],
+    [candB.id, candB],
+  ]);
+  const recordsById = new Map([
+    [candA.id, []],
+    [candB.id, []],
+  ]);
+  const pdfBytes = new TextEncoder().encode("%PDF-1.4\n%%EOF\n");
+  const makePdf = (name) =>
+    new File([pdfBytes], name, { type: "application/pdf" });
+
+  let docSeq = 0;
+  let holdUpload = null;
+  let releaseUpload = null;
+  const { session } = makeSession();
+  session.client = () => ({
+    GET: async (apiPath, options) => {
+      const candidateId = options?.params?.path?.candidate_id;
+      if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: byId.get(candidateId) ?? candA,
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { max_bytes: 10_000_000, queue_size: 2 },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [...(recordsById.get(candidateId) ?? [])],
+            next_after: null,
+          },
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { state: "complete" },
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/uploads/{operation}/progress"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { received_bytes: 0 },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/uploads") {
+        if (holdUpload) {
+          const signal = options?.signal;
+          await new Promise((resolve, reject) => {
+            if (signal?.aborted) {
+              reject(new DOMException("Aborted", "AbortError"));
+              return;
+            }
+            const onAbort = () => {
+              reject(new DOMException("Aborted", "AbortError"));
+            };
+            signal?.addEventListener("abort", onAbort, { once: true });
+            holdUpload.then(() => {
+              signal?.removeEventListener("abort", onAbort);
+              resolve();
+            });
+          });
+        }
+        return { response: { ok: true, status: 200 }, data: {} };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { state: "complete" },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    PUT: async (apiPath, options) => {
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/uploads/{operation}/bytes"
+      ) {
+        const candidateId = options?.params?.path?.candidate_id ?? candA.id;
+        docSeq += 1;
+        const saved = {
+          id: `doc-cap-${String(docSeq)}`,
+          document_id: `doc-cap-${String(docSeq)}`,
+          revision: 1,
+          state: "finalized",
+          byte_count: pdfBytes.byteLength,
+          content_digest: "c".repeat(64),
+          integrity_verified_at: "2026-12-20T09:00:00Z",
+          security_state: "not_required",
+          parser_state: "pending",
+          removed_at: null,
+          invalidated_at: null,
+          file_name: `cv-${String(docSeq)}.pdf`,
+          page_count: 1,
+          version_number: docSeq,
+        };
+        recordsById.get(candidateId)?.push(saved);
+        return { response: { ok: true, status: 200 }, data: saved };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  function Wrapper({ candidate }) {
+    return HarnessReact.createElement(
+      HarnessPdfUploads,
+      { session, progressIntervalMs: 1000 },
+      HarnessReact.createElement(HarnessCandidatePdfs, {
+        key: candidate.id,
+        session,
+        candidate,
+        canWrite: true,
+      }),
+    );
+  }
+
+  const view = mount(Wrapper, { candidate: candA });
+  const findFileInput = () =>
+    view.find(
+      (n) => n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+    );
+  try {
+    // 1. Two stopped (failed) items on candidate A must not trigger "Hàng đợi đã đầy" on candidate B.
+    await view.waitFor(() => findFileInput() !== null);
+    findFileInput().props.onChange({
+      target: {
+        files: [new File([], "e1.pdf"), new File([], "e2.pdf")],
+        value: "e1.pdf",
+      },
+    });
+    await view.flush();
+    assert.ok(view.text().includes("e1.pdf"));
+    assert.ok(view.text().includes("e2.pdf"));
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+
+    view.rerender({ candidate: candB });
+    await view.waitFor(() => findFileInput() !== null);
+    findFileInput().props.onChange({
+      target: { files: [makePdf("cand-b.pdf")], value: "cand-b.pdf" },
+    });
+    await view.flush();
+    await view.waitFor(
+      () =>
+        view.text().includes("cand-b.pdf") &&
+        view.text().includes("Đã đọc xong"),
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+    assert.equal(view.text().includes("Hàng đợi đã đầy"), false);
+
+    // 2. Two genuinely active items on candidate A fill queue_size = 2 and trigger the alert on candidate B.
+    holdUpload = new Promise((resolve) => {
+      releaseUpload = resolve;
+    });
+    view.rerender({ candidate: candA });
+    await view.waitFor(() => findFileInput() !== null);
+    findFileInput().props.onChange({
+      target: {
+        files: [makePdf("a1.pdf"), makePdf("a2.pdf")],
+        value: "a1.pdf",
+      },
+    });
+    await view.flush();
+    await view.waitFor(
+      () =>
+        view.text().includes("a1.pdf") &&
+        view.text().includes("Đang gửi") &&
+        view.text().includes("a2.pdf") &&
+        view.text().includes("Đang chờ gửi"),
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+
+    view.rerender({ candidate: candB });
+    await view.waitFor(() => findFileInput() !== null);
+    findFileInput().props.onChange({
+      target: { files: [makePdf("b-overflow.pdf")], value: "b-overflow.pdf" },
+    });
+    await view.flush();
+    const alert = view.find((n) => n.props.role === "alert");
+    assert.ok(alert);
+    assert.ok(
+      alert.text().includes("Hàng đợi đã đầy. Một số tệp chưa được thêm."),
+    );
+    assert.equal(view.text().includes("b-overflow.pdf"), false);
+  } finally {
+    releaseUpload?.();
+    view.unmount();
+    session.clear();
+  }
+});
+
 test("the candidate list keeps its search and page after a profile was opened", async () => {
   const { CandidateSection: HarnessCandidateSection } = loadTsxModule(
     "apps/desktop/src/shell-workspace-routes.tsx",

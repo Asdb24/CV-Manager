@@ -357,6 +357,7 @@ export function usePdfFacts({
       patch(key, {
         draft: { item: fact.item, decision: "corrected" },
         value: fact.history[0]?.value ?? fact.assertion.quote,
+        note: "",
       });
     },
     cancel: () => {

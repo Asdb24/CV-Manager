@@ -19,6 +19,7 @@ import {
 } from "@cv/ui/components/ui/select";
 import { stageLabels } from "../applications/commands";
 import { useBlindScoring } from "../applications/review/blind-pane";
+import { focusLost } from "../focus";
 import { FoldButton } from "../fold-button";
 import { formatTimestamp } from "../format";
 import { pageMaxLimit, readAllPages } from "../read-all-pages";
@@ -192,7 +193,11 @@ export function ReportsPage({
   const blindOn = useBlindScoring();
   const repository = useMemo(() => new ReportRepository(session), [session]);
   const [companies, setCompanies] = useState<Choice[]>([]);
+  const [companiesFailed, setCompaniesFailed] = useState(false);
+  const [companiesAttempt, setCompaniesAttempt] = useState(0);
   const [positions, setPositions] = useState<Choice[]>([]);
+  const [positionsFailed, setPositionsFailed] = useState(false);
+  const [positionsAttempt, setPositionsAttempt] = useState(0);
   const [scope, setScope] = useScreenMemory<ReportScope>(
     session,
     "reports.scope",
@@ -211,6 +216,13 @@ export function ReportsPage({
   >({ kind: "idle" });
   const [healthOpen, setHealthOpen] = useState(false);
   const csvRequest = useRef<AbortController | null>(null);
+  const companyFilterRef = useRef<HTMLButtonElement>(null);
+  const wasFilterAlertVisible = useRef(false);
+
+  useEffect(() => {
+    setScopeResetNote(null);
+    setCompaniesFailed(false);
+  }, [session]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -241,20 +253,30 @@ export function ReportsPage({
     };
     readAllPages(readPage, controller.signal).then(
       (items) => {
-        if (!controller.signal.aborted) setCompanies(items);
+        if (!controller.signal.aborted) {
+          setCompanies(items);
+          setCompaniesFailed(false);
+        }
       },
       () => {
-        if (!controller.signal.aborted) setCompanies([]);
+        if (!controller.signal.aborted) {
+          setCompanies([]);
+          setCompaniesFailed(true);
+        }
       },
     );
     return () => {
       controller.abort();
     };
-  }, [session]);
+  }, [session, companiesAttempt]);
+
+  useEffect(() => {
+    setPositions([]);
+    setPositionsFailed(false);
+  }, [session, scope.companyId]);
 
   useEffect(() => {
     const companyId = scope.companyId;
-    setPositions([]);
     if (!companyId) return;
     const controller = new AbortController();
     const client = session.client();
@@ -288,20 +310,22 @@ export function ReportsPage({
     };
     readAllPages(readPage, controller.signal).then(
       (items) => {
-        if (!controller.signal.aborted) setPositions(items);
+        if (!controller.signal.aborted) {
+          setPositions(items);
+          setPositionsFailed(false);
+        }
       },
       () => {
-        if (!controller.signal.aborted) setPositions([]);
+        if (!controller.signal.aborted) {
+          setPositions([]);
+          setPositionsFailed(true);
+        }
       },
     );
     return () => {
       controller.abort();
     };
-  }, [session, scope.companyId]);
-
-  useEffect(() => {
-    setScopeResetNote(null);
-  }, [session]);
+  }, [session, scope.companyId, positionsAttempt]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -392,6 +416,48 @@ export function ReportsPage({
   }
 
   const summary = loaded.kind === "ready" ? loaded.summary : null;
+  const filtersFailed = companiesFailed || positionsFailed;
+  const showFilterAlert = loaded.kind === "ready" && filtersFailed;
+  useEffect(() => {
+    if (
+      wasFilterAlertVisible.current &&
+      !showFilterAlert &&
+      focusLost(document.activeElement, document.body)
+    ) {
+      companyFilterRef.current?.focus();
+    }
+    wasFilterAlertVisible.current = showFilterAlert;
+  }, [showFilterAlert]);
+  const retryFilters = () => {
+    if (companiesFailed) setCompaniesAttempt((value) => value + 1);
+    if (positionsFailed) setPositionsAttempt((value) => value + 1);
+  };
+  const companyOptions = useMemo(() => {
+    if (
+      !scope.companyId ||
+      companies.some((company) => company.id === scope.companyId)
+    )
+      return companies;
+    const label =
+      summary?.filter.company_id === scope.companyId &&
+      summary.filter.company_name
+        ? summary.filter.company_name
+        : "Công ty đang lọc";
+    return [{ id: scope.companyId, label }, ...companies];
+  }, [companies, scope.companyId, summary]);
+  const positionOptions = useMemo(() => {
+    if (
+      !scope.positionId ||
+      positions.some((position) => position.id === scope.positionId)
+    )
+      return positions;
+    const label =
+      summary?.filter.position_id === scope.positionId &&
+      summary.filter.position_title
+        ? summary.filter.position_title
+        : "Vị trí đang lọc";
+    return [{ id: scope.positionId, label }, ...positions];
+  }, [positions, scope.positionId, summary]);
   return (
     <div
       data-cv-screen=""
@@ -413,12 +479,12 @@ export function ReportsPage({
               });
             }}
           >
-            <SelectTrigger id={`${id}-company`}>
+            <SelectTrigger id={`${id}-company`} ref={companyFilterRef}>
               <SelectValue placeholder="Tất cả công ty" />
             </SelectTrigger>
             <SelectContent data-cv-screen="" position="popper">
               <SelectItem value={ALL}>Tất cả công ty</SelectItem>
-              {companies.map((company) => (
+              {companyOptions.map((company) => (
                 <SelectItem key={company.id} value={company.id}>
                   {company.label}
                 </SelectItem>
@@ -449,7 +515,7 @@ export function ReportsPage({
             </SelectTrigger>
             <SelectContent data-cv-screen="" position="popper">
               <SelectItem value={ALL}>Tất cả vị trí</SelectItem>
-              {positions.map((position) => (
+              {positionOptions.map((position) => (
                 <SelectItem key={position.id} value={position.id}>
                   {position.label}
                 </SelectItem>
@@ -510,6 +576,19 @@ export function ReportsPage({
             </p>
           )}
         </div>
+        {showFilterAlert && (
+          <div
+            role="alert"
+            className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-2.5 text-destructive-soft-fg md:col-span-3"
+          >
+            <p className="m-0 text-sm font-medium">
+              Chưa tải được danh sách bộ lọc. Kiểm tra kết nối rồi thử lại.
+            </p>
+            <Button variant="outline" size="sm" onClick={retryFilters}>
+              Thử lại
+            </Button>
+          </div>
+        )}
       </section>
 
       {scopeResetNote && loaded.kind !== "failed" && (
@@ -532,6 +611,7 @@ export function ReportsPage({
             variant="outline"
             onClick={() => {
               setAttempt((value) => value + 1);
+              retryFilters();
             }}
           >
             Thử lại
