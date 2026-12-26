@@ -116,7 +116,7 @@ export function CandidateWorkspaceBanners({
           kind="error"
           title={
             failure.code === "CANDIDATE_CONFIGURATION_INVALID"
-              ? "Chưa mở được danh sách ứng viên. Nhờ quản trị viên kiểm tra cấu hình, sau đó tải lại."
+              ? "Chưa mở được danh sách ứng viên. Nhờ quản trị viên kiểm tra cấu hình."
               : failure.message
           }
         >
@@ -138,10 +138,6 @@ export function CandidateWorkspaceBanners({
             pending ? "Đang chờ kết quả lưu" : "Chưa biết đã lưu được chưa"
           }
         >
-          <p className="m-0">
-            Bấm “Kiểm tra lại” để xác nhận lần lưu trước. Chưa tạo thêm hồ sơ
-            mới khi kết quả chưa rõ.
-          </p>
           <div className="mt-3">
             <Button
               variant="outline"

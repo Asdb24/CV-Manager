@@ -527,7 +527,7 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
   assert.equal((listHtml.match(/Đã gỡ khỏi danh sách/gu) ?? []).length, 1);
   assert.ok(
     listHtml.includes(
-      "Hồ sơ đã hết hạn đồng ý chỉ tìm được khi nhập đúng toàn bộ email hoặc số điện thoại để gia hạn; hồ sơ vẫn ẩn thông tin cho tới khi gia hạn xong.",
+      "Nhập đúng toàn bộ email hoặc số điện thoại để tìm hồ sơ hết hạn đồng ý.",
     ),
   );
   assert.match(listHtml, /aria-describedby="[^"]*-search-hint"/u);
@@ -643,10 +643,9 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
   assert.ok(detailHtml.includes("Thông tin phiên bản"));
   assert.equal(detailHtml.includes("Phiên bản hồ sơ 3"), false);
   assert.ok(
-    detailHtml.includes("Hồ sơ đã có CV nên không sửa trực tiếp được."),
-  );
-  assert.ok(
-    detailHtml.includes("Nếu chỉ cần kéo dài thời hạn, dùng Gia hạn đồng ý."),
+    detailHtml.includes(
+      "Hồ sơ đã có CV nên không sửa được, nếu sai hãy gỡ khỏi danh sách rồi nạp lại CV.",
+    ),
   );
   assert.ok(detailHtml.includes("CV này từ đâu có?"));
   assert.ok(detailHtml.includes("Ghi rõ thêm về nguồn"));
@@ -3662,7 +3661,9 @@ test("five chosen policies fold into one line", async () => {
     assert.ok(
       view
         .text()
-        .includes("Hết hạn thì hồ sơ tạm khóa cho tới khi gia hạn đồng ý."),
+        .includes(
+          "Theo giờ máy này, tối đa 7 ngày từ hôm nay và không quá hạn chính sách.",
+        ),
     );
     assert.equal(
       view.text().includes("Sau khi hồ sơ có CV thì không gia hạn được"),
@@ -6472,7 +6473,9 @@ test("CandidateWorkspace handles renewal flow, N2 action row, and refresh rules"
         () =>
           view
             .text()
-            .includes("Hồ sơ đã có CV nên không sửa trực tiếp được.") &&
+            .includes(
+              "Hồ sơ đã có CV nên không sửa được, nếu sai hãy gỡ khỏi danh sách rồi nạp lại CV.",
+            ) &&
           view.find(
             (n) =>
               n.type === "button" &&
@@ -6483,11 +6486,6 @@ test("CandidateWorkspace handles renewal flow, N2 action row, and refresh rules"
       assert.equal(
         view.find((n) => n.type === "button" && n.text().includes("Sửa hồ sơ")),
         null,
-      );
-      assert.ok(
-        view
-          .text()
-          .includes("Nếu chỉ cần kéo dài thời hạn, dùng Gia hạn đồng ý."),
       );
 
       const renewBtn = view.find(
@@ -6600,7 +6598,7 @@ test("CandidateWorkspace handles renewal flow, N2 action row, and refresh rules"
         expiredView
           .text()
           .includes(
-            "Nếu ứng viên đồng ý tiếp, bấm Gia hạn đồng ý để mở lại hồ sơ cùng CV, ứng tuyển và điểm chấm.",
+            "Bấm Gia hạn đồng ý để mở lại hồ sơ khi ứng viên đồng ý tiếp.",
           ),
       );
       const renewBtn = expiredView.find(
@@ -7397,9 +7395,9 @@ test("CandidateWorkspace banner recovery after consent expiry explains reopening
     resumeBtn.props.onClick();
     await view.flush();
 
-    const expiredMsg = "Đồng ý đã hết hạn nên lần gia hạn trước chưa được lưu.";
+    const expiredMsg = "Đồng ý đã hết hạn nên chưa lưu.";
     const reopenMsg =
-      "Mở lại Gia hạn đồng ý và nhập email hoặc số điện thoại của ứng viên.";
+      "Mở lại Gia hạn đồng ý và nhập email hoặc số điện thoại.";
     await view.waitFor(
       () =>
         !view.text().includes("Chưa biết đã lưu được chưa") &&
@@ -7652,9 +7650,7 @@ test("CandidateWorkspace keeps open profile B history, duplicates, and in-flight
           !view.text().includes("Chưa biết đã lưu được chưa") &&
           view
             .text()
-            .includes(
-              "Đồng ý của ứng viên trước đó đã hết hạn nên lần gia hạn trước chưa được lưu.",
-            ),
+            .includes("Đồng ý ứng viên trước đã hết hạn nên chưa lưu."),
       );
       const text = view.text();
       assert.equal(text.includes(mismatchMsg), false);
@@ -7800,9 +7796,7 @@ test("CandidateWorkspace keeps open profile B history, duplicates, and in-flight
       await view.waitFor(() =>
         view
           .text()
-          .includes(
-            "Đồng ý của ứng viên trước đó đã hết hạn nên lần gia hạn trước chưa được lưu.",
-          ),
+          .includes("Đồng ý ứng viên trước đã hết hạn nên chưa lưu."),
       );
       assert.equal(getBSignal.aborted, false);
 

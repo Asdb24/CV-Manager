@@ -17,7 +17,7 @@ export function viewablePdf(record: PdfRecord): boolean {
 type Result<T> = { data?: T; error?: unknown; response: Response };
 
 export const PDF_FILE_UNREADABLE_MESSAGE =
-  "Không đọc được tệp trên máy. Tệp có thể đã bị xóa hoặc đổi; hãy chọn lại tệp.";
+  "Không đọc được tệp trên máy. Tệp có thể đã bị xóa hoặc đổi, hãy chọn lại.";
 
 export class PdfFileUnreadableError extends Error {
   constructor(message = PDF_FILE_UNREADABLE_MESSAGE) {

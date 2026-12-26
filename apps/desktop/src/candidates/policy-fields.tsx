@@ -395,9 +395,8 @@ export function CandidatePolicyFields({
             id={`${expiresId}-hint`}
             className="m-0 text-sm leading-snug text-muted-foreground"
           >
-            Chọn ngày giờ theo giờ máy này. Tối đa 7 ngày kể từ hôm nay và không
-            quá hạn của chính sách đã chọn. Hết hạn thì hồ sơ tạm khóa cho tới
-            khi gia hạn đồng ý.
+            Theo giờ máy này, tối đa 7 ngày từ hôm nay và không quá hạn chính
+            sách.
           </p>
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">

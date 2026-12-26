@@ -15,11 +15,7 @@ export const SHOW_NAMES_LABEL = "Hiện lại tên ứng viên";
 
 /** Short notice shown while blind scoring is on. */
 export const BLIND_NOTE =
-  "Đang ẩn tên để chấm công bằng. Không có dữ liệu nào bị xóa. Trường học, nơi làm việc vẫn có thể cho biết ứng viên là ai.";
-
-/** Full explanation of what blind scoring hides and what it cannot. */
-export const BLIND_NOTE_DETAIL =
-  "Đang ẩn tên khi chấm: tên ứng viên được thay bằng bí danh, CV hiện đúng bản chữ AI đọc (tên, liên hệ và các dòng thông tin cá nhân có nhãn như tuổi, giới tính đã được ẩn). Những chi tiết không có nhãn như trường học, nơi làm việc vẫn có thể cho biết ứng viên là ai.";
+  "Đang ẩn tên bằng bí danh, trường học và nơi làm việc vẫn có thể cho biết là ai.";
 
 export const BLIND_FAILED =
   "Chưa đọc được bản chữ của CV. Kiểm tra kết nối rồi bấm Thử lại.";

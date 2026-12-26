@@ -137,9 +137,8 @@ export function CandidateListView({
             </label>
           </div>
           <p id={searchHintId} className="m-0 text-xs text-muted-foreground">
-            Hồ sơ đã hết hạn đồng ý chỉ tìm được khi nhập đúng toàn bộ email
-            hoặc số điện thoại để gia hạn; hồ sơ vẫn ẩn thông tin cho tới khi
-            gia hạn xong.
+            Nhập đúng toàn bộ email hoặc số điện thoại để tìm hồ sơ hết hạn đồng
+            ý.
           </p>
         </form>
         {loading && (

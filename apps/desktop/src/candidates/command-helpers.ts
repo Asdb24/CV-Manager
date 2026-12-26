@@ -134,12 +134,12 @@ export function expiredRenewalFailure(
 ): CandidateFailure {
   const message =
     target === "other"
-      ? "Đồng ý của ứng viên trước đó đã hết hạn nên lần gia hạn trước chưa được lưu. Mở lại hồ sơ đó, bấm Gia hạn đồng ý và nhập email hoặc số điện thoại của ứng viên."
+      ? "Đồng ý ứng viên trước đã hết hạn nên chưa lưu. Mở hồ sơ đó, gia hạn kèm email hoặc số điện thoại."
       : target === "withdrawn"
-        ? "Đồng ý của hồ sơ này đã được rút lại nên lần gia hạn trước chưa được lưu."
+        ? "Đồng ý đã bị rút lại nên lần gia hạn trước chưa lưu."
         : target === "changed"
-          ? "Lần gia hạn trước chưa được lưu vì trạng thái đồng ý vừa thay đổi. Kiểm tra lại hồ sơ rồi mở Gia hạn đồng ý nếu vẫn cần."
-          : "Đồng ý đã hết hạn nên lần gia hạn trước chưa được lưu. Mở lại Gia hạn đồng ý và nhập email hoặc số điện thoại của ứng viên.";
+          ? "Trạng thái đồng ý vừa đổi nên lần gia hạn trước chưa lưu. Kiểm tra lại hồ sơ rồi thử lại."
+          : "Đồng ý đã hết hạn nên chưa lưu. Mở lại Gia hạn đồng ý và nhập email hoặc số điện thoại.";
   return {
     code: "CANDIDATE_CONSENT_EXPIRED",
     message,
@@ -290,8 +290,7 @@ export function buildCandidateCommand({
         ok: false,
         failure: {
           code: "CANDIDATE_CONFIRMATION_REQUIRED",
-          message:
-            "Chưa lưu được. Đánh dấu ô xác nhận trong khung cảnh báo, hoặc bấm Đóng để giữ nguyên hồ sơ.",
+          message: "Đánh dấu ô xác nhận trong khung cảnh báo trước khi lưu.",
           field: null,
           action: null,
           errors: [],
@@ -461,7 +460,7 @@ export function describeCandidateSuccess(
     case "archive":
       return "Đã gỡ khỏi danh sách.";
     case "renew":
-      return `Đã gia hạn đồng ý đến ${formatTimestamp(result.candidate.consent_expires_at)}. CV, ứng tuyển và điểm chấm được giữ nguyên.`;
+      return `Đã gia hạn đồng ý đến ${formatTimestamp(result.candidate.consent_expires_at)}.`;
     case "withdraw":
       return "Đã rút lại đồng ý.";
   }

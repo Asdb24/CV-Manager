@@ -3801,7 +3801,11 @@ test("cham-3: CandidateWorkspace hides Sửa hồ sơ while PDF list is loading 
         null,
       );
       assert.equal(
-        view.text().includes("Hồ sơ đã có CV nên không sửa trực tiếp được."),
+        view
+          .text()
+          .includes(
+            "Hồ sơ đã có CV nên không sửa được, nếu sai hãy gỡ khỏi danh sách rồi nạp lại CV.",
+          ),
         false,
       );
 
@@ -3824,7 +3828,11 @@ test("cham-3: CandidateWorkspace hides Sửa hồ sơ while PDF list is loading 
         false,
       );
       assert.equal(
-        view.text().includes("Hồ sơ đã có CV nên không sửa trực tiếp được."),
+        view
+          .text()
+          .includes(
+            "Hồ sơ đã có CV nên không sửa được, nếu sai hãy gỡ khỏi danh sách rồi nạp lại CV.",
+          ),
         false,
       );
 
@@ -3910,7 +3918,11 @@ test("cham-3: CandidateWorkspace hides Sửa hồ sơ while PDF list is loading 
         .props.onClick();
       await view.flush();
       await view.waitFor(() =>
-        view.text().includes("Hồ sơ đã có CV nên không sửa trực tiếp được."),
+        view
+          .text()
+          .includes(
+            "Hồ sơ đã có CV nên không sửa được, nếu sai hãy gỡ khỏi danh sách rồi nạp lại CV.",
+          ),
       );
       assert.equal(
         view.find((n) => n.type === "button" && n.text().includes("Sửa hồ sơ")),
@@ -6031,7 +6043,11 @@ test("CandidateWorkspaceBanners shows a single access-check error (never denied)
       1,
       "accessFailed must render one unified alert notice without a contradictory denied notice",
     );
-    assert.ok(view.text().includes("Chưa nhận được kết quả từ dịch vụ"));
+    assert.ok(
+      view
+        .text()
+        .includes("Chưa nhận được kết quả. Kiểm tra kết nối rồi thử lại."),
+    );
 
     // Retry with 200 -> recovers cleanly to list.
     accessMode = "ok";

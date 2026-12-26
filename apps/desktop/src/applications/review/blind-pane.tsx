@@ -14,7 +14,6 @@ import { Button } from "@cv/ui/components/ui/button";
 import {
   BLIND_FAILED,
   BLIND_NOTE,
-  BLIND_NOTE_DETAIL,
   BlindRequestError,
   HIDE_NAMES_LABEL,
   SHOW_NAMES_LABEL,
@@ -85,14 +84,6 @@ export function BlindNotice() {
       <p role="status" className="m-0 font-medium text-[var(--brand-text)]">
         {active ? BLIND_NOTE : ""}
       </p>
-      {active && (
-        <details className="text-xs text-muted-foreground">
-          <summary className="w-fit cursor-pointer font-medium text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring">
-            Chi tiết
-          </summary>
-          <p className="mt-1 mb-0 leading-[1.5]">{BLIND_NOTE_DETAIL}</p>
-        </details>
-      )}
     </div>
   );
 }

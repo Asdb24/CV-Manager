@@ -21,10 +21,7 @@ export const SWAP_LABELS: Record<SwapKind, string> = {
 };
 
 export const FAIRNESS_INTRO =
-  "Đổi tên, giới tính, tuổi, quê quán trong một bản sao rồi xem AI có đọc khác đi không. Không ảnh hưởng điểm, bản sao không được lưu.";
-
-export const FAIRNESS_NOTE =
-  "Kết quả chỉ để kiểm tra AI, không phải điểm và không vào báo cáo. Phần mềm chỉ lưu số lượng và mức của từng tiêu chí, không lưu nội dung CV.";
+  "Đổi tên, giới tính, tuổi, quê quán trên bản sao để kiểm tra AI, không phải điểm.";
 
 export const FAIRNESS_FAILED =
   "Chưa kiểm tra được. Kiểm tra kết nối rồi thử lại.";
@@ -42,11 +39,10 @@ export function hasComparison(check: FairnessCheck): boolean {
 /** What the comparison of the two inputs says, in one sentence. */
 export function inputVerdict(check: FairnessCheck): string {
   if (check.swaps.length === 0)
-    return "CV không có họ tên, giới tính, tuổi hay quê quán để đổi, nên không có gì để so sánh.";
-  if (check.same_input)
-    return "AI nhận cùng một nội dung cho hai bản: những thông tin đã đổi không đến được AI.";
+    return "CV không có tên, giới tính, tuổi hay quê quán để so sánh.";
+  if (check.same_input) return "AI nhận nội dung giống hệt nhau ở cả hai bản.";
   const count = check.differences.length + check.differences_omitted;
-  return `AI vẫn đọc được ${String(count)} dòng khác nhau giữa hai bản. Những dòng này có thể cho AI biết ứng viên là ai; xem bên dưới.`;
+  return `AI vẫn đọc được ${String(count)} dòng khác nhau giữa hai bản, xem bên dưới.`;
 }
 
 /** The criteria whose AI level differs between the CV and its twin ("Chưa rõ" on one side
@@ -72,11 +68,9 @@ export function aiVerdict(levels: FairnessLevel[]): string {
   const { differing, unknown, compared } = counts(levels);
   // "Chưa rõ" on both sides compares nothing: it is never counted as the same level.
   const rest =
-    unknown > 0
-      ? ` ${String(unknown)} tiêu chí AI chưa rõ ở cả hai bản nên chưa so sánh được.`
-      : "";
+    unknown > 0 ? ` ${String(unknown)} tiêu chí chưa rõ ở cả hai bản.` : "";
   if (differing > 0)
-    return `AI cho mức khác nhau ở ${String(differing)}/${String(levels.length)} tiêu chí giữa hai bản; nên xem lại các tiêu chí này.${rest}`;
+    return `AI cho khác mức ở ${String(differing)}/${String(levels.length)} tiêu chí, nên xem lại.${rest}`;
   if (compared === 0)
     return "AI chưa rõ mức ở mọi tiêu chí của cả hai bản, nên chưa so sánh được.";
   return `AI cho cùng mức ở ${String(compared)} tiêu chí với hai bản.${rest}`;
