@@ -9,6 +9,7 @@ from uuid import UUID
 
 from cv_foundation.candidate_contracts import (
     CandidateConsentRenew,
+    CandidateConstraints,
     CandidateCreate,
     CandidateDuplicates,
     CandidateEdit,
@@ -166,11 +167,26 @@ class Candidates:
             raise CandidateError("DATABASE_UNAVAILABLE", 503, "Chưa đọc được kết quả ứng viên.")
         return row[0]
 
+    def _effective_constraints(self, tx: Transaction) -> CandidateConstraints:
+        limits = self.value(tx, "SELECT cv.staff_candidate_limits_v1()", ())
+        if not isinstance(limits, dict):
+            return self.constraints
+        values = self.constraints.model_dump()
+        for key in ("max_page_size", "duplicate_limit", "search_characters"):
+            value = limits.get(key)
+            if type(value) is int:
+                values[key] = value
+        values["page_size"] = min(values["page_size"], values["max_page_size"])
+        values["duplicate_limit"] = min(values["duplicate_limit"], values["max_page_size"])
+        return CandidateConstraints.model_validate(values)
+
     def query(self, proof: str, query: CandidateQuery) -> CandidatePage:
-        limit = self.limit(query.limit)
+        requested = self.limit(query.limit) if query.limit is not None else None
         if query.q is not None and len(query.q) > self.constraints.search_characters:
             raise CandidateError("CANDIDATE_INPUT_INVALID", 422, "Từ khóa vượt giới hạn.", "q")
         with self.transaction(proof) as tx:
+            effective = self._effective_constraints(tx)
+            limit = effective.page_size if requested is None else requested
             result = self.value(
                 tx,
                 "SELECT cv.candidate_page_v2(%s,%s,%s,%s,%s)",
@@ -182,7 +198,7 @@ class Candidates:
                     Jsonb(self.constraints.model_dump()),
                 ),
             )
-            page = CandidatePage.model_validate(result)
+            page = CandidatePage.model_validate({**result, "constraints": effective.model_dump()})
         return page
 
     def get(self, proof: str, candidate: UUID) -> CandidateRecord:
@@ -195,8 +211,10 @@ class Candidates:
     def history(
         self, proof: str, candidate: UUID, query: CandidateHistoryQuery
     ) -> CandidateHistoryPage:
-        limit = self.limit(query.limit)
+        requested = self.limit(query.limit) if query.limit is not None else None
         with self.transaction(proof) as tx:
+            effective = self._effective_constraints(tx)
+            limit = effective.page_size if requested is None else requested
             result = CandidateHistoryPage.model_validate(
                 self.value(
                     tx,
@@ -208,11 +226,12 @@ class Candidates:
 
     def duplicates(self, proof: str, candidate: UUID) -> CandidateDuplicates:
         with self.transaction(proof) as tx:
+            effective = self._effective_constraints(tx)
             result = CandidateDuplicates.model_validate(
                 self.value(
                     tx,
                     "SELECT cv.candidate_duplicates_v2(%s,%s)",
-                    (candidate, self.constraints.duplicate_limit),
+                    (candidate, effective.duplicate_limit),
                 )
             )
         return result
@@ -225,10 +244,11 @@ class Candidates:
                 "SELECT cv.candidate_metadata_v2(%s,%s)",
                 (query.after, limit),
             )
+            effective = self._effective_constraints(tx)
             result = CandidateMetadata.model_validate(
                 {
                     **value,
-                    "constraints": self.constraints.model_dump(),
+                    "constraints": effective.model_dump(),
                 }
             )
         return result

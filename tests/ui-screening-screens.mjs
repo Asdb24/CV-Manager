@@ -1236,7 +1236,7 @@ function sampleBatchMetadata() {
   };
 }
 
-test("dropping 250 files accepts all 250, paginates groups at 50, and Start focuses missing-contact row 120", async () => {
+test("dropping 250 files accepts all 250, paginates groups at 50, and Start focuses missing-contact row 101", async () => {
   const { IntakeDialog: HarnessIntakeDialog } = loadTsxModule(
     "apps/desktop/src/screening/intake-dialog.tsx",
   );
@@ -1246,7 +1246,6 @@ test("dropping 250 files accepts all 250, paginates groups at 50, and Start focu
     "candidate.write",
   ]);
   let holdRechecks = false;
-  let failedCheckCalls = 0;
   session.client = () => ({
     GET: async (apiPath, options) => {
       if (apiPath === "/staff/v1/candidates/metadata") {
@@ -1269,10 +1268,9 @@ test("dropping 250 files accepts all 250, paginates groups at 50, and Start focu
             });
           });
         }
-        failedCheckCalls += 1;
         return {
-          response: { ok: false, status: 503 },
-          error: { code: "DATABASE_UNAVAILABLE", message: "Tạm lỗi kết nối." },
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after: null },
         };
       }
       return { response: { ok: false, status: 404 }, error: {} };
@@ -1285,10 +1283,7 @@ test("dropping 250 files accepts all 250, paginates groups at 50, and Start focu
           response: { ok: true, status: 200 },
           data: {
             display_name: `Ứng viên ${String(num)}`,
-            contacts:
-              num < 120
-                ? [{ kind: "email", value: `u${String(num)}@example.test` }]
-                : [],
+            contacts: [],
           },
         };
       }
@@ -1322,7 +1317,6 @@ test("dropping 250 files accepts all 250, paginates groups at 50, and Start focu
 
     await view.waitFor(
       () =>
-        failedCheckCalls >= 119 &&
         view.text().includes("Cần xử lý (250)") &&
         view.text().includes("Bắt đầu nạp 250 CV") &&
         !view.text().includes("Đang kiểm tra trùng"),
@@ -1333,7 +1327,19 @@ test("dropping 250 files accepts all 250, paginates groups at 50, and Start focu
       view.findAll(
         (n) => n.type === "tr" && n.props["data-draft-row"] !== undefined,
       );
+    const fillEmails = (from, to) => {
+      for (let num = from; num <= to; num += 1) {
+        const label = `Email của cv-${String(num).padStart(3, "0")}.pdf`;
+        const input = view.find((n) => n.props["aria-label"] === label);
+        assert.ok(input);
+        input.props.onChange({
+          target: { value: `u${String(num)}@example.test` },
+        });
+      }
+    };
     assert.equal(draftRows().length, 50);
+    fillEmails(1, 50);
+    await view.flush();
 
     const moreBtn = view.find(
       (n) => n.type === "button" && n.text().trim() === "Hiện thêm 50 CV",
@@ -1343,9 +1349,11 @@ test("dropping 250 files accepts all 250, paginates groups at 50, and Start focu
     await view.flush();
     assert.equal(draftRows().length, 100);
     assert.equal(
-      view.find((n) => n.props["aria-label"] === "Email của cv-120.pdf"),
+      view.find((n) => n.props["aria-label"] === "Email của cv-101.pdf"),
       null,
     );
+    fillEmails(51, 100);
+    await view.flush();
 
     const form = view.find((n) => n.type === "form");
     assert.ok(form);
@@ -1358,10 +1366,10 @@ test("dropping 250 files accepts all 250, paginates groups at 50, and Start focu
     assert.equal(draftRows().length, 150);
     assert.equal(
       globalThis.document.activeElement?.props["aria-label"],
-      "Email của cv-120.pdf",
+      "Email của cv-101.pdf",
     );
     assert.ok(
-      view.text().includes("cv-120.pdf: Nhập email hoặc số điện thoại."),
+      view.text().includes("cv-101.pdf: Nhập email hoặc số điện thoại."),
     );
   } finally {
     view.unmount();
@@ -7289,6 +7297,431 @@ test("replaced CV after completed AI job reopens Chạy AI, bulk Chạy AI cho N
         assert.deepEqual(aiCalls, ["app-rep"]);
         assert.equal(view.text().includes("Đang gửi hồ sơ cho AI"), false);
       } finally {
+        view.unmount();
+      }
+    }
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
+});
+
+test("IntakeDialog Start reports failed duplicate checks in the footer and focuses Kiểm tra lại instead of silently rechecking", async () => {
+  const { IntakeDialog: HarnessIntakeDialog } = loadTsxModule(
+    "apps/desktop/src/screening/intake-dialog.tsx",
+  );
+  const { intakeFor: harnessIntakeFor } = loadTsxModule(
+    "apps/desktop/src/screening/store.ts",
+  );
+  const { session } = makeSessionAndAccess([
+    "position.read",
+    "candidate.read",
+    "candidate.write",
+  ]);
+  let checkMode = "too_broad";
+  let candidateChecks = 0;
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/candidates/metadata") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleBatchMetadata(),
+        };
+      }
+      if (apiPath === "/staff/v1/intake/limits") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { max_bytes: 10 * 1024 * 1024 },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates") {
+        candidateChecks += 1;
+        if (checkMode === "too_broad") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [], next_after: "next-page" },
+          };
+        }
+        if (checkMode === "unavailable") {
+          return {
+            response: { ok: false, status: 503 },
+            error: {
+              code: "DATABASE_UNAVAILABLE",
+              message: "Tạm lỗi kết nối.",
+            },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after: null },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath) => {
+      if (apiPath === "/staff/v1/intake/preview") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            display_name: "Nguyễn Văn Trùng",
+            contacts: [{ kind: "email", value: "trung@example.test" }],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/screening-runs") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { run: { id: "run-after-failed-check" } },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates") {
+        return {
+          response: { ok: false, status: 401 },
+          error: { code: "AUTH_DENIED", message: "Dừng nền." },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const cases = [
+    {
+      mode: "too_broad",
+      fileName: "broad.pdf",
+      expectedError:
+        "broad.pdf: Quá nhiều ứng viên khớp một phần với liên hệ này để kiểm tra trùng. Nhập email hoặc số điện thoại đầy đủ hơn.",
+    },
+    {
+      mode: "unavailable",
+      fileName: "loi.pdf",
+      expectedError: "loi.pdf: Tạm lỗi kết nối.",
+    },
+  ];
+
+  for (const item of cases) {
+    checkMode = item.mode;
+    candidateChecks = 0;
+    const started = Promise.withResolvers();
+    const view = mount(HarnessIntakeDialog, {
+      session,
+      positionId: "pos-1",
+      positionTitle: "Kỹ sư Backend",
+      progressIntervalMs: 5000,
+      syntheticAttestation: false,
+      onClose: noop,
+      onStarted: started.resolve,
+    });
+    try {
+      await view.waitFor(
+        () => !view.text().includes("Đang tải chính sách ứng viên"),
+      );
+      view
+        .find((n) => n.type === "input" && n.props.type === "file")
+        .props.onChange({
+          target: {
+            files: [
+              new File(["%PDF-1.4"], item.fileName, {
+                type: "application/pdf",
+              }),
+            ],
+            value: "",
+          },
+        });
+      await view.waitFor(
+        () =>
+          view.text().includes("Cần xử lý (1)") &&
+          !view.text().includes("Đang kiểm tra trùng"),
+      );
+      view
+        .find(
+          (n) =>
+            n.props.role === "option" &&
+            n.props["data-value"] === "candidate_provided",
+        )
+        .props.onClick({});
+      await view.flush();
+      view
+        .find((n) => n.props["data-field"] === "consent_confirmed")
+        .props.onClick();
+      await view.flush();
+
+      const form = view.find((n) => n.type === "form");
+      assert.ok(form);
+      wireFormSelector(form);
+      const checksBeforeSubmit = candidateChecks;
+
+      form.props.onSubmit({ preventDefault() {} });
+      await view.flush();
+
+      assert.equal(candidateChecks, checksBeforeSubmit);
+      assert.equal(
+        view.text().includes("Bấm Bắt đầu lại khi kiểm tra xong."),
+        false,
+      );
+      const alertBanner = () =>
+        view.find((n) => n.type === "section" && n.props.role === "alert");
+      const footerAlert = alertBanner();
+      assert.ok(footerAlert?.text().includes(item.expectedError));
+      assert.equal(
+        globalThis.document.activeElement?.props["data-row-control"],
+        "check",
+      );
+      assert.equal(
+        globalThis.document.activeElement?.text().trim(),
+        "Kiểm tra lại",
+      );
+
+      // Manual Kiểm tra lại recovers, clears the footer error, and lets Start open the run.
+      checkMode = "ok";
+      globalThis.document.activeElement.props.onClick();
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại",
+          ) === null &&
+          !view.text().includes("Đang kiểm tra trùng") &&
+          alertBanner() === null,
+      );
+
+      form.props.onSubmit({ preventDefault() {} });
+      assert.equal(await started.promise, "run-after-failed-check");
+    } finally {
+      harnessIntakeFor(session, "run-after-failed-check")?.stop();
+      view.unmount();
+    }
+  }
+});
+
+test("ScreeningBoardPage manual access Thử lại shows loading state, disables button, and never aborts an in-flight access check", async () => {
+  const { ScreeningBoardPage: HarnessBoardPage } = loadTsxModule(
+    "apps/desktop/src/screening/board.tsx",
+  );
+  const makeBoardDoc = (visibilityListeners) => ({
+    hidden: false,
+    activeElement: null,
+    querySelector: () => null,
+    getElementById: () => null,
+    addEventListener(type, fn) {
+      if (type === "visibilitychange") visibilityListeners.add(fn);
+    },
+    removeEventListener(type, fn) {
+      if (type === "visibilitychange") visibilityListeners.delete(fn);
+    },
+    documentElement: {
+      dataset: {},
+      style: { colorScheme: "" },
+      classList: {
+        add() {},
+        remove() {},
+        contains: () => false,
+        toggle: () => false,
+      },
+    },
+  });
+  const makeBoardData = (runId) => ({
+    run: {
+      id: runId,
+      company_id: "comp-1",
+      position_id: "pos-1",
+      position_title: "Kỹ sư Backend",
+      title: `Lô ${runId}`,
+      rubric_version: 1,
+      created_at: "2026-12-10T08:00:00Z",
+      source: null,
+    },
+    items: [
+      {
+        application_id: "app-1",
+        candidate_id: "cand-1",
+        candidate_name: "Nguyễn Một",
+        added_at: "2026-12-10T08:00:00Z",
+        stage: "received",
+        integrity: { count: 0, codes: [] },
+        rubric_version: 1,
+        rubric_matches_run: true,
+        document: {
+          upload: "ready",
+          document_id: "doc-1",
+          extraction: "complete",
+        },
+        confirmed: null,
+        confirmed_elsewhere: null,
+        ai_job: null,
+        pinned_job: null,
+        ai_proposal: null,
+        ai_estimate: null,
+        ai_partial_estimate: null,
+        ai_coverage: null,
+      },
+    ],
+    partial_rule: SAMPLE_PARTIAL_RULE,
+    ai_ms_per_cv: null,
+    newer_rubric: null,
+  });
+
+  const prevDoc = globalThis.document;
+  try {
+    // Part 1: Manual Thử lại disables button with Đang kiểm tra…, ignores second press without abort, re-enables on 503, and unlocks write on 200.
+    {
+      const visibilityListeners = new Set();
+      globalThis.document = makeBoardDoc(visibilityListeners);
+      const { session } = makeSessionAndAccess([
+        "candidate.read",
+        "candidate.write",
+      ]);
+      let accessCalls = 0;
+      const inFlight = [];
+      session.client = () => ({
+        GET: async (apiPath, options) => {
+          if (apiPath === "/staff/v1/access") {
+            accessCalls += 1;
+            if (accessCalls === 1) {
+              return { response: { ok: false, status: 503 }, error: {} };
+            }
+            const gate = deferred();
+            inFlight.push({ signal: options?.signal, gate });
+            const outcome = await gate.promise;
+            if (outcome === "ok") {
+              return {
+                response: { ok: true, status: 200 },
+                data: {
+                  identity: session.identity(),
+                  permissions: ["candidate.read", "candidate.write"],
+                },
+              };
+            }
+            return { response: { ok: false, status: 503 }, error: {} };
+          }
+          if (apiPath === "/staff/v1/screening-runs/{run_id}/board") {
+            return {
+              response: { ok: true, status: 200 },
+              data: makeBoardData("run-manual-retry"),
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+      const view = mount(HarnessBoardPage, {
+        session,
+        runId: "run-manual-retry",
+        blocked: false,
+        pollMs: 60_000,
+        aiQueueOrder: "arrival",
+        onOpenPosition: noop,
+      });
+      const findBtn = (label) =>
+        view.find((n) => n.type === "button" && n.text().trim() === label);
+      try {
+        await view.waitFor(
+          () => accessCalls === 1 && findBtn("Thử lại") !== null,
+        );
+        findBtn("Thử lại").props.onClick();
+        await view.waitFor(() => inFlight.length === 1);
+
+        const loadingBtn = findBtn("Đang kiểm tra…");
+        assert.ok(loadingBtn);
+        assert.equal(loadingBtn.props.disabled, true);
+        assert.equal(findBtn("Thử lại"), null);
+
+        // A second invocation while in-flight must neither abort the running request nor start a third one.
+        loadingBtn.props.onClick();
+        await view.flush();
+        assert.equal(inFlight[0].signal.aborted, false);
+        assert.equal(accessCalls, 2);
+
+        inFlight[0].gate.resolve("fail");
+        await view.waitFor(
+          () =>
+            findBtn("Thử lại") !== null &&
+            findBtn("Thử lại").props.disabled === false,
+        );
+
+        findBtn("Thử lại").props.onClick();
+        await view.waitFor(() => inFlight.length === 2);
+        assert.equal(findBtn("Đang kiểm tra…")?.props.disabled, true);
+
+        inFlight[1].gate.resolve("ok");
+        await view.waitFor(
+          () =>
+            !view.text().includes("Chưa xác minh được quyền thao tác") &&
+            findBtn("Chạy AI") !== null,
+        );
+      } finally {
+        for (const req of inFlight) req.gate.resolve("fail");
+        view.unmount();
+      }
+    }
+
+    // Part 2: Clicking Thử lại while a background visibilitychange retry is already in-flight attaches without aborting it.
+    {
+      const visibilityListeners = new Set();
+      globalThis.document = makeBoardDoc(visibilityListeners);
+      const { session } = makeSessionAndAccess([
+        "candidate.read",
+        "candidate.write",
+      ]);
+      let accessCalls = 0;
+      const bgRequests = [];
+      session.client = () => ({
+        GET: async (apiPath, options) => {
+          if (apiPath === "/staff/v1/access") {
+            accessCalls += 1;
+            if (accessCalls === 1) {
+              return { response: { ok: false, status: 503 }, error: {} };
+            }
+            const gate = deferred();
+            bgRequests.push({ signal: options?.signal, gate });
+            await gate.promise;
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                identity: session.identity(),
+                permissions: ["candidate.read", "candidate.write"],
+              },
+            };
+          }
+          if (apiPath === "/staff/v1/screening-runs/{run_id}/board") {
+            return {
+              response: { ok: true, status: 200 },
+              data: makeBoardData("run-bg-attach"),
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+      const view = mount(HarnessBoardPage, {
+        session,
+        runId: "run-bg-attach",
+        blocked: false,
+        pollMs: 60_000,
+        aiQueueOrder: "arrival",
+        onOpenPosition: noop,
+      });
+      const findBtn = (label) =>
+        view.find((n) => n.type === "button" && n.text().trim() === label);
+      try {
+        await view.waitFor(
+          () => accessCalls === 1 && findBtn("Thử lại") !== null,
+        );
+        globalThis.document.hidden = false;
+        for (const fn of visibilityListeners) fn();
+        await view.waitFor(() => bgRequests.length === 1);
+        assert.equal(findBtn("Thử lại")?.props.disabled, false);
+
+        findBtn("Thử lại").props.onClick();
+        await view.flush();
+        assert.equal(bgRequests[0].signal.aborted, false);
+        assert.equal(accessCalls, 2);
+        assert.equal(findBtn("Đang kiểm tra…")?.props.disabled, true);
+
+        bgRequests[0].gate.resolve();
+        await view.waitFor(
+          () =>
+            !view.text().includes("Chưa xác minh được quyền thao tác") &&
+            findBtn("Chạy AI") !== null,
+        );
+      } finally {
+        for (const req of bgRequests) req.gate.resolve();
         view.unmount();
       }
     }

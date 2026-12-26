@@ -10,6 +10,12 @@ import type {
   QuickPositionSourceFailure,
 } from "./workspace-store";
 
+export function statusNoticeKind(title: string): "info" | "success" {
+  return title.startsWith(QUICK_CREATE_SOURCE_INCOMPLETE_TITLE)
+    ? "info"
+    : "success";
+}
+
 export function PositionSourceRetryNotice({
   retry,
   busy,
@@ -64,7 +70,11 @@ export function PositionDeferredQuickNotice({
 }) {
   if (!notice) return null;
   return (
-    <UiStateNotice kind="success" className="my-0" title={notice.message}>
+    <UiStateNotice
+      kind={statusNoticeKind(notice.message)}
+      className="my-0"
+      title={notice.message}
+    >
       {uncertain && (
         <p className="m-0 text-sm text-muted-foreground">
           Mở được vị trí này sau khi thao tác đang chờ đã được xác nhận.

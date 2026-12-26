@@ -113,6 +113,7 @@ export async function removeCandidate(
   session: MemorySessionState,
   target: DeleteTarget,
   onlyInCompanies?: readonly string[],
+  retried = false,
 ): Promise<DeleteOutcome> {
   if (target.revision === undefined)
     return { kind: "interrupted", reason: DELETE_FAILED };
@@ -126,6 +127,14 @@ export async function removeCandidate(
     return { kind: "deleted", filesPending: !receipt.complete };
   } catch (error) {
     if (error instanceof ErasureRequestError) {
+      if (error.status === 404 && retried) {
+        try {
+          const due = await listErasureDue(session);
+          return { kind: "deleted", filesPending: due.files_pending > 0 };
+        } catch {
+          return { kind: "deleted", filesPending: true };
+        }
+      }
       return outcomeOf(
         {
           status: error.status,

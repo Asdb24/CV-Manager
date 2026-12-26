@@ -21,7 +21,7 @@ from test_screening import acl_snapshot, app_id, apply
 
 __all__ = ["recruitment"]
 
-HEAD = "0071_visible_work"
+HEAD = "0074_settled_work"
 PREDECESSOR = "0056_screening_rescore"
 NAME = "Y Moan Niê (hư cấu)"
 CV = [

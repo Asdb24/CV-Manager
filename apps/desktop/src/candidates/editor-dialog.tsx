@@ -5,7 +5,7 @@ import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
 import { paragraphLength } from "../format";
 import { ParagraphCount } from "../paragraph-count";
-import { staleRefreshNotice } from "../refresh";
+import { accessCheckFailedNotice, staleRefreshNotice } from "../refresh";
 import type { CandidateFailure, CandidateMetadata } from "./client";
 import type { CandidateEditor } from "./command-helpers";
 import { actionLabels } from "./detail";
@@ -18,6 +18,8 @@ export function CandidateEditorDialog({
   editor,
   metadata,
   blocked,
+  accessFailed = false,
+  onRetryAccess,
   stale,
   conflict,
   editPdfCheck = "ready",
@@ -41,6 +43,8 @@ export function CandidateEditorDialog({
   editor: CandidateEditor;
   metadata: CandidateMetadata;
   blocked: boolean;
+  accessFailed?: boolean | undefined;
+  onRetryAccess?: (() => void) | undefined;
   stale: boolean;
   conflict: boolean;
   editPdfCheck?: EditPdfCheck | undefined;
@@ -70,7 +74,8 @@ export function CandidateEditorDialog({
   const reasonValid = reasonRequired
     ? reasonLength > 0 && !reasonTooLong
     : !reasonTooLong;
-  const canResume = resuming && !pending && !blocked && !!onResume;
+  const paused = blocked || accessFailed;
+  const canResume = resuming && !pending && !paused && !!onResume;
   const editBusy = formBusy || editPdfCheck !== "ready";
 
   return (
@@ -89,6 +94,25 @@ export function CandidateEditorDialog({
         <UiStateNotice kind="info" title="Chưa xác nhận được phiên">
           Bản nháp vẫn được giữ. Biểu mẫu mở lại để lưu khi kết nối ổn định.
         </UiStateNotice>
+      ) : accessFailed ? (
+        <UiStateNotice
+          kind="error"
+          title={accessCheckFailedNotice}
+          action={
+            onRetryAccess ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onRetryAccess}
+              >
+                Kiểm tra lại quyền
+              </Button>
+            ) : undefined
+          }
+        >
+          Bản nháp vẫn được giữ. Kiểm tra kết nối rồi bấm Kiểm tra lại quyền.
+        </UiStateNotice>
       ) : (
         stale && <UiStateNotice kind="info" title={staleRefreshNotice} />
       )}
@@ -105,13 +129,13 @@ export function CandidateEditorDialog({
           </div>
         </UiStateNotice>
       )}
-      {!blocked && !conflict && !resuming && editPdfCheck === "loading" && (
+      {!paused && !conflict && !resuming && editPdfCheck === "loading" && (
         <UiStateNotice kind="loading" title="Đang kiểm tra danh sách CV">
           Bản nháp vẫn được giữ. Tạm khóa lưu cho tới khi xác nhận hồ sơ chưa có
           CV.
         </UiStateNotice>
       )}
-      {!blocked && !conflict && !resuming && editPdfCheck === "failed" && (
+      {!paused && !conflict && !resuming && editPdfCheck === "failed" && (
         <UiStateNotice kind="error" title="Chưa kiểm tra được danh sách CV">
           <p className="m-0">
             Bản nháp vẫn được giữ, nhưng tạm khóa lưu vì chưa xác nhận được hồ

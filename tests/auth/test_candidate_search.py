@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -33,6 +35,7 @@ PREDECESSOR = "0037_candidate_limits"
 PREFIX = "/staff/v1/candidates"
 PHONE = "+84 (00) 123-456"
 CANONICAL = "+8400123456"
+PHONE_KEY = "8400123456"
 
 
 def snapshot(workspace: AuthWorkspace) -> dict[str, Any]:
@@ -153,6 +156,7 @@ def test_displayed_phone_roundtrip_multiple_people_and_keyset(
         for term in (
             PHONE,
             CANONICAL,
+            PHONE_KEY,
             "+84.00.123-456",
             "＋８４（００）１２３－４５６",
             "00123456",
@@ -169,7 +173,7 @@ def test_displayed_phone_roundtrip_multiple_people_and_keyset(
         assert snapshot(workspace) == before
         assert len(before["candidate"]) == 2
         assert before["application"] == before["evaluation"] == []
-        assert {item["phone_key"] for item in before["candidate_normalization"]} == {CANONICAL}
+        assert {item["phone_key"] for item in before["candidate_normalization"]} == {PHONE_KEY}
         assert {item["revision"] for item in before["candidate_profile_v2"]} == {1}
         archived_response = workspace.client.post(
             PREFIX + "/" + first["id"] + "/archive",
@@ -202,7 +206,7 @@ def test_literal_name_email_phone_punctuation_and_empty_phone_form(
     create(workspace, fixture, display_name="Ordinary holder", email=None, phone="+82 (00) 765-432")
     before = snapshot(workspace)
     for term in ("%", "_", "\\"):
-        matches(workspace, fixture, term, [name["id"], email["id"], phone["id"]])
+        matches(workspace, fixture, term, [name["id"], email["id"]])
     matches(workspace, fixture, "name%_\\", [name["id"]])
     matches(workspace, fixture, "mail%_\\", [email["id"]])
     matches(workspace, fixture, "+83%_\\ (00)-567", [phone["id"]])
@@ -506,3 +510,226 @@ def test_0037_to_0038_preserves_history_limits_and_exact_command_replay(
     assert ledger_path.read_bytes() == ledger_bytes
     for name, digest in frozen.items():
         assert hashlib.sha256((root / name).read_bytes()).hexdigest() == digest
+
+
+def test_phone_separators_match_search_duplicates_and_renewal(
+    workspace: AuthWorkspace,
+) -> None:
+    fixture = candidate_fixture(workspace)
+    en_dash = create(
+        workspace,
+        fixture,
+        display_name="Ứng viên gạch ngắn",
+        email=None,
+        phone="0901\u2013234\u2013567",
+    )
+    em_dash = create(
+        workspace,
+        fixture,
+        display_name="Ứng viên gạch dài",
+        email=None,
+        phone="0902\u2014345\u2014678",
+    )
+    slash = create(
+        workspace,
+        fixture,
+        display_name="Ứng viên gạch chéo",
+        email=None,
+        phone="0903/456/789",
+    )
+    underscore = create(
+        workspace,
+        fixture,
+        display_name="Ứng viên gạch dưới",
+        email=None,
+        phone="0904_567_890",
+    )
+    intl = create(
+        workspace,
+        fixture,
+        display_name="Ứng viên mã vùng",
+        email=None,
+        phone="(+84) 905\u2013678\u2013901",
+    )
+    local = create(
+        workspace,
+        fixture,
+        display_name="Ứng viên đầu không",
+        email=None,
+        phone="0905 678 901",
+    )
+
+    for term in ("0901234567", "0901/234/567", "0901_234_567", "0901\u2013234\u2013567"):
+        matches(workspace, fixture, term, [en_dash["id"]])
+    matches(workspace, fixture, "0902345678", [em_dash["id"]])
+    matches(workspace, fixture, "0903456789", [slash["id"]])
+    matches(workspace, fixture, "0904567890", [underscore["id"]])
+    for term in ("84905678901", "+84 905 678 901"):
+        matches(workspace, fixture, term, [intl["id"]])
+    matches(workspace, fixture, "0905678901", [local["id"]])
+
+    # Letter or email queries must not turn into empty or stray digit phone matches.
+    for term in ("Tên Không Khớp", "Tên Không Khớp 1", "khong-khop-09@example.invalid"):
+        matches(workspace, fixture, term, [])
+
+    plain = create(
+        workspace,
+        fixture,
+        display_name="Ứng viên bản sao",
+        email=None,
+        phone="0901 234 567",
+    )
+    duplicate = workspace.client.get(
+        f"{PREFIX}/{en_dash['id']}/duplicates",
+        headers=fixture.authority.headers(),
+    )
+    assert duplicate.status_code == 200
+    assert [item["id"] for item in duplicate.json()["items"]] == [plain["id"]]
+    assert duplicate.json()["items"][0]["matched_fields"] == ["phone"]
+
+    # Expired exact phone search and consent renewal accept normalized digits across separators.
+    with workspace.connect() as db:
+        db.execute("SET session_replication_role=replica")
+        db.execute(
+            "UPDATE cv.privacy_scope SET consent_at=clock_timestamp()-interval '2 days',"
+            "consent_expires_at=clock_timestamp()-interval '1 day' "
+            "WHERE candidate_id IN (%s,%s)",
+            (en_dash["id"], em_dash["id"]),
+        )
+        end_row = db.execute("SELECT clock_timestamp() + interval '20 minutes'").fetchone()
+    assert end_row is not None
+    new_end = end_row[0].isoformat()
+
+    matches(workspace, fixture, "0901234567", [en_dash["id"], plain["id"]])
+    matches(workspace, fixture, "090123456", [plain["id"]])
+    expired_items = {
+        item["id"]: item for item in http_page(workspace, fixture, "0901234567", limit=10)["items"]
+    }
+    assert expired_items[en_dash["id"]]["consent_status"] == "expired"
+    assert expired_items[en_dash["id"]]["phone"] is None
+
+    renewed = workspace.client.post(
+        f"{PREFIX}/{en_dash['id']}/consent-renewal",
+        headers=fixture.authority.headers(),
+        json={
+            "expected_revision": 1,
+            "reason": "Gia hạn theo số đã chuẩn hóa",
+            "consent_expires_at": new_end,
+            "consent_confirmed": True,
+            "contact": "0901234567",
+        },
+    )
+    assert renewed.status_code == 200, renewed.text
+    assert renewed.json()["candidate"]["consent_status"] == "active"
+    assert renewed.json()["candidate"]["phone"] == "0901\u2013234\u2013567"
+
+    wrong_email = workspace.client.post(
+        f"{PREFIX}/{em_dash['id']}/consent-renewal",
+        headers=fixture.authority.headers(),
+        json={
+            "expected_revision": 1,
+            "reason": "Email chứa chữ số không khớp số điện thoại",
+            "consent_expires_at": new_end,
+            "consent_confirmed": True,
+            "contact": "wrong0902345678@example.invalid",
+        },
+    )
+    assert wrong_email.status_code == 422
+    assert wrong_email.json()["code"] == "CANDIDATE_RENEWAL_CONTACT_MISMATCH"
+
+    renewed_em = workspace.client.post(
+        f"{PREFIX}/{em_dash['id']}/consent-renewal",
+        headers=fixture.authority.headers(),
+        json={
+            "expected_revision": 1,
+            "reason": "Gia hạn với dấu phân cách khác",
+            "consent_expires_at": new_end,
+            "consent_confirmed": True,
+            "contact": "0902/345/678",
+        },
+    )
+    assert renewed_em.status_code == 200, renewed_em.text
+    assert renewed_em.json()["candidate"]["consent_status"] == "active"
+
+
+def _wait_for_runtime_lock(workspace: AuthWorkspace) -> None:
+    deadline = time.monotonic() + 10.0
+    while time.monotonic() < deadline:
+        with workspace.connect() as probe:
+            waiting = probe.execute(
+                "SELECT count(*) FROM pg_stat_activity "
+                "WHERE datname=current_database() AND usename='cv_runtime' "
+                "AND wait_event_type='Lock'"
+            ).fetchone()
+        if waiting is not None and waiting[0] > 0:
+            return
+        time.sleep(0.01)
+    raise AssertionError("candidate search did not block on privacy_scope")
+
+
+def test_expired_candidate_during_search_does_not_leak_partial_or_name_match(
+    workspace: AuthWorkspace,
+) -> None:
+    fixture = candidate_fixture(workspace)
+    active = create(
+        workspace,
+        fixture,
+        display_name="Nguyễn Văn Còn Hạn",
+        email="conhan@example.invalid",
+        phone="0911111111",
+    )
+    expiring = create(
+        workspace,
+        fixture,
+        display_name="Nguyễn Văn Sắp Hết Hạn",
+        email="saphethan@example.invalid",
+        phone="0922222222",
+    )
+    partial = create(
+        workspace,
+        fixture,
+        display_name="Trần Thị Một Phần",
+        email=None,
+        phone="0933333344",
+    )
+    exact = create(
+        workspace,
+        fixture,
+        display_name="Lê Văn Đúng Số",
+        email=None,
+        phone="0944\u2013444\u2013455",
+    )
+
+    def search_while_expiring(term: str, target: dict[str, Any]) -> dict[str, Any]:
+        blocker = workspace.connect()
+        try:
+            blocker.execute(
+                "SELECT 1 FROM cv.privacy_scope WHERE id=%s FOR UPDATE",
+                (target["scope_id"],),
+            )
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                pending = pool.submit(http_page, workspace, fixture, term, limit=10)
+                _wait_for_runtime_lock(workspace)
+                blocker.execute("SET LOCAL session_replication_role=replica")
+                blocker.execute(
+                    "UPDATE cv.privacy_scope SET consent_at=clock_timestamp()-interval '2 days',"
+                    "consent_expires_at=clock_timestamp()-interval '1 day' WHERE id=%s",
+                    (target["scope_id"],),
+                )
+                blocker.commit()
+                return pending.result(timeout=30)
+        finally:
+            blocker.rollback()
+            blocker.close()
+
+    by_name = search_while_expiring("Nguyễn", expiring)
+    assert [item["id"] for item in by_name["items"]] == [active["id"]]
+
+    by_partial = search_while_expiring("09333333", partial)
+    assert by_partial["items"] == []
+
+    by_exact = search_while_expiring("0944444455", exact)
+    assert [item["id"] for item in by_exact["items"]] == [exact["id"]]
+    assert by_exact["items"][0]["consent_status"] == "expired"
+    assert by_exact["items"][0]["display_name"] is None
+    assert by_exact["items"][0]["phone"] is None

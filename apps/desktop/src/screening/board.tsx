@@ -305,7 +305,7 @@ export function ScreeningBoardPage({
       row,
       async () => {
         await runBoardAi(session, runId, row);
-        aiQueue.noteAi(row.application_id);
+        aiQueue.noteAi(row.application_id, row.ai_job?.id ?? null);
         return { kind: "ai_queued", subject };
       },
       {
@@ -327,11 +327,11 @@ export function ScreeningBoardPage({
       async () => {
         const state = await readCv(session, row.candidate_id, documentId);
         if (state === "complete" || state === "partial") {
-          aiQueue.noteRead(row.application_id);
+          aiQueue.noteRead(row.application_id, documentId);
           return { kind: "read_done", subject };
         }
         if (state === "unreadable") {
-          aiQueue.noteRead(row.application_id);
+          aiQueue.noteRead(row.application_id, documentId);
           return { kind: "read_unreadable", subject };
         }
         return { kind: "text", text: CV_READ_FAILED };
@@ -498,9 +498,10 @@ export function ScreeningBoardPage({
               type="button"
               variant="outline"
               size="sm"
+              disabled={blocked || access.retrying}
               onClick={retryAccess}
             >
-              Thử lại
+              {access.retrying ? "Đang kiểm tra…" : "Thử lại"}
             </Button>
           }
         />

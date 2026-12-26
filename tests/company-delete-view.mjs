@@ -1800,3 +1800,107 @@ test("CompanyRepository.deletePreview passes LARGE_OPERATION_TIMEOUT_MS to sessi
   assert.equal(seenOptions[0]?.timeoutMs, LARGE_OPERATION_TIMEOUT_MS);
   assert.equal(LARGE_OPERATION_TIMEOUT_MS, 130_000);
 });
+
+test("nguoi-8: DeleteCompaniesDialog Step 2 reports pending CV files when resumed candidate erasure gets 404", async () => {
+  const c1 = "11111111-1111-4111-8111-111111111111";
+  const c2 = "22222222-2222-4222-8222-222222222222";
+  const filesWarning =
+    "Một số tệp CV trên máy chưa xóa xong. Mở màn Ứng viên để ứng dụng xóa tiếp; mục “Hồ sơ hết hạn đồng ý” cho biết còn bao nhiêu lần xóa đang chờ.";
+  const preview = makePreview();
+  const erasures = [];
+  let c1Attempts = 0;
+  let dueCalls = 0;
+  const closed = [];
+
+  const session = makeFakeSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/erasure/due") {
+        dueCalls += 1;
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], total: 0, files_pending: 1 },
+        };
+      }
+      return { response: { ok: false, status: 404 } };
+    },
+    POST: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/companies/delete-preview") {
+        return { response: { ok: true, status: 200 }, data: preview };
+      }
+      if (apiPath === "/staff/v1/companies/{company_id}/delete") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { id: options.params.path.company_id, replayed: false },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/erasure") {
+        const id = options.params.path.candidate_id;
+        erasures.push(id);
+        if (id === c1) {
+          c1Attempts += 1;
+          if (c1Attempts === 1) {
+            return {
+              response: { ok: false, status: 503 },
+              error: {
+                code: "DATABASE_UNAVAILABLE",
+                message: "Mất phản hồi.",
+              },
+            };
+          }
+          return {
+            response: { ok: false, status: 404 },
+            error: {
+              code: "CANDIDATE_NOT_FOUND",
+              message: "Không còn ứng viên.",
+            },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: { candidate_id: id, requests: [], complete: true },
+        };
+      }
+      throw new Error(`Unexpected POST ${apiPath}`);
+    },
+  });
+
+  const view = mount(DeleteCompaniesDialog, {
+    session,
+    targets: [{ id: "comp-1", label: "Công ty A" }],
+    onClose: (ids) => {
+      closed.push(ids);
+    },
+  });
+  try {
+    await view.waitFor(() => view.find((n) => n.props.role === "checkbox"));
+    view.find((n) => n.props.role === "checkbox").props.onClick();
+    view
+      .find((n) => n.type === "input")
+      .props.onChange({ target: { value: "XÓA" } });
+    await view.flush();
+    const form = view.find((n) => n.type === "form");
+    form.props.onSubmit({ preventDefault() {} });
+
+    await view.waitFor(
+      () =>
+        view.text().includes("Mất phản hồi.") &&
+        findButton(view, "Tiếp tục xóa") !== null,
+    );
+    assert.equal(dueCalls, 0);
+
+    findButton(view, "Tiếp tục xóa").props.onClick();
+    await view.flush();
+    await view.waitFor(() =>
+      view.text().includes("Đã xóa vĩnh viễn 2 ứng viên."),
+    );
+    assert.deepEqual(erasures, [c1, c1, c2]);
+    assert.equal(dueCalls, 1);
+    assert.ok(view.text().includes(filesWarning));
+
+    findButton(view, "Đóng").props.onClick();
+    await view.flush();
+    assert.deepEqual(closed, [["comp-1"]]);
+  } finally {
+    view.unmount();
+  }
+});

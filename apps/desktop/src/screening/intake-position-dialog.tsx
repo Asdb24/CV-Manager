@@ -30,6 +30,7 @@ import {
   positionStatusBadge,
 } from "../positions/readiness";
 import { useAllPositions } from "../positions/use-all-positions";
+import { accessCheckFailedNotice } from "../refresh";
 
 type SelectedPosition = Pick<AllPositionRecord, "id" | "title">;
 
@@ -80,7 +81,7 @@ export function IntakePositionDialog({
       ? null
       : pickedItem !== null
         ? { id: pickedItem.id, title: pickedItem.title }
-        : autoSelected !== null
+        : pickedId === null && autoSelected !== null
           ? { id: autoSelected.id, title: autoSelected.title }
           : null;
 
@@ -129,6 +130,13 @@ export function IntakePositionDialog({
     list.query !== "" &&
     page.items.length === 0;
 
+  const pickedUnavailable =
+    !paused &&
+    !list.loading &&
+    page !== null &&
+    pickedId !== null &&
+    pickedItem === null;
+
   return (
     <Dialog
       open
@@ -174,7 +182,7 @@ export function IntakePositionDialog({
           <UiStateNotice
             kind="error"
             className="my-0"
-            title="Chưa kiểm tra được quyền hiện tại"
+            title={accessCheckFailedNotice}
             action={
               onRetryAccess ? (
                 <Button
@@ -309,6 +317,14 @@ export function IntakePositionDialog({
                     Xóa từ khóa
                   </Button>
                 }
+              />
+            )}
+
+            {pickedUnavailable && !noReadyPosition && !emptySearch && (
+              <UiStateNotice
+                kind="info"
+                className="my-0"
+                title="Vị trí đã chọn không còn nhận CV. Chọn một vị trí khác để tiếp tục."
               />
             )}
 

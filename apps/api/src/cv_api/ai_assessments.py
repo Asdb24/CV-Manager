@@ -53,6 +53,7 @@ from cv_foundation.database import PersistenceError, Transaction
 from cv_foundation.rubric_contracts import RubricDefinition
 from cv_foundation.safe_logging import describe
 from cv_foundation.settings import AiQueueOrder, LocalAISettings, Resources, Settings
+from cv_worker.cv_names import cv_names
 from cv_worker.keyword_rank import KeywordProfile
 from cv_worker.local_ai.ai1 import (
     OUTPUT_INVALID,
@@ -96,13 +97,7 @@ from cv_worker.local_ai.supervisor import (
 )
 from cv_worker.pdf_extract import definition_digest, parser_definition
 from cv_worker.pdf_normalization import Extraction
-from cv_worker.person_names import (
-    NAME_WORDS,
-    labelled_name,
-    name_spans,
-    opening_names,
-    recorded_names,
-)
+from cv_worker.person_names import NAME_WORDS, name_spans, recorded_names
 from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
@@ -346,13 +341,12 @@ def redacted_pages(
     first = first_text_page(texts)
     if not first:
         return CV_TEXT_MISSING
-    # Detect the CV's opening name once on unredacted text so redacting line 1 into [đã ẩn]
-    # never sends opening_names scanning into employer or title lines. The parser hides a
-    # labelled name on its own line; the CV may repeat it anywhere. The name staff recorded is
-    # hidden wherever the CV has it, also one that no rule about the opening lines knows
-    # ("John Smith"), except a single word ("An", "Mai"), which is also an ordinary one.
-    labelled = labelled_name(first)
-    names = [*([] if labelled else opening_names(first)), labelled, *recorded_names(recorded)]
+    # Detect the CV's names once on unredacted text so redacting line 1 into [đã ẩn] never sends
+    # opening_names scanning into employer or title lines. `cv_names` hides any labelled name
+    # together with any bare name heading above it. The name staff recorded is also hidden
+    # wherever the CV has it (except a single word such as "An" or "Mai", which is also an
+    # ordinary word and is hidden only in the blind view).
+    names = [*cv_names(first), *recorded_names(recorded)]
     hidden: list[Locator] = [
         *hidden_spans(extraction.assertions),
         *withheld_spans(extraction, texts),

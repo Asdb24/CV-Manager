@@ -17,7 +17,9 @@ const POLL_INTERVAL_MS = 3500;
 // it starts. The others need someone to fix the installation and restart the API.
 const TRANSIENT_REASONS: ReadonlySet<string> = new Set(["LOCAL_AI_CHECKING"]);
 
-function readinessReason(context: AssessmentContext): string | null {
+function readinessReason(
+  context: Pick<AssessmentContext, "ai" | "ai_reason">,
+): string | null {
   return context.ai === "unavailable"
     ? (context.ai_reason ?? "AI_DISABLED")
     : null;
@@ -116,13 +118,28 @@ export function useAiProposal({
     };
   }, [session, repository, applicationId]);
 
-  // Sync baseline state whenever assessment context refreshes from the server.
+  const contextAi = context?.ai;
+  const contextAiReason = context?.ai_reason ?? null;
+  const contextJob = context?.job ?? null;
+  const contextProposal = context?.proposal ?? null;
+  // Sync baseline state whenever server AI fields change, ignoring optimistic
+  // revision/history saves that keep the same AI references.
   useEffect(() => {
-    if (!context) return;
-    setUnavailableReason(readinessReason(context));
-    if (context.job !== null) setJob(context.job);
-    if (context.proposal !== null) setProposal(context.proposal);
-  }, [context]);
+    if (contextAi === undefined) return;
+    setUnavailableReason(
+      readinessReason({ ai: contextAi, ai_reason: contextAiReason }),
+    );
+    if (contextJob !== null) setJob(contextJob);
+    if (contextProposal !== null) setProposal(contextProposal);
+  }, [
+    session,
+    repository,
+    applicationId,
+    contextAi,
+    contextAiReason,
+    contextJob,
+    contextProposal,
+  ]);
 
   // Once the context is read, fetch the latest AI job and proposal so existing proposals or
   // failed jobs appear at once. Waiting for the context keeps its older proposal from

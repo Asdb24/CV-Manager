@@ -34,6 +34,7 @@ export function useCompanyEditor({
   constraints,
   company,
   loading,
+  presentation,
   onCompany,
   onFailure,
   onOpenStarted,
@@ -49,6 +50,7 @@ export function useCompanyEditor({
   constraints: CompanyPage["constraints"] | null;
   company: Company | null;
   loading: boolean;
+  presentation: "companies" | "positions";
   onCompany: (company: Company) => void;
   onFailure: (failure: CompanyFailure) => void;
   onOpenStarted: () => void;
@@ -346,6 +348,7 @@ export function useCompanyEditor({
   }
 
   const resumeWaiting =
+    presentation !== "positions" &&
     unresolved !== undefined &&
     (unresolved.id === null || unresolved.id === selectedId) &&
     (!constraints ||

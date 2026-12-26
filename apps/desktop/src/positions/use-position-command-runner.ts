@@ -1,6 +1,6 @@
 import {
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type RefObject,
@@ -10,6 +10,7 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import {
   positionRecord,
   rubricRecord,
+  type JD,
   type Position,
   type PositionRestoreCommand,
   type Quality,
@@ -101,6 +102,10 @@ function applyCommandToSnapshot(
 ): DraftSnapshot {
   const nextAreas: DraftDirtyAreas = { ...snapshot.dirtyAreas };
   const approvedSource = saved.source?.status === "approved";
+  const clearJdSource =
+    approvedSource ||
+    (saved.jd != null && saved.jd.status !== "approved") ||
+    (savedPosition !== null && savedPosition.archived_at !== null);
   const attachedDefinition =
     saved.source && command.attachSource
       ? attachSourceToDefinition(snapshot.definition, saved.source.id)
@@ -116,7 +121,7 @@ function applyCommandToSnapshot(
   if (command.kind === "rename") nextAreas.title = false;
   if (saved.jd) nextAreas.jd = false;
   if (savedSourceDraft) nextAreas.source = false;
-  if (approvedSource) nextAreas.jdSource = false;
+  if (clearJdSource) nextAreas.jdSource = false;
   if (saved.rubric) nextAreas.rubric = false;
   const dirty =
     nextAreas.title ||
@@ -141,7 +146,7 @@ function applyCommandToSnapshot(
           sourceStart: { base: saved.source.id, draft: savedSourceDraft },
         }
       : {}),
-    ...(approvedSource ? { jdSourceDraft: null } : {}),
+    ...(clearJdSource ? { jdSourceDraft: null } : {}),
     ...(attachedDefinition !== undefined
       ? {
           definition: attachedDefinition,
@@ -224,7 +229,7 @@ export function usePositionCommandRunner({
   restoredRef: RefObject<DraftSnapshot | undefined>;
   onPositionSaved: (position: Position | null) => void;
   onRenameSaved?: (() => void) | undefined;
-  onJdSaved?: (() => void) | undefined;
+  onJdSaved?: ((jd: JD) => void) | undefined;
   onSourceSaved: (
     sourceBase: string,
     sourceDraft: SourceDraft,
@@ -295,7 +300,7 @@ export function usePositionCommandRunner({
           onRenameSaved?.();
         }
         if (saved.jd) {
-          onJdSaved?.();
+          onJdSaved?.(saved.jd);
         }
         if (saved.source && command.attachSource) {
           onAttachSource?.(saved.source.id);
@@ -507,7 +512,7 @@ export function usePositionCommandRunner({
     ((command: Pending, outcome: Completion) => void) | null
   >(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const observer = (command: Pending, outcome: Completion) => {
       reconcileRef.current(command, outcome);
     };
@@ -523,6 +528,8 @@ export function usePositionCommandRunner({
           }
         });
       }
+    } else {
+      setUncertain(false);
     }
     return () => {
       if (observerRef.current === observer) observerRef.current = null;
@@ -570,7 +577,10 @@ export function usePositionCommandRunner({
       return;
     }
     if (!command) {
-      if (!execute) return;
+      if (!execute) {
+        setUncertain(false);
+        return;
+      }
       const key = options?.key ?? crypto.randomUUID();
       command = {
         authority,

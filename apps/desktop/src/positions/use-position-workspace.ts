@@ -25,6 +25,7 @@ import { usePositionQuickHandoff } from "./use-position-quick-handoff";
 import type { PositionTab } from "./use-position-tab";
 import {
   buildPositionSubmitActions,
+  discardDetachedDraftOutcome,
   fetchPositionDetailBundle,
   fetchPositionPage,
 } from "./workspace-commands";
@@ -153,19 +154,19 @@ export function usePositionWorkspace({
     sources,
     rubrics,
     bounds,
+    companyArchived: archived,
+    restoredRef: restored,
+    onPositionSynced: setPosition,
   });
   const restoreConflictRef = useRef(draft.restoreConflict);
   restoreConflictRef.current = draft.restoreConflict;
-  const jdDraftRef = useRef<JdDraftFields>({
-    content: draft.jdContent,
-    source: draft.jdSource,
-    referenceDate: draft.referenceDate,
-  });
-  jdDraftRef.current = {
+  const jdFields: JdDraftFields = {
     content: draft.jdContent,
     source: draft.jdSource,
     referenceDate: draft.referenceDate,
   };
+  const jdDraftRef = useRef(jdFields);
+  jdDraftRef.current = jdFields;
 
   const refresh = useCallback(() => {
     setSerial((value) => value + 1);
@@ -197,10 +198,13 @@ export function usePositionWorkspace({
     setRestoreAsked(false);
   }, [draft.setRestoreConflict]);
 
-  const handleJdSaved = useCallback(() => {
-    draft.clearJdDraft();
-    setJdSaveSerial((value) => value + 1);
-  }, [draft.clearJdDraft]);
+  const handleJdSaved = useCallback(
+    (jd: JD) => {
+      draft.clearJdDraft(jd.status !== "approved");
+      setJdSaveSerial((value) => value + 1);
+    },
+    [draft.clearJdDraft],
+  );
 
   const handleRenameSaved = useCallback(() => {
     draft.setTitle("");
@@ -562,6 +566,7 @@ export function usePositionWorkspace({
   useEffect(() => {
     if (switchingAwayRef.current) {
       switchingAwayRef.current = false;
+      discardDetachedDraftOutcome(session, authority, companyId, selected);
       return;
     }
     if (!canRead || selected === null) return;
@@ -584,6 +589,7 @@ export function usePositionWorkspace({
     if (outcome.conflict) draft.setConflict(true);
     if (outcome.restoreConflict) handleRestoreConflict();
   }, [
+    authority,
     canRead,
     session,
     companyId,

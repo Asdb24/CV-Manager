@@ -72,6 +72,7 @@ export function PositionsSection({
   positionRequest,
   onPositionRequestTaken,
   onSelectCompany,
+  onOpenCompanyRoute,
   onOpenPosition,
   onAccessRecheck,
 }: {
@@ -82,6 +83,7 @@ export function PositionsSection({
   positionRequest: PositionOpenRequest | null;
   onPositionRequestTaken: () => void;
   onSelectCompany: (id: string | null) => void;
+  onOpenCompanyRoute: (id: string | null) => void;
   onOpenPosition: (
     companyId: string,
     positionId: string,
@@ -120,6 +122,7 @@ export function PositionsSection({
         onPositionRequestTaken={onPositionRequestTaken}
         selectedId={companyId}
         onSelect={onSelectCompany}
+        onOpenCompanyRoute={onOpenCompanyRoute}
         onOpenPosition={onOpenPosition}
       />
     </>

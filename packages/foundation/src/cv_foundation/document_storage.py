@@ -16,6 +16,7 @@ from typing import Protocol
 from uuid import UUID
 
 from cv_foundation.document_storage_fs import Directory, StorageError, StorageFS, storage_errors
+from cv_foundation.windows_privacy import win32_path
 
 __all__ = ["FileProbe", "FileStorage", "LocalFileStorage", "ServerFileStorage", "StorageError"]
 
@@ -140,7 +141,10 @@ class _ProtectedFileStorage:
     def made_at(cls, root: Path, realm_key: str) -> bool:
         """Whether the store of this realm was made under `root`. Opening one makes it."""
         namespace = cls._namespace_of(realm_key.encode("utf-8"))
-        return (root / namespace / _ROOT_MARKER).is_file()
+        marker = root / namespace / _ROOT_MARKER
+        if sys.platform == "win32":
+            return os.path.isfile(win32_path(marker))
+        return marker.is_file()
 
     @contextmanager
     def _open_directories(self, *, initialize: bool = False) -> Iterator[_Directories]:

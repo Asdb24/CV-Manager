@@ -282,6 +282,9 @@ function Shell() {
     }
     go(companyHash("companies", id));
   }
+  function openCompanyRoute(id: string | null) {
+    go(companyHash("companies", id), focusHeading);
+  }
   function openPosition(companyId: string, positionId: string) {
     go(companyHash("positions", companyId), () => {
       setPositionRequest({ companyId, positionId });
@@ -335,9 +338,7 @@ function Shell() {
         go(candidateHash(candidateId), focusHeading);
       },
       openPosition,
-      openCompany: (companyId) => {
-        go(companyHash("companies", companyId), focusHeading);
-      },
+      openCompany: openCompanyRoute,
       openReview: (applicationId) => {
         go(reviewHash(applicationId), focusHeading);
       },
@@ -563,6 +564,7 @@ function Shell() {
               positionRequest={positionRequest}
               onPositionRequestTaken={clearPositionRequest}
               onSelectCompany={selectCompany}
+              onOpenCompanyRoute={openCompanyRoute}
               onOpenPosition={openPosition}
               onAccessRecheck={recheckAccess}
             />

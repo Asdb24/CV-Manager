@@ -1,6 +1,9 @@
 """Keep directories and files for the current Windows account alone, via native access lists."""
 
 import ctypes
+import ntpath
+import os
+import sys
 from ctypes import wintypes
 from pathlib import Path
 from typing import Any
@@ -21,6 +24,19 @@ _PROGRESS_NEVER = 1
 _ERROR_FILE_NOT_FOUND = 2
 _ERROR_PATH_NOT_FOUND = 3
 _NOT_FOUND = frozenset({_ERROR_FILE_NOT_FOUND, _ERROR_PATH_NOT_FOUND})
+
+
+def win32_path(path: Path | str) -> str:
+    """Return the Win32 extended-length path (`\\\\?\\...` or `\\\\?\\UNC\\...`)."""
+    raw = os.fspath(path)
+    if raw.startswith(("\\\\?\\", "\\\\.\\")):
+        return raw
+    full = os.path.abspath(raw) if sys.platform == "win32" else ntpath.normpath(raw)
+    if full.startswith(("\\\\?\\", "\\\\.\\")):
+        return full
+    if full.startswith("\\\\"):
+        return "\\\\?\\UNC\\" + full[2:]
+    return "\\\\?\\" + full
 
 
 class SidAndAttributes(ctypes.Structure):
@@ -153,7 +169,7 @@ def protect_file(path: Path) -> None:
     advapi, kernel = _libraries()
     descriptor = _descriptor(advapi, kernel, inherit=False)
     try:
-        if not advapi.SetFileSecurityW(str(path), _DACL | _PROTECTED_DACL, descriptor):
+        if not advapi.SetFileSecurityW(win32_path(path), _DACL | _PROTECTED_DACL, descriptor):
             if ctypes.get_last_error() in _NOT_FOUND:
                 raise FileNotFoundError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")
             raise OSError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")
@@ -167,6 +183,7 @@ def protect_directory(directory: Path, *, contents: bool = False) -> None:
     what is already inside gets it too: entries of their own and a blocked inheritance go."""
     advapi, kernel = _libraries()
     descriptor = _descriptor(advapi, kernel, inherit=True)
+    target = win32_path(directory)
     try:
         if contents:
             present, defaulted, entries = wintypes.BOOL(), wintypes.BOOL(), ctypes.c_void_p()
@@ -184,7 +201,7 @@ def protect_directory(directory: Path, *, contents: bool = False) -> None:
             ):
                 raise OSError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")
             status = advapi.TreeResetNamedSecurityInfoW(
-                str(directory),
+                target,
                 _FILE_OBJECT,
                 _DACL | _PROTECTED_DACL,
                 None,
@@ -200,7 +217,7 @@ def protect_directory(directory: Path, *, contents: bool = False) -> None:
                 raise FileNotFoundError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")
             if status:
                 raise OSError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")
-        elif not advapi.SetFileSecurityW(str(directory), _DACL | _PROTECTED_DACL, descriptor):
+        elif not advapi.SetFileSecurityW(target, _DACL | _PROTECTED_DACL, descriptor):
             if ctypes.get_last_error() in _NOT_FOUND:
                 raise FileNotFoundError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")
             raise OSError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")
@@ -214,7 +231,7 @@ def private(directory: Path) -> bool:
     account = _account(advapi, kernel)
     entries, descriptor = ctypes.c_void_p(), ctypes.c_void_p()
     status = advapi.GetNamedSecurityInfoW(
-        str(directory),
+        win32_path(directory),
         _FILE_OBJECT,
         _DACL,
         None,

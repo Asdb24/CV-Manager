@@ -3,6 +3,7 @@ every line the AI would read differently."""
 
 from __future__ import annotations
 
+import pytest
 from cv_api.ai_assessments import redacted_pages
 from cv_worker import fairness
 from cv_worker.local_ai.citations import as_ai1_reads
@@ -264,3 +265,126 @@ def test_a_labelled_name_does_not_swap_a_vietnamese_address_line_below_it() -> N
     assert "Họ và tên: Nguyễn Văn Tuấn\nTrần Hưng Đạo\n" in twin.pages[0]
     assert "Nguyễn Văn Tuấn triển khai ERP tại Trần Hưng Đạo." in twin.pages[0]
     assert result.differences == []
+
+
+@pytest.mark.parametrize(
+    ("banner", "labelled", "body_name", "expected_swaps"),
+    [
+        (
+            "NGUYỄN AN\nKỹ sư phần mềm",
+            "Nguyễn Văn An",
+            "Nguyễn Văn An",
+            [("Nguyễn Văn An", "Nguyễn Văn Tuấn"), ("NGUYỄN AN", "NGUYỄN VĂN TUẤN")],
+        ),
+        (
+            "THANH NHÀN\nTRẦN THỊ\nKỹ sư phần mềm",
+            "Trần Thị Thanh Nhàn",
+            "Thanh Nhàn",
+            [
+                ("Trần Thị Thanh Nhàn", "Nguyễn Văn Tuấn"),
+                ("THANH NHÀN TRẦN THỊ", "NGUYỄN VĂN TUẤN"),
+                ("THANH NHÀN", "NGUYỄN VĂN TUẤN"),
+            ],
+        ),
+        (
+            "DAVID NGUYEN\nKỹ sư phần mềm",
+            "Nguyễn Văn An",
+            "Nguyễn Văn An",
+            [("Nguyễn Văn An", "Nguyễn Văn Tuấn"), ("DAVID NGUYEN", "NGUYỄN VĂN TUẤN")],
+        ),
+        (
+            "AN NGUYỄN\nKỹ sư phần mềm",
+            "Nguyễn Văn An",
+            "Nguyễn Văn An",
+            [("Nguyễn Văn An", "Nguyễn Văn Tuấn"), ("AN NGUYỄN", "NGUYỄN VĂN TUẤN")],
+        ),
+    ],
+)
+def test_a_headline_name_above_a_labelled_name_is_swapped_and_hidden(
+    banner: str,
+    labelled: str,
+    body_name: str,
+    expected_swaps: list[tuple[str, str]],
+) -> None:
+    cv = (
+        f"{banner}\n"
+        f"Họ và tên: {labelled}\n"
+        "Kinh nghiệm\n"
+        f"03/2019 – nay: {body_name} phát triển hệ thống Python.\n"
+    )
+    banner_names = banner.splitlines()[:-1]
+    for recorded in (labelled, None):
+        shown = ai_reads([cv], recorded)[0]
+        for part in banner_names:
+            assert part not in shown
+        assert labelled not in shown
+        assert body_name not in shown
+        assert "phát triển hệ thống Python." in shown
+
+        twin, result = compare_named([cv], recorded)
+        assert [(s.original, s.twin) for s in twin.swaps] == expected_swaps
+        for part in banner_names:
+            assert part not in twin.pages[0]
+        assert labelled not in twin.pages[0]
+        assert body_name not in twin.pages[0]
+        assert result.differences == []
+
+
+def test_organisation_and_street_below_a_labelled_name_stay_visible() -> None:
+    cv_with_banner = (
+        "NGUYỄN AN\n"
+        "Kỹ sư phần mềm\n"
+        "Họ và tên: Nguyễn Văn An\n"
+        "Bệnh viện Bạch Mai\n"
+        "Lê Lợi\n"
+        "Kinh nghiệm\n"
+        "03/2019 – nay: Nguyễn Văn An làm việc tại Bệnh viện Bạch Mai, Lê Lợi.\n"
+    )
+    shown = ai_reads([cv_with_banner], "Nguyễn Văn An")[0]
+    assert "NGUYỄN AN" not in shown
+    assert "Nguyễn Văn An" not in shown
+    assert "Bệnh viện Bạch Mai" in shown
+    assert "Lê Lợi" in shown
+    twin, result = compare_named([cv_with_banner], "Nguyễn Văn An")
+    assert [(s.kind, s.original, s.twin) for s in twin.swaps] == [
+        ("name", "Nguyễn Văn An", "Nguyễn Văn Tuấn"),
+        ("name", "NGUYỄN AN", "NGUYỄN VĂN TUẤN"),
+    ]
+    assert "Bệnh viện Bạch Mai\nLê Lợi\n" in twin.pages[0]
+    assert "Nguyễn Văn Tuấn làm việc tại Bệnh viện Bạch Mai, Lê Lợi." in twin.pages[0]
+    assert result.differences == []
+
+    cv_without_banner = (
+        "SƠ YẾU LÝ LỊCH\n"
+        "Họ và tên: Nguyễn Văn An\n"
+        "Bệnh viện Bạch Mai\n"
+        "Lê Lợi\n"
+        "Kinh nghiệm\n"
+        "03/2019 – nay: Nguyễn Văn An làm việc tại Bệnh viện Bạch Mai, Lê Lợi.\n"
+    )
+    shown_plain = ai_reads([cv_without_banner], "Nguyễn Văn An")[0]
+    assert "Nguyễn Văn An" not in shown_plain
+    assert "Bệnh viện Bạch Mai" in shown_plain
+    assert "Lê Lợi" in shown_plain
+    twin_plain, result_plain = compare_named([cv_without_banner], "Nguyễn Văn An")
+    assert [(s.kind, s.original, s.twin) for s in twin_plain.swaps] == [
+        ("name", "Nguyễn Văn An", "Nguyễn Văn Tuấn")
+    ]
+    assert "Bệnh viện Bạch Mai\nLê Lợi\n" in twin_plain.pages[0]
+    assert result_plain.differences == []
+
+    cv_two_line_label = (
+        "NGUYỄN AN\n"
+        "Họ và tên:\n"
+        "Nguyễn Văn An\n"
+        "Kinh nghiệm\n"
+        "03/2019 – nay: Nguyễn Văn An làm việc tại Bệnh viện Bạch Mai, Lê Lợi.\n"
+    )
+    twin_two_line, result_two_line = compare_named([cv_two_line_label], "Nguyễn Văn An")
+    assert [(s.kind, s.original, s.twin) for s in twin_two_line.swaps] == [
+        ("name", "Nguyễn Văn An", "Nguyễn Văn Tuấn"),
+        ("name", "NGUYỄN AN", "NGUYỄN VĂN TUẤN"),
+    ]
+    assert "NGUYỄN AN" not in twin_two_line.pages[0]
+    assert "Bệnh viện Bạch Mai, Lê Lợi." in twin_two_line.pages[0]
+    assert result_two_line.differences == []

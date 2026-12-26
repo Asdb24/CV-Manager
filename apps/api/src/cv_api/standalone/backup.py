@@ -546,12 +546,25 @@ def _database(layout: Layout) -> Iterator[tuple[int, OwnerPasswords]]:
                     pass  # the next start finds it running and uses it
 
 
+def _database_error(layout: Layout) -> StandaloneError:
+    try:
+        stopped = cluster.running_port(layout) is None
+    except (StandaloneError, OSError):
+        stopped = False
+    if stopped:
+        return StandaloneError("DATABASE_STOPPED")
+    return StandaloneError("BACKUP_DUMP_FAILED")
+
+
 def _require_head(layout: Layout, port: int, owner: OwnerPasswords) -> str:
     """The journal steps need this version's fence; a backup never migrates. A new version
     installed and not opened yet, or a newer database, is refused."""
     _, head = revisions(layout)
     with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
-        stored = stored_revision(connection)
+        try:
+            stored = stored_revision(connection)
+        except psycopg.Error:
+            raise _database_error(layout) from None
     if stored != head:
         raise StandaloneError("NOT_PREPARED")
     return head
@@ -730,7 +743,10 @@ def _explain(
     absent: list[tuple[UUID, str]] = []
     with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
         for document, how in failed:
-            row = connection.execute(GONE, {"k": document.key}).fetchone()
+            try:
+                row = connection.execute(GONE, {"k": document.key}).fetchone()
+            except psycopg.Error:
+                raise _database_error(layout) from None
             reasons = [
                 reason for reason, held in zip(ABSENT_REASONS, row or (), strict=False) if held
             ]
@@ -814,7 +830,7 @@ def create(layout: Layout, destination: Path | None, *, damage: bool = False) ->
             try:
                 snapshot = _snapshot(connection)
             except psycopg.Error:
-                raise StandaloneError("BACKUP_DUMP_FAILED") from None
+                raise _database_error(layout) from None
             needed = snapshot.database_bytes + sum(d.bytes for d in snapshot.documents)
             try:
                 if shutil.disk_usage(target).free < needed + FREE_MARGIN:
@@ -940,7 +956,10 @@ def _fill(
         layout, port, owner.cluster_admin, snapshot.identifier, partial / DUMP
     )
     # The snapshot is held until pg_dump has finished with it.
-    connection.execute("COMMIT")
+    try:
+        connection.execute("COMMIT")
+    except psycopg.Error:
+        raise _database_error(layout) from None
     if not listable(layout, partial / DUMP):
         raise StandaloneError("BACKUP_DUMP_FAILED")
     checkpoint("dumped")
@@ -1134,12 +1153,12 @@ def require_compatible(
 
 def _is_backup(path: Path) -> bool:
     name = path.name.lower()
-    return (
-        name.startswith(PREFIX)
-        and not name.endswith(PARTIAL)
-        and path.is_dir()
-        and (path / MANIFEST).exists()
-    )
+    if not name.startswith(PREFIX) or name.endswith(PARTIAL):
+        return False
+    try:
+        return path.is_dir() and (path / MANIFEST).exists()
+    except PermissionError:
+        return False
 
 
 def _candidates(folder: Path) -> list[Path]:

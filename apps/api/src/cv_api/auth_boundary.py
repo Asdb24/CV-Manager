@@ -12,6 +12,9 @@ from cv_api.pdf_validation import MAX_PDF_INPUT_BYTES
 
 # Set on every staff and public response, in place of what the route wrote.
 GUARDED_HEADERS = {b"cache-control": b"no-store", b"x-content-type-options": b"nosniff"}
+_EARLY_HEADERS = {
+    name.decode("ascii"): value.decode("ascii") for name, value in GUARDED_HEADERS.items()
+}
 PDF_CONTENT_PATH = re.compile(r"/staff/v1/candidates/[^/]+/pdfs/[^/]+/content\Z")
 PDF_BODY_PATH = re.compile(r"/staff/v1/candidates/[^/]+/pdfs/uploads/[^/]+/bytes\Z")
 # A dropped CV read in memory to prefill the batch intake; its route bounds the body itself.
@@ -150,7 +153,7 @@ class AuthenticationBoundary:
             await JSONResponse(
                 {"code": code, "message": "Yêu cầu không có quyền truy cập hợp lệ."},
                 status_code=403,
-                headers={"Cache-Control": "no-store"},
+                headers=_EARLY_HEADERS,
             )(scope, receive, send)
             return
         pdf_upload = (scope["method"] == "PUT" and PDF_BODY_PATH.fullmatch(path) is not None) or (
@@ -192,7 +195,7 @@ class AuthenticationBoundary:
         await JSONResponse(
             {"code": "PDF_UPLOAD_BUSY", "message": "Đang xử lý tài liệu khác. Hãy thử lại."},
             status_code=503,
-            headers={"Cache-Control": "no-store"},
+            headers=_EARLY_HEADERS,
         )(scope, receive, send)
 
     def _body_limit(self, path: str) -> int:
@@ -234,7 +237,7 @@ class AuthenticationBoundary:
                     await JSONResponse(
                         {"code": "REQUEST_TIMEOUT", "message": "Hết thời gian nhận yêu cầu."},
                         status_code=408,
-                        headers={"Cache-Control": "no-store"},
+                        headers=_EARLY_HEADERS,
                     )(scope, receive, send)
                     return
                 if message["type"] == "http.disconnect":
@@ -244,7 +247,7 @@ class AuthenticationBoundary:
                     await JSONResponse(
                         {"code": "REQUEST_LIMIT", "message": "Yêu cầu vượt giới hạn kích thước."},
                         status_code=413,
-                        headers={"Cache-Control": "no-store"},
+                        headers=_EARLY_HEADERS,
                     )(scope, receive, send)
                     return
                 data.extend(chunk)

@@ -281,6 +281,7 @@ def test_run_title_is_one_trimmed_line() -> None:
     [
         ("NGUYỄN VĂN AN\nKế toán viên\nan@example.test", "Nguyễn Văn An"),
         ("Họ và tên: Trần Thị Bình\nSĐT 0901 234 567", "Trần Thị Bình"),
+        ("NGUYỄN AN\nKỹ sư phần mềm\nHọ và tên: Nguyễn Văn An", "Nguyễn Văn An"),
         ("CURRICULUM VITAE\n\nLê Minh Châu\n", "Lê Minh Châu"),
         ("Sơ yếu lý lịch\nPhạm Thu Hà", "Phạm Thu Hà"),
         ("Kinh nghiệm\nan@example.test\n0901234567", None),

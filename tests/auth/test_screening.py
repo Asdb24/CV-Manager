@@ -57,7 +57,7 @@ PREVIEW = "/staff/v1/intake/preview"
 LIMITS = "/staff/v1/intake/limits"
 PREDECESSOR = "0053_reports"
 # The database's head: the ACL snapshot below is taken there (0055 to 0070 came after 0054).
-HEAD = "0071_visible_work"
+HEAD = "0074_settled_work"
 
 
 @pytest.fixture
@@ -1534,6 +1534,7 @@ def test_consent_dates_come_only_with_visible_rows(recruitment: Recruitment) -> 
         "screening_item_add_v2",
         "ai_job_create_v1",
         "ai_job_create_v2",
+        "assessment_write_v3",
     ],
 )
 def test_company_deletion_and_screening_never_deadlock(recruitment: Recruitment, call: str) -> None:
@@ -1543,7 +1544,12 @@ def test_company_deletion_and_screening_never_deadlock(recruitment: Recruitment,
     application = apply(r, "Lê Văn Không Kẹt Khóa (hư cấu)")
     checked(add(r, run, application))
     # The deletion stops here holding the company but, for a write, not yet the application.
-    writes = call in ("screening_item_add_v2", "ai_job_create_v1", "ai_job_create_v2")
+    writes = call in (
+        "screening_item_add_v2",
+        "ai_job_create_v1",
+        "ai_job_create_v2",
+        "assessment_write_v3",
+    )
     if writes:
         job_id = str(create_job(r, application)["job"]["id"])
         if call == "ai_job_create_v1":
@@ -1559,6 +1565,15 @@ def test_company_deletion_and_screening_never_deadlock(recruitment: Recruitment,
     definition = parser_digest_of(r)
     timeout_s = r.workspace.configuration.lock_timeout_ms / 1000
     wait_s = max(timeout_s * 2, r.workspace.configuration.connect_timeout_seconds + timeout_s)
+    assessment_body = {
+        "ratings": [{"criterion_key": "practice", "level": 4, "evidence_confirmed": True}],
+        "exact_total": "4",
+        "total": "4.00",
+        "recommendation": "tot",
+        "mandatory": {"practice": "pass"},
+        "reasons": [],
+        "reason": None,
+    }
 
     pid1: Queue[int] = Queue(maxsize=1)
     pid2: Queue[int] = Queue(maxsize=1)
@@ -1588,6 +1603,14 @@ def test_company_deletion_and_screening_never_deadlock(recruitment: Recruitment,
                 "screening_item_add_v2": (run, app_id(application), uuid4()),
                 "ai_job_create_v1": (app_id(application), uuid4(), uuid4(), "0" * 64),
                 "ai_job_create_v2": (app_id(application), run, uuid4(), uuid4(), "0" * 64),
+                "assessment_write_v3": (
+                    app_id(application),
+                    0,
+                    uuid4(),
+                    Jsonb(assessment_body),
+                    500,
+                    None,
+                ),
             }
             found = db.execute(
                 f"SELECT cv.{call}({','.join(['%s'] * len(values[call]))})", values[call]
@@ -1649,9 +1672,7 @@ def test_company_deletion_and_screening_never_deadlock(recruitment: Recruitment,
             deleted = f_delete.result(timeout=wait_s)
             assert deleted == {"id": company, "replayed": False}
             code, state = (
-                ("APPLICATION_ACCESS_DENIED", "P1202")
-                if writes
-                else ("SCREENING_NOT_FOUND", "P1902")
+                ("APPLICATION_NOT_FOUND", "P1208") if writes else ("SCREENING_NOT_FOUND", "P1902")
             )
             with pytest.raises(psycopg.Error, match=code) as missing:
                 f_read.result(timeout=wait_s)
@@ -1664,3 +1685,89 @@ def test_company_deletion_and_screening_never_deadlock(recruitment: Recruitment,
         assert db.execute("SELECT count(*) FROM cv.company WHERE id=%s", (company,)).fetchone() == (
             0,
         )
+
+
+def test_adding_item_after_concurrent_company_delete_returns_404_not_found(
+    recruitment: Recruitment,
+) -> None:
+    """When company_delete_v2 removes an application while keeping its privacy_scope, an
+    in-flight HTTP item-add returns 404 APPLICATION_NOT_FOUND instead of 403."""
+    r = recruitment
+    company = str(r.position["company_id"])
+    run = checked(open_run(r), 201)["run"]["id"]
+    application = apply(r, "Nguyễn Văn Xóa Công Ty (hư cấu)")
+    job_id = str(create_job(r, application)["job"]["id"])
+    company_record = checked(
+        r.workspace.client.get(f"/staff/v1/companies/{company}", headers=r.admin.headers())
+    )
+    revision = int(company_record["revision"])
+    timeout_s = r.workspace.configuration.lock_timeout_ms / 1000
+    wait_s = max(timeout_s * 2, r.workspace.configuration.connect_timeout_seconds + timeout_s)
+    delete_pid_q: Queue[int] = Queue(maxsize=1)
+
+    def delete_company() -> Any:
+        with runtime(r, r.admin.token) as db:
+            row = db.execute("SELECT pg_backend_pid()").fetchone()
+            assert row is not None
+            delete_pid_q.put(int(row[0]))
+            deleted = db.execute(
+                "SELECT cv.company_delete_v2(%s,%s,%s,%s,%s)",
+                (company, revision, 1, 1, uuid4()),
+            ).fetchone()
+            db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            db.execute("SELECT cv.auth_validate_transaction()")
+        assert deleted is not None
+        return deleted[0]
+
+    conn0 = r.workspace.connect()
+    observer = r.workspace.connect()
+    observer.autocommit = True
+    try:
+        conn0.execute("SELECT 1 FROM cv.ai_assessment_job WHERE id=%s FOR SHARE", (job_id,))
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            try:
+                f_delete = pool.submit(delete_company)
+                deadline = time.monotonic() + wait_s
+                delete_pid = delete_pid_q.get(timeout=wait_s)
+                while time.monotonic() < deadline:
+                    row = observer.execute(
+                        "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() "
+                        "AND usename='cv_runtime' AND pid=%s AND wait_event_type='Lock'",
+                        (delete_pid,),
+                    ).fetchone()
+                    if row and row[0] > 0:
+                        break
+                    time.sleep(0.01)
+                else:
+                    raise AssertionError("company_delete_v2 did not block on ai_assessment_job")
+
+                f_add = pool.submit(add, r, run, application)
+                deadline = time.monotonic() + wait_s
+                while time.monotonic() < deadline:
+                    assert not f_add.done(), f_add.result().text
+                    row = observer.execute(
+                        "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() "
+                        "AND usename='cv_runtime' AND pid<>%s AND wait_event_type='Lock'",
+                        (delete_pid,),
+                    ).fetchone()
+                    if row and row[0] > 0:
+                        break
+                    time.sleep(0.01)
+                else:
+                    raise AssertionError("HTTP item add did not block on company lock")
+            finally:
+                conn0.rollback()
+
+            assert f_delete.result(timeout=wait_s) == {"id": company, "replayed": False}
+            response = f_add.result(timeout=wait_s)
+    finally:
+        conn0.rollback()
+        conn0.close()
+        observer.close()
+
+    refusal(response, 404, "APPLICATION_NOT_FOUND")
+    with r.workspace.connect() as db:
+        assert db.execute(
+            "SELECT count(*) FROM cv.privacy_scope WHERE id=%s AND revoked_at IS NULL",
+            (application["application"]["scope_id"],),
+        ).fetchone() == (1,)

@@ -55,7 +55,9 @@ import {
   shownRows,
   nextShownLimit,
   GROUP_PAGE_SIZE,
+  queueFailureSettled,
   readableNow,
+  readStepSettled,
   intakeJob,
   rankChanges,
   rankChangeText,
@@ -2806,5 +2808,56 @@ test("DraftRows.freeze defers regrouping on endCheck and hold until unfrozen", (
   assert.deepEqual(
     shown.map((row) => row.group),
     ["fix", "fix"],
+  );
+});
+
+test("confirmed rows stop asked queue reads/AI and settle recorded queue failures", () => {
+  const confirmed = {
+    total: "4.00",
+    exact_total: "4.00",
+    recommendation: "tot",
+    assessed_at: "2026-12-10T09:00:00Z",
+    ai_assisted: false,
+  };
+  const basePending = statusRow({
+    application_id: "app-c",
+    document: { upload: "ready", document_id: "d1", extraction: "pending" },
+    ai_job: null,
+    ai_proposal: null,
+    ai_estimate: null,
+  });
+  const baseComplete = statusRow({
+    application_id: "app-c",
+    document: { upload: "ready", document_id: "d1", extraction: "complete" },
+    ai_job: null,
+    ai_proposal: null,
+    ai_estimate: null,
+  });
+  const askedScope = { all: false, asked: new Map([["app-c", null]]) };
+
+  assert.equal(queueReads(basePending, askedScope, false), true);
+  assert.equal(queueAsks(baseComplete, askedScope), true);
+  assert.equal(readStepSettled(basePending, "d1"), false);
+  assert.equal(
+    queueFailureSettled(basePending, { step: "read", documentId: "d1" }),
+    false,
+  );
+  assert.equal(
+    queueFailureSettled(baseComplete, { step: "ai", jobId: null }),
+    false,
+  );
+
+  const confirmedPending = { ...basePending, confirmed };
+  const confirmedComplete = { ...baseComplete, confirmed };
+  assert.equal(queueReads(confirmedPending, askedScope, false), false);
+  assert.equal(queueAsks(confirmedComplete, askedScope), false);
+  assert.equal(readStepSettled(confirmedPending, "d1"), true);
+  assert.equal(
+    queueFailureSettled(confirmedPending, { step: "read", documentId: "d1" }),
+    true,
+  );
+  assert.equal(
+    queueFailureSettled(confirmedComplete, { step: "ai", jobId: null }),
+    true,
   );
 });

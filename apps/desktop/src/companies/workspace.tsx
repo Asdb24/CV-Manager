@@ -38,6 +38,7 @@ export type CompanyPresentationProps =
   | {
       presentation: "positions";
       selectedId: string;
+      onOpenCompanyRoute: (id: string | null) => void;
     };
 
 type CompanyWorkspaceProps = CompanyPresentationProps & {
@@ -300,6 +301,10 @@ export function CompanyWorkspace(props: CompanyWorkspaceProps) {
           onResumePending={() => {
             const previous = pendingCompanyCommand(session);
             if (!previous) return;
+            if (props.presentation === "positions") {
+              props.onOpenCompanyRoute(previous.id);
+              return;
+            }
             if (previous.id !== null && previous.id !== selectedId)
               onSelect(previous.id);
             else open(previous.kind);

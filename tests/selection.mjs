@@ -1112,3 +1112,312 @@ test("nguoi-2: useSelection preserves page 1 selection across null loading trans
     view.unmount();
   }
 });
+
+test("nguoi-10: CandidateWorkspace uses server-returned effective constraints when selecting all across pages", async () => {
+  const { CandidateWorkspace } = loadTsxModule(
+    "apps/desktop/src/candidates/workspace.tsx",
+  );
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+
+  const effectiveConstraints = {
+    version: "synthetic-resource-v1",
+    name_characters: 200,
+    email_characters: 254,
+    phone_characters: 64,
+    source_characters: 2000,
+    reason_characters: 1000,
+    page_size: 20,
+    max_page_size: 50,
+    search_characters: 40,
+    duplicate_limit: 3,
+  };
+  const makeCandidate = (id, name) => ({
+    id,
+    scope_id: `${id}-scope`,
+    revision: 1,
+    privacy_epoch: `${id}-epoch`,
+    display_name: name,
+    email: `${id}@example.invalid`,
+    phone: null,
+    source_kind: "staff_entry",
+    source_description: "Hồ sơ mẫu",
+    policy_pins: [],
+    consent_expires_at: "2099-01-01T00:00:00Z",
+    consent_status: "active",
+    archived_at: null,
+    consent_max_seconds: null,
+    eligibility: {
+      can_edit: true,
+      can_archive: true,
+      can_restore: false,
+      can_withdraw: true,
+      can_renew: false,
+      can_request_erasure: true,
+      actual_erasure: "later_owner_required",
+    },
+    score: null,
+  });
+  const c1 = makeCandidate(
+    "00000000-0000-4000-8000-000000000011",
+    "Nguyễn Văn Một",
+  );
+  const c2 = makeCandidate(
+    "00000000-0000-4000-8000-000000000012",
+    "Trần Thị Hai",
+  );
+  const c3 = makeCandidate(
+    "00000000-0000-4000-8000-000000000013",
+    "Lê Hoàng Ba",
+  );
+  const identity = {
+    instance_id: "00000000-0000-4000-8000-000000000001",
+    tenant_id: "00000000-0000-4000-8000-000000000002",
+    user_id: "00000000-0000-4000-8000-000000000003",
+    session_id: "00000000-0000-4000-8000-000000000004",
+    login_name: "admin",
+    role: "admin",
+    expires_at: "2099-01-01T00:00:00Z",
+  };
+  const candidateLimits = [];
+
+  const server = createServer((request, response) => {
+    const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    response.setHeader("Content-Type", "application/json");
+    if (url.pathname === "/staff/v1/access") {
+      response.end(
+        JSON.stringify({
+          identity,
+          permissions: ["candidate.read", "candidate.write", "staff.manage"],
+        }),
+      );
+      return;
+    }
+    if (url.pathname === "/staff/v1/erasure/due") {
+      response.end(JSON.stringify({ items: [], total: 0, files_pending: 0 }));
+      return;
+    }
+    if (url.pathname === "/staff/v1/candidates/metadata") {
+      response.end(
+        JSON.stringify({
+          policies: [],
+          next_after: null,
+          limit: 20,
+          constraints: effectiveConstraints,
+          source_kinds: ["staff_entry", "candidate_provided", "referral"],
+          actual_erasure: "later_owner_required",
+        }),
+      );
+      return;
+    }
+    if (url.pathname === "/staff/v1/candidates") {
+      const limitParam = url.searchParams.get("limit");
+      candidateLimits.push(limitParam);
+      if (limitParam !== null && Number(limitParam) > 50) {
+        response.statusCode = 422;
+        response.end(
+          JSON.stringify({
+            code: "CANDIDATE_INPUT_INVALID",
+            message: "Giới hạn vượt chính sách tài nguyên.",
+            field: "limit",
+            action: null,
+            errors: [],
+          }),
+        );
+        return;
+      }
+      const after = url.searchParams.get("after");
+      if (after === c2.id) {
+        response.end(
+          JSON.stringify({
+            items: [c3],
+            next_after: null,
+            limit: Number(limitParam ?? 20),
+            constraints: effectiveConstraints,
+          }),
+        );
+        return;
+      }
+      response.end(
+        JSON.stringify({
+          items: [c1, c2],
+          next_after: c2.id,
+          limit: Number(limitParam ?? 20),
+          constraints: effectiveConstraints,
+        }),
+      );
+      return;
+    }
+    response.statusCode = 404;
+    response.end("{}");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert(address && typeof address !== "string");
+
+  clearScreenMemory();
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "realm-nguoi-10",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${String(address.port)}`,
+    timeoutMs: 2000,
+  });
+  session.accept(session.ticket(), {
+    token: "synthetic-token",
+    identity,
+  });
+  const client = candidateAdapter(session);
+  const access = {
+    configuration: {
+      company_ui: {
+        session_recheck_ms: 60_000,
+      },
+    },
+  };
+
+  const view = mount(CandidateWorkspace, {
+    session,
+    client,
+    access,
+    selectedId: null,
+    onSelect: () => {},
+    onOpenPositions: () => {},
+    blocked: false,
+  });
+  try {
+    await view.waitFor(
+      () =>
+        view.text().includes("Nguyễn Văn Một") &&
+        view.text().includes("Trần Thị Hai"),
+    );
+
+    const searchInput = view.find(
+      (n) =>
+        n.type === "input" &&
+        n.props["aria-label"] === "Tìm theo tên hoặc liên hệ",
+    );
+    assert.ok(searchInput);
+    assert.equal(searchInput.props.maxLength, 40);
+
+    const selectPageBox = view.find(
+      (n) =>
+        n.props.role === "checkbox" &&
+        n.props["aria-label"] === "Chọn cả trang",
+    );
+    assert.ok(selectPageBox);
+    selectPageBox.props.onClick();
+    await view.flush();
+
+    await view.waitFor(() => view.text().includes("Chọn tất cả 3 kết quả"));
+    assert.equal(view.text().includes("Chưa đếm được toàn bộ kết quả."), false);
+
+    const selectAllBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Chọn tất cả 3 kết quả",
+    );
+    assert.ok(selectAllBtn);
+    selectAllBtn.props.onClick();
+    await view.flush();
+
+    assert.ok(view.text().includes("Đã chọn 3"));
+    assert.ok(view.text().includes("Xóa 3 ứng viên"));
+    assert.deepEqual(candidateLimits, [null, "50", "50"]);
+  } finally {
+    view.unmount();
+    clearScreenMemory();
+    session.clear();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("useSelection marks selections off-page when page is null so SelectionBar reconciles before deleting", async () => {
+  const c1 = { id: "c1", label: "Nguyễn Văn A", revision: 1 };
+  const c2 = { id: "c2", label: "Trần Thị B", revision: 1 };
+  let allResults = [c1, c2];
+  let failCount = false;
+  let readCalls = 0;
+  let listApi = null;
+  const deletedBatches = [];
+
+  function Probe({ page, pageKey }) {
+    const list = useSelection(
+      "scope-null-page",
+      async () => {
+        readCalls += 1;
+        if (failCount) throw new Error("LIST_UNAVAILABLE");
+        return { items: allResults, next_after: null };
+      },
+      page,
+      pageKey,
+    );
+    listApi = list;
+    const pageSelected =
+      page !== null &&
+      page.length > 0 &&
+      pageState(list.selection, page) === true;
+    return h(SelectionBar, {
+      list,
+      noun: "ứng viên",
+      pageSelected,
+      hasMorePages: false,
+      disabled: false,
+      onDelete: (targets) => {
+        deletedBatches.push(targets);
+      },
+    });
+  }
+
+  const deleteBtn = (view) =>
+    view.find(
+      (n) =>
+        n.type === "button" &&
+        (n.text().trim().startsWith("Xóa ") ||
+          n.text().trim() === "Đang kiểm tra…"),
+    );
+
+  const view = mount(Probe, { page: [c1, c2], pageKey: null });
+  try {
+    assert.equal(listApi.hasOffPage, false);
+    listApi.toggle([c1], true);
+    await view.flush();
+    assert.equal(listApi.hasOffPage, false);
+
+    // Page reload fails -> page becomes null while c1 remains selected.
+    view.rerender({ page: null, pageKey: null });
+    await view.flush();
+    assert.equal(listApi.hasOffPage, true);
+    assert.equal(readCalls, 0);
+
+    // Clicking Delete while server still fails blocks opening and reports error.
+    allResults = [{ id: "c1", label: "Hồ sơ #C1000000", revision: 1 }, c2];
+    failCount = true;
+    deleteBtn(view).props.onClick();
+    await view.flush();
+    await view.waitFor(() =>
+      view.text().includes("Chưa kiểm tra được các mục đã chọn."),
+    );
+    assert.equal(readCalls, 1);
+    assert.equal(deletedBatches.length, 0);
+
+    // Retry once server recovers -> reconciles masked label before calling onDelete.
+    failCount = false;
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Thử lại")
+      .props.onClick();
+    await view.flush();
+    await view.waitFor(() => deletedBatches.length === 1);
+    assert.equal(readCalls, 2);
+    assert.deepEqual(deletedBatches[0], [
+      { id: "c1", label: "Hồ sơ #C1000000", revision: 1 },
+    ]);
+
+    // Clearing selection while page is null resets hasOffPage to false.
+    listApi.clear();
+    await view.flush();
+    assert.equal(listApi.hasOffPage, false);
+  } finally {
+    view.unmount();
+  }
+});

@@ -266,7 +266,7 @@ class RubricAssist:
         )
         work = self._work(
             inp,
-            title=base.title if base is not None else f"Bộ tiêu chí {title}",
+            title=base.title if base is not None else "",
             jd_id=body.jd_id,
             sources=sources,
             base=base,
@@ -306,14 +306,23 @@ class RubricAssist:
 
         def work(client: ModelClient) -> _Drafted:
             output = write_draft(client, inp, local_ai)
-            policy = (base.policy if base is not None else None) or DEFAULT_POLICY
+            draft_title = title if title.strip() else f"Bộ tiêu chí {inp.position_title}"
+            base_policy = base.policy if base is not None else None
+            if base_policy is not None and base_policy.intervals:
+                policy = base_policy
+            else:
+                policy = DEFAULT_POLICY
             if policy.precedence is None:
                 policy = policy.model_copy(update={"precedence": DEFAULT_POLICY.precedence})
-            engine = (base.declared_engine if base is not None else None) or DEFAULT_ENGINE
+            base_engine = base.declared_engine if base is not None else None
+            if base_engine is not None and base_engine.profile_reference.strip():
+                engine = base_engine
+            else:
+                engine = DEFAULT_ENGINE
             try:
                 definition = normalized_definition(
                     output,
-                    title=title,
+                    title=draft_title,
                     jd_id=jd_id,
                     source_ids=sources,
                     policy=policy,

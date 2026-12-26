@@ -84,7 +84,8 @@ export function useSelection(
       ? allState.value
       : IDLE_ALL;
   const hasOffPage = useMemo(() => {
-    if (page === null || selection.size === 0) return false;
+    if (selection.size === 0) return false;
+    if (page === null) return true;
     const pageIds = new Set(page.map((item) => item.id));
     for (const id of selection.keys()) {
       if (!pageIds.has(id)) return true;

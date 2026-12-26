@@ -16,6 +16,7 @@ import pytest
 from cv_api.ai_assessments import TASK_BUSY, AiJobRunner, ModelTask
 from cv_api.rubric_assist import RubricAssist
 from cv_foundation.rubric_contracts import (
+    DEFAULT_ENGINE,
     DEFAULT_POLICY,
     DeclaredEngine,
     RecommendationPolicy,
@@ -412,6 +413,53 @@ def test_rubric_assist_fills_missing_policy_precedence_from_legacy_rubric() -> N
     codes = {issue.code for issue in result.quality.issues}
     assert "POLICY_PRECEDENCE_MISSING" not in codes
     assert not [issue for issue in result.quality.issues if issue.severity == "error"]
+
+
+def test_rubric_assist_fills_defaults_for_incomplete_base_draft() -> None:
+    app_settings = Settings.model_validate(
+        json.loads((ROOT / "infra/config/test.json").read_text(encoding="utf-8"))
+    )
+    assist = RubricAssist(
+        object(),  # type: ignore[arg-type]
+        app_settings,
+        object(),  # type: ignore[arg-type]
+        None,
+    )
+    incomplete = normalized(
+        parse_draft(answer()),
+        policy=POLICY.model_copy(update={"intervals": []}),
+        engine=ENGINE.model_copy(update={"profile_reference": ""}),
+    ).model_copy(update={"title": ""})
+
+    work = assist._work(
+        PROBE_INPUT,
+        title=incomplete.title,
+        jd_id=JD,
+        sources=[SOURCE],
+        base=incomplete,
+    )
+    drafted = work(FakeClient(chat(answer())))
+    result = drafted.result
+    assert result.definition.title == f"Bộ tiêu chí {PROBE_INPUT.position_title}"
+    assert result.definition.policy == DEFAULT_POLICY
+    assert result.definition.declared_engine == DEFAULT_ENGINE
+    codes = {issue.code for issue in result.quality.issues}
+    assert not ({"DEFINITION_INCOMPLETE", "POLICY_MISSING", "ENGINE_REFERENCE_MISSING"} & codes)
+    assert not [issue for issue in result.quality.issues if issue.severity == "error"]
+
+    # Non-empty title and engine on a draft are kept while an empty policy falls back.
+    partial = incomplete.model_copy(update={"title": "Tiêu chí riêng", "declared_engine": ENGINE})
+    work_partial = assist._work(
+        PROBE_INPUT,
+        title=partial.title,
+        jd_id=JD,
+        sources=[SOURCE],
+        base=partial,
+    )
+    drafted_partial = work_partial(FakeClient(chat(answer())))
+    assert drafted_partial.result.definition.title == "Tiêu chí riêng"
+    assert drafted_partial.result.definition.policy == DEFAULT_POLICY
+    assert drafted_partial.result.definition.declared_engine == ENGINE
 
 
 # --- Digest and manifest ---

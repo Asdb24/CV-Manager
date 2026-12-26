@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
+import time
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -635,6 +638,192 @@ def test_a_withdrawn_job_is_failed_and_stores_nothing(
         undo()
         assert create_job(r, queued_app)["job"]["state"] == "queued"
         assert create_job(r, running_app)["job"]["state"] == "queued"
+
+
+def _hold_uncommitted_ending(
+    r: Recruitment,
+    ending: str,
+    apps: list[dict[str, Any]],
+    intents: list[UUID],
+) -> psycopg.Connection[Any]:
+    """Open a staff transaction that executes one access-ending write and stays uncommitted."""
+    cids = [str(app["application"]["candidate_id"]) for app in apps]
+    if ending in ("consent_revoked", "candidate_archived"):
+        op = "withdraw" if ending == "consent_revoked" else "archive"
+        reason = (
+            "Rút đồng ý xử lý dữ liệu (hư cấu)" if op == "withdraw" else "Lưu trữ ứng viên (hư cấu)"
+        )
+        conn = runtime(r, r.recruiter.token)
+        for cid in sorted(cids):
+            conn.execute(
+                "SELECT cv.candidate_write_v2("
+                "%s,%s,1,%s,%s,cv.candidate_installed_limits()->'definition')",
+                (op, cid, uuid4(), Jsonb({"reason": reason})),
+            )
+        return conn
+    if ending == "position_archived":
+        conn = runtime(r, r.admin.token)
+        res = r.workspace.settings.resources
+        bounds = {
+            "position_title_characters": res.position_title_characters,
+            "jd_content_characters": res.jd_content_characters,
+            "jd_source_characters": res.jd_source_characters,
+        }
+        conn.execute(
+            "SELECT cv.position_write_v2('archive',%s,%s,%s,%s,'{}'::jsonb,%s)",
+            (
+                r.position["company_id"],
+                r.position["position_id"],
+                r.position["position_revision"],
+                uuid4(),
+                Jsonb(bounds),
+            ),
+        )
+        return conn
+    if ending == "policy_revoked":
+        conn = runtime(r, r.admin.token)
+        body = {
+            "policy_id": r.business.body["consent_policy_id"],
+            "reason": "Thu hồi chính sách đồng ý (hư cấu)",
+        }
+        payload = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+        conn.execute(
+            "SELECT cv.auth_policy_write_v2('policy-revoke',%s,%s,%s)",
+            (uuid4(), payload, Jsonb(body)),
+        )
+        return conn
+    if ending in ("storage_removed", "storage_invalidated"):
+        statement = (
+            "SELECT cv.storage_remove_v1(%s,%s,1,%s,1)"
+            if ending == "storage_removed"
+            else "SELECT cv.storage_invalidate_v1(%s,%s,1,%s,1)"
+        )
+        conn = runtime(r, r.recruiter.token)
+        for cid, intent in sorted(zip(cids, intents, strict=True), key=lambda pair: pair[0]):
+            conn.execute(statement, (r.workspace.settings.realm, cid, document_of(r, intent)))
+        return conn
+    raise AssertionError(ending)
+
+
+def _wait_blocked_count(
+    r: Recruitment,
+    holder_pid: int,
+    expected: int,
+    futures: list[Any],
+) -> int:
+    deadline = time.monotonic() + r.workspace.configuration.lock_timeout_ms / 1000
+    blocked = 0
+    while blocked < expected and not any(f.done() for f in futures) and time.monotonic() < deadline:
+        with r.workspace.connect() as observer:
+            row = observer.execute(
+                "SELECT count(*) FROM pg_stat_activity WHERE %s=ANY(pg_blocking_pids(pid))",
+                (holder_pid,),
+            ).fetchone()
+            blocked = int(row[0]) if row is not None else 0
+        if blocked < expected:
+            time.sleep(0.01)
+    return blocked
+
+
+@pytest.mark.parametrize(
+    "ending",
+    [
+        "consent_revoked",
+        "candidate_archived",
+        "position_archived",
+        "policy_revoked",
+        "storage_removed",
+        "storage_invalidated",
+    ],
+)
+def test_concurrent_access_revocation_blocks_claim_and_complete(
+    recruitment: Recruitment, ending: str
+) -> None:
+    r = recruitment
+    queued_app = r.create()
+    running_app = second_application(r, "SYNTHETIC concurrent withdrawn")
+    queued_intent = store_upload(r, queued_app)
+    running_intent = store_upload(r, running_app)
+    queued_job = create_job(r, queued_app)["job"]
+    running_job = create_job(r, running_app)["job"]
+    assert claim(r, running_job["id"])["state"] == "running"
+
+    with _hold_uncommitted_ending(
+        r, ending, [queued_app, running_app], [queued_intent, running_intent]
+    ) as holder:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            claim_future = pool.submit(claim, r, queued_job["id"])
+            complete_future = pool.submit(complete, r, running_job["id"], proposal())
+            blocked = _wait_blocked_count(
+                r, holder.info.backend_pid, 2, [claim_future, complete_future]
+            )
+            holder.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            holder.execute("SELECT cv.auth_validate_transaction()")
+            holder.commit()
+            timeout = r.workspace.settings.network.request_timeout_ms / 1000
+            claimed_result = claim_future.result(timeout=timeout)
+            completed_result = complete_future.result(timeout=timeout)
+
+    assert blocked == 2
+    assert (claimed_result["state"], claimed_result["error_code"]) == (
+        "failed",
+        "AI_JOB_WITHDRAWN",
+    )
+    assert (completed_result["state"], completed_result["error_code"]) == (
+        "failed",
+        "AI_JOB_WITHDRAWN",
+    )
+    assert proposal_count(r) == 0
+    by_app = {row[0]: (row[1], row[2]) for row in job_rows(r)}
+    assert by_app == {
+        application_id(queued_app): ("failed", "AI_JOB_WITHDRAWN"),
+        application_id(running_app): ("failed", "AI_JOB_WITHDRAWN"),
+    }
+
+
+def test_concurrent_company_delete_serializes_with_claim_and_complete(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    queued_app = r.create()
+    running_app = second_application(r, "SYNTHETIC concurrent company delete")
+    store_upload(r, queued_app)
+    store_upload(r, running_app)
+    queued_job = create_job(r, queued_app)["job"]
+    running_job = create_job(r, running_app)["job"]
+    assert claim(r, running_job["id"])["state"] == "running"
+    company_id = str(r.position["company_id"])
+    company_rev = int(
+        checked(
+            r.workspace.client.get(f"/staff/v1/companies/{company_id}", headers=r.admin.headers())
+        )["revision"]
+    )
+
+    with runtime(r, r.admin.token) as holder:
+        holder.execute(
+            "SELECT cv.company_delete_v2(%s,%s,1,2,%s)",
+            (company_id, company_rev, uuid4()),
+        )
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            claim_future = pool.submit(claim, r, queued_job["id"])
+            complete_future = pool.submit(complete, r, running_job["id"], proposal())
+            blocked = _wait_blocked_count(
+                r, holder.info.backend_pid, 2, [claim_future, complete_future]
+            )
+            holder.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            holder.execute("SELECT cv.auth_validate_transaction()")
+            holder.commit()
+            timeout = r.workspace.settings.network.request_timeout_ms / 1000
+            with pytest.raises(psycopg.Error, match="AI_JOB_NOT_FOUND") as claim_err:
+                claim_future.result(timeout=timeout)
+            with pytest.raises(psycopg.Error, match="AI_JOB_NOT_FOUND") as complete_err:
+                complete_future.result(timeout=timeout)
+
+    assert blocked == 2
+    assert claim_err.value.sqlstate == "P1703"
+    assert complete_err.value.sqlstate == "P1703"
+    assert proposal_count(r) == 0
+    assert job_rows(r) == []
 
 
 def test_a_newer_upload_does_not_stop_a_running_job(recruitment: Recruitment) -> None:

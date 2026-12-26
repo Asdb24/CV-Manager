@@ -265,9 +265,9 @@ export type RunAiQueue = Readonly<{
   failures: ReadonlyMap<string, string>;
   resume: () => void;
   /** Record that staff read this row's CV directly, without unpausing the queue. */
-  noteRead: (applicationId: string) => void;
+  noteRead: (applicationId: string, documentId: string) => void;
   /** Record that staff queued AI for this row directly, without unpausing the queue. */
-  noteAi: (applicationId: string) => void;
+  noteAi: (applicationId: string, jobId: string | null) => void;
 }>;
 
 /**
@@ -305,7 +305,7 @@ export function useRunAiQueue({
   const parked = useRef(new Map<string, number>());
   // Remembers each application whose last queued step ("read" or "ai") succeeded,
   // until a reloaded board reflects that result (or the run/session changes).
-  const sent = useRef(new Map<string, QueueStep>());
+  const sent = useRef(new Map<string, QueueStepMark>());
   const rereading = useRef(new Map<string, string>());
   const failureMeta = useRef(new Map<string, QueueStepMark>());
   const unknown = useRef(0);
@@ -349,9 +349,13 @@ export function useRunAiQueue({
         rereading.current.delete(applicationId);
       }
     }
-    for (const [applicationId, step] of sent.current) {
+    for (const [applicationId, mark] of sent.current) {
       const item = byId.get(applicationId);
-      if (!item || !stepOpen(item, step, scope, rereading.current)) {
+      if (
+        !item ||
+        queueFailureSettled(item, mark) ||
+        !stepOpen(item, mark.step, scope, rereading.current)
+      ) {
         sent.current.delete(applicationId);
       }
     }
@@ -384,9 +388,17 @@ export function useRunAiQueue({
     const now = Date.now();
     const parkedUntil = (item: BoardRow) =>
       parked.current.get(item.application_id) ?? 0;
-    const pendingStep = (item: BoardRow, step: QueueStep) =>
-      sent.current.get(item.application_id) !== step &&
-      stepOpen(item, step, scope, rereading.current);
+    const pendingStep = (item: BoardRow, step: QueueStep) => {
+      const mark = sent.current.get(item.application_id);
+      if (
+        mark !== undefined &&
+        mark.step === step &&
+        !queueFailureSettled(item, mark)
+      ) {
+        return false;
+      }
+      return stepOpen(item, step, scope, rereading.current);
+    };
     const open = board.items.filter(
       (item) =>
         item.application_id !== working &&
@@ -413,6 +425,10 @@ export function useRunAiQueue({
     const runId = board.run.id;
     const applicationId = row.application_id;
     const step: QueueStep = ask ? "ai" : "read";
+    const mark: QueueStepMark =
+      step === "read"
+        ? { step: "read", documentId: row.document.document_id }
+        : { step: "ai", jobId: row.ai_job?.id ?? null };
     sending.current = true;
     const settle = (error: unknown) => {
       if (signal.aborted) return;
@@ -432,7 +448,7 @@ export function useRunAiQueue({
       switch (outcome.kind) {
         case "queued":
           parked.current.delete(applicationId);
-          sent.current.set(applicationId, step);
+          sent.current.set(applicationId, mark);
           rereading.current.delete(applicationId);
           queued.current();
           break;
@@ -449,12 +465,7 @@ export function useRunAiQueue({
         case "fail":
           parked.current.delete(applicationId);
           if (step === "read") rereading.current.delete(applicationId);
-          failureMeta.current.set(
-            applicationId,
-            step === "read"
-              ? { step: "read", documentId: row.document.document_id }
-              : { step: "ai", jobId: row.ai_job?.id ?? null },
-          );
+          failureMeta.current.set(applicationId, mark);
           setFailures((previous) =>
             new Map(previous).set(applicationId, outcome.message),
           );
@@ -503,9 +514,9 @@ export function useRunAiQueue({
           (item) => test(item) && !failures.has(item.application_id),
         ).length
       : 0;
-  const markManual = (step: QueueStep, applicationId: string) => {
+  const markManual = (applicationId: string, mark: QueueStepMark) => {
     parked.current.delete(applicationId);
-    sent.current.set(applicationId, step);
+    sent.current.set(applicationId, mark);
     rereading.current.delete(applicationId);
     failureMeta.current.delete(applicationId);
     setFailures((previous) => {
@@ -529,11 +540,11 @@ export function useRunAiQueue({
       setFailures(new Map());
       setPaused(null);
     },
-    noteRead: (applicationId) => {
-      markManual("read", applicationId);
+    noteRead: (applicationId, documentId) => {
+      markManual(applicationId, { step: "read", documentId });
     },
-    noteAi: (applicationId) => {
-      markManual("ai", applicationId);
+    noteAi: (applicationId, jobId) => {
+      markManual(applicationId, { step: "ai", jobId });
     },
   };
 }

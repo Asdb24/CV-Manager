@@ -346,11 +346,7 @@ export function IntakeDialog({
 
     const recheckIds = drafts
       .rows()
-      .filter(
-        (row) =>
-          row.blocked === null &&
-          (row.check === "stale" || row.check === "failed"),
-      )
+      .filter((row) => row.blocked === null && row.check === "stale")
       .map((row) => row.id);
     if (recheckIds.length > 0) void recheckRows(recheckIds);
 

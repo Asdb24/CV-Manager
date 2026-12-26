@@ -499,6 +499,15 @@ class Documents:
         )
         self._extraction_signing_key = key
 
+    def release_pdf_extraction(self, lease: UUID, secret: bytes, failure: str) -> None:
+        with self.authentication.transaction() as tx:
+            self._require_schema(tx)
+            tx.execute(
+                "SELECT cv.staff_pdf_parse_release_v1(%s,%s,%s)",
+                (lease, secret, failure),
+            )
+            tx.validate_constraints()
+
     def _invalidate(
         self,
         tx: Transaction,

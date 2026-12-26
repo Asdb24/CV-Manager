@@ -38,7 +38,11 @@ export function CompanyArea(props: CompanyAreaProps) {
     return <CompanyLogin access={access} snapshot={snapshot} />;
   const viewProps =
     props.presentation === "positions"
-      ? { presentation: "positions" as const, selectedId: props.selectedId }
+      ? {
+          presentation: "positions" as const,
+          selectedId: props.selectedId,
+          onOpenCompanyRoute: props.onOpenCompanyRoute,
+        }
       : { presentation: "companies" as const, selectedId: props.selectedId };
   return (
     <>

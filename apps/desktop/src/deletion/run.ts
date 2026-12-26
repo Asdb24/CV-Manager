@@ -84,10 +84,11 @@ export function outcomeOf(
 
 export async function advance(
   run: DeleteRun,
-  remove: (target: DeleteTarget) => Promise<DeleteOutcome>,
+  remove: (target: DeleteTarget, retried: boolean) => Promise<DeleteOutcome>,
   stopRequested: () => boolean,
   onChange: (run: DeleteRun) => void,
 ): Promise<DeleteRun> {
+  const retriedPosition = run.interruption !== null ? run.position : -1;
   let current: DeleteRun =
     run.interruption !== null || run.stopped
       ? { ...run, interruption: null, stopped: false }
@@ -104,7 +105,7 @@ export async function advance(
     if (!target) break;
     let outcome: DeleteOutcome;
     try {
-      outcome = await remove(target);
+      outcome = await remove(target, current.position === retriedPosition);
     } catch {
       outcome = { kind: "interrupted", reason: DELETE_FAILED };
     }

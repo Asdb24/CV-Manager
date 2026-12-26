@@ -120,7 +120,9 @@ export function CandidateWorkspace({
     canWrite &&
     !blocked &&
     (roleAccess?.permissions.includes("position.read") ?? false);
-  const keepIntakeState = blocked || accessLoading || canIntake || accessFailed;
+  const accessPaused = blocked || accessLoading || accessFailed;
+  const keepEditorOpen = accessPaused || canWrite;
+  const keepIntakeState = accessPaused || canIntake;
 
   useEffect(() => {
     if (intake !== null && !keepIntakeState) setIntakeState(null);
@@ -235,6 +237,7 @@ export function CandidateWorkspace({
         hasMetadata={!!metadata}
         busy={busy}
         accessLoading={accessLoading}
+        accessFailed={accessFailed}
         failure={failure}
         success={success}
         stale={stale}
@@ -377,11 +380,15 @@ export function CandidateWorkspace({
           onReload={refreshAfterKept}
         />
       )}
-      {editor && metadata && (blocked || accessLoading || canWrite) && (
+      {editor && metadata && keepEditorOpen && (
         <CandidateEditorDialog
           editor={editor}
           metadata={metadata}
           blocked={blocked || accessLoading}
+          accessFailed={accessFailed}
+          onRetryAccess={() => {
+            void loadAccess();
+          }}
           stale={stale}
           conflict={conflict}
           editPdfCheck={editPdfCheck}
@@ -391,9 +398,7 @@ export function CandidateWorkspace({
           reason={reason}
           onReasonChange={setReason}
           syntheticAttestation={syntheticAttestation}
-          formBusy={
-            pending || !!command || conflict || blocked || accessLoading
-          }
+          formBusy={pending || !!command || conflict || accessPaused}
           pending={pending}
           resuming={!!command}
           formFailure={formFailure}
@@ -435,7 +440,7 @@ export function CandidateWorkspace({
           }}
         />
       )}
-      {intake?.kind === "intake" && (blocked || accessLoading || canIntake) && (
+      {intake?.kind === "intake" && keepIntakeState && (
         <IntakeDialog
           session={session}
           positionId={intake.positionId}

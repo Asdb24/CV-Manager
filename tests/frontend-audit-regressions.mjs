@@ -5453,3 +5453,1247 @@ test("2/cham-11: PdfPane waits for quoteMarks on same-page jumps, avoids stale m
     else globalThis.devicePixelRatio = prevDpr;
   }
 });
+
+test("CandidateWorkspace keeps IntakeDialog (with batch and runKey) and CandidateEditorDialog mounted on transient accessFailed (503) and closes on 403", async () => {
+  const { CandidateWorkspace, clearScreenMemory } = loadPeopleModules();
+  const { intakeFor } = loadTsxModule("apps/desktop/src/screening/store.ts");
+
+  const fullPermissions = [
+    "candidate.read",
+    "candidate.write",
+    "position.read",
+  ];
+  const readyPos = makeAuditPosition({
+    id: "pos-l1",
+    title: "Kỹ sư Backend",
+    company_name: "Công ty Phương Đông",
+  });
+
+  // Part 1: IntakeDialog stays mounted with rows, edited name, locked title, and runKey on access 503.
+  {
+    const metadata = makeAuditCandidateMetadata();
+    let accessMode = "ok";
+    let failCreateRun = true;
+    const runCreateKeys = [];
+    let session;
+    session = makeSessionDouble("l1-intake-503", {
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/access") {
+          if (accessMode === "503") {
+            return {
+              response: { ok: false, status: 503 },
+              error: {
+                code: "SERVICE_UNAVAILABLE",
+                message: "Dịch vụ quyền tạm bận.",
+              },
+            };
+          }
+          if (accessMode === "403") {
+            return {
+              response: { ok: false, status: 403 },
+              error: {
+                code: "PERMISSION_DENIED",
+                message: "Không có quyền truy cập.",
+              },
+            };
+          }
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              identity: session.identity(),
+              permissions: fullPermissions,
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/positions") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [readyPos],
+              next_after: null,
+              limit: 25,
+              constraints: { search_characters: 120 },
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/candidates/metadata") {
+          return { response: { ok: true, status: 200 }, data: metadata };
+        }
+        if (apiPath === "/staff/v1/intake/limits") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { max_bytes: 10 * 1024 * 1024 },
+          };
+        }
+        if (apiPath === "/staff/v1/candidates") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [], next_after: null },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      POST: async (apiPath, options) => {
+        if (apiPath === "/staff/v1/intake/preview") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              display_name: "",
+              contacts: [{ kind: "email", value: "mot@example.test" }],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/screening-runs") {
+          runCreateKeys.push(options.params.header["Idempotency-Key"]);
+          if (failCreateRun) {
+            return {
+              response: { ok: false, status: 503 },
+              error: { code: "UPSTREAM_TIMEOUT", message: "Mất kết nối." },
+            };
+          }
+          return {
+            response: { ok: true, status: 200 },
+            data: { run: { id: "run-l1" } },
+          };
+        }
+        if (apiPath === "/staff/v1/candidates") {
+          return {
+            response: { ok: false, status: 401 },
+            error: { code: "AUTH_DENIED", message: "Dừng kiểm thử." },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+    const client = {
+      metadata: async () => metadata,
+      list: async () => ({
+        items: [],
+        next_after: null,
+        limit: 20,
+        constraints: metadata.constraints,
+      }),
+      get: async () => {
+        throw new Error("unexpected get");
+      },
+      history: async () => ({
+        items: [],
+        next_after_revision: null,
+        limit: 25,
+      }),
+      duplicates: async () => ({
+        items: [],
+        limit: 10,
+        automatic_merge: false,
+      }),
+      create: async () => {
+        throw new Error("unexpected create");
+      },
+      edit: async () => {
+        throw new Error("unexpected edit");
+      },
+      archive: async () => {
+        throw new Error("unexpected archive");
+      },
+      restore: async () => {
+        throw new Error("unexpected restore");
+      },
+      withdraw: async () => {
+        throw new Error("unexpected withdraw");
+      },
+      renew: async () => {
+        throw new Error("unexpected renew");
+      },
+    };
+    const access = {
+      configuration: PEOPLE_TEST_CONFIG,
+      recheck: async () => true,
+    };
+
+    clearScreenMemory();
+    const view = mount(
+      ({ blocked }) =>
+        h(
+          PdfUploads,
+          { session, progressIntervalMs: 1000 },
+          h(CandidateWorkspace, {
+            session,
+            client,
+            access,
+            selectedId: null,
+            onSelect: () => {},
+            onOpenPositions: () => {},
+            blocked,
+          }),
+        ),
+      { blocked: false },
+    );
+    const dialog = () => view.find((n) => n.props.role === "dialog");
+    const openIntakeDialog = async () => {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().trim() === "Nạp CV" &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      view
+        .find((n) => n.type === "button" && n.text().trim() === "Nạp CV")
+        .props.onClick();
+      await view.waitFor(() => {
+        const nextBtn = findInNode(
+          dialog(),
+          (n) => n.type === "button" && n.text().trim() === "Tiếp tục",
+        );
+        return nextBtn !== null && !nextBtn.props.disabled;
+      });
+      findInNode(
+        dialog(),
+        (n) => n.type === "button" && n.text().trim() === "Tiếp tục",
+      ).props.onClick();
+      await view.waitFor(
+        () =>
+          findInNode(
+            dialog(),
+            (n) =>
+              n.type === "input" &&
+              n.props["aria-label"] === "Tên lượt sàng lọc",
+          ) !== null &&
+          !(dialog()?.text() ?? "").includes("Đang tải chính sách ứng viên"),
+      );
+    };
+    try {
+      await openIntakeDialog();
+
+      const picker = findInNode(
+        dialog(),
+        (n) => n.type === "input" && n.props.type === "file",
+      );
+      assert.ok(picker);
+      picker.props.onChange({
+        target: {
+          files: [
+            new File(["%PDF-1.4"], "cv-1.pdf", { type: "application/pdf" }),
+          ],
+          value: "",
+        },
+      });
+      await view.waitFor(
+        () =>
+          (dialog()?.text() ?? "").includes("Bắt đầu nạp 1 CV") &&
+          findInNode(
+            dialog(),
+            (n) => n.props["aria-label"] === "Họ và tên của cv-1.pdf",
+          ) !== null &&
+          !(dialog()?.text() ?? "").includes("Đang kiểm tra trùng"),
+      );
+
+      findInNode(
+        dialog(),
+        (n) => n.props["aria-label"] === "Họ và tên của cv-1.pdf",
+      ).props.onChange({ target: { value: "Nguyễn Đã Giữ" } });
+      await view.flush();
+
+      findInNode(
+        dialog(),
+        (n) => n.props["data-ready-toggle"] !== undefined,
+      ).props.onClick();
+      await view.flush();
+
+      findInNode(
+        dialog(),
+        (n) =>
+          n.props.role === "option" &&
+          n.props["data-value"] === "candidate_provided",
+      ).props.onClick({});
+      await view.flush();
+      findInNode(
+        dialog(),
+        (n) => n.props["data-field"] === "consent_confirmed",
+      ).props.onClick();
+      await view.flush();
+      findInNode(
+        dialog(),
+        (n) => n.props["data-field"] === "synthetic",
+      ).props.onClick();
+      await view.flush();
+
+      const intakeForm = () =>
+        findInNode(
+          dialog(),
+          (n) => n.type === "form" && n.props["aria-label"] === "Nạp CV",
+        );
+      intakeForm().props.onSubmit({ preventDefault() {} });
+      await view.flush();
+      await view.waitFor(
+        () =>
+          runCreateKeys.length === 1 &&
+          findInNode(
+            dialog(),
+            (n) =>
+              n.type === "input" &&
+              n.props["aria-label"] === "Tên lượt sàng lọc",
+          )?.props.disabled === true,
+      );
+
+      // Outage: blocked true -> false, then /staff/v1/access returns 503 (accessFailed === true).
+      accessMode = "503";
+      view.rerender({ blocked: true });
+      await view.flush();
+      view.rerender({ blocked: false });
+      await view.flush();
+      await view.waitFor(() =>
+        view.text().includes("Chưa kiểm tra được quyền hiện tại"),
+      );
+
+      assert.ok(dialog(), "IntakeDialog must stay mounted on accessFailed");
+      assert.ok((dialog()?.text() ?? "").includes("Bắt đầu nạp 1 CV"));
+      assert.ok((dialog()?.text() ?? "").includes("cv-1.pdf"));
+      assert.ok((dialog()?.text() ?? "").includes("Nguyễn Đã Giữ"));
+      assert.equal(
+        findInNode(
+          dialog(),
+          (n) =>
+            n.type === "input" && n.props["aria-label"] === "Tên lượt sàng lọc",
+        )?.props.disabled,
+        true,
+      );
+
+      // Recover access -> exact same dialog & runKey stay intact and submit reuses Idempotency-Key.
+      accessMode = "ok";
+      view
+        .find(
+          (n) =>
+            n.type === "button" && n.text().trim() === "Kiểm tra lại quyền",
+        )
+        .props.onClick();
+      await view.flush();
+      await view.waitFor(
+        () => !view.text().includes("Chưa kiểm tra được quyền hiện tại"),
+      );
+      assert.ok(dialog());
+      assert.ok((dialog()?.text() ?? "").includes("Nguyễn Đã Giữ"));
+
+      failCreateRun = false;
+      intakeForm().props.onSubmit({ preventDefault() {} });
+      await view.flush();
+      await view.waitFor(() => runCreateKeys.length === 2 && dialog() === null);
+      assert.equal(runCreateKeys[1], runCreateKeys[0]);
+      intakeFor(session, "run-l1")?.stop();
+
+      // Genuine 403 closes IntakeDialog immediately and does not reopen after later recovery.
+      await openIntakeDialog();
+      accessMode = "403";
+      view.rerender({ blocked: true });
+      await view.flush();
+      view.rerender({ blocked: false });
+      await view.flush();
+      await view.waitFor(() => dialog() === null);
+
+      accessMode = "ok";
+      view
+        .find(
+          (n) =>
+            n.type === "button" && n.text().trim() === "Kiểm tra lại quyền",
+        )
+        .props.onClick();
+      await view.flush();
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().trim() === "Nạp CV" &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      assert.equal(dialog(), null);
+    } finally {
+      intakeFor(session, "run-l1")?.stop();
+      view.unmount();
+      clearScreenMemory();
+    }
+  }
+
+  // Part 2: CandidateEditorDialog stays mounted with draft on accessFailed (503), offers retry, and hides CV-check error while access is unknown.
+  {
+    const allPolicyPins = [
+      "source",
+      "consent",
+      "retention",
+      "erasure",
+      "resource",
+    ].map((kind) => ({
+      id: `pol-${kind}`,
+      kind,
+      version: "v1",
+      owner_role: "agency-admin",
+      expires_at: "2099-01-01T00:00:00+07:00",
+    }));
+    const base = makeAuditCandidate({
+      id: "cand-l1-edit",
+      display_name: "Ứng viên Ban Đầu",
+      policy_pins: allPolicyPins,
+    });
+    let accessMode = "ok";
+    const env = makeAuditCandidateEnv({
+      name: "l1-editor-503",
+      permissions: ["candidate.read", "candidate.write"],
+      records: new Map([[base.id, base]]),
+      onAccess: async (identity) => {
+        if (accessMode === "503") {
+          return {
+            response: { ok: false, status: 503 },
+            error: {
+              code: "SERVICE_UNAVAILABLE",
+              message: "Dịch vụ quyền tạm bận.",
+            },
+          };
+        }
+        if (accessMode === "403") {
+          return {
+            response: { ok: false, status: 403 },
+            error: {
+              code: "PERMISSION_DENIED",
+              message: "Không có quyền truy cập.",
+            },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity,
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      },
+    });
+
+    clearScreenMemory();
+    const view = mount(
+      ({ blocked }) =>
+        h(
+          PdfUploads,
+          { session: env.session, progressIntervalMs: 1000 },
+          h(CandidateWorkspace, {
+            session: env.session,
+            client: env.client,
+            access: env.access,
+            selectedId: base.id,
+            onSelect: () => {},
+            onOpenPositions: () => {},
+            blocked,
+          }),
+        ),
+      { blocked: false },
+    );
+    const dialog = () => view.find((n) => n.props.role === "dialog");
+    const nameInput = () =>
+      findInNode(
+        dialog(),
+        (n) => n.type === "input" && n.props["aria-label"] === "Họ và tên",
+      );
+    const saveBtn = () =>
+      findInNode(
+        dialog(),
+        (n) => n.type === "button" && n.text().trim() === "Lưu ứng viên",
+      );
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().includes("Sửa hồ sơ") &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      view
+        .find((n) => n.type === "button" && n.text().includes("Sửa hồ sơ"))
+        .props.onClick();
+      await view.flush();
+
+      nameInput().props.onChange({ target: { value: "Ứng viên Nháp Giữ" } });
+      await view.flush();
+
+      accessMode = "503";
+      view.rerender({ blocked: true });
+      await view.flush();
+      view.rerender({ blocked: false });
+      await view.flush();
+
+      await view.waitFor(() =>
+        (dialog()?.text() ?? "").includes("Chưa kiểm tra được quyền hiện tại"),
+      );
+      assert.equal(nameInput()?.props.value, "Ứng viên Nháp Giữ");
+      assert.equal(saveBtn()?.props.disabled, true);
+      assert.equal(
+        (dialog()?.text() ?? "").includes("Chưa kiểm tra được danh sách CV"),
+        false,
+      );
+
+      accessMode = "ok";
+      const retryInside = findInNode(
+        dialog(),
+        (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại quyền",
+      );
+      assert.ok(retryInside);
+      retryInside.props.onClick();
+      await view.flush();
+      await view.waitFor(
+        () =>
+          saveBtn()?.props.disabled === false &&
+          !(dialog()?.text() ?? "").includes(
+            "Chưa kiểm tra được quyền hiện tại",
+          ),
+      );
+      assert.equal(nameInput()?.props.value, "Ứng viên Nháp Giữ");
+
+      accessMode = "403";
+      view.rerender({ blocked: true });
+      await view.flush();
+      view.rerender({ blocked: false });
+      await view.flush();
+      await view.waitFor(() => dialog() === null);
+    } finally {
+      view.unmount();
+      clearScreenMemory();
+    }
+  }
+});
+
+test("CandidateWorkspaceBanners shows a single access-check error (never denied) when /staff/v1/access fails transiently, and shows denied on 403", async () => {
+  const { CandidateWorkspace, clearScreenMemory } = loadPeopleModules();
+
+  let accessMode = "503";
+  const env = makeAuditCandidateEnv({
+    name: "l4-banner-access-failed",
+    permissions: ["candidate.read"],
+    records: new Map([
+      ["cand-1", makeAuditCandidate({ display_name: "Ứng viên Khôi Phục" })],
+    ]),
+    onAccess: async (identity) => {
+      if (accessMode === "503") {
+        return {
+          response: { ok: false, status: 503 },
+          error: {
+            code: "SERVICE_UNAVAILABLE",
+            message: "Dịch vụ tạm bận.",
+          },
+        };
+      }
+      if (accessMode === "403") {
+        return {
+          response: { ok: false, status: 403 },
+          error: {
+            code: "PERMISSION_DENIED",
+            message: "Không có quyền xem.",
+          },
+        };
+      }
+      return {
+        response: { ok: true, status: 200 },
+        data: { identity, permissions: ["candidate.read"] },
+      };
+    },
+  });
+
+  clearScreenMemory();
+  const view = mount(
+    ({ blocked }) =>
+      h(
+        PdfUploads,
+        { session: env.session, progressIntervalMs: 1000 },
+        h(CandidateWorkspace, {
+          session: env.session,
+          client: env.client,
+          access: env.access,
+          selectedId: null,
+          onSelect: () => {},
+          onOpenPositions: () => {},
+          blocked,
+        }),
+      ),
+    { blocked: false },
+  );
+  try {
+    await view.waitFor(() =>
+      view.text().includes("Chưa kiểm tra được quyền hiện tại"),
+    );
+    assert.equal(
+      view.text().includes("Chưa có quyền xem hồ sơ ứng viên"),
+      false,
+    );
+    assert.equal(
+      view.findAll((n) => n.props.role === "alert").length,
+      1,
+      "accessFailed must render one unified alert notice without a contradictory denied notice",
+    );
+    assert.ok(view.text().includes("Chưa nhận được kết quả từ dịch vụ"));
+
+    // Retry with 200 -> recovers cleanly to list.
+    accessMode = "ok";
+    view
+      .find(
+        (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại quyền",
+      )
+      .props.onClick();
+    await view.flush();
+    await view.waitFor(() => view.text().includes("Ứng viên Khôi Phục"));
+    assert.equal(
+      view.text().includes("Chưa kiểm tra được quyền hiện tại"),
+      false,
+    );
+
+    // Genuine 403 still reports denied.
+    accessMode = "403";
+    view.rerender({ blocked: true });
+    await view.flush();
+    view.rerender({ blocked: false });
+    await view.flush();
+    await view.waitFor(() =>
+      view.text().includes("Chưa có quyền xem hồ sơ ứng viên"),
+    );
+    assert.equal(
+      view.text().includes("Chưa kiểm tra được quyền hiện tại"),
+      false,
+    );
+  } finally {
+    view.unmount();
+    clearScreenMemory();
+  }
+});
+
+test("Positions screen Tiếp tục thao tác navigates to #companies or #companies/<id> for every unresolved company command without listing companies on #positions", async () => {
+  const { CompanyWorkspace, companyCommands, clearScreenMemory } =
+    loadPeopleModules();
+  const { PositionsSection } = loadTsxModule(
+    "apps/desktop/src/shell-workspace-routes.tsx",
+  );
+  const { CompanyArea } = loadTsxModule("apps/desktop/src/companies/index.tsx");
+  const { newCompanyCommand } = loadTsxModule(
+    "apps/desktop/src/companies/commands.ts",
+  );
+  const { draftOf } = loadTsxModule("apps/desktop/src/companies/form.tsx");
+
+  const comp1 = makeAuditCompany({ id: "comp-1", name: "Công ty Một" });
+  const comp2 = makeAuditCompany({ id: "comp-2", name: "Công ty Hai" });
+  const companies = new Map([
+    [comp1.id, comp1],
+    [comp2.id, comp2],
+  ]);
+  const permissions = ["company.read", "company.write", "position.read"];
+  const listCalls = [];
+  let ownerCalls = 0;
+  const postCalls = [];
+
+  let session;
+  session = makeSessionDouble("l2-positions-resume", {
+    GET: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { identity: session.identity(), permissions },
+        };
+      }
+      if (apiPath === "/staff/v1/company-owners") {
+        ownerCalls += 1;
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after: null },
+        };
+      }
+      if (apiPath === "/staff/v1/companies") {
+        listCalls.push(options?.params?.query ?? {});
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [...companies.values()],
+            next_after: null,
+            constraints: AUDIT_COMPANY_CONSTRAINTS,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/companies/{company_id}") {
+        const id = options?.params?.path?.company_id;
+        const found = companies.get(id);
+        return found
+          ? { response: { ok: true, status: 200 }, data: found }
+          : { response: { ok: false, status: 404 }, error: {} };
+      }
+      if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [],
+            next_after: null,
+            limit: 20,
+            constraints: {
+              version: "v1",
+              title_characters: 200,
+              jd_content_characters: 20000,
+              jd_source_characters: 500,
+              page_size: 20,
+              max_page_size: 200,
+              search_characters: 120,
+            },
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath, options) => {
+      const key = options?.params?.header?.["Idempotency-Key"] ?? null;
+      postCalls.push({ apiPath, key, body: structuredClone(options?.body) });
+      if (apiPath === "/staff/v1/companies") {
+        const created = makeAuditCompany({
+          id: "comp-created",
+          name: options.body.name,
+        });
+        companies.set(created.id, created);
+        return {
+          response: { ok: true, status: 201 },
+          data: {
+            company: created,
+            duplicate_suggestions: [],
+            replayed: false,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/companies/{company_id}") {
+        const id = options.params.path.company_id;
+        const updated = {
+          ...companies.get(id),
+          name: options.body.name,
+          revision: companies.get(id).revision + 1,
+        };
+        companies.set(id, updated);
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            company: updated,
+            duplicate_suggestions: [],
+            replayed: false,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/companies/{company_id}/archive") {
+        const id = options.params.path.company_id;
+        const archived = {
+          ...companies.get(id),
+          revision: companies.get(id).revision + 1,
+          archived_at: "2026-12-26T09:00:00Z",
+        };
+        companies.set(id, archived);
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            company: archived,
+            duplicate_suggestions: [],
+            replayed: false,
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const snapshot = Object.freeze({
+    state: "active",
+    message: "",
+    pending: false,
+    identity: session.identity(),
+  });
+  const desktopAccess = {
+    configuration: PEOPLE_TEST_CONFIG,
+    session,
+    snapshot: () => snapshot,
+    subscribe: () => () => {},
+    initialize: async () => {},
+    logout: async () => {},
+    recheck: async () => true,
+  };
+  const activeShellAccess = {
+    authority: null,
+    state: "ready",
+    value: { identity: session.identity(), permissions },
+    errorMessage: "",
+  };
+
+  async function runCase({ name, command, expectedTargetId, expectedSuccess }) {
+    listCalls.length = 0;
+    ownerCalls = 0;
+    postCalls.length = 0;
+    companyCommands(session).clear();
+    companyCommands(session).set(command.target, command);
+
+    let currentRoute = { page: "positions", companyId: "comp-1" };
+    function RouteHost() {
+      const [route, setRoute] = HarnessReact.useState(currentRoute);
+      currentRoute = route;
+      const onSelectCompany = (id) => {
+        setRoute((prev) => ({ page: prev.page, companyId: id }));
+      };
+      const onOpenCompanyRoute = (id) => {
+        setRoute({ page: "companies", companyId: id });
+      };
+      return route.page === "positions"
+        ? h(PositionsSection, {
+            access: desktopAccess,
+            activeShellAccess,
+            blocked: false,
+            companyId: route.companyId,
+            positionRequest: null,
+            onPositionRequestTaken: () => {},
+            onSelectCompany,
+            onOpenCompanyRoute,
+            onOpenPosition: () => {},
+            onAccessRecheck: async () => true,
+          })
+        : h(CompanyArea, {
+            access: desktopAccess,
+            showIdentity: false,
+            selectedId: route.companyId,
+            onSelect: onSelectCompany,
+            onOpenPosition: () => {},
+          });
+    }
+
+    clearScreenMemory();
+    const view = mount(RouteHost, {});
+    const resumeBtn = () =>
+      view.find(
+        (n) => n.type === "button" && n.text().trim() === "Tiếp tục thao tác",
+      );
+    try {
+      await view.waitFor(
+        () =>
+          resumeBtn() !== null &&
+          view.find(
+            (n) =>
+              n.props.role === "region" &&
+              n.props["aria-label"] === "Vị trí và tiêu chí đánh giá",
+          ) !== null,
+      );
+      assert.equal(
+        listCalls.length,
+        0,
+        `${name}: no company list on positions`,
+      );
+      assert.equal(ownerCalls, 0, `${name}: no owners fetch on positions`);
+      assert.equal(
+        resumeBtn()?.props["aria-disabled"],
+        undefined,
+        `${name}: button must be enabled on positions`,
+      );
+
+      resumeBtn().props.onClick({ preventDefault() {} });
+      await view.flush();
+
+      await view.waitFor(
+        () =>
+          currentRoute.page === "companies" &&
+          currentRoute.companyId === expectedTargetId &&
+          resumeBtn() !== null &&
+          resumeBtn()?.props["aria-disabled"] === undefined,
+      );
+
+      resumeBtn().props.onClick({ preventDefault() {} });
+      await view.flush();
+      await view.waitFor(
+        () => view.text().includes(expectedSuccess) && resumeBtn() === null,
+      );
+      assert.equal(postCalls.length, 1, `${name}: confirms once`);
+      assert.equal(postCalls[0].key, command.key, `${name}: keeps key`);
+    } finally {
+      companyCommands(session).clear();
+      view.unmount();
+      clearScreenMemory();
+    }
+  }
+
+  await runCase({
+    name: "create (id: null)",
+    command: newCompanyCommand(session, "create", null, {
+      ...draftOf(null),
+      name: "Công ty Tạo Dở",
+    }),
+    expectedTargetId: null,
+    expectedSuccess: "Đã tạo công ty.",
+  });
+  await runCase({
+    name: "edit same company (comp-1)",
+    command: newCompanyCommand(session, "edit", comp1, {
+      ...draftOf(comp1),
+      name: "Công ty Một Đã Sửa",
+    }),
+    expectedTargetId: "comp-1",
+    expectedSuccess: "Đã cập nhật công ty.",
+  });
+  await runCase({
+    name: "archive other company (comp-2)",
+    command: newCompanyCommand(session, "archive", comp2, draftOf(comp2)),
+    expectedTargetId: "comp-2",
+    expectedSuccess: "Đã lưu trữ công ty.",
+  });
+});
+
+test("CandidateWorkspace and CompanyWorkspace reconcile selected rows when page load fails (page === null) instead of leaking stale labels", async () => {
+  const {
+    CandidateWorkspace,
+    CandidateRequestError,
+    CompanyWorkspace,
+    clearScreenMemory,
+  } = loadPeopleModules();
+
+  // Part A: CandidateWorkspace masks expired candidate before opening DeleteCandidatesDialog.
+  {
+    const candId = "00000001-0000-4000-8000-000000000001";
+    const candA = makeAuditCandidate({
+      id: candId,
+      display_name: "Nguyễn Văn A",
+      revision: 1,
+    });
+    const candAExpired = makeAuditCandidate({
+      id: candId,
+      display_name: null,
+      email: null,
+      phone: null,
+      consent_status: "expired",
+      revision: 1,
+    });
+    const candB = makeAuditCandidate({
+      id: "00000002-0000-4000-8000-000000000002",
+      display_name: "Trần Thị B",
+      revision: 1,
+    });
+    const candC = makeAuditCandidate({
+      id: "00000003-0000-4000-8000-000000000003",
+      display_name: "Lê Văn C",
+      revision: 1,
+    });
+    let expired = false;
+    let failList = false;
+    const env = makeAuditCandidateEnv({
+      name: "l3-cand-null-page",
+      permissions: ["candidate.read", "candidate.write", "staff.manage"],
+      onList: async (after, limit) => {
+        if (failList) {
+          throw new CandidateRequestError(503, {
+            code: "CANDIDATE_SERVICE_UNAVAILABLE",
+            message: "Dịch vụ tạm thời gián đoạn.",
+            field: null,
+            action: "retry_same_command",
+            errors: [],
+          });
+        }
+        const currentA = expired ? candAExpired : candA;
+        if (limit !== undefined) {
+          return {
+            items: [currentA, candB, candC],
+            next_after: null,
+            limit,
+            constraints: env.metadata.constraints,
+          };
+        }
+        if (after === "cur-2") {
+          return {
+            items: [candC],
+            next_after: null,
+            limit: 20,
+            constraints: env.metadata.constraints,
+          };
+        }
+        return {
+          items: [currentA, candB],
+          next_after: "cur-2",
+          limit: 20,
+          constraints: env.metadata.constraints,
+        };
+      },
+    });
+
+    clearScreenMemory();
+    const view = mount(
+      () =>
+        h(
+          PdfUploads,
+          { session: env.session, progressIntervalMs: 1000 },
+          h(CandidateWorkspace, {
+            session: env.session,
+            client: env.client,
+            access: env.access,
+            selectedId: null,
+            onSelect: () => {},
+            onOpenPositions: () => {},
+            blocked: false,
+          }),
+        ),
+      {},
+    );
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.props.role === "checkbox" &&
+              n.props["aria-label"] === "Chọn Nguyễn Văn A",
+          ) !== null,
+      );
+      view
+        .find(
+          (n) =>
+            n.props.role === "checkbox" &&
+            n.props["aria-label"] === "Chọn Nguyễn Văn A",
+        )
+        .props.onClick();
+      await view.flush();
+
+      expired = true;
+      failList = true;
+      view
+        .find((n) => n.type === "button" && n.text().trim() === "Trang tiếp")
+        .props.onClick();
+      await view.flush();
+      await view.waitFor(() =>
+        view.text().includes("Dịch vụ tạm thời gián đoạn."),
+      );
+
+      // Delete while server still returns 503 -> blocks dialog, reports check error, never exposes stale name.
+      view
+        .find(
+          (n) => n.type === "button" && n.text().trim() === "Xóa 1 ứng viên",
+        )
+        .props.onClick();
+      await view.flush();
+      await view.waitFor(() =>
+        view.text().includes("Chưa kiểm tra được các mục đã chọn."),
+      );
+      assert.equal(
+        view.find((n) => n.props.role === "dialog"),
+        null,
+      );
+      assert.equal(view.text().includes("Nguyễn Văn A"), false);
+
+      // Server recovers -> Retry reconciles masked label before opening DeleteCandidatesDialog.
+      failList = false;
+      view
+        .find((n) => n.type === "button" && n.text().trim() === "Thử lại")
+        .props.onClick();
+      await view.flush();
+      await view.waitFor(
+        () => view.find((n) => n.props.role === "dialog") !== null,
+      );
+      const dialogText = view.find((n) => n.props.role === "dialog").text();
+      assert.ok(dialogText.includes("Hồ sơ #00000001"));
+      assert.equal(dialogText.includes("Nguyễn Văn A"), false);
+    } finally {
+      view.unmount();
+      clearScreenMemory();
+    }
+  }
+
+  // Part B: CompanyWorkspace reconciles renamed company on page === null before opening DeleteCompaniesDialog.
+  {
+    const compA = makeAuditCompany({
+      id: "comp-a",
+      name: "Công ty Cũ",
+      revision: 1,
+    });
+    const compARenamed = makeAuditCompany({
+      id: "comp-a",
+      name: "Công ty Đã Đổi Tên",
+      revision: 2,
+    });
+    const compB = makeAuditCompany({
+      id: "comp-b",
+      name: "Công ty Hai",
+      revision: 1,
+    });
+    const compC = makeAuditCompany({
+      id: "comp-c",
+      name: "Công ty Ba",
+      revision: 1,
+    });
+    let renamed = false;
+    let failList = false;
+    let previewCalls = 0;
+    const previewGate = makeDeferred();
+    let session;
+    session = makeSessionDouble("l3-comp-null-page", {
+      GET: async (apiPath, options) => {
+        if (apiPath === "/staff/v1/access") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              identity: session.identity(),
+              permissions: ["company.read", "company.write", "staff.manage"],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/company-owners") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [], next_after: null },
+          };
+        }
+        if (apiPath === "/staff/v1/companies") {
+          if (failList) {
+            return {
+              response: { ok: false, status: 503 },
+              error: {
+                code: "COMPANY_SERVICE_UNAVAILABLE",
+                message: "Chưa tải được danh sách công ty.",
+                field: null,
+                action: null,
+              },
+            };
+          }
+          const currentA = renamed ? compARenamed : compA;
+          const query = options?.params?.query ?? {};
+          if (query.limit !== undefined) {
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                items: [currentA, compB, compC],
+                next_after: null,
+                constraints: AUDIT_COMPANY_CONSTRAINTS,
+              },
+            };
+          }
+          if (query.after === "cur-2") {
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                items: [compC],
+                next_after: null,
+                constraints: AUDIT_COMPANY_CONSTRAINTS,
+              },
+            };
+          }
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [currentA, compB],
+              next_after: "cur-2",
+              constraints: AUDIT_COMPANY_CONSTRAINTS,
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      POST: async (apiPath) => {
+        if (apiPath === "/staff/v1/companies/delete-preview") {
+          previewCalls += 1;
+          await previewGate.promise;
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              companies: [
+                {
+                  id: compARenamed.id,
+                  name: compARenamed.name,
+                  revision: compARenamed.revision,
+                  positions: 0,
+                  applications: 0,
+                  unsupported: false,
+                },
+              ],
+              totals: {
+                positions: 0,
+                applications: 0,
+                screening_runs: 0,
+                assessments: 0,
+                ai_proposals: 0,
+                messages: 0,
+                people: 0,
+              },
+              leaving: [],
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+
+    clearScreenMemory();
+    const view = mount(
+      () =>
+        h(CompanyWorkspace, {
+          session,
+          access: { recheck: async () => true },
+          selectedId: null,
+          onSelect: () => {},
+          blocked: false,
+          presentation: "companies",
+          onOpenPosition: () => {},
+        }),
+      {},
+    );
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.props.role === "checkbox" &&
+              n.props["aria-label"] === "Chọn Công ty Cũ",
+          ) !== null,
+      );
+      view
+        .find(
+          (n) =>
+            n.props.role === "checkbox" &&
+            n.props["aria-label"] === "Chọn Công ty Cũ",
+        )
+        .props.onClick();
+      await view.flush();
+
+      renamed = true;
+      failList = true;
+      view
+        .find((n) => n.type === "button" && n.text().trim() === "Trang tiếp")
+        .props.onClick();
+      await view.flush();
+      await view.waitFor(() =>
+        view.text().includes("Chưa tải được danh sách công ty."),
+      );
+
+      view
+        .find((n) => n.type === "button" && n.text().trim() === "Xóa 1 công ty")
+        .props.onClick();
+      await view.flush();
+      await view.waitFor(() =>
+        view.text().includes("Chưa kiểm tra được các mục đã chọn."),
+      );
+      assert.equal(
+        view.find((n) => n.props.role === "dialog"),
+        null,
+      );
+      assert.equal(previewCalls, 0);
+
+      failList = false;
+      view
+        .find((n) => n.type === "button" && n.text().trim() === "Thử lại")
+        .props.onClick();
+      await view.flush();
+      await view.waitFor(
+        () => view.find((n) => n.props.role === "dialog") !== null,
+      );
+      const loadingDialogText = view
+        .find((n) => n.props.role === "dialog")
+        .text();
+      assert.ok(loadingDialogText.includes("Công ty Đã Đổi Tên"));
+      assert.equal(loadingDialogText.includes("Công ty Cũ"), false);
+      previewGate.resolve();
+      await view.waitFor(() =>
+        view.text().includes("Công ty này chưa có vị trí nào."),
+      );
+    } finally {
+      previewGate.resolve();
+      view.unmount();
+      clearScreenMemory();
+    }
+  }
+});

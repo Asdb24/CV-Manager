@@ -18,11 +18,35 @@ import { withCriterionKeys } from "./criterion-key";
 import { decimalInput } from "./exact-decimal";
 import { jdSourceOrDefault } from "./jd-source";
 import {
+  keepDetachedCommandOutcome,
   read,
+  takeDetachedCommandOutcome,
   type Pending,
   type SourceDraft,
   type TransportResult,
 } from "./workspace-store";
+
+/** Drops draft-bound conflict/quality fields when switching away resets a position's draft. */
+export function discardDetachedDraftOutcome(
+  session: MemorySessionState,
+  authority: string | null,
+  companyId: string,
+  positionId: string | null,
+): void {
+  const outcome = takeDetachedCommandOutcome(session, companyId, positionId);
+  if (
+    outcome &&
+    (outcome.kind === "success" ||
+      (!outcome.conflict &&
+        !outcome.restoreConflict &&
+        outcome.quality === null))
+  ) {
+    keepDetachedCommandOutcome(session, authority, companyId, positionId, {
+      ...outcome,
+      rubricResult: null,
+    });
+  }
+}
 
 export interface PositionDetailBundle {
   position: Position;

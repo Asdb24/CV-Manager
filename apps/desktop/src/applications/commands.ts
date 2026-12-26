@@ -5,6 +5,7 @@ import type {
   ApplicationResult,
   ApplicationStage,
 } from "@cv/api-client/application";
+import { staffAuthorityKey } from "@cv/api-client/company";
 import type { MemorySessionState, SessionTicket } from "@cv/api-client/session";
 import type { Candidate } from "../candidates/client";
 import { CandidateCommandVault } from "../candidates/lifecycle";
@@ -46,7 +47,7 @@ export function stageReasonRequired(
   );
 }
 
-type Completion =
+export type ApplicationCommandCompletion =
   | { ok: true; value: ApplicationResult; settled: boolean }
   | { ok: false; error: unknown; settled: boolean };
 
@@ -59,14 +60,66 @@ export type ApplicationCommand = {
   privacyEpoch: string;
   selectionAtStart: string | null;
   active: boolean;
-  completion: Promise<Completion> | null;
+  completion: Promise<ApplicationCommandCompletion> | null;
 } & (
   | { kind: "create"; body: ApplicationCreate }
   | { kind: "move"; id: string; base: Application; body: ApplicationMove }
 );
 
-export const applicationCommands =
-  new CandidateCommandVault<ApplicationCommand>();
+export type SettledApplicationCommand = {
+  operation: ApplicationCommand;
+  result: ApplicationCommandCompletion;
+};
+
+type CandidateScope = Pick<
+  Candidate,
+  "id" | "scope_id" | "privacy_epoch" | "consent_status" | "archived_at"
+>;
+
+const settledSubscribed = new WeakSet<MemorySessionState>();
+const settledCommands = new WeakMap<
+  MemorySessionState,
+  { scope: string; settled: SettledApplicationCommand }
+>();
+
+function activeSettled(
+  session: MemorySessionState,
+): SettledApplicationCommand | null {
+  const scope = staffAuthorityKey(session);
+  const entry = settledCommands.get(session);
+  if (!scope || !entry) {
+    settledCommands.delete(session);
+    return null;
+  }
+  if (
+    entry.scope !== scope ||
+    entry.settled.operation.authority !== scope ||
+    !session.isCurrent(entry.settled.operation.ticket)
+  ) {
+    settledCommands.delete(session);
+    return null;
+  }
+  return entry.settled;
+}
+
+class CommandVault extends CandidateCommandVault<ApplicationCommand> {
+  begin(
+    session: MemorySessionState,
+    target: string,
+    command: ApplicationCommand,
+  ): boolean {
+    const started = super.begin(session, target, command);
+    if (started) settledCommands.delete(session);
+    return started;
+  }
+
+  purge(session: MemorySessionState): void {
+    settledCommands.delete(session);
+    super.purge(session);
+  }
+}
+
+export const applicationCommands = new CommandVault();
 
 const commandListeners = new WeakMap<MemorySessionState, Set<() => void>>();
 
@@ -92,9 +145,40 @@ export function notifyApplicationCommands(session: MemorySessionState): void {
   for (const listener of [...set]) listener();
 }
 
-function commandValidForCandidate(
+/** Records a settled command outcome for one-time delivery once a view can receive it. */
+export function recordSettledApplicationCommand(
+  session: MemorySessionState,
+  operation: ApplicationCommand,
+  result: ApplicationCommandCompletion,
+): void {
+  const scope = staffAuthorityKey(session);
+  if (
+    !scope ||
+    operation.authority !== scope ||
+    !session.isCurrent(operation.ticket)
+  ) {
+    settledCommands.delete(session);
+    return;
+  }
+  settledCommands.set(session, { scope, settled: { operation, result } });
+  if (!settledSubscribed.has(session)) {
+    settledSubscribed.add(session);
+    session.subscribe(() => {
+      const current = settledCommands.get(session);
+      if (
+        current &&
+        (current.scope !== staffAuthorityKey(session) ||
+          !session.isCurrent(current.settled.operation.ticket))
+      ) {
+        settledCommands.delete(session);
+      }
+    });
+  }
+}
+
+export function commandValidForCandidate(
   command: ApplicationCommand,
-  candidate: Candidate,
+  candidate: CandidateScope,
 ): boolean {
   return (
     command.candidateId !== candidate.id ||
@@ -103,6 +187,50 @@ function commandValidForCandidate(
       candidate.consent_status === "active" &&
       candidate.archived_at === null)
   );
+}
+
+/** Consumes a settled command outcome once for its matching active candidate scope. */
+export function takeSettledApplicationCommand(
+  session: MemorySessionState,
+  candidate: CandidateScope,
+  expectedOperation?: ApplicationCommand,
+): SettledApplicationCommand | null {
+  const settled = activeSettled(session);
+  if (!settled) return null;
+  const { operation } = settled;
+  if (operation.candidateId !== candidate.id) return null;
+  if (!commandValidForCandidate(operation, candidate)) {
+    settledCommands.delete(session);
+    return null;
+  }
+  if (expectedOperation !== undefined && operation !== expectedOperation) {
+    return null;
+  }
+  settledCommands.delete(session);
+  return settled;
+}
+
+/** Removes any stored command or undelivered outcome owned by an unavailable candidate or application. */
+export function clearApplicationCommandFor(
+  session: MemorySessionState,
+  target: { candidateId?: string; applicationId?: string },
+): void {
+  const matches = (command: ApplicationCommand) =>
+    (target.candidateId !== undefined &&
+      command.candidateId === target.candidateId) ||
+    (target.applicationId !== undefined &&
+      command.kind === "move" &&
+      command.id === target.applicationId);
+  const settled = activeSettled(session);
+  if (settled && matches(settled.operation)) {
+    settledCommands.delete(session);
+  }
+  const command = applicationCommands.current(session);
+  if (command && matches(command)) {
+    if (applicationCommands.complete(session, command.candidateId, command)) {
+      notifyApplicationCommands(session);
+    }
+  }
 }
 
 /** Reads the active command without mutating or notifying subscribers during render. */
@@ -121,6 +249,10 @@ export function currentApplicationCommand(
   session: MemorySessionState,
   candidate: Candidate,
 ): ApplicationCommand | null {
+  const settled = activeSettled(session);
+  if (settled && !commandValidForCandidate(settled.operation, candidate)) {
+    settledCommands.delete(session);
+  }
   const command = applicationCommands.activate(session);
   if (command && !commandValidForCandidate(command, candidate)) {
     applicationCommands.purge(session);

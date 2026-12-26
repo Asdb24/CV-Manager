@@ -1,8 +1,27 @@
 import type { Definition, JobSource, Rubric } from "@cv/api-client/position";
 import { reusedKeys } from "./criterion-key";
 import { defaultApprovedSourceIds } from "./jd-source";
-import { authoredPolicy } from "./rubric-policy";
+import { DEFAULT_ENGINE, authoredPolicy } from "./rubric-policy";
 import { blankDefinition, defaultRubricTitle } from "./workspace-store";
+
+export function prepareCopiedDefinition(
+  source: Definition,
+  currentJdId: string | null,
+): { next: Definition; copiedFrom: string | null } {
+  const copy = structuredClone(source);
+  const jdId = currentJdId ?? "";
+  const copiedFrom =
+    jdId !== "" && copy.jd_id !== "" && copy.jd_id !== jdId ? copy.jd_id : null;
+  return {
+    next: {
+      ...copy,
+      jd_id: jdId || copy.jd_id,
+      policy: authoredPolicy(copy.policy),
+      declared_engine: copy.declared_engine ?? { ...DEFAULT_ENGINE },
+    },
+    copiedFrom,
+  };
+}
 
 export interface ReusedRubric {
   companyName: string | null;

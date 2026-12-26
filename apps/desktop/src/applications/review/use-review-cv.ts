@@ -7,6 +7,8 @@ import {
 } from "react";
 import type { AiProposalSource } from "@cv/api-client/assessment";
 import type { MemorySessionState } from "@cv/api-client/session";
+import { checkedCandidate } from "../../candidate-adapter";
+import type { Candidate } from "../../candidates/client";
 import {
   listPdfs,
   PdfRequestError,
@@ -33,6 +35,7 @@ type ShownCvPage = {
 type LoadedCv = {
   applicationId: string;
   target: PdfTarget;
+  scopeId: string;
   documents: ReviewDocuments;
 };
 
@@ -99,12 +102,16 @@ export function useReviewCv({
   blindOn,
   paneRef,
   workRef,
+  onCandidateUpdated,
+  onAccessLost,
 }: {
   session: MemorySessionState;
   applicationId: string;
   blindOn: boolean;
   paneRef: RefObject<HTMLElement | null>;
   workRef: RefObject<HTMLDivElement | null>;
+  onCandidateUpdated: (candidate: Candidate) => void;
+  onAccessLost: () => void;
 }) {
   const [loadedCv, setLoadedCv] = useState<LoadedCv | null>(null);
   const [source, setSource] = useState<AiProposalSource | null>(null);
@@ -189,13 +196,14 @@ export function useReviewCv({
     (
       appId: string,
       target: PdfTarget,
+      scopeId: string,
       documents: ReviewDocuments,
       latest: AiProposalSource | null,
     ) => {
       const nextRecords: readonly PdfRecord[] =
         documents.state === "ready" ? documents.records : [];
       const first = pickFirstDocument(nextRecords, latest);
-      setLoadedCv({ applicationId: appId, target, documents });
+      setLoadedCv({ applicationId: appId, target, scopeId, documents });
       setSource((previous) =>
         sameSource(previous, latest) ? previous : latest,
       );
@@ -230,7 +238,7 @@ export function useReviewCv({
     const candidateId = active.target.candidate_id;
     void (async () => {
       try {
-        let nextTarget: PdfTarget | null = null;
+        let refreshed: Candidate | null = null;
         try {
           const candidateResult = await session
             .client()
@@ -239,16 +247,18 @@ export function useReviewCv({
               signal,
             });
           if (aborted()) return;
+          const status = candidateResult.response.status;
+          if (status === 401 || status === 403 || status === 404) {
+            onAccessLost();
+            return;
+          }
           if (candidateResult.response.ok && candidateResult.data) {
-            nextTarget = {
-              candidate_id: candidateResult.data.id,
-              revision: candidateResult.data.revision,
-            };
+            refreshed = checkedCandidate(candidateResult.data);
           }
         } catch {
           if (aborted()) return;
         }
-        if (nextTarget === null) {
+        if (refreshed === null) {
           setLoadedCv((previous) =>
             previous && previous.applicationId === applicationId
               ? {
@@ -259,7 +269,20 @@ export function useReviewCv({
           );
           return;
         }
-        const resolvedTarget = nextTarget;
+        const candidate = refreshed;
+        if (
+          candidate.consent_status !== "active" ||
+          candidate.archived_at !== null ||
+          candidate.scope_id !== active.scopeId
+        ) {
+          onAccessLost();
+          return;
+        }
+        onCandidateUpdated(candidate);
+        const resolvedTarget: PdfTarget = {
+          candidate_id: candidate.id,
+          revision: candidate.revision,
+        };
         const documents = await loadReviewDocuments(
           session,
           resolvedTarget,
@@ -268,7 +291,12 @@ export function useReviewCv({
         if (documents === null || aborted()) return;
         setLoadedCv((previous) =>
           previous && previous.applicationId === applicationId
-            ? { ...previous, target: resolvedTarget, documents }
+            ? {
+                ...previous,
+                target: resolvedTarget,
+                scopeId: candidate.scope_id,
+                documents,
+              }
             : previous,
         );
         if (documents.state === "ready") {
@@ -288,7 +316,7 @@ export function useReviewCv({
         }
       }
     })();
-  }, [session, applicationId]);
+  }, [session, applicationId, onCandidateUpdated, onAccessLost]);
 
   const openCv = useCallback((documentId: string) => {
     setPaneNotice(null);

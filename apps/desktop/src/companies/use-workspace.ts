@@ -129,6 +129,7 @@ export function useCompanyWorkspace({
     constraints,
     company,
     loading,
+    presentation,
     onCompany: setCompany,
     onFailure: setFailure,
     onOpenStarted: () => {

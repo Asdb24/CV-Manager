@@ -21,7 +21,7 @@ from uuid import UUID, uuid4
 
 import psycopg
 import pytest
-from cv_api.standalone import backup, cluster, journal, restore, runtime, secrets, startup
+from cv_api.standalone import backup, cli, cluster, journal, restore, runtime, secrets, startup
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.recovery import statement, verifier
@@ -1424,3 +1424,146 @@ def test_a_destination_that_fails_before_the_first_copy_is_named_as_such(
     # Tidying an unreadable folder up never replaces the error it follows.
     monkeypatch.setattr(Path, "is_file", unplugged)
     backup._discard_partial(tmp_path)
+
+
+def test_inspect_skips_permission_denied_sibling_folder_but_fails_on_io_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place = layout(tmp_path)
+    place.ensure()
+    root = (tmp_path / "backups").resolve()
+    root.mkdir()
+    foreign = make_backup(root / "cv-backup-20261209-080000", {uuid4().hex: b"%PDF foreign"})
+    mine = make_backup(root / "cv-backup-20261209-090000", {uuid4().hex: b"%PDF mine"})
+    foreign_manifest = foreign / backup.MANIFEST
+    real_exists = Path.exists
+    real_is_dir = Path.is_dir
+
+    def deny_manifest(self: Path, *args: Any, **kwargs: Any) -> bool:
+        if self == foreign_manifest:
+            raise PermissionError(errno.EACCES, "Access is denied")
+        return real_exists(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "exists", deny_manifest)
+        listed = backup.inspect(place, root, check=False, pre_upgrade=False)["backups"]
+        assert [Path(item["folder"]) for item in listed] == [mine]
+        # Directly inspecting the unreadable backup folder still reports it unreadable.
+        with pytest.raises(StandaloneError) as direct:
+            backup.inspect(place, foreign, check=False, pre_upgrade=False)
+        assert code(direct) == "BACKUP_SOURCE_UNREADABLE"
+
+    def deny_dir(self: Path, *args: Any, **kwargs: Any) -> bool:
+        if self == foreign:
+            raise PermissionError(errno.EACCES, "Access is denied")
+        return real_is_dir(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "is_dir", deny_dir)
+        listed = backup.inspect(place, root, check=False, pre_upgrade=False)["backups"]
+        assert [Path(item["folder"]) for item in listed] == [mine]
+
+    def unplugged_drive(self: Path, *args: Any, **kwargs: Any) -> bool:
+        if self == foreign_manifest:
+            raise OSError(errno.EIO, "I/O error")
+        return real_exists(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "exists", unplugged_drive)
+        with pytest.raises(StandaloneError) as caught:
+            backup.inspect(place, root, check=False, pre_upgrade=False)
+        assert code(caught) == "BACKUP_SOURCE_UNREADABLE"
+
+
+@pytest.mark.parametrize(
+    ("running_port", "expected"),
+    [(None, "DATABASE_STOPPED"), (15432, "BACKUP_DUMP_FAILED")],
+)
+def test_database_disconnect_during_backup_sql_raises_standalone_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    running_port: int | None,
+    expected: str,
+) -> None:
+    place = layout(tmp_path)
+    place.ensure()
+    owner = OwnerPasswords("a" * 43, "b" * 43)
+    lost = psycopg.OperationalError("server closed the connection unexpectedly")
+
+    class BrokenConnection:
+        def execute(self, *args: object, **kwargs: object) -> Any:
+            raise lost
+
+    @contextmanager
+    def broken_connect(*args: object, **kwargs: object) -> Iterator[BrokenConnection]:
+        yield BrokenConnection()
+
+    monkeypatch.setattr(cluster, "connect", broken_connect)
+    monkeypatch.setattr(cluster, "running_port", lambda _layout: running_port)
+
+    with pytest.raises(StandaloneError) as head_caught:
+        backup._require_head(place, 15432, owner)
+    assert code(head_caught) == expected
+
+    monkeypatch.setattr(journal, "reconcile", lambda *args, **kwargs: None)
+    missing = (backup.Document(uuid4(), 10, "0" * 64), "missing")
+    with pytest.raises(StandaloneError) as explain_caught:
+        backup._explain(place, 15432, owner, [missing])
+    assert code(explain_caught) == expected
+
+    destination = tmp_path / "out"
+    destination.mkdir()
+
+    @contextmanager
+    def fake_database(_layout: Layout) -> Iterator[tuple[int, OwnerPasswords]]:
+        yield 15432, owner
+
+    snap = backup._Snapshot(
+        identifier="00000001-00000001-1",
+        schema="0059_privacy_fence",
+        instance_id=uuid4(),
+        database_bytes=100,
+        quarantined=0,
+        documents=(),
+    )
+
+    def fake_dump(
+        _layout: Layout, _port: int, _password: str, _snapshot: str, target: Path
+    ) -> tuple[int, str]:
+        data = b"PGDMP synthetic"
+        target.write_bytes(data)
+        return len(data), hashlib.sha256(data).hexdigest()
+
+    class Room:
+        free = 1024 * 1024 * 1024
+
+    monkeypatch.setattr(backup, "_database", fake_database)
+    monkeypatch.setattr(backup, "_require_head", lambda *_args: snap.schema)
+    monkeypatch.setattr(backup, "open_store", lambda *_args, **_kwargs: _EmptyStore())
+    monkeypatch.setattr(runtime, "installed", lambda _layout: object())
+    monkeypatch.setattr(backup, "_snapshot", lambda _connection: snap)
+    monkeypatch.setattr(backup, "_protect", lambda _partial: False)
+    monkeypatch.setattr(backup, "_dump", fake_dump)
+    monkeypatch.setattr(shutil, "disk_usage", lambda _path: Room())
+
+    with pytest.raises(StandaloneError) as commit_caught:
+        backup.create(place, destination)
+    assert code(commit_caught) == expected
+    assert list(destination.iterdir()) == []
+
+    capsys.readouterr()
+    exit_code = cli.main(
+        [
+            "backup",
+            "--payload",
+            str(place.payload),
+            "--data",
+            str(place.data),
+            "--to",
+            str(destination),
+        ]
+    )
+    assert exit_code == cli.REFUSED
+    assert capsys.readouterr().err.strip() == expected
+    assert list(destination.iterdir()) == []

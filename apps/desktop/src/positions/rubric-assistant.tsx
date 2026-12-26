@@ -32,7 +32,8 @@ import {
 } from "./assistant-status";
 import {
   RUBRIC_ASSIST_SOURCE_CEILING,
-  defaultApprovedSourceIds,
+  reconcileAssistantPickedSources,
+  resolveAssistantSources,
 } from "./jd-source";
 import { AssistantTurnItem } from "./rubric-assistant-draft";
 import {
@@ -144,19 +145,16 @@ export function RubricAssistant({
     sourceLimit !== undefined
       ? Math.min(sourceLimit, RUBRIC_ASSIST_SOURCE_CEILING)
       : RUBRIC_ASSIST_SOURCE_CEILING;
-  const defaultSelectedIds = new Set(
-    defaultApprovedSourceIds(approvedSources, maxSources),
-  );
-  const rawSourceIds = approvedSources
-    .filter(
-      (source) => pickedSources[source.id] ?? defaultSelectedIds.has(source.id),
-    )
-    .map((source) => source.id);
-  const sourceIds =
-    rawSourceIds.length > maxSources
-      ? rawSourceIds.slice(-maxSources)
-      : rawSourceIds;
+  const { defaultSelectedIds, sourceIds, hasOverflow } =
+    resolveAssistantSources(approvedSources, pickedSources, maxSources);
   const atSourceLimit = sourceIds.length >= maxSources;
+
+  useEffect(() => {
+    if (!hasOverflow) return;
+    setPickedSources((old) =>
+      reconcileAssistantPickedSources(approvedSources, old, maxSources),
+    );
+  }, [hasOverflow, approvedSources, maxSources]);
   const [text, setText] = useState(
     () =>
       keptInitial?.draftText ??
