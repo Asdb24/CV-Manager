@@ -82,7 +82,7 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   - AI chạy trên card đồ họa NVIDIA, AMD hoặc Intel bằng bản Vulkan có sẵn trong bộ cài; không chạy
     được thì tự về bộ xử lý.
   - `release.yml` thử nâng cấp từ cả 0.1.0 và 0.1.1.
-  - Còn lại: số đo chất lượng AI trên card, CI, Codex, merge, chạy `release.yml` rồi đăng (chủ dự án đã
+  - Số đo AI trên card đồ họa: `docs/design/GPU_DEVICE.md`. Còn lại: CI, Codex, merge, chạy `release.yml` rồi đăng (chủ dự án đã
     đồng ý đăng khi mọi kiểm tra đạt).
 
 - **Bản 0.1.1 (24/12/2026), đã đăng:** [v0.1.1](https://github.com/Asdb24/CV-Manager/releases/tag/v0.1.1)

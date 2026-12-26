@@ -240,9 +240,11 @@ chấm CV gần nhất AI chạy bằng card đồ họa nào hay bằng bộ x�
 luôn chạy bằng CPU. Chương trình AI bị dừng nếu dùng quá 5 GiB RAM.
 
 Trên 24 CV dùng khi phát triển, CUDA mất khoảng 70 giây mỗi CV, nhanh hơn 4,4 lần so với CPU
-(khoảng 307 giây), và 130 trên 142 tiêu chí ra cùng mức ở hai thiết bị. Số đo tương ứng cho Vulkan
-trên 24 CV phát triển và trên lô 5 CV trong ứng dụng: chưa đo (xem
-[docs/design/GPU_DEVICE.md](docs/design/GPU_DEVICE.md)).
+(khoảng 307 giây), và 130 trên 142 tiêu chí ra cùng mức ở hai thiết bị. Bản
+Vulkan của bộ cài, đo sau đó ở chế độ theo lô: khoảng 45 giây mỗi CV so với 233 giây trên CPU, và
+137 trên 148 tiêu chí cùng mức. Cả lô 5 CV trong ứng dụng xong sau gần 3 phút trên RTX 4060 Laptop,
+còn trên CPU của cùng máy là hơn 11 phút. Chi tiết và những máy chưa thử:
+[docs/design/GPU_DEVICE.md](docs/design/GPU_DEVICE.md).
 
 ## Hiệu năng đo thực tế
 
@@ -399,8 +401,7 @@ Yêu cầu:
 - Không cần quyền quản trị, không cần cài riêng Python, PostgreSQL hay Node. Không cần Internet để
   dùng; chỉ cần khi tải mô hình AI hoặc tải bản cập nhật trong ứng dụng.
 
-Tải bộ cài (dung lượng bản kèm Vulkan chưa đo; bản 0.1.1 khoảng 70 MB, và thư mục cài cần thêm
-khoảng 86 MB cho bản Vulkan) và tệp `SHA256SUMS.txt` ở trang
+Tải bộ cài (khoảng 75 MB; thư mục cài có thêm khoảng 86 MB cho phần chạy trên card đồ họa) và tệp `SHA256SUMS.txt` ở trang
 [Releases](https://github.com/Asdb24/CV-Manager/releases). Bộ cài do quy trình
 [Release](.github/workflows/release.yml) dựng trên GitHub Actions. Bộ cài chưa có chữ ký số, nên
 Windows SmartScreen hiện cảnh báo "Windows protected your PC"; bấm **More info** rồi **Run anyway**
