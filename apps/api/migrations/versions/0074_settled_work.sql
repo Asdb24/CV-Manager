@@ -191,7 +191,8 @@ END $$;
 CREATE OR REPLACE FUNCTION cv.screening_run_rescore_v2(source uuid,title text,key uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
 DECLARE actor jsonb; t uuid; u uuid; s cv.screening_run; p cv.position; r cv.screening_run;
- a cv.application; sc cv.privacy_scope; fingerprint cv.digest; prior uuid; item record;
+ a cv.application; sc cv.privacy_scope; fingerprint cv.digest; prior uuid; scopes uuid[]; apps uuid[];
+ item record;
 BEGIN
  actor:=cv.staff_require_v2('candidate.write');t:=(actor->>'tenant_id')::uuid;u:=(actor->>'user_id')::uuid;
  IF source IS NULL OR key IS NULL OR title IS NULL OR char_length(title) NOT BETWEEN 1 AND 120
@@ -229,34 +230,32 @@ BEGIN
  VALUES(t,gen_random_uuid(),p.id,p.current_rubric_definition_id,title,u,source) RETURNING * INTO r;
  -- Candidates, profiles and scopes are locked in one order after company/position, so concurrent
  -- copies and candidate writes never deadlock; a scope staff may no longer use is left out
- -- without throwing or registering an obligation.
+ -- without throwing or registering an obligation. The applications are listed once: one added to
+ -- the source meanwhile is not copied, as its candidate was not locked.
+ SELECT array_agg(i.scope_id ORDER BY i.added_at,i.application_id),
+  array_agg(i.application_id ORDER BY i.added_at,i.application_id) INTO scopes,apps
+ FROM cv.screening_item i WHERE (i.tenant_id,i.run_id)=(t,source);
  PERFORM 1 FROM cv.candidate c WHERE c.tenant_id=t AND c.id IN (
-  SELECT a0.candidate_id FROM cv.screening_item i
-  JOIN cv.application a0
-   ON (a0.tenant_id,a0.scope_id,a0.id)=(i.tenant_id,i.scope_id,i.application_id)
-  WHERE (i.tenant_id,i.run_id)=(t,source)
+  SELECT a0.candidate_id FROM unnest(scopes,apps) x(scope_id,application_id)
+  JOIN cv.application a0 ON (a0.tenant_id,a0.scope_id,a0.id)=(t,x.scope_id,x.application_id)
  ) ORDER BY c.id FOR SHARE;
  PERFORM 1 FROM cv.candidate_profile_v2 pr WHERE pr.tenant_id=t AND pr.candidate_id IN (
-  SELECT a0.candidate_id FROM cv.screening_item i
-  JOIN cv.application a0
-   ON (a0.tenant_id,a0.scope_id,a0.id)=(i.tenant_id,i.scope_id,i.application_id)
-  WHERE (i.tenant_id,i.run_id)=(t,source)
+  SELECT a0.candidate_id FROM unnest(scopes,apps) x(scope_id,application_id)
+  JOIN cv.application a0 ON (a0.tenant_id,a0.scope_id,a0.id)=(t,x.scope_id,x.application_id)
  ) ORDER BY pr.candidate_id FOR SHARE;
  FOR sc IN SELECT * FROM cv.privacy_scope ps WHERE ps.tenant_id=t AND ps.id IN (
-  SELECT i.scope_id FROM cv.screening_item i WHERE (i.tenant_id,i.run_id)=(t,source)
+  SELECT unnest(scopes)
   UNION
-  SELECT pr.current_scope_id FROM cv.screening_item i
-  JOIN cv.application a0
-   ON (a0.tenant_id,a0.scope_id,a0.id)=(i.tenant_id,i.scope_id,i.application_id)
+  SELECT pr.current_scope_id FROM unnest(scopes,apps) x(scope_id,application_id)
+  JOIN cv.application a0 ON (a0.tenant_id,a0.scope_id,a0.id)=(t,x.scope_id,x.application_id)
   JOIN cv.candidate_profile_v2 pr
    ON (pr.tenant_id,pr.candidate_id)=(a0.tenant_id,a0.candidate_id)
-  WHERE (i.tenant_id,i.run_id)=(t,source)
  ) ORDER BY ps.id FOR SHARE
  LOOP
   PERFORM cv.lock_authority_policies(t,to_jsonb(sc));
  END LOOP;
- FOR item IN SELECT i.scope_id,i.application_id FROM cv.screening_item i
-  WHERE (i.tenant_id,i.run_id)=(t,source) ORDER BY i.added_at,i.application_id
+ FOR item IN SELECT x.scope_id,x.application_id
+  FROM unnest(scopes,apps) WITH ORDINALITY x(scope_id,application_id,place) ORDER BY x.place
  LOOP
   SELECT * INTO a FROM cv.application
   WHERE (tenant_id,scope_id,id)=(t,item.scope_id,item.application_id) FOR SHARE;

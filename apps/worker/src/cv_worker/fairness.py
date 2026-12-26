@@ -165,8 +165,8 @@ def twin(pages: Sequence[str], known_name: str | None = None) -> Twin:
         if low <= len(name.split()) <= high and not any(name_spans(name, seen) for seen in names):
             names.append(name)
     if names:
-        taken = {name.casefold() for name in names}
-        other = TWIN_NAMES[1] if TWIN_NAMES[0].casefold() in taken else TWIN_NAMES[0]
+        taken = any(name_spans(name, TWIN_NAMES[0]) for name in names)
+        other = TWIN_NAMES[1] if taken else TWIN_NAMES[0]
         for name in names:
             if not any(name_spans(page, name) for page in pages):
                 continue
