@@ -398,6 +398,8 @@ for (const width of [1280, 1024]) {
       role: "recruiter",
       active: true,
       revision: 1,
+      signed_in: false,
+      last_sign_in_at: null,
     };
     const target = {
       ...first,

@@ -913,6 +913,60 @@ def test_an_update_compares_both_active_flags(workspace: AuthWorkspace) -> None:
     assert audit(w, "staff-rename") == []
 
 
+def test_staff_list_reports_sign_in_status_without_changing_write_receipts(
+    workspace: AuthWorkspace,
+) -> None:
+    w = workspace
+    admin = start(w)
+    created = create(w, admin, "synthetic-status")
+    assert "signed_in" not in created and "last_sign_in_at" not in created
+
+    def listed_row(user_id: str) -> dict[str, Any]:
+        rows: list[dict[str, Any]] = checked(w.client.get(USERS, headers=admin.headers()))
+        matches = [row for row in rows if row["user_id"] == user_id]
+        assert len(matches) == 1
+        return matches[0]
+
+    admin_row = listed_row(admin.user)
+    assert admin_row["signed_in"] is True and admin_row["last_sign_in_at"] is not None
+    fresh_row = listed_row(created["user_id"])
+    assert fresh_row["signed_in"] is False and fresh_row["last_sign_in_at"] is None
+
+    first = sign_in(w, "synthetic-status")
+    signed_in_row = listed_row(created["user_id"])
+    assert signed_in_row["signed_in"] is True
+    assert signed_in_row["last_sign_in_at"] is not None
+    first_created = checked(sessions(w, admin, created["user_id"]))["sessions"][0]["created_at"]
+    assert signed_in_row["last_sign_in_at"] == first_created
+
+    checked(w.client.post("/auth/v1/logout", headers=first.headers()))
+    signed_out_row = listed_row(created["user_id"])
+    assert signed_out_row["signed_in"] is False
+    assert signed_out_row["last_sign_in_at"] == first_created
+
+    second = sign_in(w, "synthetic-status")
+    second_row = listed_row(created["user_id"])
+    assert second_row["signed_in"] is True and second_row["last_sign_in_at"] is not None
+    checked(revoke_all(w, admin, created["user_id"]))
+    assert not alive(w, second)
+    revoked_row = listed_row(created["user_id"])
+    assert revoked_row["signed_in"] is False
+    assert revoked_row["last_sign_in_at"] == second_row["last_sign_in_at"]
+
+    updated = checked(
+        w.client.post(
+            f"{USERS}/{created['user_id']}",
+            headers=admin.headers(),
+            json={"expected_revision": created["revision"], "role": "recruiter", "active": False},
+        )
+    )
+    assert "signed_in" not in updated and "last_sign_in_at" not in updated
+    reset_receipt = checked(
+        reset(w, admin, created["user_id"], new_password(), updated["revision"])
+    )
+    assert "signed_in" not in reset_receipt and "last_sign_in_at" not in reset_receipt
+
+
 def test_functions_and_tables_are_guarded(workspace: AuthWorkspace) -> None:
     w = workspace
     start(w)

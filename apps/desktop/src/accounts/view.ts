@@ -1,6 +1,7 @@
 // How the staff account screen words names, passwords and sessions. Pure (no React, no CSS),
 // so Node runs it in tests.
 import { passwordPolicyText, type PasswordLimits } from "../companies/access";
+import { formatTimestamp } from "../format";
 
 export const DISPLAY_NAME_MAX = 80;
 
@@ -35,6 +36,44 @@ export function staffLabel(person: {
 }): string {
   const name = person.display_name?.trim();
   return name ? name : person.login_name;
+}
+
+export type StaffStatus = {
+  label: string;
+  variant: "destructive" | "success" | "secondary";
+  detail: string | null;
+};
+
+/** How a staff account's sign-in status is shown in the directory table. */
+export function staffStatus(row: {
+  active: boolean;
+  signed_in: boolean;
+  last_sign_in_at: string | null;
+}): StaffStatus {
+  if (!row.active) {
+    return { label: "Đã vô hiệu hóa", variant: "destructive", detail: null };
+  }
+  if (row.signed_in) {
+    return {
+      label: "Đang đăng nhập",
+      variant: "success",
+      detail: row.last_sign_in_at
+        ? `Từ ${formatTimestamp(row.last_sign_in_at)}`
+        : null,
+    };
+  }
+  if (row.last_sign_in_at) {
+    return {
+      label: "Đã đăng xuất",
+      variant: "secondary",
+      detail: `Lần gần nhất ${formatTimestamp(row.last_sign_in_at)}`,
+    };
+  }
+  return {
+    label: "Chưa đăng nhập",
+    variant: "secondary",
+    detail: "Không có lần nào trong 7 ngày qua",
+  };
 }
 
 // Control, format, surrogate, private-use, unassigned, line and paragraph separator

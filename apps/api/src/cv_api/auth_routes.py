@@ -16,6 +16,7 @@ from cv_foundation.auth_contracts import (
     SessionRevoke,
     StaffCreate,
     StaffIdentity,
+    StaffListed,
     StaffPasswordChange,
     StaffPasswordReset,
     StaffRecord,
@@ -98,8 +99,8 @@ def router(authentication: Authentication) -> APIRouter:
         authentication.revoke(token, body.session_id)
         return Confirmed()
 
-    @routes.get("/staff/v1/users", operation_id="listStaff", response_model=list[StaffRecord])
-    def users(token: StaffProof, after: UUID | None = None) -> list[StaffRecord]:
+    @routes.get("/staff/v1/users", operation_id="listStaff", response_model=list[StaffListed])
+    def users(token: StaffProof, after: UUID | None = None) -> list[StaffListed]:
         return authentication.list_staff(token, after)
 
     @routes.post("/staff/v1/users", operation_id="createStaff", response_model=StaffRecord)

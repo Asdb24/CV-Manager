@@ -196,6 +196,17 @@ class StaffRecord(ClosedModel):
     display_name: str | None = None
 
 
+class StaffListed(StaffRecord):
+    """A staff account in the directory with its session summary.
+
+    Derived from cv.staff_sessions_v1, which returns only live sessions and sessions that ended
+    or expired within the last 7 days; last_sign_in_at is None when there is none in that window.
+    """
+
+    signed_in: bool
+    last_sign_in_at: datetime | None
+
+
 class StaffCreate(PasswordInput):
     login_name: LoginName
     role: StaffRole

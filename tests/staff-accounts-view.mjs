@@ -59,7 +59,9 @@ const {
   sessionsReadProblem,
   staffLabel,
   staffRefusalText,
+  staffStatus,
 } = await import("../apps/desktop/src/accounts/view.ts");
+const { formatTimestamp } = await import("../apps/desktop/src/format.ts");
 const { AccountCommands, subscribeAuthorityScope } =
   await import("../apps/desktop/src/accounts/commands.ts");
 
@@ -78,6 +80,63 @@ test("a person is shown by their display name, else their login name", () => {
   assert.equal(
     staffLabel({ login_name: "lan.nguyen", display_name: " Nguyễn Lan " }),
     "Nguyễn Lan",
+  );
+});
+
+test("staffStatus distinguishes disabled, signed in, signed out and never signed in", () => {
+  const signedInAt = "2026-12-26T08:15:00Z";
+  const signedOutAt = "2026-12-24T10:30:00Z";
+  assert.deepEqual(
+    staffStatus({
+      active: false,
+      signed_in: true,
+      last_sign_in_at: signedInAt,
+    }),
+    { label: "Đã vô hiệu hóa", variant: "destructive", detail: null },
+  );
+  assert.deepEqual(
+    staffStatus({
+      active: false,
+      signed_in: false,
+      last_sign_in_at: null,
+    }),
+    { label: "Đã vô hiệu hóa", variant: "destructive", detail: null },
+  );
+  assert.deepEqual(
+    staffStatus({
+      active: true,
+      signed_in: true,
+      last_sign_in_at: signedInAt,
+    }),
+    {
+      label: "Đang đăng nhập",
+      variant: "success",
+      detail: `Từ ${formatTimestamp(signedInAt)}`,
+    },
+  );
+  assert.deepEqual(
+    staffStatus({
+      active: true,
+      signed_in: false,
+      last_sign_in_at: signedOutAt,
+    }),
+    {
+      label: "Đã đăng xuất",
+      variant: "secondary",
+      detail: `Lần gần nhất ${formatTimestamp(signedOutAt)}`,
+    },
+  );
+  assert.deepEqual(
+    staffStatus({
+      active: true,
+      signed_in: false,
+      last_sign_in_at: null,
+    }),
+    {
+      label: "Chưa đăng nhập",
+      variant: "secondary",
+      detail: "Không có lần nào trong 7 ngày qua",
+    },
   );
 });
 
@@ -558,6 +617,8 @@ test("mounted StaffAccounts refreshes on same-scope updateIdentity and clears on
             active: true,
             revision: adminRevision,
             display_name: `Quản trị viên ${String(adminRevision)}`,
+            signed_in: true,
+            last_sign_in_at: "2026-12-26T08:00:00Z",
           },
           {
             user_id: recruiterId,
@@ -566,6 +627,8 @@ test("mounted StaffAccounts refreshes on same-scope updateIdentity and clears on
             active: true,
             revision: 3,
             display_name: "Nguyễn Lan",
+            signed_in: false,
+            last_sign_in_at: null,
           },
         ]),
       );
@@ -773,6 +836,8 @@ test("mounted StaffAccounts handles super-hard races: role loss, delayed stale r
               active: true,
               revision: adminRevision,
               display_name: `Quản trị viên ${String(adminRevision)}`,
+              signed_in: true,
+              last_sign_in_at: "2026-12-26T08:00:00Z",
             },
           ]),
         );
@@ -1008,6 +1073,8 @@ test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles
               active: true,
               revision: adminRevision,
               display_name: `Quản trị viên ${String(adminRevision)}`,
+              signed_in: true,
+              last_sign_in_at: "2026-12-26T08:00:00Z",
             },
             {
               user_id: recruiter1,
@@ -1016,6 +1083,8 @@ test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles
               active: true,
               revision: 3,
               display_name: "Nguyễn Lan",
+              signed_in: false,
+              last_sign_in_at: "2026-12-25T09:00:00Z",
             },
           ]),
         );
@@ -1029,6 +1098,8 @@ test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles
               active: true,
               revision: 1,
               display_name: "Trần Minh",
+              signed_in: false,
+              last_sign_in_at: null,
             },
           ]),
         );
@@ -1370,6 +1441,8 @@ test("V20: StaffAccounts preserves open dialogs and drafts on transient 503 and 
               active: true,
               revision: 1,
               display_name: "Quản trị viên",
+              signed_in: true,
+              last_sign_in_at: "2026-12-26T08:00:00Z",
             },
             {
               user_id: recruiterId,
@@ -1378,6 +1451,8 @@ test("V20: StaffAccounts preserves open dialogs and drafts on transient 503 and 
               active: true,
               revision: recruiterRevision,
               display_name: recruiterDisplayName,
+              signed_in: false,
+              last_sign_in_at: null,
             },
           ]),
         );
@@ -1770,6 +1845,8 @@ test("R22: StaffAccounts reloads users after blocked interrupts initial fetch or
               active: true,
               revision: 1,
               display_name: "Quản trị viên",
+              signed_in: true,
+              last_sign_in_at: "2026-12-26T08:00:00Z",
             },
             {
               user_id: recruiterId,
@@ -1778,6 +1855,8 @@ test("R22: StaffAccounts reloads users after blocked interrupts initial fetch or
               active: true,
               revision: 3,
               display_name: "Nguyễn Lan",
+              signed_in: false,
+              last_sign_in_at: null,
             },
           ]),
         );
@@ -2310,6 +2389,8 @@ test("N1: create account dialog lower-cases login, defaults role to recruiter, v
       true,
     );
     assert.equal(editView.text().includes("Đang sửa phiên bản"), false);
+    assert.ok(editView.text().includes("Cho phép đăng nhập"));
+    assert.equal(editView.text().includes("Tài khoản hoạt động"), false);
     assert.ok(
       editView
         .text()
@@ -2342,6 +2423,8 @@ test("N1: create account dialog lower-cases login, defaults role to recruiter, v
               active: true,
               revision: 1,
               display_name: "Quản trị",
+              signed_in: true,
+              last_sign_in_at: "2026-12-26T08:00:00Z",
             },
           ]),
         );
@@ -2492,6 +2575,8 @@ test("2/khung-2: closing AccountDialog moves focus to screen h1 when opener is d
               active: true,
               revision: 1,
               display_name: "Quản trị",
+              signed_in: true,
+              last_sign_in_at: "2026-12-26T08:00:00Z",
             },
           ]),
         );
@@ -2628,6 +2713,359 @@ test("2/khung-2: closing AccountDialog moves focus to screen h1 when opener is d
   } finally {
     globalThis.document.querySelector = prevQueryUncertain;
     viewUncertain.unmount();
+    session.clear();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("StaffAccounts shows four sign-in statuses and reloads the list after revoking sessions or resetting a password", async () => {
+  const { StaffAccounts } = loadTsxModule(
+    "apps/desktop/src/accounts/workspace.tsx",
+  );
+  const { STAFF_LOGIN_PATTERN } = loadTsxModule(
+    "apps/desktop/src/companies/access.ts",
+  );
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "quantri",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  };
+  const lanId = randomUUID();
+  const minhId = randomUUID();
+  const hoaId = randomUUID();
+  const cuongId = randomUUID();
+  const sessionId = randomUUID();
+  const adminTime = "2026-12-26T08:00:00Z";
+  const lanTime = "2026-12-26T09:15:00Z";
+  const minhTime = "2026-12-24T10:30:00Z";
+  const cuongTime = "2026-12-23T07:00:00Z";
+  let lanSignedIn = true;
+  let lanRevision = 3;
+  let usersGetCalls = 0;
+
+  const server = createServer((request, response) => {
+    let raw = "";
+    request.on("data", (chunk) => {
+      raw += chunk;
+    });
+    request.on("end", () => {
+      response.setHeader("Content-Type", "application/json");
+      if (request.method === "GET" && request.url === "/staff/v1/access") {
+        response.end(
+          JSON.stringify({
+            identity,
+            permissions: ["staff.manage"],
+            assignable_roles: [
+              { value: "admin", label: "Quản trị viên" },
+              { value: "recruiter", label: "Nhân viên tuyển dụng" },
+            ],
+            constraints: {
+              password_min_characters: 15,
+              password_max_characters: 128,
+              login_min_characters: 1,
+              login_max_characters: 64,
+              login_pattern: STAFF_LOGIN_PATTERN,
+              page_size: 50,
+              staff_limit: 200,
+            },
+          }),
+        );
+        return;
+      }
+      if (request.method === "GET" && request.url === "/staff/v1/users") {
+        usersGetCalls += 1;
+        response.end(
+          JSON.stringify([
+            {
+              user_id: identity.user_id,
+              login_name: "quantri",
+              role: "admin",
+              active: true,
+              revision: 1,
+              display_name: "Quản trị",
+              signed_in: true,
+              last_sign_in_at: adminTime,
+            },
+            {
+              user_id: lanId,
+              login_name: "lan.nguyen",
+              role: "recruiter",
+              active: true,
+              revision: lanRevision,
+              display_name: "Nguyễn Lan",
+              signed_in: lanSignedIn,
+              last_sign_in_at: lanTime,
+            },
+            {
+              user_id: minhId,
+              login_name: "minh.tran",
+              role: "recruiter",
+              active: true,
+              revision: 2,
+              display_name: "Trần Minh",
+              signed_in: false,
+              last_sign_in_at: minhTime,
+            },
+            {
+              user_id: hoaId,
+              login_name: "hoa.le",
+              role: "recruiter",
+              active: true,
+              revision: 1,
+              display_name: "Lê Hoa",
+              signed_in: false,
+              last_sign_in_at: null,
+            },
+            {
+              user_id: cuongId,
+              login_name: "cuong.pham",
+              role: "recruiter",
+              active: false,
+              revision: 4,
+              display_name: "Phạm Cường",
+              signed_in: false,
+              last_sign_in_at: cuongTime,
+            },
+          ]),
+        );
+        return;
+      }
+      if (
+        request.method === "GET" &&
+        request.url === `/staff/v1/users/${lanId}/sessions`
+      ) {
+        response.end(
+          JSON.stringify({
+            user_id: lanId,
+            as_of: "2026-12-26T09:30:00Z",
+            sessions: [
+              {
+                session_id: sessionId,
+                created_at: lanTime,
+                expires_at: "2026-12-26T21:15:00Z",
+                state: lanSignedIn ? "active" : "ended",
+                end_reason: lanSignedIn ? null : "revoked",
+                ended_at: lanSignedIn ? null : "2026-12-26T09:20:00Z",
+                current: false,
+              },
+            ],
+          }),
+        );
+        return;
+      }
+      if (request.method === "POST" && request.url === "/auth/v1/revoke") {
+        assert.deepEqual(JSON.parse(raw), { session_id: sessionId });
+        lanSignedIn = false;
+        response.end(JSON.stringify({ committed: true }));
+        return;
+      }
+      if (
+        request.method === "POST" &&
+        request.url === `/staff/v1/users/${lanId}/sessions/revoke`
+      ) {
+        lanSignedIn = false;
+        response.end(JSON.stringify({ user_id: lanId, revoked: 1 }));
+        return;
+      }
+      if (
+        request.method === "POST" &&
+        request.url === `/staff/v1/users/${lanId}/password`
+      ) {
+        lanSignedIn = false;
+        lanRevision += 1;
+        response.end(
+          JSON.stringify({
+            user_id: lanId,
+            login_name: "lan.nguyen",
+            role: "recruiter",
+            active: true,
+            revision: lanRevision,
+            display_name: "Nguyễn Lan",
+          }),
+        );
+        return;
+      }
+      response.statusCode = 404;
+      response.end("{}");
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-four-statuses",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${server.address().port}`,
+    timeoutMs: 1000,
+  });
+  assert.equal(
+    session.accept(session.ticket(), { token: "synthetic-statuses", identity }),
+    true,
+  );
+  const view = mount(StaffAccounts, {
+    session,
+    blocked: false,
+    recheckMs: 60_000,
+  });
+  const rowFor = (login) =>
+    view
+      .findAll((n) => n.type === "tr")
+      .find((row) => row.text().includes(login));
+  const statusBadge = (row, label) =>
+    row.find((n) => n.props["data-slot"] === "cv-badge" && n.text() === label);
+  try {
+    await view.waitFor(() => view.text().includes("cuong.pham"));
+    assert.equal(view.text().includes("Đang hoạt động"), false);
+
+    // 1. Signed in
+    const lanRow = rowFor("lan.nguyen");
+    assert.equal(
+      statusBadge(lanRow, "Đang đăng nhập")?.props["data-variant"],
+      "success",
+    );
+    assert.equal(
+      lanRow.find((n) => n.type === "small")?.text(),
+      `Từ ${formatTimestamp(lanTime)}`,
+    );
+
+    // 2. Signed out (with last_sign_in_at in the 7-day window)
+    const minhRow = rowFor("minh.tran");
+    assert.equal(
+      statusBadge(minhRow, "Đã đăng xuất")?.props["data-variant"],
+      "secondary",
+    );
+    assert.equal(
+      minhRow.find((n) => n.type === "small")?.text(),
+      `Lần gần nhất ${formatTimestamp(minhTime)}`,
+    );
+
+    // 3. Never signed in within 7 days
+    const hoaRow = rowFor("hoa.le");
+    assert.equal(
+      statusBadge(hoaRow, "Chưa đăng nhập")?.props["data-variant"],
+      "secondary",
+    );
+    assert.equal(
+      hoaRow.find((n) => n.type === "small")?.text(),
+      "Không có lần nào trong 7 ngày qua",
+    );
+
+    // 4. Disabled (no subtitle)
+    const cuongRow = rowFor("cuong.pham");
+    assert.equal(
+      statusBadge(cuongRow, "Đã vô hiệu hóa")?.props["data-variant"],
+      "destructive",
+    );
+    assert.equal(cuongRow.find((n) => n.type === "small"), null);
+
+    // Revoking one session inside SessionsDialog reloads the directory list.
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Xem các lần đăng nhập của Nguyễn Lan",
+      )
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("Đăng xuất lần này"));
+    const beforeRevokeOne = usersGetCalls;
+    view
+      .find((n) => n.type === "button" && n.text() === "Đăng xuất lần này")
+      .props.onClick();
+    await view.waitFor(
+      () =>
+        usersGetCalls > beforeRevokeOne &&
+        rowFor("lan.nguyen")?.text().includes("Đã đăng xuất"),
+    );
+    assert.equal(
+      rowFor("lan.nguyen").find((n) => n.type === "small")?.text(),
+      `Lần gần nhất ${formatTimestamp(lanTime)}`,
+    );
+    view
+      .find((n) => n.type === "button" && n.text() === "Đóng")
+      .props.onClick();
+    await view.flush();
+
+    // Revoking all sessions inside SessionsDialog also reloads the directory list.
+    lanSignedIn = true;
+    view
+      .find((n) => n.type === "button" && n.text() === "Tải lại danh sách")
+      .props.onClick();
+    await view.waitFor(() =>
+      rowFor("lan.nguyen")?.text().includes("Đang đăng nhập"),
+    );
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Xem các lần đăng nhập của Nguyễn Lan",
+      )
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("Đăng xuất khỏi mọi nơi"));
+    view
+      .find((n) => n.type === "button" && n.text() === "Đăng xuất khỏi mọi nơi")
+      .props.onClick();
+    await view.flush();
+    const beforeRevokeAll = usersGetCalls;
+    view
+      .find((n) => n.type === "button" && n.text() === "Đăng xuất khỏi mọi nơi")
+      .props.onClick();
+    await view.waitFor(
+      () =>
+        usersGetCalls > beforeRevokeAll &&
+        view.text().includes("Đã đăng xuất 1 lần đăng nhập của Nguyễn Lan.") &&
+        rowFor("lan.nguyen")?.text().includes("Đã đăng xuất"),
+    );
+    assert.equal(
+      rowFor("lan.nguyen").find((n) => n.type === "small")?.text(),
+      `Lần gần nhất ${formatTimestamp(lanTime)}`,
+    );
+    view
+      .find((n) => n.type === "button" && n.text() === "Đóng")
+      .props.onClick();
+    await view.flush();
+
+    // Resetting the password reloads the directory list and updates the row status.
+    lanSignedIn = true;
+    view
+      .find((n) => n.type === "button" && n.text() === "Tải lại danh sách")
+      .props.onClick();
+    await view.waitFor(() =>
+      rowFor("lan.nguyen")?.text().includes("Đang đăng nhập"),
+    );
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Đặt lại mật khẩu cho Nguyễn Lan",
+      )
+      .props.onClick();
+    await view.flush();
+    const resetInputs = view.findAll((n) => n.type === "input");
+    resetInputs[0].props.onChange({
+      target: { value: "SYNTHETIC mật khẩu đặt lại 99" },
+    });
+    resetInputs[1].props.onChange({
+      target: { value: "SYNTHETIC mật khẩu đặt lại 99" },
+    });
+    await view.flush();
+    const beforeReset = usersGetCalls;
+    view.find((n) => n.type === "form").props.onSubmit({ preventDefault() {} });
+    await view.waitFor(
+      () =>
+        usersGetCalls > beforeReset &&
+        view.find((n) => n.props.role === "dialog") === null &&
+        rowFor("lan.nguyen")?.text().includes("Đã đăng xuất"),
+    );
+    assert.equal(
+      rowFor("lan.nguyen").find((n) => n.type === "small")?.text(),
+      `Lần gần nhất ${formatTimestamp(lanTime)}`,
+    );
+  } finally {
+    view.unmount();
     session.clear();
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));

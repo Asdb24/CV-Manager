@@ -383,7 +383,7 @@ export function AccountEditorDialog({
                 htmlFor={`${id}-active`}
                 className="cursor-pointer font-medium"
               >
-                Tài khoản hoạt động
+                Cho phép đăng nhập
               </Label>
             </div>
 

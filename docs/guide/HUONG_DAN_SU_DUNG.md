@@ -217,8 +217,10 @@ Mở **Cài đặt**, khối **Tài khoản nhân viên**. Chỉ quản trị vi
 dụng thấy câu "Tài khoản và vai trò do quản trị viên quản lý." trong khối **Tài khoản của bạn**.
 
 Bảng có các cột **Tên đăng nhập**, **Tên hiển thị** (hiện "Chưa đặt" nếu để trống), **Vai trò**,
-**Trạng thái** ("Đang hoạt động" / "Đã vô hiệu hóa") và **Thao tác** (**Chỉnh sửa**, **Các lần đăng
-nhập**, **Đặt lại mật khẩu**). Mỗi lần tải 25 tài khoản; bấm **Tải thêm tài khoản** để xem tiếp.
+**Trạng thái** ("Đang đăng nhập" kèm thời điểm bắt đầu, "Đã đăng xuất" kèm lần gần nhất trong 7
+ngày qua, "Chưa đăng nhập" khi không có lần nào trong 7 ngày qua, hoặc "Đã vô hiệu hóa") và
+**Thao tác** (**Chỉnh sửa**, **Các lần đăng nhập**, **Đặt lại mật khẩu**). Mỗi lần tải 25 tài
+khoản; bấm **Tải thêm tài khoản** để xem tiếp.
 
 ### Thêm tài khoản
 
@@ -237,11 +239,11 @@ nhập**, **Đặt lại mật khẩu**). Mỗi lần tải 25 tài khoản; b�
 
 1. Bấm **Chỉnh sửa** ở dòng của tài khoản.
 2. Sửa **Tên hiển thị** (xóa trắng để quay về tên đăng nhập), đổi **Vai trò**, hoặc bỏ chọn ô
-   **Tài khoản hoạt động** để vô hiệu hóa.
+   **Cho phép đăng nhập** để vô hiệu hóa.
 3. Khi vô hiệu hóa, đánh dấu thêm ô **Xác nhận vô hiệu hóa tài khoản này**.
 4. Bấm **Lưu tài khoản**. Thành công hiện "Đã cập nhật tài khoản."
 
-Để kích hoạt lại tài khoản đã vô hiệu hóa, bấm **Chỉnh sửa**, đánh dấu ô **Tài khoản hoạt động**,
+Để kích hoạt lại tài khoản đã vô hiệu hóa, bấm **Chỉnh sửa**, đánh dấu ô **Cho phép đăng nhập**,
 rồi bấm **Lưu tài khoản**.
 
 Đổi vai trò hoặc trạng thái sẽ đóng mọi phiên đang mở của người đó; họ phải đăng nhập lại. Chỉ

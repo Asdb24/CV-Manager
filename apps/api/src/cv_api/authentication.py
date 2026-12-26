@@ -8,6 +8,7 @@ import json
 import secrets
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 from threading import BoundedSemaphore
 from typing import Any
@@ -28,6 +29,7 @@ from cv_foundation.auth_contracts import (
     PolicyRevoke,
     StaffCreate,
     StaffIdentity,
+    StaffListed,
     StaffPasswordChange,
     StaffPasswordReset,
     StaffRecord,
@@ -60,6 +62,13 @@ def policy_command_payload(body: PolicyActivate | PolicyRevoke) -> dict[str, Any
             if name.startswith("candidate_") and name not in body.definition.model_fields_set:
                 payload["definition"].pop(name, None)
     return payload
+
+
+def staff_session_summary(sessions: StaffSessionList) -> tuple[bool, datetime | None]:
+    """Derive directory sign-in status from one account's 7-day session list."""
+    signed_in = any(item.state == "active" for item in sessions.sessions)
+    last_sign_in_at = max((item.created_at for item in sessions.sessions), default=None)
+    return signed_in, last_sign_in_at
 
 
 class Passwords:
@@ -399,7 +408,7 @@ class Authentication:
         with self.staff(proof) as tx:
             tx.execute("SELECT cv.auth_revoke(%s)", (session_id,))
 
-    def list_staff(self, proof: str, after: UUID | None) -> list[StaffRecord]:
+    def list_staff(self, proof: str, after: UUID | None) -> list[StaffListed]:
         with self.staff(proof) as tx:
             # The SQL guard reports a non-admin as AUTH_REQUIRED, which is
             # indistinguishable from a dead session. Decide the permission here.
@@ -409,7 +418,19 @@ class Authentication:
             row = tx.execute("SELECT cv.auth_staff_list(%s)", (after,)).fetchone()
             if row is None:
                 raise AuthenticationError("AUTH_DENIED")
-            result = [StaffRecord.model_validate(value) for value in row[0]]
+            result: list[StaffListed] = []
+            for value in row[0]:
+                record = StaffRecord.model_validate(value)
+                signed_in, last_sign_in_at = staff_session_summary(
+                    self._read_sessions(tx, record.user_id)
+                )
+                result.append(
+                    StaffListed(
+                        **record.model_dump(),
+                        signed_in=signed_in,
+                        last_sign_in_at=last_sign_in_at,
+                    )
+                )
         return result
 
     def write_staff(
@@ -465,12 +486,15 @@ class Authentication:
             hashlib.sha256,
         ).hexdigest()
 
+    def _read_sessions(self, tx: Transaction, user_id: UUID) -> StaffSessionList:
+        row = tx.execute("SELECT cv.staff_sessions_v1(%s)", (user_id,)).fetchone()
+        if row is None or not isinstance(row[0], dict):
+            raise AuthenticationError("ACCESS_DENIED")
+        return StaffSessionList.model_validate(row[0])
+
     def list_sessions(self, proof: str, user_id: UUID) -> StaffSessionList:
         with self.staff(proof) as tx:
-            row = tx.execute("SELECT cv.staff_sessions_v1(%s)", (user_id,)).fetchone()
-            if row is None or not isinstance(row[0], dict):
-                raise AuthenticationError("ACCESS_DENIED")
-            result = StaffSessionList.model_validate(row[0])
+            result = self._read_sessions(tx, user_id)
         return result
 
     def revoke_sessions(self, proof: str, key: UUID, user_id: UUID) -> StaffSessionsRevoked:
