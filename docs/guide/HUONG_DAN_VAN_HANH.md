@@ -372,7 +372,7 @@ Cần mạng Internet.
 
 1. Bấm **Tải AI về**. Nút ghi kèm dung lượng còn phải tải, ví dụ **Tải AI về (5,62 GB)**.
 2. Màn hình hiện "Đang chuẩn bị tải hoặc nhập mô hình…", rồi tên tệp và phần trăm.
-3. Xong, màn hình hiện "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng (vài giây)."
+3. Xong, màn hình hiện "Đã xong, AI sẵn sàng sau vài giây."
 
 Cách ứng dụng tải:
 
@@ -404,9 +404,9 @@ mô hình (ví dụ đã tải bằng LM Studio hay chép sẵn trên USB).
      thư mục chứa đủ hai tệp vào ô **Nhập từ thư mục**, ví dụ `E:\CV-Manager-models`, rồi bấm
      **Nhập**.
 3. Ứng dụng chép từng tệp vào `models\` dưới tên tạm `.import`, kiểm SHA-256, khớp thì mới đổi
-   sang tên thật. Khi đã có đủ hai mô hình thì hiện "Đã xong. AI sẵn sàng sau lần kiểm tra
-   tiếp theo của ứng dụng (vài giây)." Nếu mới có một mô hình thì hiện "Đã đưa vào phần mềm. AI cần
-   đủ hai mô hình, còn thiếu 1: bấm “Tải AI về” hoặc nhập từ thư mục."; hãy tải hoặc nhập nốt.
+   sang tên thật. Khi đã có đủ hai mô hình thì hiện "Đã xong, AI sẵn sàng sau vài giây." Nếu mới có
+   một mô hình thì hiện "Đã thêm, còn thiếu 1 mô hình: bấm “Tải AI về” hoặc nhập từ thư mục."; hãy
+   tải hoặc nhập nốt.
 
 Lưu ý khi nhập:
 
@@ -439,7 +439,7 @@ Bấm **Kiểm tra tệp** để tính lại mã SHA-256 của cả hai tệp. V
 hiện "Đang kiểm tra mã của từng tệp, có thể mất một đến vài phút…". Kết quả là một trong:
 
 - "Các tệp mô hình nguyên vẹn, khớp mã kiểm tra."
-- "Có {n} tệp hỏng. Hãy bấm “Tải AI về” hoặc nhập lại từ USB để thay."
+- "Có {n} tệp hỏng, bấm “Tải AI về” hoặc nhập lại từ USB."
 - "Còn thiếu tệp mô hình."
 
 Ngoài nút này, ứng dụng tự kiểm SHA-256 của mô hình và chương trình chạy mô hình trước mỗi lần
@@ -451,22 +451,20 @@ khởi động mô hình.
   Explorer, chọn **This PC** (Máy tính này) và xem ổ chứa thư mục dữ liệu (thường là ổ C:) còn
   trống bao nhiêu. Tải mới từ đầu cần khoảng 6,2 GB trống. Xóa bớt tệp không cần trên ổ đó (không
   xóa gì trong thư mục dữ liệu của ứng dụng), rồi bấm lại.
-- "Không ghi được tệp mô hình vào thư mục dữ liệu của ứng dụng. Hãy kiểm tra ổ đĩa rồi thử lại." —
-  kiểm tra ổ chứa thư mục dữ liệu (thường là ổ C:) rồi bấm lại.
-- "Hugging Face không cho tải tệp này. Hãy nhập gói mô hình từ USB chuẩn bị trên một máy khác." —
-  dùng cách 2.
+- "Không ghi được tệp mô hình vào thư mục dữ liệu. Kiểm tra ổ đĩa rồi thử lại." — kiểm tra ổ chứa
+  thư mục dữ liệu (thường là ổ C:) rồi bấm lại.
+- "Hugging Face không cho tải tệp này. Nhập gói mô hình từ USB." — dùng cách 2.
 - "Mất kết nối khi tải. Bấm “Tải AI về” để tải tiếp từ chỗ đã dừng." — kiểm tra mạng rồi bấm lại.
 - "Tệp nhận được không khớp mã kiểm tra nên đã bị bỏ. Hãy thử lại." — thử lại. Khi nhập từ USB,
   chép lại tệp vào USB.
-- "Máy chủ chuyển hướng tới một nơi không phải Hugging Face nên ứng dụng dừng tải." — mạng của đơn
-  vị có thể đang chuyển hướng. Dùng cách 2.
-- "Thư mục này không có đủ hai tệp mô hình (đúng tên tệp)." — kiểm tra đường dẫn và tên tệp.
-- "Tệp mô hình trong thư mục này không đúng kích thước, có thể chưa chép xong." — chép lại tệp.
-- "Không đọc hết được tệp mô hình nguồn: ổ USB bị rút ra, ổ đĩa lỗi hoặc chương trình khác đang giữ
-  tệp. Hãy kiểm tra rồi thử lại." — cắm lại USB, đóng chương trình đang mở tệp rồi nhập lại. Phần
-  chép dở đã được bỏ.
-- "Ứng dụng đang dùng tệp mô hình cũ nên chưa thay được. Hãy thử lại sau ít phút." — chờ AI chạy
-  xong rồi thử lại.
+- "Máy chủ chuyển hướng ngoài Hugging Face nên đã dừng tải. Kiểm tra mạng rồi thử lại." — mạng của
+  đơn vị có thể đang chuyển hướng. Dùng cách 2.
+- "Thư mục này chưa có đủ hai tệp mô hình đúng tên." — kiểm tra đường dẫn và tên tệp.
+- "Tệp mô hình sai kích thước, có thể chưa chép xong. Hãy chép lại." — chép lại tệp.
+- "Không đọc được tệp nguồn do ổ USB bị rút, ổ lỗi hoặc tệp đang mở. Kiểm tra rồi thử lại." — cắm
+  lại USB, đóng chương trình đang mở tệp rồi nhập lại. Phần chép dở đã được bỏ.
+- "Tệp mô hình đang bị chương trình khác giữ nên chưa kiểm tra hay thay được. Thử lại sau." — chờ
+  AI hoặc chương trình khác dùng xong tệp rồi thử lại.
 - "Không thấy mô hình nào trên các ổ đĩa của máy." — tải về, hoặc gõ đường dẫn vào ô **Nhập từ thư
   mục**. Lần quét không xem ổ mạng, tệp đang tải dở và tệp chỉ có trên đám mây.
 - "Tệp tìm thấy không khớp mã kiểm tra nên không dùng được. Hãy tải về." — tệp trên máy không phải
@@ -566,12 +564,10 @@ Các DLL CUDA của NVIDIA không do dự án phân phối. Người dùng tự 
 Mở **Cài đặt** → **Mô hình AI** (hoặc xem ngay ở màn **Thêm AI đề xuất điểm** lần đầu). Ngay phía
 trên mục **Cách khác và chi tiết** có một câu cho biết:
 
-- trước khi máy chấm CV lần nào: "Phần mềm tự dùng card đồ họa để chạy AI nhanh hơn nếu máy có card
-  phù hợp. Nếu không, AI chạy bằng bộ xử lý của máy."
+- trước khi máy chấm CV lần nào: "AI tự dùng card đồ họa nếu có, không thì chạy bằng bộ xử lý."
 - sau một lần chấm CV bằng card đồ họa: "Lần chấm CV gần nhất, AI chạy bằng card đồ họa {tên
   card}."
-- sau một lần chấm CV bằng bộ xử lý: "Lần chấm CV gần nhất, AI chạy bằng bộ xử lý của máy. Kết quả
-  vẫn dùng bình thường, chỉ chậm hơn."
+- sau một lần chấm CV bằng bộ xử lý: "Lần chấm CV gần nhất, AI chạy bằng bộ xử lý nên chậm hơn."
 
 Thông tin này được lưu trong tệp `device.json` nằm cạnh nhật ký mô hình ở
 `%LOCALAPPDATA%\org.coursework.agencycv\tmp\ai-inputs\local-ai\`. Nếu cần xem nhật ký kỹ thuật của
@@ -707,9 +703,9 @@ gõ `XÓA` (`XOÁ` hoặc `XOA` cũng được) vào ô **Nhập XÓA để xác
 
 ### Bị xóa những gì
 
-Hộp thoại ghi: "Xóa vĩnh viễn mọi dữ liệu của ứng viên này: thông tin liên hệ, nguồn và đồng ý,
-mọi hồ sơ ứng tuyển, tệp CV, thông tin trong CV, phiếu chấm, đề xuất AI, kết quả sàng lọc và kiểm
-tra công bằng. Không thể hoàn tác. Các tệp CSV đã xuất ra máy trước đó không bị xóa."
+Hộp thoại ghi: "Xóa vĩnh viễn liên hệ, CV, ứng tuyển và điểm chấm. Không thể hoàn tác, tệp CSV đã
+xuất không bị xóa." (bao gồm thông tin liên hệ, nguồn và đồng ý, mọi hồ sơ ứng tuyển, tệp CV, thông
+tin trong CV, phiếu chấm, đề xuất AI, kết quả sàng lọc và kiểm tra công bằng).
 
 - Các dòng dữ liệu của ứng viên trong cơ sở dữ liệu bị xóa ngay, cùng một lần, không có chuyện xóa
   dở.
