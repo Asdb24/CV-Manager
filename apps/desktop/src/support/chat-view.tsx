@@ -156,6 +156,7 @@ export function SupportWorkspaceView(props: SupportViewProps) {
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 onClick={actions.onRetryAccess}
               >
                 Thử lại
@@ -290,6 +291,7 @@ export function SupportWorkspaceView(props: SupportViewProps) {
                         <Button
                           type="button"
                           variant="outline"
+                          size="sm"
                           onClick={actions.onRetryMessages}
                         >
                           Thử lại

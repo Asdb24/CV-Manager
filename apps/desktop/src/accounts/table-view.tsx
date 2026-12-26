@@ -52,6 +52,7 @@ export function StaffAccountsErrorCard({
           <div>
             <Button
               type="button"
+              size="sm"
               disabled={blocked || !intervalValid}
               onClick={onRecheck}
             >
@@ -181,6 +182,7 @@ export function StaffAccountsCard({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={blocked}
                 aria-disabled={pendingCommand.active || blocked}
                 onClick={() => {
@@ -306,6 +308,7 @@ export function StaffAccountsCard({
           <Button
             type="button"
             variant="outline"
+            size="sm"
             disabled={reading || blocked}
             onClick={onReload}
           >
@@ -315,6 +318,7 @@ export function StaffAccountsCard({
             <Button
               type="button"
               variant="outline"
+              size="sm"
               disabled={reading || blocked}
               onClick={onLoadMore}
             >

@@ -202,7 +202,6 @@ export function ReportList({
             <Button
               type="button"
               variant={comparing ? "default" : "outline"}
-              size="sm"
               aria-pressed={comparing}
               onClick={() => {
                 setComparing((on) => !on);

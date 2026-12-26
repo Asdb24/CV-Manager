@@ -87,6 +87,7 @@ export function QuickPositionNewCompanyFields({
             <Button
               type="button"
               variant="outline"
+              size="sm"
               aria-disabled={pending || companiesLoading || undefined}
               onClick={() => {
                 if (pending || companiesLoading) return;
@@ -213,6 +214,7 @@ export function QuickPositionCompanyListStatus({
           <Button
             type="button"
             variant="outline"
+            size="sm"
             aria-disabled={pending || companiesLoading || undefined}
             onClick={() => {
               if (pending || companiesLoading) return;
@@ -225,6 +227,7 @@ export function QuickPositionCompanyListStatus({
             <Button
               type="button"
               variant="outline"
+              size="sm"
               aria-disabled={pending || undefined}
               onClick={() => {
                 if (pending) return;
@@ -238,6 +241,7 @@ export function QuickPositionCompanyListStatus({
             <Button
               type="button"
               variant="outline"
+              size="sm"
               aria-disabled={pending || undefined}
               onClick={() => {
                 if (pending) return;
@@ -266,6 +270,7 @@ export function QuickPositionCompanyListStatus({
           <Button
             type="button"
             variant="outline"
+            size="sm"
             aria-disabled={pending || undefined}
             onClick={() => {
               if (pending) return;
@@ -278,6 +283,7 @@ export function QuickPositionCompanyListStatus({
             <Button
               type="button"
               variant="outline"
+              size="sm"
               aria-disabled={pending || undefined}
               onClick={() => {
                 if (pending) return;
@@ -309,6 +315,7 @@ export function QuickPositionCompanyListStatus({
             <Button
               type="button"
               variant="outline"
+              size="sm"
               aria-disabled={pending || undefined}
               onClick={() => {
                 if (pending) return;
@@ -321,6 +328,7 @@ export function QuickPositionCompanyListStatus({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 aria-disabled={pending || undefined}
                 onClick={() => {
                   if (pending) return;

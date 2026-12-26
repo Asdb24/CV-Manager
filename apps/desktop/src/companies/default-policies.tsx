@@ -112,6 +112,7 @@ export function DefaultPoliciesPanel({ access }: { access: DesktopAccess }) {
             <Button
               type="button"
               variant="outline"
+              size={standalone ? "sm" : "default"}
               disabled={running}
               onClick={() => {
                 setRunning(true);

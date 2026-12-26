@@ -424,6 +424,7 @@ export function ApplicationsWorkspace({
           <Button
             type="button"
             variant="outline"
+            size="sm"
             disabled={working || command.active || !canWrite}
             onClick={retry}
           >
@@ -451,6 +452,7 @@ export function ApplicationsWorkspace({
         <Button
           type="button"
           variant="outline"
+          size="sm"
           disabled={loadingList}
           onClick={() => {
             void loadList(page.next_after);

@@ -191,6 +191,7 @@ export function CompanyLogin({
                   <Button
                     type="button"
                     variant="outline"
+                    size="sm"
                     onClick={() => {
                       void access.initialize();
                     }}
@@ -275,6 +276,7 @@ export function CompanyLogin({
                       <Button
                         type="button"
                         variant="outline"
+                        size="sm"
                         disabled={snapshot.pending || !login || !password}
                         onClick={() => {
                           void access

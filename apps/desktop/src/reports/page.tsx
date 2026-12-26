@@ -609,6 +609,7 @@ export function ReportsPage({
           <p className="m-0 text-sm font-medium">{loaded.message}</p>
           <Button
             variant="outline"
+            size="sm"
             onClick={() => {
               setAttempt((value) => value + 1);
               retryFilters();

@@ -22,7 +22,7 @@ export function CompanyBlockedNotice({ onRecheck }: { onRecheck: () => void }) {
           Kiểm tra kết nối rồi chọn “Kiểm tra lại” để xác nhận quyền truy cập.
         </p>
         <div className="mt-3">
-          <Button variant="outline" onClick={onRecheck}>
+          <Button variant="outline" size="sm" onClick={onRecheck}>
             Kiểm tra lại
           </Button>
         </div>
@@ -131,6 +131,7 @@ export function CompanyWorkspaceBanners(props: CompanyWorkspaceBannersProps) {
           <div className="mt-3">
             <Button
               variant="outline"
+              size="sm"
               aria-disabled={resumeWaiting || undefined}
               onClick={(event) => {
                 if (resumeWaiting) {
@@ -174,7 +175,7 @@ export function CompanyWorkspaceBanners(props: CompanyWorkspaceBannersProps) {
           title={failure.message}
         >
           <div className="mt-3">
-            <Button variant="outline" onClick={onReloadAll}>
+            <Button variant="outline" size="sm" onClick={onReloadAll}>
               Tải lại
             </Button>
           </div>
@@ -192,6 +193,7 @@ export function CompanyWorkspaceBanners(props: CompanyWorkspaceBannersProps) {
           <div className="mt-3">
             <Button
               variant="outline"
+              size="sm"
               disabled={accessLoading}
               onClick={onReloadAccess}
             >

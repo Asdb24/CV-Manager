@@ -272,6 +272,7 @@ export function ApplicationDetailSection({
         <Button
           type="button"
           variant="outline"
+          size="sm"
           disabled={loadingHistory}
           onClick={onMoreHistory}
         >

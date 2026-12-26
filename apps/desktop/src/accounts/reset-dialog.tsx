@@ -178,6 +178,7 @@ export function ResetDialog({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={blocked}
                 aria-disabled={pending || blocked}
                 onClick={() => {

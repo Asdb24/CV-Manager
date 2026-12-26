@@ -150,7 +150,7 @@ function Failure({ message, retry }: { message: string; retry: () => void }) {
       className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-destructive/35 bg-destructive-soft px-4 py-3.5 text-destructive-soft-fg"
     >
       <p className="m-0 text-sm font-medium">{message}</p>
-      <Button variant="outline" onClick={retry}>
+      <Button variant="outline" size="sm" onClick={retry}>
         Thử lại
       </Button>
     </div>

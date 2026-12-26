@@ -360,6 +360,7 @@ export function PositionWorkspace({
             <Button
               type="button"
               variant="outline"
+              size="sm"
               disabled={ws.busy}
               onClick={ws.retryUncertain}
             >
@@ -381,6 +382,7 @@ export function PositionWorkspace({
             <Button
               type="button"
               variant="outline"
+              size="sm"
               disabled={ws.busy || ws.loading}
               onClick={ws.refresh}
             >
@@ -388,6 +390,7 @@ export function PositionWorkspace({
             </Button>
             <Button
               type="button"
+              size="sm"
               disabled={
                 ws.busy ||
                 ws.loading ||

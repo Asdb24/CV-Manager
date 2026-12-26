@@ -190,7 +190,8 @@ export function CompanyPositions({
                       <Button
                         type="button"
                         variant="link"
-                        className="h-auto min-h-11 justify-start px-0 py-1 text-left text-sm font-semibold"
+                        size="sm"
+                        className="h-auto justify-start px-0 py-1 text-left text-sm font-semibold"
                         onClick={() => {
                           onOpenPosition(companyId, item.id);
                         }}

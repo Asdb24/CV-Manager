@@ -509,6 +509,7 @@ export function CandidateDetail({
                 {history.next_after_revision !== null && (
                   <Button
                     variant="outline"
+                    size="sm"
                     onClick={onHistoryMore}
                     disabled={disabled}
                   >

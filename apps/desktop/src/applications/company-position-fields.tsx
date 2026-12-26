@@ -239,6 +239,7 @@ export function CompanyPositionFields({
           <Button
             type="button"
             variant="outline"
+            size="sm"
             disabled={disabled || loadingCompanies}
             onClick={() => {
               void loadCompanies(companies.next_after);
@@ -288,6 +289,7 @@ export function CompanyPositionFields({
           <Button
             type="button"
             variant="outline"
+            size="sm"
             disabled={disabled || loadingPositions}
             onClick={() => {
               void loadPositions(company, positions.next_after);
@@ -346,6 +348,7 @@ export function CompanyPositionFields({
         <Button
           type="button"
           variant="outline"
+          size="sm"
           disabled={disabled || loadingCompanies || loadingPositions}
           onClick={() => {
             void loadCompanies(null);

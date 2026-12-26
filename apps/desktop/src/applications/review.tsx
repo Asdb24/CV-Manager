@@ -309,6 +309,7 @@ export function ReviewScreen({
             {currentFailure.retry && (
               <Button
                 type="button"
+                size="sm"
                 onClick={() => {
                   setFailure(null);
                   setLoaded(null);
@@ -319,7 +320,7 @@ export function ReviewScreen({
               </Button>
             )}
             {currentFailure.candidateId ? (
-              <Button variant="outline" asChild>
+              <Button variant="outline" size="sm" asChild>
                 <a
                   href={`#candidates/${encodeURIComponent(currentFailure.candidateId)}`}
                 >
@@ -327,7 +328,7 @@ export function ReviewScreen({
                 </a>
               </Button>
             ) : (
-              <Button variant="outline" asChild>
+              <Button variant="outline" size="sm" asChild>
                 <a
                   href={
                     runId
@@ -452,6 +453,7 @@ export function ReviewScreen({
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 onClick={cv.retryDocuments}
               >
                 Thử lại

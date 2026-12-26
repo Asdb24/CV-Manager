@@ -170,6 +170,7 @@ export function BackupRestoreFold({
                         <Button
                           type="button"
                           variant="outline"
+                          size="sm"
                           aria-label={
                             item.created
                               ? `Khôi phục bản sao lưu lúc ${formatTimestamp(item.created)}`

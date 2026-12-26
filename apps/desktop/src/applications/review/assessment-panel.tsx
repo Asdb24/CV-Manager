@@ -295,7 +295,7 @@ function ScoreTab({
               {hasUnreviewed && confirmableFacts !== null && (
                 <>
                   {factsVersionNumber !== null && (
-                    <span className="text-xs font-medium text-muted-foreground">
+                    <span className="text-[0.8125rem] font-medium text-muted-foreground">
                       CV bản {factsVersionNumber}
                     </span>
                   )}

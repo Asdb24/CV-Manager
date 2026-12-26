@@ -43,7 +43,7 @@ export function RescoreAction({
   if (!newer) return null;
   if (newer.rescore_run_id) {
     return (
-      <Button variant="outline" asChild>
+      <Button variant="outline" size="sm" asChild>
         <a href={`#screening/${encodeURIComponent(newer.rescore_run_id)}`}>
           Mở lượt xếp lại theo phiên bản {newer.rubric_version}
         </a>
@@ -56,6 +56,7 @@ export function RescoreAction({
       <Button
         type="button"
         variant="default"
+        size="sm"
         disabled={blocked}
         onClick={() => {
           setOpen(true);

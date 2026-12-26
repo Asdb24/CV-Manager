@@ -219,7 +219,7 @@ export function BlindPane({
           Chưa mở được bản chữ của CV
         </h2>
         <p className="m-0 text-muted-foreground">{state.message}</p>
-        <Button type="button" variant="outline" onClick={retry}>
+        <Button type="button" variant="outline" size="sm" onClick={retry}>
           Thử lại
         </Button>
       </div>

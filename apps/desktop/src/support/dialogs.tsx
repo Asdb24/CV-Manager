@@ -181,7 +181,12 @@ export function SupportPickerDialog({
             title="Chưa tải được danh sách nhân viên."
             className="my-0"
             action={
-              <Button type="button" variant="outline" onClick={onRetry}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onRetry}
+              >
                 Thử lại
               </Button>
             }

@@ -28,6 +28,7 @@ export function EraseCandidate({
   onDelete,
   label = "Xóa vĩnh viễn dữ liệu",
   variant = "destructive",
+  size = "default",
 }: {
   candidateId: string;
   expectedRevision: number;
@@ -36,6 +37,7 @@ export function EraseCandidate({
   onDelete: (target: DeleteTarget) => void;
   label?: string;
   variant?: "destructive" | "outline";
+  size?: "default" | "sm";
 }) {
   return (
     <section
@@ -45,6 +47,7 @@ export function EraseCandidate({
       <Button
         type="button"
         variant={variant}
+        size={size}
         disabled={disabled}
         onClick={() => {
           onDelete(
@@ -231,6 +234,7 @@ export function ErasureDueView({
                                   expectedRevision={item.revision}
                                   disabled={disabled}
                                   variant="outline"
+                                  size="sm"
                                   label="Xóa vĩnh viễn…"
                                   onDelete={onDelete}
                                 />
