@@ -48,11 +48,11 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 26/12/2026 (`main` tại commit `ccfdedb2`; bản 0.1.2 ở nhánh
-`claude/ban-0-1-2`).
+đâu. Cập nhật lần cuối: 26/12/2026 (`main` tại commit `5bab16b7`, v0.1.2 đã đăng).
 
-- **Bản 0.1.2 (26/12/2026), đang làm ở nhánh `claude/ban-0-1-2`, PR #89:** bỏ các chỗ bất tiện tìm thấy khi dùng
-  0.1.0 và 0.1.1. Head schema `0074_settled_work`.
+- **Bản 0.1.2 (26/12/2026), đã đăng:** [v0.1.2](https://github.com/Asdb24/CV-Manager/releases/tag/v0.1.2)
+  (PR #89), bộ cài do [lượt chạy tay của `release.yml`](https://github.com/Asdb24/CV-Manager/actions/runs/51956592597)
+  dựng từ `5bab16b7`. Bỏ các chỗ bất tiện tìm thấy khi dùng 0.1.0 và 0.1.1. Head schema `0074_settled_work`.
   - Tạo vị trí: một hộp với tên và mô tả công việc; AI soạn bộ tiêu chí ngay sau đó; nhân viên đọc,
     đánh dấu một ô rồi duyệt. Mã cấu hình, mã tiêu chí và ngưỡng do ứng dụng điền. Trọng số chọn bằng
     mức quan trọng (3:2:1, hoặc chỉ để tham khảo).
@@ -82,8 +82,8 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   - AI chạy trên card đồ họa NVIDIA, AMD hoặc Intel bằng bản Vulkan có sẵn trong bộ cài; không chạy
     được thì tự về bộ xử lý.
   - `release.yml` thử nâng cấp từ cả 0.1.0 và 0.1.1.
-  - Số đo AI trên card đồ họa: `docs/design/GPU_DEVICE.md`. Còn lại: CI, Codex, merge, chạy `release.yml` rồi đăng (chủ dự án đã
-    đồng ý đăng khi mọi kiểm tra đạt).
+  - Số đo AI trên card đồ họa: `docs/design/GPU_DEVICE.md`.
+  - Chưa thử trên máy Windows 11 sạch (REL-006) và trên card AMD, Intel rời.
 
 - **Bản 0.1.1 (24/12/2026), đã đăng:** [v0.1.1](https://github.com/Asdb24/CV-Manager/releases/tag/v0.1.1)
   (PR #87). Từ chối sớm và nói rõ lý do; xóa công ty chưa từng có vị trí (migration
