@@ -18,6 +18,7 @@ use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 const TITLE: &str = "Quản lý hồ sơ tuyển dụng";
 const APP_WINDOW: &str = "app";
+const DEV_WINDOW: &str = "main";
 const SPLASH_WINDOW: &str = "splash";
 /// The splash while a requested restore runs, before the runtime starts.
 const RESTORE_WINDOW: &str = "restore";
@@ -181,6 +182,43 @@ async fn pick_folder(
     picked.map_err(|()| "FOLDER_UNAVAILABLE".to_string())
 }
 
+/// Only the active application window may invoke window commands: `app` for an installed
+/// copy and `main` during development. Splash windows are always refused.
+fn is_app_window(label: &str, supervised: bool) -> bool {
+    if supervised {
+        label == APP_WINDOW
+    } else {
+        label == DEV_WINDOW
+    }
+}
+
+/// F11: switches the application window to full screen, or back to how it was before.
+/// Returns whether it is full screen now.
+#[tauri::command]
+async fn toggle_fullscreen(
+    window: WebviewWindow,
+    shell: tauri::State<'_, Shell>,
+) -> Result<bool, String> {
+    if !is_app_window(window.label(), shell.paths.get().is_some()) {
+        return Err("FULLSCREEN_FORBIDDEN".into());
+    }
+    let toggled = window
+        .is_fullscreen()
+        .and_then(|fullscreen| window.set_fullscreen(!fullscreen).map(|()| !fullscreen));
+    toggled.map_err(|_| "FULLSCREEN_FAILED".into())
+}
+
+/// Shows the hidden application window, with WebView2 already at the size of the client area so
+/// the first visible frame has no gap. WebView2's own resize handler takes over afterwards.
+fn present(window: &WebviewWindow) -> tauri::Result<()> {
+    #[cfg(target_os = "windows")]
+    window.as_ref().set_bounds(tauri::Rect {
+        position: tauri::PhysicalPosition::new(0, 0).into(),
+        size: window.inner_size()?.into(),
+    })?;
+    window.show()
+}
+
 /// The one-time authority for the first-run screen. Only the application window may ask,
 /// and only an installed copy without an administrator gets one.
 #[tauri::command]
@@ -253,7 +291,8 @@ fn open_application(app: &tauri::AppHandle, client: &str, origin: &str) -> tauri
             }
         })
         .build()?;
-    window.show()?;
+    window.maximize()?;
+    present(&window)?;
     if let Some(splash) = app.get_webview_window(SPLASH_WINDOW) {
         splash.close()?;
     }
@@ -295,7 +334,7 @@ fn supervise(app: &tauri::App, paths: Paths) -> Result<(), Box<dyn std::error::E
     }
     app.state::<Shell>().updates.enable(app.handle());
     // The development configuration declares a window of its own; this mode makes its own.
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_webview_window(DEV_WINDOW) {
         window.destroy()?;
     }
     if backups::restore_requested(&paths) {
@@ -476,6 +515,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             bootstrap_proof,
             pick_folder,
+            toggle_fullscreen,
             links::open_link,
             models_status,
             models_scan,
@@ -505,7 +545,7 @@ fn main() {
                 return supervise(app, paths);
             }
             // Development: the API runs on its own (scripts/dev_stack.py).
-            let Some(window) = app.get_webview_window("main") else {
+            let Some(window) = app.get_webview_window(DEV_WINDOW) else {
                 // A release build declares no window of its own: its payload is missing.
                 native::error_box(
                     TITLE,
@@ -515,20 +555,14 @@ fn main() {
             };
 
             // Debug-only inspection fixture uses the required Phase 02 acceptance viewport.
-            #[cfg(debug_assertions)]
-            if std::env::args().any(|arg| arg == "--inspection-small-window") {
+            if cfg!(debug_assertions)
+                && std::env::args().any(|arg| arg == "--inspection-small-window")
+            {
                 window.set_size(tauri::LogicalSize::new(1024.0, 768.0))?;
+            } else {
+                window.maximize()?;
             }
-
-            // Synchronize WebView2 with the actual client area before the first
-            // visible frame. Its normal resize handler takes over after startup.
-            #[cfg(target_os = "windows")]
-            window.as_ref().set_bounds(tauri::Rect {
-                position: tauri::PhysicalPosition::new(0, 0).into(),
-                size: window.inner_size()?.into(),
-            })?;
-
-            window.show()?;
+            present(&window)?;
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -548,8 +582,8 @@ mod tests {
     use super::backups;
     use super::runtime::{plain, Restored};
     use super::{
-        configuration_script, exact_connect_source, plan_after_restore, restore_failure_text,
-        startup_restore_notice, AfterRestore, RestoreNotice,
+        configuration_script, exact_connect_source, is_app_window, plan_after_restore,
+        restore_failure_text, startup_restore_notice, AfterRestore, RestoreNotice,
     };
     use std::path::PathBuf;
 
@@ -701,5 +735,17 @@ mod tests {
         let rolled_back = startup_restore_notice(Restored::RolledBack);
         assert!(rolled_back.contains("đưa dữ liệu cũ về"));
         assert!(rolled_back.contains("chưa khôi phục"));
+    }
+
+    #[test]
+    fn only_the_active_application_window_may_toggle_fullscreen() {
+        assert!(is_app_window("app", true));
+        for forbidden in ["main", "splash", "restore", "update", ""] {
+            assert!(!is_app_window(forbidden, true), "supervised: {forbidden}");
+        }
+        assert!(is_app_window("main", false));
+        for forbidden in ["app", "splash", "restore", "update", ""] {
+            assert!(!is_app_window(forbidden, false), "dev: {forbidden}");
+        }
     }
 }

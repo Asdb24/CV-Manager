@@ -653,6 +653,7 @@ def test_exhaustive_all_protected_routes_enforce_full_staff_auth(
         "removeCandidatePdf": {"document_revision": 1},
         "restoreCandidatePdf": {"document_revision": 1},
         "reviewCandidatePdfFact": {"expected_revision": 0, "decision": "confirmed"},
+        "readCandidateGithub": {"account": "synthetic"},
         "createCompany": {"name": "Synthetic Co"},
         "updateCompany": {"expected_revision": 1, "name": "Synthetic Co"},
         "archiveCompany": {"expected_revision": 1},

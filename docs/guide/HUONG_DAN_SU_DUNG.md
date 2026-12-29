@@ -142,8 +142,13 @@ Lưu ý:
 - Nút tài khoản ghi chữ cái đầu, tên hiển thị (hoặc tên đăng nhập nếu chưa đặt tên hiển thị) và
   vai trò. Bấm vào sẽ mở **Cài đặt**. Tên hiển thị mới của chính bạn hiện ở nút này từ lần đăng
   nhập sau.
-- Nút **Thu gọn thanh điều hướng** đổi thanh bên thành cột biểu tượng. Nút hình mặt trời hoặc mặt
-  trăng ở góc phải trên cùng đổi giữa giao diện sáng và tối.
+- Menu bên trái thu gọn thành cột biểu tượng, vẫn hiện số hồ sơ chưa chấm và số tin chưa đọc. Đưa
+  chuột vào, hoặc đi tới bằng phím **Tab**, thì menu mở ra đè lên nội dung; đưa chuột ra hoặc bấm
+  **Esc** thì menu thu lại. Muốn menu luôn mở, bấm **Ghim menu** cạnh tên phần mềm; bấm **Bỏ ghim
+  menu** để trở lại như cũ.
+- Cửa sổ mở sẵn ở cỡ lớn nhất. Bấm **F11** để dùng toàn màn hình, bấm **F11** lần nữa để thoát.
+- Bảng kết quả sàng lọc và màn **Chấm điểm** dùng hết bề ngang cửa sổ.
+- Nút hình mặt trời hoặc mặt trăng ở góc phải trên cùng đổi giữa giao diện sáng và tối.
 - **Tìm nhanh** ở góc phải trên cùng (hoặc phím Ctrl+K) tìm ứng viên, công ty, vị trí, hồ sơ và
   mở thẳng một màn. Ứng viên và công ty được tìm trong toàn bộ dữ liệu; vị trí và hồ sơ ứng tuyển
   chỉ được tìm trong số gần đây. Khi đang bật **Ẩn tên khi chấm**, ô này không tìm theo tên thật của ứng viên.
@@ -1062,7 +1067,7 @@ Trên bảng lượt sàng lọc, bảng **Báo cáo**, tab **Hồ sơ** của v
 và danh sách **Hồ sơ đang chờ chấm** ở **Tổng quan**, hồ sơ mà AI đã đề xuất xong và chưa ai chấm
 hiện nút **Xem đề xuất**, các hồ sơ khác hiện **Chấm điểm**. Hai nút mở cùng một màn.
 
-Thanh bên thu gọn để nhường chỗ cho CV. Đầu trang có:
+Màn này dùng hết bề ngang cửa sổ để có chỗ cho CV. Đầu trang có:
 
 - Nút **{Giai đoạn} · Chuyển giai đoạn** để chuyển giai đoạn ngay trên màn chấm mà không mất phần
   điểm đang sửa dở (khi hồ sơ đã ở giai đoạn cuối với nhân viên tuyển dụng, chỉ hiện nhãn giai
