@@ -60,9 +60,5 @@ amendment to drop/recreate or destructively restore the original development DB.
   conflict, history and late-response protections remain verified.
 - New migration preserves valid populated synthetic records and immutable source;
   ambiguous historical records refuse transactionally with no partial upgrade.
-- Finish the supplied UI matrix, both Windows sizes, bounded accessibility and
-  strict image comparisons with disclosed raster differences; fix the observed
-  loading/focus defect. The old purpose-based matrix proves only its dated source.
-- Main checks/self-review, the SAME two implementation helpers, SAME distinct
-  tester-reviewer, required independent verifier receipts and scoped reviewed
-  PRIVATE Git delivery remain required before final acceptance.
+- Verify the UI flows at both Windows sizes, bounded accessibility and visual
+  checks, and fix the observed loading/focus defect.

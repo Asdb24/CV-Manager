@@ -1,8 +1,7 @@
 # Candidate person, source and purpose-consent API
 
 Owner: Phase11. Current implementation is in progress; this contract does not
-establish runtime acceptance. See [status](../phases/PHASE_11_STATUS.md) and
-[owned requirements](../verification/phase-11/REQUIREMENTS.md).
+establish runtime acceptance.
 
 All operations require the current staff session. The backend derives the agency
 after authentication and checks the selected purpose grant. Requests cannot set a
@@ -94,7 +93,7 @@ staff authentication. Missing or incompatible limits return the safe
 `CANDIDATE_CONFIGURATION_INVALID`/503; staff authentication and company operations
 retain their own authority checks.
 
-The explicit `scripts.phase11_configure_limits` development/test command requires
+The explicit `scripts.candidate_limits` development/test command requires
 `--database-config`, `--app-config`, `--profile`, `--instance-id` and
 `--expected-revision`, plus the configured API database secret environment.
 It verifies that both configurations identify the same existing synthetic target,

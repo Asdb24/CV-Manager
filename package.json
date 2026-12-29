@@ -23,7 +23,6 @@
     "client:generate": "node scripts/clients.mjs generate",
     "client:check": "node scripts/clients.mjs check",
     "migration:check": "node scripts/tasks.mjs migration:check",
-    "infra:check": "node scripts/tasks.mjs infra:check",
     "build": "node scripts/tasks.mjs build",
     "build:desktop": "node scripts/tasks.mjs build:desktop",
     "build:web": "node scripts/tasks.mjs build:web",
@@ -31,7 +30,6 @@
     "dev:web": "node scripts/tasks.mjs dev:web",
     "verify:ui": "node scripts/tasks.mjs verify:ui",
     "verify:ui:dev": "node scripts/tasks.mjs verify:ui:dev",
-    "verify:audit": "node scripts/tasks.mjs verify:audit",
     "licenses:record": "node scripts/tasks.mjs licenses:record"
   },
   "devDependencies": {

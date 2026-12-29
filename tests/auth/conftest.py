@@ -27,8 +27,6 @@ from sqlalchemy.pool import NullPool
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--database-config", required=True)
-    parser.addoption("--company-evidence-dir", type=Path)
-    parser.addoption("--evidence-export", action="store_true", default=False)
 
 
 @dataclass(repr=False)
@@ -250,15 +248,3 @@ def workspace(
         pytestconfig, monkeypatch, getattr(request, "param", "local"), tmp_path
     ) as value:
         yield value
-
-
-def pytest_configure(config: pytest.Config) -> None:
-    if config.getoption("company_evidence_dir") is not None:
-        raise pytest.UsageError(
-            "LEGACY_EVIDENCE_PATH_RETIRED: use --evidence-export "
-            "within an explicit current-run context"
-        )
-    if config.getoption("evidence_export"):
-        from scripts.verification.storage import Child
-
-        Child.from_environment()

@@ -1,6 +1,6 @@
 # Applications, manual stages and operational restore
 
-This is the Phase 12 implementation contract. See the current status for tested behavior and release boundaries. [Phase 12 status](../phases/PHASE_12_STATUS.md).
+This is the Phase 12 implementation contract.
 
 ## Application identity and authority
 
@@ -63,4 +63,4 @@ The staff API accepts a versioned payload and operation key for mutations. Revis
 
 The server commits the mutation, its new revision, attributed history, audit and idempotency receipt together. After an uncertain response, a client retries the identical payload with the original operation key or reads back the authorized record. A reused key with different content or a stale competing revision receives a conflict. A refused command leaves no partial business, history or audit change.
 
-The acceptance matrix pairs HTTP responses with PostgreSQL state and adds a separate Windows checkpoint after the backend passes. [Phase 12 entry matrix](../phases/PHASE_12_ENTRY_MATRIX.md).
+The acceptance matrix pairs HTTP responses with PostgreSQL state and adds a separate Windows checkpoint after the backend passes.

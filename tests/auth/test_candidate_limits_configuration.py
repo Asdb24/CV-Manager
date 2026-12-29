@@ -33,7 +33,7 @@ from sqlalchemy import URL, create_engine
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.pool import NullPool
 
-from scripts import phase11_configure_limits as limits_operator
+from scripts import candidate_limits as limits_operator
 
 HEAD = "0037_candidate_limits"
 PREDECESSOR = "0036_candidate_consent"

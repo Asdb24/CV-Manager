@@ -8,7 +8,6 @@ target
 package-lock.json
 uv.lock
 docs/product
-docs/phases/PHASE_01*
 docs/architecture/TOOLCHAIN_SOURCES.json
 packages/api-client/src/generated
 contracts/generated
@@ -16,5 +15,3 @@ contracts/generated
 # Vendored upstream copies and byte-frozen evidence fixtures keep their exact bytes.
 packages/ui/src/reference/vendor
 tests/auth/fixtures
-# Generated verification catalogs are rewritten by tooling, not by hand.
-infra/verification

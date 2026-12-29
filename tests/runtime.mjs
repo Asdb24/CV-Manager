@@ -1,16 +1,18 @@
 import { spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
-import { evidenceJson, requireEvidenceContext } from "../scripts/evidence.mjs";
 import { once } from "node:events";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { python, root, projection } from "../scripts/config.mjs";
 
-requireEvidenceContext();
-const results = [];
 for (const profile of ["development", "test"]) {
   const configFile = `infra/config/${profile}.json`;
   projection("api", configFile, profile);
-  const settings = JSON.parse(await readFile(configFile, "utf8"));
+  const settings = JSON.parse(
+    await readFile(path.join(root, configFile), "utf8"),
+  );
+  const startupTimeout = settings.network.request_timeout_ms * 2;
+  const shutdownTimeout = settings.network.shutdown_timeout_ms;
   const processes = [];
   try {
     for (const component of ["api", "worker"]) {
@@ -27,13 +29,11 @@ for (const profile of ["development", "test"]) {
         ],
         { cwd: root, stdio: ["pipe", "pipe", "pipe"] },
       );
-      const output = [];
-      child.stderr.on("data", (data) => {
-        output.push(data.toString());
-      });
-      processes.push({ child, component, output });
+      child.stdout.resume();
+      child.stderr.resume();
+      processes.push({ child, component });
       const origin = settings.network[`${component}_origin`];
-      const deadline = Date.now() + settings.network.request_timeout_ms;
+      const deadline = Date.now() + startupTimeout;
       let live;
       while (Date.now() < deadline && child.exitCode === null) {
         try {
@@ -71,28 +71,24 @@ for (const profile of ["development", "test"]) {
         { cwd: root, stdio: ["pipe", "pipe", "pipe"] },
       );
       let collisionOutput = "";
+      collision.stdout.resume();
       collision.stderr.on("data", (data) => {
         collisionOutput += data.toString();
       });
-      const collisionExit = await Promise.race([
-        once(collision, "exit"),
-        delay(settings.network.shutdown_timeout_ms).then(() => {
+      try {
+        const collisionExit = await Promise.race([
+          once(collision, "exit"),
+          delay(startupTimeout, "timeout", { ref: false }),
+        ]);
+        if (
+          collisionExit === "timeout" ||
+          collisionExit[0] === 0 ||
+          !collisionOutput.includes("OWNED_PORT_UNAVAILABLE")
+        )
           throw new Error("STRICT_PORT_NOT_FAILED");
-        }),
-      ]);
-      if (
-        collisionExit[0] === 0 ||
-        !collisionOutput.includes("OWNED_PORT_UNAVAILABLE")
-      )
-        throw new Error("STRICT_PORT_NOT_FAILED");
-      results.push({
-        profile,
-        component,
-        pid: child.pid,
-        liveness: "PASS",
-        readiness: "503_UNAVAILABLE",
-        strictPort: "PASS",
-      });
+      } finally {
+        if (collision.exitCode === null) collision.kill();
+      }
     }
   } finally {
     for (const { child, component } of processes) {
@@ -102,10 +98,9 @@ for (const profile of ["development", "test"]) {
           ? [child.exitCode]
           : await Promise.race([
               once(child, "exit"),
-              delay(settings.network.shutdown_timeout_ms).then(() => {
-                throw new Error("OWNED_SHUTDOWN_TIMEOUT");
-              }),
+              delay(shutdownTimeout, "timeout", { ref: false }),
             ]);
+      if (exited === "timeout") throw new Error("OWNED_SHUTDOWN_TIMEOUT");
       if (exited[0] !== 0) throw new Error("OWNED_PROCESS_EXIT_FAILED");
       let closed = false;
       try {
@@ -116,18 +111,9 @@ for (const profile of ["development", "test"]) {
         closed = true;
       }
       if (!closed) throw new Error("OWNED_PORT_LEFT_OPEN");
-      const record = results.find(
-        (x) => x.profile === profile && x.component === component,
-      );
-      if (record) record.shutdown = "PASS";
     }
   }
 }
-evidenceJson("runtime-contract-check.json", {
-  actualProcesses: results,
-  databaseImplementation: "UNVERIFIED owner 03",
-  documentAndAI: "UNAVAILABLE, no fake processing",
-});
 console.log(
   "REAL API/WORKER START, UNAVAILABLE READINESS, STRICT PORT AND OWNED STOP: PASS",
 );

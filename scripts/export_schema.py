@@ -3,13 +3,22 @@
 import argparse
 import copy
 import json
+import stat
 from pathlib import Path
 from typing import Any
 
 from cv_api.app import create_app
 from cv_foundation.settings import Component, Profile, load_settings
 
-from scripts.verification.core import no_links
+
+def no_links(path: Path) -> None:
+    for current in [path, *path.parents]:
+        if current.exists() or current.is_symlink():
+            attrs = current.lstat()
+            if current.is_symlink() or (
+                getattr(attrs, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            ):
+                raise ValueError("SYMLINK_OR_REPARSE_POINT_FORBIDDEN")
 
 
 def partition(document: dict[str, Any], tags: set[str]) -> dict[str, Any]:
