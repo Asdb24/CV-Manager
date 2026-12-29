@@ -182,7 +182,7 @@ def create_app(
             if database is not None:
                 database.close()
 
-    app = FastAPI(title="Agency CV API", version="1.1.4", lifespan=lifespan)
+    app = FastAPI(title="Agency CV API", version="1.1.5", lifespan=lifespan)
     documents = configured_documents(authentication, settings)
     app.state.documents = documents
     app.state.ai_runner = ai_runner
