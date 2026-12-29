@@ -445,6 +445,8 @@ def _project_texts(
 ) -> tuple[ProjectText, ...]:
     texts: list[ProjectText] = []
     for project in projects:
+        if project.fork:  # its description is the original author's
+            continue
         parts = [part for part in (project.description, readmes.get(project.name)) if part]
         if parts:
             texts.append(ProjectText(project=project.name, text="\n\n".join(parts)))

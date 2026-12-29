@@ -35,8 +35,9 @@ REPLACED_FUNCTIONS = (
     "assessment_reviewable_v1(uuid,uuid)",
     "fact_review_usable_v1(cv.fact_review)",
 )
-# The new internal helper, and whether the API role may execute it directly.
+# The new internal functions, and whether the API role may execute it directly.
 NEW_FUNCTIONS = {
+    "staff_pdf_parse_times_v1()": False,
     "upload_latest_reading_v1(cv.file_intent)": False,
 }
 
@@ -353,6 +354,31 @@ def test_0075_populated_upgrade_downgrade_and_reupgrade(
             assert db.execute(
                 "SELECT has_schema_privilege('cv_guard','cv','CREATE')"
             ).fetchone() == (False,)
+
+            # The clock was two hours ahead at the old reading and has been corrected since.
+            db.execute(
+                "UPDATE cv.staff_pdf_parse_attempt "
+                "SET closed_at=clock_timestamp()+interval '2 hours' "
+                "WHERE id=%s",
+                (old_attempt_id,),
+            )
+            assert _usability(db, scope_id) == {old_review_id: True, new_review_id: False}
+            reread_id = uuid4()
+            db.execute(
+                "INSERT INTO cv.staff_pdf_parse_attempt("
+                "tenant_id, scope_id, instance_id, id, document_id, document_revision, "
+                "actor_id, session_id, definition_digest, deadline, state) "
+                "SELECT tenant_id, scope_id, instance_id, %s, document_id, document_revision, "
+                "actor_id, session_id, definition_digest, deadline, 'running' "
+                "FROM cv.staff_pdf_parse_attempt WHERE id=%s",
+                (reread_id, new_attempt_id),
+            )
+            db.execute(
+                "UPDATE cv.staff_pdf_parse_attempt SET state='ready', closed_at=clock_timestamp() "
+                "WHERE id=%s",
+                (reread_id,),
+            )
+            assert _usability(db, scope_id) == {old_review_id: False, new_review_id: True}
 
     with _connect(db_config, passwords, db_config.database) as legacy:
         assert _revision(legacy) == "0017_used_definition_seals"

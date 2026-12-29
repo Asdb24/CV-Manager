@@ -48,7 +48,22 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
   AND e.definition_digest=cv.upload_latest_reading_v1(i))
 $$;
 
-REVOKE ALL ON FUNCTION cv.upload_latest_reading_v1(cv.file_intent)
+-- The PC clock can be corrected backwards between two readings (see 0065's cv.ai_job_times_v1).
+-- A reading always closes after the document's earlier ones, so the latest one is found by time.
+CREATE FUNCTION cv.staff_pdf_parse_times_v1() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+BEGIN
+ NEW.closed_at:=greatest(NEW.closed_at,(SELECT max(r.closed_at)+interval '1 microsecond'
+  FROM cv.staff_pdf_parse_attempt r
+  WHERE (r.tenant_id,r.scope_id,r.instance_id,r.document_id)=
+  (NEW.tenant_id,NEW.scope_id,NEW.instance_id,NEW.document_id)));
+ RETURN NEW;
+END $$;
+
+REVOKE ALL ON FUNCTION cv.upload_latest_reading_v1(cv.file_intent),cv.staff_pdf_parse_times_v1()
  FROM PUBLIC,cv_runtime,cv_public,cv_probe;
 RESET ROLE;
+CREATE TRIGGER staff_pdf_parse_times BEFORE UPDATE ON cv.staff_pdf_parse_attempt
+ FOR EACH ROW WHEN (OLD.closed_at IS NULL AND NEW.closed_at IS NOT NULL)
+ EXECUTE FUNCTION cv.staff_pdf_parse_times_v1();
 REVOKE CREATE ON SCHEMA cv FROM cv_guard;

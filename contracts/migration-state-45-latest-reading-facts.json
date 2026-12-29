@@ -295,8 +295,8 @@
     "apps/api/migrations/versions/0074_settled_work.sql": "4ab59185c911d6affd871cf22f2e66f975fff864685c982fa08eb0bc52e04f1f",
     "apps/api/migrations/versions/0074_settled_work_down.sql": "f559ff7946bc376603b69833509621923c2ac45cad4ab6dfa161c537481039ae",
     "apps/api/migrations/versions/0075_latest_reading_facts.py": "02b727fe42e697ccff29b6107d54891af300ff3b26d198a6fd03e4db9b782948",
-    "apps/api/migrations/versions/0075_latest_reading_facts.sql": "2cec5a770a4879c05a25f732a95f85daaa2f7f2bdd0f2c4dd5478dcf2b78c674",
-    "apps/api/migrations/versions/0075_latest_reading_facts_down.sql": "d692f7dcf769760dc3193c21f0463df7c3d9e560857670e5eceeca0fb6c68591"
+    "apps/api/migrations/versions/0075_latest_reading_facts.sql": "3120aaeb7448d8988f2f8a5d4bf8b0f091f002d187f78c65029329e5334beef6",
+    "apps/api/migrations/versions/0075_latest_reading_facts_down.sql": "82559b4290482d9c0036d287deb032af7665dbb5a093ab74795b115e788cca09"
   },
   "head": "0075_latest_reading_facts",
   "owner_phase": "M6-latest-reading-facts",

@@ -323,7 +323,12 @@ def test_projects_order_own_before_forks_and_null_pushed_last(
     serve: Callable[[HandlerFn], FakeGithub],
 ) -> None:
     repos = [
-        _repo_dict("fork-moi", fork=True, pushed_at="2026-12-20T00:00:00Z"),
+        _repo_dict(
+            "fork-moi",
+            description="Mô tả của tác giả gốc.",
+            fork=True,
+            pushed_at="2026-12-20T00:00:00Z",
+        ),
         _repo_dict("rieng-khong-ngay", fork=False, pushed_at=None),
         _repo_dict("rieng-cu", fork=False, pushed_at="2025-01-01T00:00:00Z"),
         _repo_dict("fork-khong-ngay", fork=True, pushed_at=None),
@@ -356,6 +361,8 @@ def test_projects_order_own_before_forks_and_null_pushed_last(
         "/repos/ung-vien-mau/rieng-cu/readme",
         "/repos/ung-vien-mau/rieng-khong-ngay/readme",
     ]
+    # A fork keeps the original author's description, so the summary never sees it.
+    assert result.texts == ()
 
 
 def test_organization_account_and_empty_repositories(

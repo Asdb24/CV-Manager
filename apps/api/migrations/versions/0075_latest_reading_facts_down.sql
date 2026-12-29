@@ -5,6 +5,7 @@ DO $$ BEGIN
  END IF;
 END $$;
 
+DROP TRIGGER staff_pdf_parse_times ON cv.staff_pdf_parse_attempt;
 GRANT CREATE ON SCHEMA cv TO cv_guard;
 SET ROLE cv_guard;
 
@@ -37,6 +38,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
    ORDER BY r.closed_at DESC LIMIT 1))
 $$;
 
-DROP FUNCTION cv.upload_latest_reading_v1(cv.file_intent);
+DROP FUNCTION cv.upload_latest_reading_v1(cv.file_intent),cv.staff_pdf_parse_times_v1();
 RESET ROLE;
 REVOKE CREATE ON SCHEMA cv FROM cv_guard;
