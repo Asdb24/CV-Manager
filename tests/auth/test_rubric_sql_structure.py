@@ -20,8 +20,6 @@ from pydantic_core import PydanticCustomError
 from test_companies import RoleAuthority
 from test_rubrics import body, setup_job
 
-from scripts.rubric_sql_observations import retain
-
 pytest_plugins = ["test_companies"]
 MISSING = object()
 C = ("definition", "criteria", 0)
@@ -212,7 +210,6 @@ def test_invalid_runtime_write_is_atomic_and_does_not_poison_key(
         target[path[-1]] = deepcopy(value)
     before = snapshot(w)
     key = uuid4()
-    rejected = []
     http_denied = w.client.post(endpoint, headers=a.headers(str(key)), json=bad)
     assert http_denied.status_code == 422 and snapshot(w) == before
     for _ in range(2):
@@ -231,41 +228,16 @@ def test_invalid_runtime_write_is_atomic_and_does_not_poison_key(
             current.status_code == 200 and current.json()["revision"] == data["expected_revision"]
         )
         assert current.json()["readiness"]["rubric_id"] is None
-        rejected.append(
-            {
-                "rows": snapshot(w),
-                "code": str(denied.value),
-                "http_post_status": http_denied.status_code,
-                "history_status": history.status_code,
-                "history": history.json()["items"],
-                "position_status": current.status_code,
-                "position": current.json(),
-            }
-        )
     accepted = command(w, a, c, p, data, key)
     after = snapshot(w)
     replay = command(w, a, c, p, data, key)
+    assert accepted["replayed"] is False
     assert accepted["result_id"] == replay["result_id"] and replay["replayed"] is True
     assert snapshot(w) == after
     history = w.client.get(endpoint, headers=a.headers(), params={})
     assert history.status_code == 200 and history.json()["items"][0] == draft
     assert len(history.json()["items"]) == 2
-    retain(
-        "runtime-" + case,
-        {
-            "case": case,
-            "before": before,
-            "draft": draft,
-            "expected_revision": data["expected_revision"],
-            "rejected": rejected,
-            "accepted": accepted,
-            "replay": replay,
-            "after_accepted": after,
-            "after_replay": snapshot(w),
-            "final_history_status": history.status_code,
-            "final_history": history.json()["items"],
-        },
-    )
+    assert history.json()["items"][1]["id"] == accepted["result_id"]
 
 
 @pytest.mark.parametrize(
@@ -293,17 +265,6 @@ def test_valid_mandatory_runtime_controls(
     )
     assert response.status_code == 200
     assert response.json()["definition"]["criteria"][0]["mandatory"] == mandatory
-    label = "null" if mandatory is None else mandatory["kind"] + str(mandatory.get("level", ""))
-    retain(
-        "control-" + label,
-        {
-            "case": label,
-            "mandatory": mandatory,
-            "response_status": response.status_code,
-            "response": response.json(),
-            "result": result,
-        },
-    )
 
 
 def test_incomplete_typed_draft_and_optional_nulls_remain_readable(
@@ -321,16 +282,6 @@ def test_incomplete_typed_draft_and_optional_nulls_remain_readable(
     )
     assert response.status_code == 200 and response.json()["quality"]["approval_ready"] is False
     assert response.json()["definition"] == data["definition"]
-    retain(
-        "control-incomplete",
-        {
-            "case": "incomplete",
-            "response_status": response.status_code,
-            "response": response.json(),
-            "definition": data["definition"],
-            "result": result,
-        },
-    )
 
 
 SOURCE_CASES = [
@@ -361,10 +312,10 @@ def test_invalid_source_text_is_atomic_and_does_not_poison_key(
     before, key = snapshot(w), uuid4()
     denied_post = w.client.post(endpoint, headers=a.headers(str(key)), json=bad)
     assert denied_post.status_code == 422 and snapshot(w) == before
-    rejected = []
     for _ in range(2):
         with pytest.raises(PositionError, match="RUBRIC_INPUT_INVALID") as denied:
             command(w, a, c, p, bad, key, kind="source")
+        assert str(denied.value) == "RUBRIC_INPUT_INVALID"
         rows = snapshot(w)
         history = w.client.get(endpoint, headers=a.headers(), params={})
         position = w.client.get(
@@ -374,42 +325,17 @@ def test_invalid_source_text_is_atomic_and_does_not_poison_key(
         )
         assert rows == before and history.status_code == 200 and history.json()["items"] == [s]
         assert position.status_code == 200 and position.json()["revision"] == p["revision"]
-        rejected.append(
-            {
-                "rows": rows,
-                "code": str(denied.value),
-                "http_post_status": denied_post.status_code,
-                "history_status": history.status_code,
-                "history": history.json()["items"],
-                "position_status": position.status_code,
-                "position": position.json(),
-            }
-        )
     accepted = command(w, a, c, p, data, key, kind="source")
     after = snapshot(w)
     replay = command(w, a, c, p, data, key, kind="source")
+    assert accepted["replayed"] is False
     assert (
         after == snapshot(w) and replay["replayed"] and accepted["result_id"] == replay["result_id"]
     )
     history = w.client.get(endpoint, headers=a.headers(), params={})
     assert history.status_code == 200 and len(history.json()["items"]) == 2
     assert history.json()["items"][0] == s
-    retain(
-        "runtime-" + case,
-        {
-            "case": case,
-            "before": before,
-            "draft": s,
-            "expected_revision": p["revision"],
-            "rejected": rejected,
-            "accepted": accepted,
-            "replay": replay,
-            "after_accepted": after,
-            "after_replay": snapshot(w),
-            "final_history_status": history.status_code,
-            "final_history": history.json()["items"],
-        },
-    )
+    assert history.json()["items"][1]["id"] == accepted["result_id"]
 
 
 def test_allowed_vietnamese_tabs_and_line_feeds_roundtrip(
@@ -428,16 +354,6 @@ def test_allowed_vietnamese_tabs_and_line_feeds_roundtrip(
         params={},
     )
     assert response.status_code == 200 and response.json()["definition"]["title"] == title
-    retain(
-        "control-allowed-text",
-        {
-            "case": "allowed-text",
-            "title": title,
-            "response_status": response.status_code,
-            "response": response.json(),
-            "result": result,
-        },
-    )
 
 
 def test_database_text_guard_matches_current_python_unicode_contract(
@@ -464,26 +380,13 @@ def test_database_text_guard_matches_current_python_unicode_contract(
             "WITH ORDINALITY ORDER BY ordinality",
             (Jsonb(inputs),),
         ).fetchall()
-    observations = []
-    for point, text, row in zip(ordered, inputs, rows, strict=True):
+    for text, row in zip(inputs, rows, strict=True):
         try:
             definition_text(text)
             expected = True
         except PydanticCustomError:
             expected = False
         assert row[0] is expected
-        observations.append({"codepoint": point, "sql_allowed": row[0], "python_allowed": expected})
     for role in ["cv_runtime", "cv_public"]:
         with workspace.connect(role) as db, pytest.raises(psycopg.errors.InsufficientPrivilege):
             db.execute("SELECT cv.rubric_text_v1(%s)", (Jsonb("SYNTHETIC"),))
-    retain(
-        "unicode-contract",
-        {
-            "unicode_version": unicodedata.unidata_version,
-            "input_definition": "q + chr(codepoint) + r",
-            "observations": observations,
-            "unrepresentable_not_tested": ["NUL", "surrogates"],
-            "scope": "Supplementary admin helper parity only; other cases exercise "
-            "authenticated runtime writes and no-side-effects.",
-        },
-    )

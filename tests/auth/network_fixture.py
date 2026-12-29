@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import socket
 import ssl
@@ -28,8 +27,6 @@ from cv_foundation.settings import DatabaseTestSettings, Settings
 from fastapi import FastAPI
 from psycopg import sql
 from pydantic import model_validator
-
-from scripts.verification.storage import Child
 
 PREDECESSOR = "0040_staff_role_business"
 WORKER_B = Path.cwd().resolve() / ".local/phase03/phase12-worker-b"
@@ -255,5 +252,3 @@ def snapshot(workspace: AuthWorkspace) -> dict[str, list[dict[str, Any]]]:
 def evidence(name: str, **readback: object) -> None:
     """Publish only explicitly selected synthetic counters and status fields."""
     print(json.dumps({"phase12_readback": name, **readback}, ensure_ascii=False, sort_keys=True))
-    if os.environ.get("CV_EVIDENCE_CONTEXT"):
-        Child.from_environment().json(f"phase12-readback/{name}.json", readback)

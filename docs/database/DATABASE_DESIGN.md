@@ -1,8 +1,8 @@
 # Phase 03 persistence design
 
-Date: 2026-10-13. Current head: `0017_used_definition_seals`, seventeen frozen forward migrations. Predecessor: exact Phase 02 `Gate decision: PASS`; all 253 recorded source/evidence hashes were verified before Phase 03 edits. The full supplied Phase 03 prompt governs this run.
+Date: 2026-10-13. Original baseline head: `0017_used_definition_seals`, seventeen frozen forward migrations (extended by later forward revisions documented below).
 
-The current nine-command checkpoint passed: formatting, lint, strict typing (36 files), tests (59 Python plus actual API/worker lifecycle), generated clients, database (94 real PostgreSQL tests plus query plans/catalog), migration lifecycle, infrastructure config and desktop/web builds. Commands/timestamps/logs are in evidence-03. The same independent reviewer has also approved this head; its scoped report is recorded in evidence-03/independent-review-0017.json.
+The nine-command Phase 03 checkpoint passed: formatting, lint, strict typing (36 files), tests (59 Python plus actual API/worker lifecycle), generated clients, database (94 real PostgreSQL tests plus query plans/catalog), migration lifecycle, infrastructure config and desktop/web builds.
 
 The single reviewer Copernicus (`01a13300-1440-7733-87f9-04521f464566`) reported seven defects at 0010. Forward 0011–0017 now address all seven: exact decimal arithmetic, required revision/public pins, occurrence/history bindings, adapter-owned finalization with private non-consumable obligations for reads/mutations/replays, and full source/evidence calculation identity. All affected and full current checks pass. The same reviewer closed R1–R7 and the additional construction-time P1 at 0017 with PASS. No second reviewer was created. Final main evidence/requirement audit is complete; no mandatory Phase 03 condition remains unresolved.
 
@@ -43,7 +43,7 @@ erDiagram
     advisory_run ||--o{ advisory_review : records
 ```
 
-The diagram shows principal relationships; the [generated dictionary](DATA_DICTIONARY.md) and [actual catalog](../phases/evidence-03/schema-catalog.json) enumerate all columns, composite foreign keys, checks, indexes, RLS policies, functions and triggers. Relationships never infer person identity from email, name or content hash.
+The diagram shows principal relationships; the [generated dictionary](DATA_DICTIONARY.md) enumerates all columns, composite foreign keys, checks, indexes, RLS policies, functions and triggers. Relationships never infer person identity from email, name or content hash.
 
 All agency references carry `tenant_id`; personal children additionally carry `scope_id`. A privacy scope pins one person (or initially anonymous intake), purpose, privacy epoch and six policy versions. Agency `realm_key` identifies the workspace context. Standalone and central server use distinct databases and credentials; schema identity does not implement synchronization or mode switching.
 
@@ -102,7 +102,7 @@ Synthetic policy validity is test fixture authority only. No real recruitment so
 
 ## Query and index rationale
 
-The repeatable `database_query_evidence.py --config infra/config/database-test.json` uses configured volumes/page size and deterministic synthetic IDs in agency B. It runs ANALYZE, then measures queries through the actual `cv_runtime` login after session binding. [Query plans](../phases/evidence-03/query-plans.json) contain full JSON ANALYZE/BUFFERS output, database revision and row counts.
+The baseline query-plan sample below ran ANALYZE against configured synthetic volumes and page size in agency B, then measured queries through the actual `cv_runtime` login after session binding with `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`. Runtime query-plan checks for companies and positions are exercised in `tests/auth/test_company_acceptance.py` and `tests/auth/test_positions.py`.
 
 | Planned query | Observed access path | Rationale |
 | --- | --- | --- |
@@ -114,7 +114,7 @@ The recorded sample contains 2,001 companies and 3,002 candidate/scope/applicati
 
 ## Migration and recovery limits
 
-The hash ledger in `contracts/migration-state.json` freezes every applied Python/SQL revision. `migration_check.py` checks the actual linear Alembic graph and exact file inventory/hashes. The canonical `migration:check --config ...` also runs a real disposable-database lifecycle. It cannot pass by checking a scaffold or offline SQL alone.
+The hash ledger in `contracts/migration-state.json` freezes every applied Python/SQL revision. `scripts/migration_check.py` (invoked by `npm run migration:check` and CI) checks the actual linear Alembic graph and exact file inventory/hashes. Real disposable-database upgrade, downgrade, and preservation lifecycles run in `tests/database` and `tests/auth` against clusters created by `scripts/test_postgres.py`.
 
 The lifecycle tests empty upgrade/downgrade/re-upgrade, preserves an existing company record across the public/advisory and subsequent forward migrations, and rejects populated downgrade. Empty downgrade is developer verification only. Backups, restore rehearsal, forward production recovery and artifact upgrades remain 16. Lifecycle preservation compares every pre-existing table across a forward upgrade from revision 0004, using two synthetic agencies with users/sessions, owned policies, companies/positions, JD/engine/rubric/criteria, candidates/scopes/contacts/profiles/applications and a separate preserved company. The evidence records exact per-table counts, including empty tables. New construction transaction metadata is excluded from the comparison of pre-existing business values. This does not claim production backup recovery.
 

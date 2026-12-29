@@ -1,8 +1,7 @@
 # Quy trình phát triển
 
 Áp dụng cho mọi việc mới từ 18/11/2026. Tài liệu này thay các quy tắc bằng chứng cũ
-(seal, receipt, catalog hash, reviewer cố định) cho phần việc mới. Hồ sơ lịch sử của
-Phase 01–15 được giữ nguyên, không sửa.
+(seal, receipt, catalog hash, reviewer cố định) cho phần việc mới.
 
 ## Một thay đổi đi qua những bước nào
 
@@ -602,12 +601,9 @@ uv run python scripts/test_postgres.py stop
 PostgreSQL trên Windows tạo một tiến trình cho mỗi kết nối. Không chạy hai bộ `tests/auth`
 song song trên cùng một cluster: Windows có thể dừng tiến trình con (mã `0xC0000142`).
 
-## Công cụ lịch sử
+## Kiểm thử hợp đồng và máy khách API
 
-`tests/verification`, `scripts/verification/` và các script `scripts/phase*.py` còn lại thuộc
-quy trình bằng chứng cũ. Một số test Node (`tests/runtime.mjs`, `tests/ui-accessibility-repair.mjs`,
-`tests/quality-ci.mjs`) và lệnh `scripts/clients.mjs check` cần "evidence context" của công
-cụ đó. CI không chạy các phần này; máy khách API được CI kiểm bằng cách chạy `clients.mjs generate`
-rồi xem `git diff` có rỗng không. Các test trong `tests/auth` chỉ ghi
-bằng chứng khi có `CV_EVIDENCE_CONTEXT`; không có thì chạy như test thường. Workflow
-`quality.yml` (chạy tay) được giữ nguyên cho hồ sơ cũ.
+`node scripts/tasks.mjs test` chạy `pytest tests/python`, toàn bộ kiểm thử hợp đồng Node
+(bao gồm `tests/runtime.mjs`) và `scripts/clients.mjs check`. CI chạy bộ kiểm thử hợp đồng
+Node (bao gồm `tests/runtime.mjs`) và kiểm máy khách API bằng cách chạy
+`scripts/clients.mjs generate` rồi kiểm tra `git diff` rỗng.

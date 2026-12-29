@@ -1,6 +1,6 @@
 # Data flow and authority
 
-Date: 2026-10-13. Phase work began 2026-10-12; Phase 01 baseline remains dated 2026-10-12. This Phase 02 contract supports DAT-001–008, SEC-001–008, PUB-001–008, SCR-001–008 and AI-001–013. Runtime remains with each requirement's owner in [the phase roadmap](PHASE_ROADMAP.md).
+Date: 2026-10-13. Phase work began 2026-10-12; Phase 01 baseline remains dated 2026-10-12. This Phase 02 contract supports DAT-001–008, SEC-001–008, PUB-001–008, SCR-001–008 and AI-001–013. Runtime remains with each requirement's owner in [ACCEPTANCE_LEDGER](../product/ACCEPTANCE_LEDGER.md).
 
 ## Current shell paths
 

@@ -7,7 +7,6 @@ import socket
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
 from queue import Queue
 from typing import Any
 from uuid import UUID, uuid4
@@ -31,8 +30,6 @@ from cv_foundation.database import Database, configured_database
 from psycopg import sql
 from psycopg.types.json import Jsonb
 from test_companies import PREFIX, RoleAuthority, create, disable_staff
-
-from scripts.verification.storage import Child
 
 pytest_plugins = ["test_companies"]
 
@@ -366,9 +363,7 @@ def test_active_position_creation_serializes_with_archive(
         ).fetchone() == (1,)
 
 
-def test_actual_runtime_plans(
-    workspace: AuthWorkspace, authority: RoleAuthority, pytestconfig: pytest.Config
-) -> None:
+def test_actual_runtime_plans(workspace: AuthWorkspace, authority: RoleAuthority) -> None:
     a = authority
     count = workspace.configuration.synthetic_company_count
     foreign = uuid4()
@@ -386,15 +381,6 @@ def test_actual_runtime_plans(
                 (tenant, count),
             )
         connection.execute("ANALYZE cv.company")
-    results: dict[str, Any] = {
-        "observed_at": datetime.now(UTC).isoformat(),
-        "companies_per_agency": count,
-        "synthetic_agencies": 2,
-        "role": "cv_runtime",
-        "forced_rls": True,
-        "planner_forcing": False,
-        "plans": {},
-    }
     with workspace.connect("cv_runtime") as connection:
         connection.execute("SELECT cv.auth_bind(%s,%s)", (workspace.instance_id, a.token))
         connection.execute("SELECT cv.company_authorize_v2()")
@@ -424,17 +410,14 @@ def test_actual_runtime_plans(
                 ),
             ),
         }
-        for name, (statement, parameters) in queries.items():
+        for statement, parameters in queries.values():
             row = connection.execute(
                 "EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) " + statement, parameters
             ).fetchone()
-            assert row is not None
-            results["plans"][name] = row[0][0]
+            assert row is not None and row[0]
         connection.execute("SELECT cv.auth_validate_transaction()")
     response = workspace.client.get(PREFIX, headers=a.headers(), params={"q": "điểm-hiếm"})
     assert response.status_code == 200 and len(response.json()["items"]) == 1
-    if pytestconfig.getoption("evidence_export"):
-        Child.from_environment().json("company-query-plans.json", results)
 
 
 def test_actual_socket_commit_response_retry_and_logout(

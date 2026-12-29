@@ -1,6 +1,6 @@
 # Staff authentication and bootstrap
 
-Date: 2026-10-14. Scope: Phase 04. Source: the complete Phase 04 prompt, SEC-001–004, DAT-005 and REL-003/007/008. Implementation evidence is in the Phase 04 verification ledger; this document does not qualify native packaging or deployed HTTPS.
+Date: 2026-10-14. Scope: Phase 04. Source: SEC-001–004, DAT-005 and REL-003/007/008. This document does not qualify native packaging or deployed HTTPS.
 
 ## Identity and instance ownership
 

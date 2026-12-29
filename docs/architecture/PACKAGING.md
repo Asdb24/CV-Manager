@@ -2,8 +2,7 @@
 
 Viết ngày 08/12/2026, sửa lại cùng ngày sau một lượt rà soát độc lập theo năm góc (khớp mã, sự kiện
 về Windows và Tauri, bảo mật, lỗi khi chạy, phạm vi và thứ tự). Mọi phát hiện của lượt rà soát đều
-được kiểm chứng lại. Tài liệu này là kế hoạch cho mục 6 và mục 7 của
-[STATUS.md](../process/STATUS.md). Phần đã có mã ghi rõ tệp và kiểm thử; phần chưa làm ghi rõ là
+được kiểm chứng lại. Phần đã có mã ghi rõ tệp và kiểm thử; phần chưa làm ghi rõ là
 kế hoạch.
 
 ## 1. Mục tiêu và phạm vi
@@ -304,8 +303,6 @@ stop` theo thư mục dữ liệu; không bao giờ giết theo tên ảnh (máy
   với một cờ kiểm thử chỉ có trong bản kiểm thử để vỏ tự thoát khi `ready`, cài đè lên bản cũ và
   kiểm dữ liệu còn nguyên, gỡ, kiểm không còn tiến trình), tính SHA-256, xuất
   `release-manifest.json` (commit, ghim công cụ, ghim payload, danh mục tệp) cùng artifact.
-- Không mở rộng `contracts/quality-ci.json` cho `release.yml` (bộ kiểm đó đang lệch với
-  `quality.yml`, lỗi có sẵn `BASELINE_MUST_PRECEDE_HARNESS`); viết kiểm tra riêng cho `release.yml`.
 
 ## 10. Gói mô hình AI
 
@@ -371,7 +368,7 @@ Hai PR riêng.
   (0.1.0, 0.1.1 và 0.1.2), rồi cho một vỏ cũ hơn tự cập nhật qua một `latest.json` ở máy cục bộ,
   ký bằng khóa thử.
 
-**Nâng cấp** (STATUS mục 7):
+**Nâng cấp**:
 
 - Đã làm (`cv_api/standalone/upgrade.py`, gọi trong `prepare`). Khi cơ sở dữ liệu đã có và đang ở
   một revision cũ hơn bản đang cài, `prepare` chạy `pg_dump --format=custom` bằng `cv_cluster_admin`
@@ -399,7 +396,7 @@ Hai PR riêng.
 - Major PostgreSQL cố định trong suốt vòng đời định dạng dữ liệu; nếu phải đổi thì bộ cài giữ
   `pgsql` của major cũ bên cạnh cho tới khi chuyển xong.
 
-**Sao lưu và khôi phục cho quản trị viên** (STATUS mục 3; thiết kế đầy đủ:
+**Sao lưu và khôi phục cho quản trị viên** (thiết kế đầy đủ:
 `docs/design/BACKUP_RESTORE.md`). Phần lệnh đã có (`cv_api/standalone/backup.py`, `restore.py`,
 `recovery.py`); màn hình Cài đặt và việc vỏ Tauri chạy khôi phục ở lần mở sau thuộc PR sau.
 
@@ -594,7 +591,7 @@ hai kho mô hình tải ẩn danh được, có chuyển hướng CDN.
   download"; nghiệm thu REL-006 thành "bộ cài cùng gói mô hình chuyển riêng, máy ngắt mạng"), phạm vi
   chỉ offline, WebView2 Evergreen thay Fixed Version, Python giữ vòng đời có trạng thái dưới Job
   Object của Rust, worker tài liệu chạy trong API, quyết định về portable.
-- ACCEPTANCE_LEDGER (REL-012, CI-004), DEFERRED_SCOPE, PHASE_ROADMAP theo quyết định về portable.
+- ACCEPTANCE_LEDGER (REL-012, CI-004), DEFERRED_SCOPE theo quyết định về portable.
 - ARCHITECTURE.md (WebView gọi thẳng API loopback), CONFIGURATION.md (trình khởi chạy standalone,
   CSP desktop), DEVELOPMENT.md, REPRODUCIBILITY.md (các câu "không tải mô hình"),
   `icons/vanh-mo/README.md`.
