@@ -73,7 +73,9 @@ trở thành quản trị viên.
 > khẩu ở nơi an toàn trước khi bấm tạo, rồi tạo thêm một quản trị viên thứ hai (mục 5).
 
 Dữ liệu được lưu riêng trên máy và tài khoản Windows đang dùng, không gửi lên mạng. Ứng dụng chỉ
-dùng mạng để tải mô hình AI khi bạn bấm tải, và để hỏi phiên bản mới ([mục 18](#18-cài-đặt)).
+dùng mạng để tải mô hình AI khi bạn bấm tải, để hỏi phiên bản mới ([mục 18](#18-cài-đặt)), và để
+lấy dữ liệu công khai của tài khoản GitHub ghi trong CV khi bạn bấm **Lấy thông tin GitHub**
+([mục 10](#lấy-thông-tin-github)).
 
 1. Mở ứng dụng. Trước hết một cửa sổ nhỏ hiện "Đang mở ứng dụng…". Lần đầu mở có thể mất vài
    phút để chuẩn bị cơ sở dữ liệu. Sau đó cửa sổ chính mở và có thể hiện "Đang mở không gian làm
@@ -775,6 +777,23 @@ quyết định sau.
 Thông tin đã xác nhận là bằng chứng để chọn mức khi chấm. Hãy xác nhận trước khi dùng đề xuất AI
 và trước khi chấm. Khi chấm tay hoặc chấm trực tiếp trên CV, mở màn hình **Chấm điểm** (xem
 [mục 13](#13-chấm-điểm)).
+
+### Lấy thông tin GitHub
+
+Khi CV có đường dẫn GitHub trong mục **Đường dẫn trong CV**, dòng đó có nút **Lấy thông tin
+GitHub**. Nếu bạn không bấm, phần mềm không gửi yêu cầu nào lên mạng.
+
+- **Dữ liệu gửi đi:** chỉ tên tài khoản GitHub ghi trong CV và tên các kho công khai mà GitHub trả
+  về, để đọc hồ sơ công khai, danh sách dự án và tệp README từ `api.github.com`.
+- **Dữ liệu không gửi đi và không lưu lại:** không gửi nội dung CV, họ tên hay thông tin liên hệ.
+  Hồ sơ công khai và phần **AI tóm tắt, chưa kiểm chứng** (do AI chạy tại máy viết, kèm câu gốc)
+  chỉ giữ tạm trong bộ nhớ màn hình, không lưu vào cơ sở dữ liệu hay ổ đĩa, và bị xóa ngay khi bạn
+  đổi hồ sơ, đổi CV, bật **Ẩn tên khi chấm** hoặc rời màn hình.
+- **Không kiểm chứng và không tính vào điểm:** dữ liệu công khai trên GitHub chưa được kiểm chứng
+  là do ứng viên tự làm, chỉ để tham khảo và không tính vào điểm hay kết quả đánh giá.
+- **Giới hạn lượt lấy:** GitHub giới hạn **60 lượt gọi mỗi giờ cho mỗi mạng** (dùng chung cho các
+  máy đi qua cùng mạng Internet). Khi chạm giới hạn, phần mềm báo chờ khoảng một giờ rồi bấm
+  **Thử lại** hoặc **Lấy lại**.
 
 ---
 

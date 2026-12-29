@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import math
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, NamedTuple, get_args
@@ -483,6 +484,11 @@ def _compact(value: object) -> int:
     return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
 
 
+def schema_max_tokens(schema: Mapping[str, Any]) -> int:
+    """Tokens of the longest compact JSON answer `schema` allows at `prompts.CHARS_PER_TOKEN`."""
+    return math.ceil(_compact(largest_answer(schema)) / prompts.CHARS_PER_TOKEN)
+
+
 def _largest_criterion(key: str, pages: int, settings: LocalAISettings) -> int:
     """Characters of the longest criterion object the grammar allows for `key`."""
     return _compact(largest_answer(criterion_schema(key, settings), max(pages, 1)))
@@ -627,7 +633,14 @@ def _prompt_tokens(body: Mapping[str, object]) -> int | None:
     return tokens if isinstance(tokens, int) and not isinstance(tokens, bool) else None
 
 
-def _content(body: Mapping[str, object], settings: LocalAISettings) -> str:
+def chat_content(
+    body: Mapping[str, object],
+    *,
+    max_tokens: int,
+    context_tokens: int,
+    too_long_code: str = INPUT_TOO_LONG,
+) -> str:
+    """Extract a chat reply's text, raising `too_long_code` on context cutoff or OUTPUT_INVALID."""
     choices = body.get("choices")
     if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
         raise LocalAIError(OUTPUT_INVALID)
@@ -637,8 +650,8 @@ def _content(body: Mapping[str, object], settings: LocalAISettings) -> str:
     if first.get("finish_reason") == "length":
         # Cut off by the context rather than by max_tokens: the input left too little room.
         prompt = _prompt_tokens(body)
-        if prompt is not None and prompt + settings.ai1_max_tokens > settings.ai1_context_tokens:
-            raise LocalAIError(INPUT_TOO_LONG)
+        if prompt is not None and prompt + max_tokens > context_tokens:
+            raise LocalAIError(too_long_code)
         raise LocalAIError(OUTPUT_INVALID)
     if not isinstance(message, dict):
         raise LocalAIError(OUTPUT_INVALID)
@@ -646,6 +659,36 @@ def _content(body: Mapping[str, object], settings: LocalAISettings) -> str:
     if not isinstance(content, str):
         raise LocalAIError(OUTPUT_INVALID)
     return content
+
+
+def chat_answer(
+    client: ModelClient,
+    request: dict[str, object],
+    settings: LocalAISettings,
+    *,
+    max_tokens: int,
+    too_long_code: str = INPUT_TOO_LONG,
+) -> str:
+    """Send one chat request to AI 1, read its peak memory and return the message text."""
+    try:
+        body = client.post(CHAT_PATH, request, settings.request_timeout_ms / 1000)
+    except LocalAIError as error:
+        if error.code == INPUT_TOO_LONG:
+            raise LocalAIError(too_long_code) from None
+        raise
+    client.settle()
+    return chat_content(
+        body,
+        max_tokens=max_tokens,
+        context_tokens=settings.ai1_context_tokens,
+        too_long_code=too_long_code,
+    )
+
+
+def _content(body: Mapping[str, object], settings: LocalAISettings) -> str:
+    return chat_content(
+        body, max_tokens=settings.ai1_max_tokens, context_tokens=settings.ai1_context_tokens
+    )
 
 
 class Ai1Part(ClosedModel):
