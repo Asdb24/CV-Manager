@@ -5,7 +5,7 @@ from __future__ import annotations
 import codecs
 import re
 import zlib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from io import BytesIO
 from struct import pack
 
@@ -563,20 +563,37 @@ def test_rejects_unsafe_actions_and_misplaced_uri_actions() -> None:
     _reject(_link_pdf(page_extra={"/CustomBox": wrapper}), "PDF_UNSUPPORTED")
 
 
-def _raw_pdf(objects: Mapping[int, bytes], *, root: int = 1, version: bytes = b"1.7") -> bytes:
-    max_id = max(objects)
+def _raw_pdf(
+    objects: Mapping[int, bytes],
+    *,
+    root: int = 1,
+    version: bytes = b"1.7",
+    free_entries: Mapping[int, int] | None = None,
+) -> bytes:
+    free = free_entries or {}
+    size = max([0, *objects, *free]) + 1
     body = bytearray(b"%PDF-" + version + b"\n")
     offsets: dict[int, int] = {}
-    for number in range(1, max_id + 1):
+    for number in sorted(objects):
         offsets[number] = len(body)
         body.extend(f"{number} 0 obj\n".encode("ascii"))
         body.extend(objects[number])
         body.extend(b"\nendobj\n")
     startxref = len(body)
-    body.extend(f"xref\n0 {max_id + 1}\n0000000000 65535 f \n".encode("ascii"))
-    for number in range(1, max_id + 1):
-        body.extend(f"{offsets[number]:010d} 00000 n \n".encode("ascii"))
-    trailer = f"trailer\n<< /Size {max_id + 1} /Root {root} 0 R >>\nstartxref\n{startxref}\n%%EOF\n"
+    free_chain = [number for number in range(1, size) if number not in offsets]
+    next_free = {
+        number: free_chain[index + 1] if index + 1 < len(free_chain) else 0
+        for index, number in enumerate(free_chain)
+    }
+    head = free_chain[0] if free_chain else 0
+    body.extend(f"xref\n0 {size}\n{head:010d} 65535 f \n".encode("ascii"))
+    for number in range(1, size):
+        if number in offsets:
+            body.extend(f"{offsets[number]:010d} 00000 n \n".encode("ascii"))
+        else:
+            generation = free.get(number, 65535)
+            body.extend(f"{next_free[number]:010d} {generation:05d} f \n".encode("ascii"))
+    trailer = f"trailer\n<< /Size {size} /Root {root} 0 R >>\nstartxref\n{startxref}\n%%EOF\n"
     body.extend(trailer.encode("ascii"))
     return bytes(body)
 
@@ -602,17 +619,32 @@ def _link_annot(
     return annotation
 
 
-def _base_page_objects(page_extra: bytes = b"", root_extra: bytes = b"") -> dict[int, bytes]:
-    return {
+def _base_page_objects(
+    page_extra: bytes = b"",
+    root_extra: bytes = b"",
+    *,
+    content: bytes = _TEXT,
+    font: bytes | None = None,
+) -> dict[int, bytes]:
+    font_entry = (
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>" if font is None else b"5 0 R"
+    )
+    objects: dict[int, bytes] = {
         1: b"<< /Type /Catalog /Pages 2 0 R " + root_extra + b" >>",
         2: b"<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
         3: (
             b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] "
-            b"/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 "
-            b"/BaseFont /Helvetica >> >> >> /Contents 4 0 R " + page_extra + b" >>"
+            b"/Resources << /Font << /F1 "
+            + font_entry
+            + b" >> >> /Contents 4 0 R "
+            + page_extra
+            + b" >>"
         ),
-        4: _raw_stream(_TEXT),
+        4: _raw_stream(content),
     }
+    if font is not None:
+        objects[5] = font
+    return objects
 
 
 @pytest.mark.parametrize(
@@ -1010,11 +1042,7 @@ def test_accepts_pure_goto_on_links_and_outlines_and_rejects_unsafe_goto() -> No
         objs[5] = b"<< /Type /Annot /Subtype /Link /Rect [10 10 100 30] /A " + bad_action + b" >>"
         _reject(_raw_pdf(objs), "PDF_UNSUPPORTED")
 
-    # /GoTo on /OpenAction, /Page, or /Widget remains blocked.
-    _reject(
-        _raw_pdf(_base_page_objects(root_extra=b"/OpenAction << /S /GoTo /D (sec.1) >>")),
-        "PDF_UNSUPPORTED",
-    )
+    # /GoTo on /Page or /Widget remains blocked.
     _reject(
         _raw_pdf(_base_page_objects(page_extra=b"/A << /S /GoTo /D (sec.1) >>")),
         "PDF_UNSUPPORTED",
@@ -1151,3 +1179,671 @@ def test_link_targets_filters_pages_and_hidden_or_zero_rect_links() -> None:
     with pytest.raises(PdfValidationError, match="^PDF_CORRUPT$") as error:
         link_targets(b"%PDF-1.7\ninvalid\n%%EOF", 1)
     assert error.value.__context__ is None
+
+
+def _linearized_classic_pdf(
+    *,
+    circular: bool = False,
+    part3_junk: bytes = b"",
+    part11_junk: bytes = b"",
+) -> bytes:
+    """Build a minimal ISO 32000-1 Annex F classic-xref linearized (Fast Web View) PDF."""
+    catalog = b"<< /Type /Catalog /Pages 5 0 R >>"
+    pages = b"<< /Type /Pages /Kids [6 0 R] /Count 1 >>"
+    page = (
+        b"<< /Type /Page /Parent 5 0 R /MediaBox [0 0 300 300] "
+        b"/Resources << /Font << /F1 2 0 R >> >> /Contents 1 0 R >>"
+    )
+    hint = _raw_stream(b"\x00")
+    content = _raw_stream(_TEXT)
+    font = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+
+    offsets = {number: 0 for number in range(1, 8)}
+    main_xref = 0
+    file_length = 0
+    end_first = 0
+    hint_length = 0
+    t_offset = 0
+
+    for _ in range(8):
+        out = bytearray(b"%PDF-1.7\n")
+        new_offsets: dict[int, int] = {}
+
+        new_offsets[3] = len(out)
+        lin = (
+            f"<< /Linearized 1 /L {file_length} "
+            f"/H [{offsets[7]} {hint_length}] "
+            f"/O 6 /E {end_first} /N 1 /T {t_offset} >>"
+        ).encode("ascii")
+        out.extend(b"3 0 obj\n" + lin + b"\nendobj\n")
+
+        first_xref = len(out)
+        out.extend(b"xref\n3 5\n")
+        for number in range(3, 8):
+            out.extend(f"{offsets[number]:010d} 00000 n \n".encode("ascii"))
+        out.extend(
+            f"trailer\n<< /Size 8 /Root 4 0 R /Prev {main_xref} >>".encode("ascii")
+            + part3_junk
+            + b"\nstartxref\n0\n%%EOF\n"
+        )
+
+        for number, body in ((4, catalog), (5, pages), (6, page), (7, hint)):
+            new_offsets[number] = len(out)
+            out.extend(f"{number} 0 obj\n".encode("ascii") + body + b"\nendobj\n")
+        new_hint_length = len(out) - new_offsets[7]
+        new_end_first = len(out)
+
+        for number, body in ((1, content), (2, font)):
+            new_offsets[number] = len(out)
+            out.extend(f"{number} 0 obj\n".encode("ascii") + body + b"\nendobj\n")
+
+        new_main_xref = len(out)
+        out.extend(b"xref\n0 3\n")
+        new_t_offset = len(out)
+        out.extend(b"0000000000 65535 f \n")
+        for number in (1, 2):
+            out.extend(f"{new_offsets[number]:010d} 00000 n \n".encode("ascii"))
+        prev_clause = f" /Prev {first_xref}" if circular else ""
+        out.extend(
+            f"trailer\n<< /Size 8{prev_clause} >>".encode("ascii")
+            + part11_junk
+            + f"\nstartxref\n{first_xref}\n%%EOF\n".encode("ascii")
+        )
+        new_file_length = len(out)
+
+        state = (
+            new_offsets,
+            new_main_xref,
+            new_file_length,
+            new_end_first,
+            new_hint_length,
+            new_t_offset,
+        )
+        if state == (offsets, main_xref, file_length, end_first, hint_length, t_offset):
+            return bytes(out)
+        offsets, main_xref, file_length, end_first, hint_length, t_offset = state
+
+    raise RuntimeError("Linearized classic PDF offsets did not converge")
+
+
+def _linearized_xref_stream_pdf(
+    *,
+    circular: bool = False,
+    part11_junk: bytes = b"",
+) -> bytes:
+    """Build a minimal ISO 32000-1 Annex F PDF 1.5+ xref-stream linearized PDF."""
+    catalog = b"<< /Type /Catalog /Pages 6 0 R >>"
+    pages = b"<< /Type /Pages /Kids [7 0 R] /Count 1 >>"
+    page = (
+        b"<< /Type /Page /Parent 6 0 R /MediaBox [0 0 300 300] "
+        b"/Resources << /Font << /F1 2 0 R >> >> /Contents 1 0 R >>"
+    )
+    hint = _raw_stream(b"\x00")
+    content = _raw_stream(_TEXT)
+    font = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+
+    offsets = {number: 0 for number in range(1, 10)}
+    main_xref = 0
+    file_length = 0
+    end_first = 0
+    hint_length = 0
+
+    for _ in range(8):
+        out = bytearray(b"%PDF-1.7\n")
+        new_offsets: dict[int, int] = {}
+
+        new_offsets[3] = len(out)
+        lin = (
+            f"<< /Linearized 1 /L {file_length} "
+            f"/H [{offsets[8]} {hint_length}] "
+            f"/O 7 /E {end_first} /N 1 /T {main_xref} >>"
+        ).encode("ascii")
+        out.extend(b"3 0 obj\n" + lin + b"\nendobj\n")
+
+        first_xref = len(out)
+        new_offsets[4] = first_xref
+        first_xref_data = b"".join(pack(">BIH", 1, offsets[number], 0) for number in range(3, 9))
+        first_attrs = (
+            f"/Type /XRef /Size 10 /Index [3 6] /W [1 4 2] /Root 5 0 R /Prev {main_xref}"
+        ).encode("ascii")
+        out.extend(
+            b"4 0 obj\n"
+            + _raw_stream(first_xref_data, first_attrs)
+            + b"\nendobj\nstartxref\n0\n%%EOF\n"
+        )
+
+        for number, body in ((5, catalog), (6, pages), (7, page), (8, hint)):
+            new_offsets[number] = len(out)
+            out.extend(f"{number} 0 obj\n".encode("ascii") + body + b"\nendobj\n")
+        new_hint_length = len(out) - new_offsets[8]
+        new_end_first = len(out)
+
+        for number, body in ((1, content), (2, font)):
+            new_offsets[number] = len(out)
+            out.extend(f"{number} 0 obj\n".encode("ascii") + body + b"\nendobj\n")
+
+        new_main_xref = len(out)
+        new_offsets[9] = new_main_xref
+        main_xref_data = b"".join(
+            (
+                pack(">BIH", 0, 0, 65535),
+                pack(">BIH", 1, new_offsets[1], 0),
+                pack(">BIH", 1, new_offsets[2], 0),
+                pack(">BIH", 1, new_offsets[9], 0),
+            )
+        )
+        prev_clause = f" /Prev {first_xref}" if circular else ""
+        out.extend(
+            b"9 0 obj\n"
+            + _raw_stream(
+                main_xref_data,
+                f"/Type /XRef /Size 10 /Index [0 3 9 1] /W [1 4 2]{prev_clause}".encode("ascii"),
+            )
+            + b"\nendobj"
+            + part11_junk
+            + f"\nstartxref\n{first_xref}\n%%EOF\n".encode("ascii")
+        )
+        new_file_length = len(out)
+
+        state = (new_offsets, new_main_xref, new_file_length, new_end_first, new_hint_length)
+        if state == (offsets, main_xref, file_length, end_first, hint_length):
+            return bytes(out)
+        offsets, main_xref, file_length, end_first, hint_length = state
+
+    raise RuntimeError("Linearized xref-stream PDF offsets did not converge")
+
+
+def _linearized_with_incremental_update_pdf() -> bytes:
+    base = _linearized_classic_pdf()
+    first_xref = int(base.rsplit(b"startxref\n", 1)[1].split(b"\n", 1)[0])
+    out = bytearray(base)
+    xref_inc = len(out)
+    out.extend(
+        (
+            "xref\n"
+            "7 1\n"
+            "0000000000 00001 f \n"
+            f"trailer\n<< /Size 8 /Root 4 0 R /Prev {first_xref} >>\n"
+            f"startxref\n{xref_inc}\n%%EOF\n"
+        ).encode("ascii")
+    )
+    return bytes(out)
+
+
+@pytest.mark.parametrize(
+    "builder",
+    [
+        pytest.param(_linearized_classic_pdf, id="classic-xref"),
+        pytest.param(_linearized_xref_stream_pdf, id="xref-stream"),
+        pytest.param(_linearized_with_incremental_update_pdf, id="linearized-incremental"),
+    ],
+)
+def test_accepts_linearized_fast_web_view_pdf(builder: Callable[[], bytes]) -> None:
+    assert validate_pdf(builder(), 1, 100) == 1
+
+
+def test_rejects_circular_or_corrupt_linearized_xref() -> None:
+    for invalid in (
+        _linearized_classic_pdf(circular=True),
+        _linearized_classic_pdf(part3_junk=b"\njunk"),
+        _linearized_classic_pdf(part11_junk=b"\njunk"),
+        _linearized_xref_stream_pdf(circular=True),
+        _linearized_xref_stream_pdf(part11_junk=b"\njunk"),
+    ):
+        _reject(invalid, "PDF_CORRUPT")
+
+
+@pytest.mark.parametrize(
+    ("root_extra", "extra_objects"),
+    [
+        pytest.param(b"/OpenAction [3 0 R /XYZ null null 0]", {}, id="libreoffice-xyz"),
+        pytest.param(b"/OpenAction [3 0 R /Fit]", {}, id="initial-view-fit"),
+        pytest.param(b"/OpenAction [null /Fit]", {}, id="deleted-page-dest"),
+        pytest.param(b"/OpenAction 5 0 R", {5: b"[3 0 R /FitH 300]"}, id="indirect-dest-array"),
+        pytest.param(b"/OpenAction << /S /GoTo /D [3 0 R /Fit] >>", {}, id="pdflatex-goto-array"),
+        pytest.param(
+            b"/OpenAction << /Type /Action /S /GoTo /D (sec.1) >>",
+            {},
+            id="pdflatex-goto-named",
+        ),
+        pytest.param(
+            b"/OpenAction 5 0 R",
+            {5: b"<< /S /GoTo /D [3 0 R /XYZ null null null] >>"},
+            id="indirect-goto",
+        ),
+        pytest.param(b"/OpenAction null", {}, id="null-open-action"),
+    ],
+)
+def test_accepts_safe_catalog_open_action(
+    root_extra: bytes,
+    extra_objects: Mapping[int, bytes],
+) -> None:
+    objects = _base_page_objects(root_extra=root_extra)
+    objects.update(extra_objects)
+    assert validate_pdf(_raw_pdf(objects), 1, 100) == 1
+
+
+def test_rejects_unsafe_or_misplaced_open_action() -> None:
+    # Bare named destinations, invalid destination arrays, non-GoTo actions, extra keys, streams.
+    for root_extra, extra in (
+        (b"/OpenAction /sec.1", {}),
+        (b"/OpenAction (sec.1)", {}),
+        (b"/OpenAction [0 /Fit]", {}),
+        (b"/OpenAction [1 0 R /Fit]", {}),
+        (b"/OpenAction << /S /Launch /F (calc.exe) >>", {}),
+        (b"/OpenAction << /S /GoToR /F (other.pdf) /D [0 /Fit] >>", {}),
+        (b"/OpenAction << /S /GoTo /D [3 0 R /Fit] /Next << /S /Launch /F (x) >> >>", {}),
+        (b"/OpenAction << /S /GoTo /D [3 0 R /Fit] /Extra 1 >>", {}),
+        (b"/OpenAction 5 0 R", {5: _raw_stream(b"", b"/S /GoTo /D [3 0 R /Fit]")}),
+        (b"/OpenAction 5 0 R", {5: b"<< /S /URI /URI (https://example.com) >>"}),
+        (b"/OpenAction [3 0 R /Fit] /AcroForm << /Fields [] >>", {}),
+    ):
+        objs = _base_page_objects(root_extra=root_extra)
+        objs.update(extra)
+        _reject(_raw_pdf(objs), "PDF_UNSUPPORTED")
+
+    # /OpenAction outside /Catalog remains blocked even when its value is a valid dest or /GoTo.
+    for page_extra in (
+        b"/OpenAction [3 0 R /Fit]",
+        b"/OpenAction << /S /GoTo /D [3 0 R /Fit] >>",
+        b"/OpenAction null",
+    ):
+        _reject(_raw_pdf(_base_page_objects(page_extra=page_extra)), "PDF_UNSUPPORTED")
+
+    # Sharing a valid /Catalog /OpenAction /GoTo object onto /Page or /Widget is blocked.
+    shared_page = _base_page_objects(root_extra=b"/OpenAction 5 0 R", page_extra=b"/A 5 0 R")
+    shared_page[5] = b"<< /S /GoTo /D [3 0 R /Fit] >>"
+    _reject(_raw_pdf(shared_page), "PDF_UNSUPPORTED")
+
+    shared_widget = _base_page_objects(
+        root_extra=b"/OpenAction 5 0 R",
+        page_extra=b"/Annots [6 0 R]",
+    )
+    shared_widget[5] = b"<< /S /GoTo /D [3 0 R /Fit] >>"
+    shared_widget[6] = b"<< /Type /Annot /Subtype /Widget /Rect [10 10 50 50] /A 5 0 R >>"
+    _reject(_raw_pdf(shared_widget), "PDF_UNSUPPORTED")
+
+
+def test_accepts_embedded_cff_type1c_font_without_tounicode(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    widths = b" ".join([b"500"] * 95)
+    objects = _base_page_objects(
+        font=(
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /PRIVATE_CFF_SENTINEL "
+            b"/FirstChar 32 /LastChar 126 /Widths ["
+            + widths
+            + b"] /Encoding /WinAnsiEncoding /FontDescriptor 6 0 R >>"
+        )
+    )
+    objects[6] = (
+        b"<< /Type /FontDescriptor /FontName /PRIVATE_CFF_SENTINEL /Flags 32 "
+        b"/FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 800 /Descent -200 "
+        b"/CapHeight 700 /StemV 80 /FontFile3 7 0 R >>"
+    )
+    objects[7] = _raw_stream(b"\x01\x00\x04\x01", b"/Subtype /Type1C")
+    assert validate_pdf(_raw_pdf(objects), 1, 100) == 1
+    assert "PRIVATE_CFF_SENTINEL" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param(b"/F1 12 Tf\nBT 10 200 Td (Resume) Tj ET", id="top-level-tf"),
+        pytest.param(b"q /F1 12 Tf BT 10 200 Td (Resume) Tj ET Q", id="saved-state-tf"),
+    ],
+)
+def test_accepts_tf_operator_outside_bt_et(content: bytes) -> None:
+    assert validate_pdf(synthetic_pdf(content), 1, 100) == 1
+
+
+def test_rejects_invalid_text_state_after_outer_tf() -> None:
+    _reject(synthetic_pdf(b"q /F1 12 Tf Q BT 10 200 Td (Resume) Tj ET"), "PDF_CORRUPT")
+    _reject(synthetic_pdf(b"/F1 12 Tf (Resume) Tj"), "PDF_CORRUPT")
+
+
+def _incremental_classic_freed_link_pdf() -> bytes:
+    rev1_objects = _base_page_objects(page_extra=b"/Annots [5 0 R]")
+    rev1_objects[5] = b"<< /Type /Annot /Subtype /Link /Rect [10 10 100 30] /A 6 0 R >>"
+    rev1_objects[6] = b"<< /Type /Action /S /URI /URI (https://example.com/ung-vien-mau) >>"
+
+    out = bytearray(_raw_pdf(rev1_objects))
+    xref1 = out.rindex(b"\nxref\n") + 1
+
+    updated_page = _base_page_objects()[3]
+    page_offset = len(out)
+    out.extend(b"3 0 obj\n" + updated_page + b"\nendobj\n")
+    xref2 = len(out)
+    out.extend(
+        (
+            "xref\n"
+            "0 1\n"
+            "0000000005 65535 f \n"
+            "3 1\n"
+            f"{page_offset:010d} 00000 n \n"
+            "5 2\n"
+            "0000000006 00001 f \n"
+            "0000000000 00001 f \n"
+            f"trailer\n<< /Size 7 /Root 1 0 R /Prev {xref1} >>\n"
+            f"startxref\n{xref2}\n%%EOF\n"
+        ).encode("ascii")
+    )
+    return bytes(out)
+
+
+def _incremental_xref_stream_freed_link_pdf() -> bytes:
+    rev1_objects = _base_page_objects(page_extra=b"/Annots [5 0 R]")
+    rev1_objects[5] = b"<< /Type /Annot /Subtype /Link /Rect [10 10 100 30] /A 6 0 R >>"
+    rev1_objects[6] = b"<< /Type /Action /S /URI /URI (https://example.com/ung-vien-mau) >>"
+
+    out = bytearray(b"%PDF-1.7\n")
+    offsets: dict[int, int] = {}
+    for number in sorted(rev1_objects):
+        offsets[number] = len(out)
+        out.extend(f"{number} 0 obj\n".encode("ascii") + rev1_objects[number] + b"\nendobj\n")
+
+    xref1 = len(out)
+    offsets[7] = xref1
+    rev1_xref_data = b"".join(
+        (
+            pack(">BIH", 0, 0, 65535),
+            *(pack(">BIH", 1, offsets[number], 0) for number in range(1, 8)),
+        )
+    )
+    out.extend(
+        b"7 0 obj\n"
+        + _raw_stream(rev1_xref_data, b"/Type /XRef /Size 8 /W [1 4 2] /Root 1 0 R")
+        + f"\nendobj\nstartxref\n{xref1}\n%%EOF\n".encode("ascii")
+    )
+
+    updated_page = _base_page_objects()[3]
+    page_offset = len(out)
+    out.extend(b"3 0 obj\n" + updated_page + b"\nendobj\n")
+
+    xref2 = len(out)
+    rev2_xref_data = b"".join(
+        (
+            pack(">BIH", 0, 5, 65535),
+            pack(">BIH", 1, page_offset, 0),
+            pack(">BIH", 0, 6, 1),
+            pack(">BIH", 0, 0, 1),
+            pack(">BIH", 1, xref2, 0),
+        )
+    )
+    rev2_attrs = (
+        f"/Type /XRef /Size 9 /Index [0 1 3 1 5 2 8 1] /W [1 4 2] /Root 1 0 R /Prev {xref1}"
+    ).encode("ascii")
+    out.extend(
+        b"8 0 obj\n"
+        + _raw_stream(rev2_xref_data, rev2_attrs)
+        + f"\nendobj\nstartxref\n{xref2}\n%%EOF\n".encode("ascii")
+    )
+    return bytes(out)
+
+
+def _incremental_reused_generation_pdf() -> bytes:
+    rev1_objects = _base_page_objects()
+    rev1_objects[5] = b"<< /Type /Action /S /Launch /F (calc.exe) >>"
+    out = bytearray(_raw_pdf(rev1_objects))
+    xref1 = out.rindex(b"\nxref\n") + 1
+
+    reused_offset = len(out)
+    out.extend(b"5 1 obj\n<< /Producer (Clean) >>\nendobj\n")
+    xref2 = len(out)
+    out.extend(
+        (
+            "xref\n"
+            "5 1\n"
+            f"{reused_offset:010d} 00001 n \n"
+            f"trailer\n<< /Size 6 /Root 1 0 R /Prev {xref1} >>\n"
+            f"startxref\n{xref2}\n%%EOF\n"
+        ).encode("ascii")
+    )
+    return bytes(out)
+
+
+def _hybrid_xref_pdf(*, free_compressed_in_update: bool = False) -> bytes:
+    """Build a hybrid-reference PDF (classic xref + same-revision /XRefStm)."""
+    if free_compressed_in_update:
+        objects = _base_page_objects(page_extra=b"/Annots [8 0 R]")
+        objects[8] = b"<< /Type /Annot /Subtype /Link /Rect [10 10 100 30] /A 5 0 R >>"
+        objstm_body = b"5 0 << /S /URI /URI (https://example.com/old) >>"
+    else:
+        objects = _base_page_objects(font=b"")
+        del objects[5]
+        objstm_body = b"5 0 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+    objects[6] = _raw_stream(objstm_body, b"/Type /ObjStm /N 1 /First 4")
+
+    size = max(objects) + 1
+    out = bytearray(b"%PDF-1.7\n")
+    offsets: dict[int, int] = {}
+    for number in sorted(objects):
+        offsets[number] = len(out)
+        out.extend(f"{number} 0 obj\n".encode("ascii") + objects[number] + b"\nendobj\n")
+
+    xref_stm_offset = len(out)
+    offsets[7] = xref_stm_offset
+    size = max(size, 8)
+    xref_stm_data = pack(">BIH", 2, 6, 0) + pack(">BIH", 1, xref_stm_offset, 0)
+    out.extend(
+        b"7 0 obj\n"
+        + _raw_stream(
+            xref_stm_data,
+            f"/Type /XRef /Size {size} /Index [5 1 7 1] /W [1 4 2]".encode("ascii"),
+        )
+        + b"\nendobj\n"
+    )
+
+    xref1 = len(out)
+    out.extend(f"xref\n0 {size}\n0000000005 65535 f \n".encode("ascii"))
+    for number in range(1, size):
+        if number in offsets:
+            out.extend(f"{offsets[number]:010d} 00000 n \n".encode("ascii"))
+        else:
+            out.extend(b"0000000000 65535 f \n")
+    out.extend(
+        f"trailer\n<< /Size {size} /Root 1 0 R /XRefStm {xref_stm_offset} >>\n"
+        f"startxref\n{xref1}\n%%EOF\n".encode("ascii")
+    )
+
+    if not free_compressed_in_update:
+        return bytes(out)
+
+    page_offset = len(out)
+    out.extend(b"3 0 obj\n" + _base_page_objects()[3] + b"\nendobj\n")
+    xref2 = len(out)
+    out.extend(
+        (
+            "xref\n"
+            "0 1\n"
+            "0000000005 65535 f \n"
+            "3 1\n"
+            f"{page_offset:010d} 00000 n \n"
+            "5 1\n"
+            "0000000008 00001 f \n"
+            "8 1\n"
+            "0000000000 00001 f \n"
+            f"trailer\n<< /Size {size} /Root 1 0 R /Prev {xref1} >>\n"
+            f"startxref\n{xref2}\n%%EOF\n"
+        ).encode("ascii")
+    )
+    return bytes(out)
+
+
+@pytest.mark.parametrize(
+    "builder",
+    [
+        pytest.param(_incremental_classic_freed_link_pdf, id="classic-xref-free"),
+        pytest.param(_incremental_xref_stream_freed_link_pdf, id="xref-stream-free"),
+        pytest.param(_incremental_reused_generation_pdf, id="reused-generation"),
+        pytest.param(
+            lambda: _hybrid_xref_pdf(free_compressed_in_update=True),
+            id="hybrid-xrefstm-freed-later",
+        ),
+    ],
+)
+def test_incremental_xref_does_not_resurrect_freed_or_old_objects(
+    builder: Callable[[], bytes],
+) -> None:
+    data = builder()
+    assert validate_pdf(data, 1, 100) == 1
+    assert link_targets(data, 1) == []
+
+
+def test_accepts_hybrid_classic_and_xrefstm_same_revision() -> None:
+    assert validate_pdf(_hybrid_xref_pdf(), 1, 100) == 1
+
+
+def test_rejects_xref_poisoning_duplicates_hybrid_conflicts_and_shifted_prev() -> None:
+    # (a) XRef stream reusing the object ID of a malicious body object cannot shadow it.
+    poison_objs = _base_page_objects(root_extra=b"/OpenAction 5 0 R")
+    poison_objs[5] = b"<< /S /JavaScript /JS (app.alert(1)) >>"
+    poison = bytearray(b"%PDF-1.7\n")
+    poison_offsets: dict[int, int] = {}
+    for number in sorted(poison_objs):
+        poison_offsets[number] = len(poison)
+        poison.extend(f"{number} 0 obj\n".encode("ascii") + poison_objs[number] + b"\nendobj\n")
+    poison_xref = len(poison)
+    poison_entries = pack(">BIH", 0, 0, 65535) + b"".join(
+        pack(">BIH", 1, poison_offsets[number], 0) for number in range(1, 6)
+    )
+    poison.extend(
+        b"5 0 obj\n"
+        + _raw_stream(poison_entries, b"/Type /XRef /Size 6 /W [1 4 2] /Root 1 0 R")
+        + f"\nendobj\nstartxref\n{poison_xref}\n%%EOF\n".encode("ascii")
+    )
+    _reject(bytes(poison), "PDF_UNSUPPORTED")
+
+    # (b) Duplicate object ID across generations within one classic xref table is rejected.
+    dup = bytearray(b"%PDF-1.7\n")
+    dup_objs = _base_page_objects(root_extra=b"/OpenAction 5 1 R")
+    dup_offsets: dict[int, int] = {}
+    for number in sorted(dup_objs):
+        dup_offsets[number] = len(dup)
+        dup.extend(f"{number} 0 obj\n".encode("ascii") + dup_objs[number] + b"\nendobj\n")
+    clean_offset = len(dup)
+    dup.extend(b"5 0 obj\n<< /Producer (Clean) >>\nendobj\n")
+    evil_offset = len(dup)
+    dup.extend(b"5 1 obj\n<< /S /JavaScript /JS (app.alert(1)) >>\nendobj\n")
+    dup_xref = len(dup)
+    dup.extend(b"xref\n0 5\n0000000000 65535 f \n")
+    for number in range(1, 5):
+        dup.extend(f"{dup_offsets[number]:010d} 00000 n \n".encode("ascii"))
+    dup.extend(
+        (
+            f"5 1\n{clean_offset:010d} 00000 n \n"
+            f"5 1\n{evil_offset:010d} 00001 n \n"
+            f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{dup_xref}\n%%EOF\n"
+        ).encode("ascii")
+    )
+    _reject(bytes(dup), "PDF_CORRUPT")
+
+    # (c) Classic xref entry with an invalid type flag (neither 'n' nor 'f') is rejected.
+    bad_flag_base = _raw_pdf({**_base_page_objects(), 5: b"<< /Producer (x) >>"})
+    head, tail = bad_flag_base.rsplit(b" 00000 n \n", 1)
+    _reject(head + b" 00000 x \n" + tail, "PDF_CORRUPT")
+
+    # (d) Hybrid revision whose /XRefStm conflicts with a classic in-use entry is rejected.
+    conflict_objs = _base_page_objects(root_extra=b"/OpenAction 5 0 R")
+    conflict_objs[5] = b"[3 0 R /Fit]"
+    conflict_objs[6] = _raw_stream(
+        b"5 0 << /S /JavaScript /JS (app.alert(1)) >>",
+        b"/Type /ObjStm /N 1 /First 4",
+    )
+    conflict = bytearray(b"%PDF-1.7\n")
+    conflict_offsets: dict[int, int] = {}
+    for number in sorted(conflict_objs):
+        conflict_offsets[number] = len(conflict)
+        conflict.extend(f"{number} 0 obj\n".encode("ascii") + conflict_objs[number] + b"\nendobj\n")
+    conflict_stm = len(conflict)
+    conflict_offsets[7] = conflict_stm
+    conflict_data = pack(">BIH", 2, 6, 0) + pack(">BIH", 1, conflict_stm, 0)
+    conflict.extend(
+        b"7 0 obj\n"
+        + _raw_stream(conflict_data, b"/Type /XRef /Size 8 /Index [5 1 7 1] /W [1 4 2]")
+        + b"\nendobj\n"
+    )
+    conflict_xref = len(conflict)
+    conflict.extend(b"xref\n0 8\n0000000000 65535 f \n")
+    for number in range(1, 8):
+        conflict.extend(f"{conflict_offsets[number]:010d} 00000 n \n".encode("ascii"))
+    conflict.extend(
+        f"trailer\n<< /Size 8 /Root 1 0 R /XRefStm {conflict_stm} >>\n"
+        f"startxref\n{conflict_xref}\n%%EOF\n".encode("ascii")
+    )
+    _reject(bytes(conflict), "PDF_CORRUPT")
+
+    # (e) /Prev shifted by a leading newline before 'xref' is rejected.
+    shifted = bytearray(_raw_pdf(_base_page_objects()))
+    shifted_xref1 = shifted.rindex(b"\nxref\n") + 1
+    shifted_xref2 = len(shifted)
+    shifted.extend(
+        (
+            "xref\n0 1\n0000000000 65535 f \n"
+            f"trailer\n<< /Size 5 /Root 1 0 R /Prev {shifted_xref1 - 1} >>\n"
+            f"startxref\n{shifted_xref2}\n%%EOF\n"
+        ).encode("ascii")
+    )
+    _reject(bytes(shifted), "PDF_CORRUPT")
+
+
+@pytest.mark.parametrize(
+    ("root_extra", "extra_objects"),
+    [
+        pytest.param(
+            b"/Outlines 7 0 R",
+            {
+                7: b"<< /Type /Outlines /First 8 0 R /Last 8 0 R /Count 1 >>",
+                8: b"<< /Title (Deleted Page) /Parent 7 0 R /A << /S /GoTo /D [6 0 R /Fit] >> >>",
+            },
+            id="outline-goto-freed-page",
+        ),
+        pytest.param(
+            b"/StructTreeRoot 7 0 R",
+            {
+                7: b"<< /Type /StructTreeRoot /K 8 0 R >>",
+                8: b"<< /Type /StructElem /S /P /P 7 0 R /Pg 6 0 R >>",
+            },
+            id="struct-elem-freed-page",
+        ),
+        pytest.param(b"/OpenAction 6 0 R", {}, id="open-action-freed-object"),
+    ],
+)
+def test_resolves_indirect_reference_to_freed_object_as_null(
+    root_extra: bytes,
+    extra_objects: Mapping[int, bytes],
+) -> None:
+    objects = _base_page_objects(root_extra=root_extra)
+    objects.update(extra_objects)
+    pdf = _raw_pdf(objects, free_entries={6: 1})
+    assert validate_pdf(pdf, 1, 100) == 1
+
+
+def test_rejects_required_objects_resolving_to_freed_null() -> None:
+    # Freed /Root, /Pages, /Page in /Kids, /Font, /Resources, or an entry in /Contents array.
+    for freed_id in (1, 2, 3):
+        objs = _base_page_objects()
+        del objs[freed_id]
+        _reject(_raw_pdf(objs, free_entries={freed_id: 1}), "PDF_CORRUPT")
+
+    freed_font = _base_page_objects(font=b"")
+    del freed_font[5]
+    _reject(_raw_pdf(freed_font, free_entries={5: 1}), "PDF_CORRUPT")
+
+    freed_resources = _base_page_objects()
+    freed_resources[3] = (
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources 6 0 R /Contents 4 0 R >>"
+    )
+    _reject(_raw_pdf(freed_resources, free_entries={6: 1}), "PDF_CORRUPT")
+
+    freed_contents_item = _base_page_objects()
+    freed_contents_item[3] = (
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] "
+        b"/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> "
+        b"/Contents [4 0 R 6 0 R] >>"
+    )
+    _reject(_raw_pdf(freed_contents_item, free_entries={6: 1}), "PDF_CORRUPT")
+
+    freed_single_contents = _base_page_objects()
+    del freed_single_contents[4]
+    _reject(_raw_pdf(freed_single_contents, free_entries={4: 1}), "PDF_NO_TEXT")

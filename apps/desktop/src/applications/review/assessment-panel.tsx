@@ -65,7 +65,9 @@ function factsNoticeText({
   }
   if (shownHasNoFacts) {
     if (missing) {
-      return `CV${versionSuffix} chưa được đọc, các mục cần xem nằm ở bản CV khác.${oldVersionExtra}`;
+      return otherCount > 0
+        ? `CV${versionSuffix} chưa được đọc, các mục cần xem nằm ở bản CV khác.${oldVersionExtra}`
+        : `CV${versionSuffix} cần đọc lại, bấm Đọc CV ở tab Thông tin trong CV.${oldVersionExtra}`;
     }
     return otherCount > 0
       ? `CV${versionSuffix} không có thông tin máy đọc được, các mục cần xem nằm ở bản khác.${oldVersionExtra}`

@@ -968,21 +968,30 @@ Cách làm việc với bảng:
 2. Chấm và lưu. Nếu hồ sơ gắn cùng phiên bản bộ tiêu chí với lượt, hồ sơ chuyển sang nhóm **Đã
    chấm**. Hồ sơ gắn phiên bản khác vẫn ở nhóm **Chờ chấm**: dòng ghi "Đã chấm theo phiên bản {n}
    lúc …" và vẫn xếp theo ước tính AI.
-3. Khi còn từ hai hồ sơ AI chưa đọc xong (ví dụ ứng dụng bị đóng lúc AI đang chạy), đầu bảng có
-   nút **Chạy AI cho {n} hồ sơ**. Bấm một lần, ứng dụng gửi lần lượt mọi hồ sơ đó; CV nào cần đọc
-   lại thì được đọc lại trước. Giữ màn hình mở tới khi gửi xong.
+3. Khi còn từ hai hồ sơ chưa có gợi ý của AI (ví dụ ứng dụng bị đóng lúc AI đang chạy), đầu bảng
+   có nút **Chạy AI cho {n} hồ sơ**. Bấm một lần, ứng dụng gửi lần lượt mọi hồ sơ đó; CV nào cần
+   đọc lại thì được đọc lại trước. Hồ sơ đã có đề xuất AI của đúng CV hiện tại không bị chạy lại.
+   Giữ màn hình mở tới khi gửi xong.
 4. Muốn làm riêng một hồ sơ, bấm **Chạy lại AI**, **Đọc lại CV** hoặc **Chạy AI** ở dòng đó.
-5. Sau khi cập nhật ứng dụng, CV cũ có thể trở lại trạng thái "Chờ đọc CV" vì cách đọc CV đã
-   được sửa. Đọc lại bằng một trong hai cách trên. Đánh giá đã lưu không đổi.
+5. Sau khi cập nhật phần mềm, CV cũ có thể cần đọc lại vì cách đọc CV đã được sửa (đánh giá đã lưu
+   và đề xuất AI của CV hiện tại vẫn giữ nguyên):
+   - Hồ sơ chưa chấm đã có đề xuất AI hiện tình trạng "Có đề xuất AI · cần đọc lại CV", và đầu bảng
+     hiện dòng "{n} CV cần đọc lại sau khi cập nhật phần mềm. Đề xuất của AI vẫn giữ nguyên." kèm
+     nút **Đọc lại {n} CV**. Bấm nút này để đọc lại hàng loạt mà không chạy lại AI (giữ màn hình mở
+     tới khi xong); đọc xong có thể áp dụng đề xuất AI hàng loạt ngay.
+   - Hồ sơ chưa có đề xuất AI hiện "Chờ đọc CV"; đọc lại bằng **Chạy AI cho {n} hồ sơ** hoặc **Đọc
+     lại CV** ở từng dòng.
 
 #### Áp dụng đề xuất AI cho nhiều hồ sơ
 
 Khi có quyền ghi và trong mục **Chờ chấm** có hồ sơ đã có đề xuất AI dùng được, ngay trên bảng
 hiện thanh chọn nhanh:
 
-1. Đánh dấu từng hồ sơ cần áp dụng (chỉ các hàng có đề xuất AI dùng được mới có ô tích) hoặc đánh
-   dấu **Chọn tất cả ({n})** để chọn mọi hồ sơ áp dụng được trong cả lượt, kể cả hàng đang gập hay
-   chưa bấm **Hiện thêm**. Hồ sơ có nhãn **Nên đọc kỹ** không có ô tích: mở từng hồ sơ để chấm.
+1. Đánh dấu từng hồ sơ cần áp dụng (chỉ các hàng đã có đề xuất AI dùng được và đã đọc CV theo phiên
+   bản hiện tại mới có ô tích) hoặc đánh dấu **Chọn tất cả ({n})** để chọn mọi hồ sơ áp dụng được
+   trong cả lượt, kể cả hàng đang gập hay chưa bấm **Hiện thêm**. Hồ sơ có nhãn **Nên đọc kỹ**
+   không có ô tích: mở từng hồ sơ để chấm. Nếu có CV đang chờ đọc lại sau khi cập nhật phần mềm,
+   bấm **Đọc lại {n} CV** trước rồi chọn áp dụng.
 2. Bấm **Áp dụng đề xuất AI ({k})**.
 3. Đọc tóm tắt trong hộp thoại, đánh dấu ô **Tôi đã xem các CV này và đồng ý chấm theo đề xuất của
    AI**, rồi bấm **Áp dụng**. Trong lúc chạy có thể bấm **Dừng** (phần mềm dừng sau khi xong hồ sơ
@@ -1081,8 +1090,10 @@ Nếu hồ sơ chưa gắn bộ tiêu chí đã duyệt, hoặc hồ sơ đã l�
 
 Nếu CV có thông tin chưa xác nhận, đầu tab hiện "CV có {n} thông tin chưa xem." kèm nút **Xác nhận
 máy đọc đúng {n} mục** (khi đang xem bản CV mới nhất) và nút **Xem từng mục** để mở tab **Thông
-tin trong CV**. Chỉ thông tin đã xác nhận mới chọn được làm bằng chứng. Khi chưa có thông tin nào
-được xác nhận, các nút **Dùng đề xuất** và **Dùng tất cả đề xuất** bị khóa.
+tin trong CV**. Nếu CV cần đọc lại sau khi cập nhật phần mềm (và ứng viên chỉ có một bản CV), đầu
+tab nhắc "CV bản {n} cần đọc lại, bấm Đọc CV ở tab Thông tin trong CV." kèm nút **Xem từng mục**.
+Chỉ thông tin đã xác nhận mới chọn được làm bằng chứng. Khi chưa có thông tin nào được xác nhận,
+các nút **Dùng đề xuất** và **Dùng tất cả đề xuất** bị khóa.
 
 #### Thanh tổng điểm
 

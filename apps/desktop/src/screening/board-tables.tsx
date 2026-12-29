@@ -41,6 +41,7 @@ import {
 import {
   GROUP_PAGE_SIZE,
   hasPendingBoardProposal,
+  needsAi,
   nextShownLimit,
   progressText,
   rankChangeText,
@@ -509,7 +510,9 @@ export function PendingTable({
                         <span>{progressText(row, now)}</span>
                         {failure !== null && (
                           <small className="mt-0.5 block text-xs font-medium text-destructive">
-                            Chưa gửi được cho AI: {failure}
+                            {needsAi(row, true)
+                              ? `Chưa gửi được cho AI: ${failure}`
+                              : `Chưa đọc lại được CV: ${failure}`}
                           </small>
                         )}
                       </TableCell>

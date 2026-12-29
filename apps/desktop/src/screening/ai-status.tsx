@@ -3,7 +3,7 @@ import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { Progress } from "@cv/ui/components/ui/progress";
 import type { BoardRow, ScreeningBoard } from "./client";
-import { aiBatchProgress, aiBatchProgressText } from "./matching";
+import { aiBatchProgress, aiBatchProgressText, needsAi } from "./matching";
 import { rescoreQueueNote, type AiQueueOrder } from "./queue-note";
 import type { RunAiQueue } from "./rescore";
 
@@ -76,16 +76,23 @@ export function AiStatus({
   order,
   left,
   onAskAll,
+  reread,
+  actionsDisabled = false,
+  onRereadAll,
 }: {
   board: ScreeningBoard;
   now: number;
   queue: RunAiQueue;
-  /** This window sends rows to the AI by itself. */
+  /** This window sends rows to the AI or re-reads CVs by itself. */
   sending: boolean;
   order: AiQueueOrder;
   /** How many rows wait for staff to send them to the AI. */
   left: number;
   onAskAll: () => void;
+  /** Upgraded rows with an AI proposal whose CV awaits a parser re-read. */
+  reread: number;
+  actionsDisabled?: boolean;
+  onRereadAll: () => void;
 }) {
   const eta = etaText(board, now);
   const jobs = aiRemainingMs(board, now).jobs;
@@ -96,6 +103,11 @@ export function AiStatus({
     waiting: queue.waiting,
     serverJobs: jobs,
   });
+  const onlyReadFailures =
+    queue.failures.size > 0 &&
+    board.items.every(
+      (row) => !queue.failures.has(row.application_id) || !needsAi(row, true),
+    );
   return (
     <>
       <AiBatchProgressBar rows={board.items} />
@@ -113,8 +125,28 @@ export function AiStatus({
           <span className="text-sm font-medium text-foreground">
             {left} hồ sơ chưa có gợi ý của AI.
           </span>
-          <Button type="button" size="sm" onClick={onAskAll}>
+          <Button
+            type="button"
+            size="sm"
+            disabled={actionsDisabled}
+            onClick={onAskAll}
+          >
             Chạy AI cho {left} hồ sơ
+          </Button>
+        </div>
+      )}
+      {reread > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card,0.75rem)] border border-border bg-card px-4 py-3">
+          <span className="text-sm font-medium text-foreground">
+            {`${String(reread)} CV cần đọc lại sau khi cập nhật phần mềm. Đề xuất của AI vẫn giữ nguyên.`}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            disabled={actionsDisabled}
+            onClick={onRereadAll}
+          >
+            Đọc lại {reread} CV
           </Button>
         </div>
       )}
@@ -122,7 +154,11 @@ export function AiStatus({
         <UiStateNotice
           kind="conflict"
           className="my-0"
-          title={`Tạm dừng gửi hồ sơ cho AI của lượt này: ${queue.paused}`}
+          title={
+            queue.pausedReadOnly
+              ? `Tạm dừng đọc lại CV của lượt này: ${queue.paused}`
+              : `Tạm dừng gửi hồ sơ cho AI của lượt này: ${queue.paused}`
+          }
         >
           <div className="mt-2.5">
             <Button
@@ -131,7 +167,9 @@ export function AiStatus({
               size="sm"
               onClick={queue.resume}
             >
-              Tiếp tục gửi cho AI
+              {queue.pausedReadOnly
+                ? "Tiếp tục đọc lại CV"
+                : "Tiếp tục gửi cho AI"}
             </Button>
           </div>
         </UiStateNotice>
@@ -144,13 +182,16 @@ export function AiStatus({
       {note && <p className="m-0 text-sm text-muted-foreground">{note}</p>}
       {sending && !queue.paused && queue.reading > 0 && (
         <p role="status" className="m-0 text-sm font-medium text-foreground">
-          Đang đọc lại {queue.reading} CV trước khi gửi AI.
+          {queue.readingOnly
+            ? `Đang đọc lại ${String(queue.reading)} CV, giữ màn hình này mở.`
+            : `Đang đọc lại ${String(queue.reading)} CV trước khi gửi AI.`}
         </p>
       )}
       {sending && queue.failures.size > 0 && (
         <p role="status" className="m-0 text-sm text-muted-foreground">
-          {queue.failures.size} hồ sơ chưa gửi được cho AI, xem lý do ở từng
-          dòng.
+          {onlyReadFailures
+            ? `${String(queue.failures.size)} CV chưa đọc lại được, xem lý do ở từng dòng.`
+            : `${String(queue.failures.size)} hồ sơ chưa gửi được cho AI, xem lý do ở từng dòng.`}
         </p>
       )}
     </>

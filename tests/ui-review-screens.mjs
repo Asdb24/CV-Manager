@@ -1122,7 +1122,7 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
   assert.equal(headerSrc.includes("<Dialog"), false);
 });
 
-test("JOB_ERROR_MESSAGES covers every MESSAGES_VI code in supervisor.py except rubric-assistant-only codes", () => {
+test("JOB_ERROR_MESSAGES covers every MESSAGES_VI code in supervisor.py except those of the other AI tasks", () => {
   const supervisorSrc = readFileSync(
     path.join(REPO_ROOT, "apps/worker/src/cv_worker/local_ai/supervisor.py"),
     "utf8",
@@ -1131,7 +1131,11 @@ test("JOB_ERROR_MESSAGES covers every MESSAGES_VI code in supervisor.py except r
     /MESSAGES_VI\s*=\s*\{([\s\S]*?)\r?\n\}/u,
   );
   assert.ok(blockMatch, "MESSAGES_VI dictionary must exist in supervisor.py");
-  const excluded = new Set(["AI_TASK_BUSY", "RUBRIC_DRAFT_INPUT_TOO_LONG"]);
+  const excluded = new Set([
+    "AI_TASK_BUSY",
+    "RUBRIC_DRAFT_INPUT_TOO_LONG",
+    "GITHUB_SUMMARY_INPUT_TOO_LONG",
+  ]);
   const codes = [...blockMatch[1].matchAll(/^\s*"([A-Z0-9_]+)"\s*:/gmu)].map(
     (match) => match[1],
   );
@@ -12474,6 +12478,115 @@ test("scoring notice handles an empty newest CV with facts in an older version a
     } finally {
       view.unmount();
     }
+  }
+});
+
+test("assessment panel tells staff to re-read CV when only one CV version exists and facts are missing", async () => {
+  const { AssessmentPanel: HarnessAssessmentPanel } = loadTsxModule(
+    "apps/desktop/src/applications/review/assessment-panel.tsx",
+  );
+  const noop = () => {};
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleContext({
+            application_id: APP_1,
+            facts: [],
+            reviewable_facts: 3,
+            current_revision: 0,
+            history: [],
+          }),
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+  const missingFactsState = {
+    list: null,
+    missing: true,
+    message: "",
+    busy: false,
+    draft: null,
+    value: "",
+    note: "",
+    progress: null,
+    doneNotice: "",
+    stoppedHalfway: false,
+    reading: false,
+    unreviewed: [],
+    confirmable: [],
+    count: null,
+    setValue: noop,
+    setNote: noop,
+    extract: async () => {},
+    submit: async () => {},
+    confirmAll: async () => {},
+    startCorrection: noop,
+    cancel: noop,
+  };
+
+  // Single CV version (X3-5): must not claim facts are in another CV version.
+  const singleView = mount(HarnessAssessmentPanel, {
+    session,
+    applicationId: APP_1,
+    canWrite: true,
+    headingLevel: 2,
+    refreshKey: 0,
+    facts: () => null,
+    factsState: missingFactsState,
+    factsVersionNumber: 1,
+    viewingNewestCv: true,
+    otherCvVersions: [],
+    onOpenCv: null,
+    integrity: null,
+    integrityCount: 0,
+    openIntegrity: 0,
+    afterSave: null,
+  });
+  try {
+    await singleView.waitFor(() =>
+      singleView
+        .text()
+        .includes("CV bản 1 cần đọc lại, bấm Đọc CV ở tab Thông tin trong CV."),
+    );
+    assert.equal(singleView.text().includes("nằm ở bản CV khác"), false);
+    assert.ok(
+      singleView.find(
+        (n) => n.type === "button" && n.text().trim() === "Xem từng mục",
+      ),
+    );
+  } finally {
+    singleView.unmount();
+  }
+
+  // Multiple CV versions: still points staff to the other CV version.
+  const multiView = mount(HarnessAssessmentPanel, {
+    session,
+    applicationId: APP_1,
+    canWrite: true,
+    headingLevel: 2,
+    refreshKey: 0,
+    facts: () => null,
+    factsState: missingFactsState,
+    factsVersionNumber: 2,
+    viewingNewestCv: true,
+    otherCvVersions: [{ id: "doc-1", versionNumber: 1 }],
+    onOpenCv: noop,
+    integrity: null,
+    integrityCount: 0,
+    openIntegrity: 0,
+    afterSave: null,
+  });
+  try {
+    await multiView.waitFor(() =>
+      multiView
+        .text()
+        .includes("CV bản 2 chưa được đọc, các mục cần xem nằm ở bản CV khác."),
+    );
+  } finally {
+    multiView.unmount();
   }
 });
 

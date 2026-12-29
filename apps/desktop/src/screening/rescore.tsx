@@ -14,12 +14,14 @@ import {
   type ScreeningBoard,
 } from "./client";
 import {
+  needsAi,
   queueAsks,
   queueFailureSettled,
   queueReads,
   readStepSettled,
   rescoreTitle,
   RUN_TITLE_CHARACTERS,
+  type AskedRows,
   type QueueScope,
   type QueueStepMark,
 } from "./matching";
@@ -258,12 +260,18 @@ function stepOpen(
       );
 }
 
+type PausedState = Readonly<{ message: string; readOnly: boolean }>;
+
 export type RunAiQueue = Readonly<{
   waiting: number;
   reading: number;
+  readingOnly: boolean;
   paused: string | null;
+  pausedReadOnly: boolean;
   failures: ReadonlyMap<string, string>;
   resume: () => void;
+  /** Clear queue state for specific applications only, without touching unrelated failures. */
+  resumeRows: (ids: readonly string[]) => void;
   /** Record that staff read this row's CV directly, without unpausing the queue. */
   noteRead: (applicationId: string, documentId: string) => void;
   /** Record that staff queued AI for this row directly, without unpausing the queue. */
@@ -296,7 +304,7 @@ export function useRunAiQueue({
   working?: string | null;
   onQueued: () => void;
 }): RunAiQueue {
-  const [paused, setPaused] = useState<string | null>(null);
+  const [paused, setPaused] = useState<PausedState | null>(null);
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(
     new Map(),
   );
@@ -460,7 +468,10 @@ export function useRunAiQueue({
           setTurn((value) => value + 1);
           break;
         case "pause":
-          setPaused(outcome.message);
+          setPaused({
+            message: outcome.message,
+            readOnly: step === "read" && !needsAi(row, true),
+          });
           break;
         case "fail":
           parked.current.delete(applicationId);
@@ -526,10 +537,20 @@ export function useRunAiQueue({
       return next;
     });
   };
+  const openAi = (item: BoardRow) =>
+    stepOpen(item, "ai", scope, rereading.current);
+  const openRead = (item: BoardRow) =>
+    stepOpen(item, "read", scope, rereading.current);
+  const waiting = left(openAi);
+  const reading = left(openRead);
+  const readingOnly =
+    reading > 0 && left((item) => openRead(item) && needsAi(item, true)) === 0;
   return {
-    waiting: left((item) => stepOpen(item, "ai", scope, rereading.current)),
-    reading: left((item) => stepOpen(item, "read", scope, rereading.current)),
-    paused,
+    waiting,
+    reading,
+    readingOnly,
+    paused: paused?.message ?? null,
+    pausedReadOnly: paused?.readOnly === true,
     failures,
     resume: () => {
       parked.current.clear();
@@ -540,11 +561,69 @@ export function useRunAiQueue({
       setFailures(new Map());
       setPaused(null);
     },
+    resumeRows: (ids) => {
+      const target = new Set(ids);
+      for (const id of target) {
+        parked.current.delete(id);
+        sent.current.delete(id);
+        rereading.current.delete(id);
+        failureMeta.current.delete(id);
+      }
+      unknown.current = 0;
+      setFailures((previous) => {
+        let next: Map<string, string> | null = null;
+        for (const id of target) {
+          if (previous.has(id)) {
+            next ??= new Map(previous);
+            next.delete(id);
+          }
+        }
+        return next ?? previous;
+      });
+      setPaused(null);
+    },
     noteRead: (applicationId, documentId) => {
       markManual(applicationId, { step: "read", documentId });
     },
     noteAi: (applicationId, jobId) => {
       markManual(applicationId, { step: "ai", jobId });
+    },
+  };
+}
+
+const EMPTY_ASKED: AskedRows = new Map();
+const EMPTY_IDS: ReadonlySet<string> = new Set();
+
+/** Per-run manual bulk queue targets (AI ask-all or read-only CV re-read). */
+export function useManualBoardQueue(runId: string) {
+  const [state, setState] = useState<
+    Readonly<{
+      runId: string;
+      asked: AskedRows;
+      readOnly: ReadonlySet<string>;
+    }>
+  >(() => ({ runId, asked: EMPTY_ASKED, readOnly: EMPTY_IDS }));
+  const asked = state.runId === runId ? state.asked : EMPTY_ASKED;
+  const readOnly = state.runId === runId ? state.readOnly : EMPTY_IDS;
+  return {
+    asked,
+    readOnly,
+    hasAny: asked.size > 0 || readOnly.size > 0,
+    ask: (rows: readonly BoardRow[]) => {
+      setState({
+        runId,
+        asked: new Map(
+          rows.map((row) => [row.application_id, row.ai_job?.id ?? null]),
+        ),
+        readOnly: EMPTY_IDS,
+      });
+    },
+    reread: (rows: readonly BoardRow[]) => {
+      setState({
+        runId,
+        asked: EMPTY_ASKED,
+        readOnly: new Set(rows.map((row) => row.application_id)),
+      });
     },
   };
 }
