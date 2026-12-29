@@ -24,6 +24,8 @@ from uuid import UUID, uuid4
 
 import network_fixture
 import pytest
+from cv_api import cv_links as cv_links_api
+from cv_api.ai_assessments import Evaluator
 from cv_api.app import create_app
 from cv_api.github import (
     AI_BUSY_MESSAGE,
@@ -54,7 +56,6 @@ from pypdf.generic import (
 )
 from test_ai_assessments import (
     WAIT_S,
-    Evaluator,
     StubEvaluator,
     enabled,
     wait_ready,
@@ -516,7 +517,7 @@ def test_other_staff_other_document_and_withdrawn_consent_cannot_read_summary(
 def test_every_github_error_code_over_http(
     case: GithubCase, code: str, status: int, expected_message: str
 ) -> None:
-    def failing_fetch(_account: str, *, timeout_ms: int) -> FetchedAccount:
+    def failing_fetch(account: str, *, timeout_ms: int) -> FetchedAccount:
         raise GithubError(code)
 
     case.fetch_handler[0] = failing_fetch
@@ -681,6 +682,7 @@ def test_real_pdf_link_scan_and_shared_reader_with_links_route(
         assert off.fetch_calls == [(ACCOUNT, FETCH_TIMEOUT_MS)]
 
         # /links and /github share one CvLinkReader instance and its scan concurrency slot.
+        # A concurrent request waits up to SLOT_WAIT_SECONDS before returning 503.
         started = threading.Event()
         release = threading.Event()
 
@@ -694,11 +696,41 @@ def test_real_pdf_link_scan_and_shared_reader_with_links_route(
         )
         with monkeypatch.context() as patch:
             patch.setattr(scan, "run_link_scan", hold_scan)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                pending = pool.submit(client.get, links_url, headers=recruiter, timeout=WAIT_S)
+                queued: Future[Any] | None = None
+                try:
+                    assert started.wait(WAIT_S)
+                    queued = pool.submit(
+                        client.post,
+                        off.url(),
+                        headers=recruiter,
+                        json={"account": ACCOUNT},
+                        timeout=WAIT_S,
+                    )
+                    time.sleep(0.05)
+                    assert not queued.done()
+                finally:
+                    release.set()
+                scanned = checked(pending.result(timeout=WAIT_S))
+                assert scanned["links"][0]["account"] == ACCOUNT
+                assert queued is not None
+                waited = checked(queued.result(timeout=WAIT_S))
+                assert waited["profile"]["account"] == ACCOUNT
+
+            started.clear()
+            release.clear()
+            patch.setattr(cv_links_api, "SLOT_WAIT_SECONDS", 0.1)
             with ThreadPoolExecutor(max_workers=1) as pool:
                 pending = pool.submit(client.get, links_url, headers=recruiter, timeout=WAIT_S)
                 try:
                     assert started.wait(WAIT_S)
-                    busy = client.post(off.url(), headers=recruiter, json={"account": ACCOUNT})
+                    busy = client.post(
+                        off.url(),
+                        headers=recruiter,
+                        json={"account": ACCOUNT},
+                        timeout=WAIT_S,
+                    )
                     assert busy.status_code == 503
                     assert busy.json()["code"] == "PDF_EXTRACTION_BUSY"
                 finally:

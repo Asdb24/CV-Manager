@@ -10,6 +10,7 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
+from cv_api import cv_links as cv_links_api
 from cv_worker import cv_links as scan
 from cv_worker.cv_links import CvLinks, run_link_scan
 from cv_worker.pdf_extract import ExtractionError
@@ -132,6 +133,7 @@ def test_upload_and_read_links_with_auth_and_candidate_isolation(
             },
         ],
         "omitted": 0,
+        "unread_pages": 0,
     }
 
     other = Scenario(
@@ -218,28 +220,67 @@ def test_removed_cv_and_mid_scan_changes_return_no_links(
     assert "links" not in after_withdraw.json()
 
 
+def test_unread_pages_reported_over_api(scenario: Scenario, client: TestClient) -> None:
+    recruiter = headers(scenario.business.recruiter)
+    writer = PdfWriter(clone_from=PdfReader(BytesIO(_pdf_with_links(uris=()))))
+    writer.add_blank_page(width=600, height=300)
+    output = BytesIO()
+    writer.write(output)
+    document = upload(client, scenario, output.getvalue(), filename="CV-trang-trong.pdf")
+
+    response = client.get(path(scenario, document) + "?revision=1", headers=recruiter)
+    assert response.status_code == 200, response.json()
+    body = response.json()
+    assert body["document_id"] == document["document_id"]
+    assert body["unread_pages"] == 1
+    assert body["omitted"] == 0
+
+
 def test_busy_scan_slot_and_worker_failure_codes(
     scenario: Scenario, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    assert cv_links_api.SLOT_WAIT_SECONDS == 10.0
     recruiter = headers(scenario.business.recruiter)
     document = upload(client, scenario, _pdf_with_links())
     url = path(scenario, document) + "?revision=1"
 
-    async def exercise_busy() -> None:
+    async def exercise_slot_wait() -> None:
         loop = asyncio.get_running_loop()
         started = asyncio.Event()
         release = threading.Event()
 
-        def hold_slot(*args: Any, **kwargs: Any) -> CvLinks:
+        def hold_scan(*args: Any, **kwargs: Any) -> CvLinks:
             loop.call_soon_threadsafe(started.set)
             assert release.wait(timeout=10)
             return run_link_scan(*args, **kwargs)
 
         with monkeypatch.context() as patch:
-            patch.setattr(scan, "run_link_scan", hold_slot)
+            patch.setattr(scan, "run_link_scan", hold_scan)
             async with AsyncClient(
                 transport=ASGITransport(app=client.app), base_url=str(client.base_url)
             ) as api:
+                # A second request waits for the slot and succeeds once the first finishes.
+                first_call = asyncio.create_task(api.get(url, headers=recruiter))
+                second_call: asyncio.Task[Any] | None = None
+                try:
+                    await asyncio.wait_for(started.wait(), 5)
+                    second_call = asyncio.create_task(api.get(url, headers=recruiter))
+                    await asyncio.sleep(0.05)
+                    assert not second_call.done()
+                finally:
+                    release.set()
+                first = await first_call
+                assert first.status_code == 200, first.text
+                assert len(first.json()["links"]) == 3
+                assert second_call is not None
+                second = await second_call
+                assert second.status_code == 200, second.text
+                assert len(second.json()["links"]) == 3
+
+                # Once the wait limit expires, the server returns 503 PDF_EXTRACTION_BUSY.
+                started.clear()
+                release.clear()
+                patch.setattr(cv_links_api, "SLOT_WAIT_SECONDS", 0.1)
                 first_call = asyncio.create_task(api.get(url, headers=recruiter))
                 try:
                     await asyncio.wait_for(started.wait(), 5)
@@ -252,7 +293,7 @@ def test_busy_scan_slot_and_worker_failure_codes(
                 assert completed.status_code == 200, completed.text
                 assert len(completed.json()["links"]) == 3
 
-    asyncio.run(exercise_busy())
+    asyncio.run(exercise_slot_wait())
 
     # After the busy scan finishes, its semaphore slot is released.
     recovered = client.get(url, headers=recruiter)

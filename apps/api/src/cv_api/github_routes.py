@@ -1,7 +1,8 @@
 """Staff public GitHub profile lookup and local AI summary routes.
 
 Nothing here writes to the database or disk. Outbound requests happen only when staff press the
-button, and send only the GitHub account name already present in the open CV."""
+button, and send only the GitHub account name already present in the open CV and the names of its
+public repositories."""
 
 from uuid import UUID
 

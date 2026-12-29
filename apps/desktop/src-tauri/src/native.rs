@@ -13,7 +13,7 @@ use windows_sys::Win32::Foundation::{
     LPARAM, WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationW;
-use windows_sys::Win32::System::Com::CoTaskMemFree;
+use windows_sys::Win32::System::Com;
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob, JobObjectBasicProcessIdList,
     JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject,
@@ -400,16 +400,37 @@ pub(crate) fn pick_folder(owner: isize, title: &str) -> Result<Option<String>, (
         }
         let mut path = [0u16; 1024];
         let ok = Shell::SHGetPathFromIDListW(pidl, path.as_mut_ptr()) != 0;
-        CoTaskMemFree(pidl.cast());
+        Com::CoTaskMemFree(pidl.cast());
         resolve_folder_path(ok, &path).map(Some)
     }
 }
 
+struct ComApartment(bool);
+
+impl Drop for ComApartment {
+    fn drop(&mut self) {
+        if self.0 {
+            // SAFETY: balances the successful `CoInitializeEx` call on this thread.
+            unsafe { Com::CoUninitialize() };
+        }
+    }
+}
+
 /// Opens a web URL in the user's default browser. `ShellExecuteW` reports success with a value
-/// greater than 32.
+/// greater than 32. Initializes STA COM for the duration of the call so running off the UI thread
+/// supports COM-backed shell handlers without leaking COM state back to the worker pool.
 pub(crate) fn open_in_browser(url: &str) -> bool {
     let verb = wide("open");
     let target = wide(url);
+    // SAFETY: null reserved pointer with STA + no-OLE1-DDE flags; `ComApartment` calls
+    // `CoUninitialize` only when `CoInitializeEx` succeeded (`S_OK` / `S_FALSE`, i.e. `>= 0`).
+    let hr = unsafe {
+        Com::CoInitializeEx(
+            null(),
+            (Com::COINIT_APARTMENTTHREADED | Com::COINIT_DISABLE_OLE1DDE) as u32,
+        )
+    };
+    let _com = ComApartment(hr >= 0);
     // SAFETY: `verb` and `target` are valid NUL-terminated UTF-16 strings alive for this call;
     // null hwnd, parameters and directory ask the shell to open the target with defaults.
     let result = unsafe {

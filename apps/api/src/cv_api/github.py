@@ -14,7 +14,7 @@ from threading import BoundedSemaphore
 from typing import Protocol
 from uuid import UUID
 
-from cv_foundation.database import Transaction
+from cv_foundation.database import PersistenceError, Transaction
 from cv_foundation.github_contracts import (
     GithubReport,
     GithubRequest,
@@ -25,9 +25,10 @@ from cv_foundation.settings import Settings
 from cv_worker.cv_links import CvLinks
 from cv_worker.github_profile import FetchedAccount, GithubError, fetch_account
 from cv_worker.local_ai.github_summary import SummarySource, summary_sources, write_summary
-from cv_worker.local_ai.supervisor import INTERRUPTED, LocalAIError, ModelRole
+from cv_worker.local_ai.supervisor import INTERRUPTED, LocalAIError, ModelClient, ModelRole
 
 from cv_api.ai_assessments import TASK_BUSY, AiJobRunner, ModelTask
+from cv_api.authentication import AuthenticationError
 from cv_api.documents import DocumentError, Documents
 
 MAX_FETCHES = 2
@@ -37,8 +38,15 @@ ACCOUNT_NOT_IN_CV = "GITHUB_ACCOUNT_NOT_IN_CV"
 ACCOUNT_NOT_IN_CV_MESSAGE = "Tài khoản GitHub này không có trong CV đang mở."
 NO_TEXT_MESSAGE = "Các dự án công khai không có mô tả để tóm tắt."
 AI_UNAVAILABLE_MESSAGE = "AI tại máy chưa dùng được nên chưa có phần tóm tắt."
-AI_BUSY_MESSAGE = "AI đang làm một việc khác của bạn. Thử lại sau khi việc đó xong."
+AI_BUSY_MESSAGE = "AI đang làm một việc khác của bạn. Bấm Lấy lại sau khi việc đó xong."
 EXPIRED_MESSAGE = "Phần tóm tắt đã hết thời gian lưu tạm. Bấm Lấy lại để làm lại."
+
+# GitHub summaries are informational only and never enter scoring, so failure messages here must
+# never suggest manual scoring ("chấm tay") and must refer to the card's "Lấy lại" button.
+SUMMARY_ERRORS: dict[str, str] = {
+    "AI_RUNNER_FAILED": "Lượt chạy AI gặp lỗi không mong đợi. Bấm Lấy lại để làm lại.",
+    "AI_INPUT_TOO_LONG": "Nội dung GitHub quá dài để AI tóm tắt.",
+}
 
 ERRORS: dict[str, tuple[int, str]] = {
     ACCOUNT_NOT_IN_CV: (409, ACCOUNT_NOT_IN_CV_MESSAGE),
@@ -65,7 +73,7 @@ class LinkReader(Protocol):
 
 
 class GithubFetch(Protocol):
-    def __call__(self, account: str, *, timeout_ms: int) -> FetchedAccount: ...
+    def __call__(self, account: str, /, *, timeout_ms: int) -> FetchedAccount: ...
 
 
 class GithubRefusal(RuntimeError):
@@ -86,7 +94,7 @@ def _failed(code: str) -> GithubSummaryState:
         queue_ahead=0,
         result=None,
         error_code=code,
-        message=LocalAIError(code).message_vi,
+        message=SUMMARY_ERRORS.get(code, LocalAIError(code).message_vi),
     )
 
 
@@ -165,13 +173,21 @@ class GithubReader:
             self._slots.release()
         # Re-check authority, live consent and PDF availability before returning anything.
         owner = self.authorize(proof, candidate_id, revision, document_id)
-        summary_id, summary_message = self._queue_summary(owner, candidate_id, document_id, fetched)
+        summary_id, summary_message = self._queue_summary(
+            proof, owner, candidate_id, revision, document_id, fetched
+        )
         return GithubReport(
             profile=fetched.profile, summary_id=summary_id, summary_message=summary_message
         )
 
     def _queue_summary(
-        self, owner: UUID, candidate_id: UUID, document_id: UUID, fetched: FetchedAccount
+        self,
+        proof: str,
+        owner: UUID,
+        candidate_id: UUID,
+        revision: int,
+        document_id: UUID,
+        fetched: FetchedAccount,
     ) -> tuple[UUID | None, str | None]:
         raw = [
             SummarySource(project=item.project, text=item.text)
@@ -185,13 +201,24 @@ class GithubReader:
         if self.readiness() is not None or runner is None:
             return None, AI_UNAVAILABLE_MESSAGE
         local_ai = self.settings.local_ai
+
+        def summarize(client: ModelClient) -> GithubSummary:
+            # Re-verify staff access, live consent and PDF availability right before running AI.
+            try:
+                current = self.authorize(proof, candidate_id, revision, document_id)
+            except (DocumentError, AuthenticationError, PersistenceError):
+                raise LocalAIError(INTERRUPTED) from None
+            if current != owner:
+                raise LocalAIError(INTERRUPTED)
+            return write_summary(client, sources, local_ai)
+
         try:
             summary_id = runner.submit_task(
                 ModelTask(
                     owner=owner,
                     role=ModelRole.AI1,
                     budget_ms=local_ai.startup_timeout_ms + local_ai.request_timeout_ms,
-                    work=lambda client: write_summary(client, sources, local_ai),
+                    work=summarize,
                     context=_Scope(candidate_id, document_id),
                 )
             )

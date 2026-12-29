@@ -6,8 +6,9 @@
 Run by tests/installer-upgrade.ps1 while the application is open. Signs in as the first-run
 administrator of tests/installer-smoke.ps1 (`quantri`, password in CV_SMOKE_PASSWORD).
 `create` enters one synthetic recruitment (scripts/dev_seed.py) and writes down everything the
-API then answers about it, with the digest of every CV file. `check` reads it all again: a
-later version may answer more fields, but none of the recorded ones may differ.
+API then answers about it, with the digest of every CV file. `check` re-runs CV extraction as
+staff would, then reads it all again: a later version may answer more fields and a new parser
+`definition_digest` on `/extraction/facts`, but no other recorded field may differ.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,8 @@ ROOT = Path(__file__).resolve().parents[1]
 LOGIN = "quantri"
 # What the running version works out on each read: its limits and its opinion of a rubric.
 NOT_DATA = frozenset({"constraints", "bounds", "quality"})
+FACTS_PATH_SUFFIX = "/extraction/facts"
+READY_EXTRACTION_STATES = frozenset({"complete", "partial", "unreadable"})
 
 
 def connect(data: Path) -> dev_seed.Api:
@@ -49,7 +52,22 @@ def stored(value: Any) -> Any:
     return value
 
 
-def read(api: dev_seed.Api) -> dict[str, Any]:
+def _is_facts_path(path: str) -> bool:
+    return path.split("?", 1)[0].endswith(FACTS_PATH_SUFFIX)
+
+
+def comparable(answers: Mapping[str, Any]) -> dict[str, Any]:
+    """Ignore parser definition_digest only in /extraction/facts responses."""
+    result: dict[str, Any] = {}
+    for path, value in answers.items():
+        if _is_facts_path(path) and isinstance(value, dict):
+            result[path] = {key: item for key, item in value.items() if key != "definition_digest"}
+        else:
+            result[path] = value
+    return result
+
+
+def read(api: dev_seed.Api, *, reextract: bool = False) -> dict[str, Any]:
     """Every answer by its address; a CV file by its digest."""
     answers: dict[str, Any] = {}
 
@@ -73,6 +91,13 @@ def read(api: dev_seed.Api) -> dict[str, Any]:
         get(f"{path}/history")
         for document in items(f"{path}/pdfs?revision={revision}"):
             file = f"{path}/pdfs/{document['document_id']}"
+            if reextract:
+                status = api.call("POST", f"{file}/extraction?revision={revision}")
+                if status.get("state") not in READY_EXTRACTION_STATES:
+                    raise SystemExit(
+                        f"EXTRACTION_NOT_READY: {file} -> {status.get('state')} "
+                        f"({status.get('error_code')})"
+                    )
             get(f"{file}/extraction/facts?revision={revision}")
             content = api.client.get(
                 f"{file}/content?revision={revision}",
@@ -110,7 +135,7 @@ def create(api: dev_seed.Api, record: Path) -> None:
 
 def check(api: dev_seed.Api, record: Path) -> None:
     before = json.loads(record.read_text(encoding="utf-8"))
-    if missing := list(lost(before, read(api))):
+    if missing := list(lost(comparable(before), comparable(read(api, reextract=True)))):
         raise SystemExit("DATA_CHANGED:\n" + "\n".join(missing))
 
 

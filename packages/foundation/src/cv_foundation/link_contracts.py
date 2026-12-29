@@ -27,3 +27,4 @@ class CvLinksReport(ClosedModel):
     document_id: UUID
     links: list[CvLinkItem]
     omitted: Annotated[StrictInt, Field(ge=0)]
+    unread_pages: Annotated[StrictInt, Field(ge=0)]

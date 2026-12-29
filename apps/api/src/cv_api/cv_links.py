@@ -18,6 +18,8 @@ from cv_api.auth_routes import StaffProof
 from cv_api.documents import DocumentError, Documents
 from cv_api.pdf_routes import Revision, admitted_pdf_storage
 
+SLOT_WAIT_SECONDS = 10.0
+
 
 class CvLinkReader:
     """Read and scan an admitted candidate PDF for web links under staff authority."""
@@ -43,7 +45,7 @@ class CvLinkReader:
             raise DocumentError("STORAGE_UNAVAILABLE")
         if initial.byte_count > self._byte_limit:
             raise DocumentError("PDF_UPLOAD_LIMIT")
-        if not self._slots.acquire(blocking=False):
+        if not self._slots.acquire(timeout=SLOT_WAIT_SECONDS):
             raise DocumentError("PDF_EXTRACTION_BUSY")
         try:
             data = service.read(
@@ -99,6 +101,7 @@ def router(reader: CvLinkReader) -> APIRouter:
                 for item in found.links
             ],
             omitted=found.omitted,
+            unread_pages=found.unread_pages,
         )
 
     return routes

@@ -3388,6 +3388,8 @@ export interface components {
             links: components["schemas"]["CvLinkItem"][];
             /** Omitted */
             omitted: number;
+            /** Unread Pages */
+            unread_pages: number;
         };
         /** DatePart */
         DatePart: {

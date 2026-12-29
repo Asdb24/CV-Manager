@@ -18,7 +18,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from cv_api import github, rubric_assist
-from cv_api.ai_assessments import RUNNER_STOPPED, AiJobRunner
+from cv_api.ai_assessments import RUNNER_STOPPED, AiJobRunner, ModelTask
 from cv_api.cv_links import CvLinkReader
 from cv_api.documents import DocumentError
 from cv_api.github import (
@@ -63,7 +63,7 @@ PROJECT_TEXT = f"Backend repository. {PROJECT_QUOTE}"
 SUMMARY_TEXT = "Xây dựng dịch vụ HTTP bằng Python và PostgreSQL để quản lý dữ liệu."
 
 
-def test_settings() -> Settings:
+def sample_settings() -> Settings:
     raw = json.loads((ROOT / "infra/config/test.json").read_text(encoding="utf-8"))
     return Settings.model_validate(raw)
 
@@ -239,7 +239,7 @@ def test_read_matches_case_insensitively_keeps_no_tx_during_fetch_and_logs_nothi
         authorize=authorize,
         readiness=lambda: None,
         runner=runner,
-        settings=test_settings(),
+        settings=sample_settings(),
         fetch=fetch,
     )
     runner.start()
@@ -309,7 +309,7 @@ def test_account_not_in_cv_is_refused_without_fetching() -> None:
             authorize=lambda *_: uuid4(),
             readiness=lambda: None,
             runner=None,
-            settings=test_settings(),
+            settings=sample_settings(),
             fetch=fail_fetch,
         )
         with pytest.raises(GithubRefusal) as refused:
@@ -375,7 +375,7 @@ def test_every_fetch_error_maps_and_releases_semaphore(
         authorize=lambda *_: uuid4(),
         readiness=lambda: "AI_DISABLED",
         runner=None,
-        settings=test_settings(),
+        settings=sample_settings(),
         fetch=flaky_fetch,
     )
     for _ in range(MAX_FETCHES):
@@ -392,7 +392,7 @@ def test_every_fetch_error_maps_and_releases_semaphore(
 
 
 def test_unknown_error_code_falls_back_to_github_failed() -> None:
-    def odd_fetch(_account: str, *, timeout_ms: int) -> FetchedAccount:
+    def odd_fetch(account: str, *, timeout_ms: int) -> FetchedAccount:
         error = GithubError("GITHUB_FAILED")
         error.code = "UNEXPECTED_CODE"
         raise error
@@ -402,7 +402,7 @@ def test_unknown_error_code_falls_back_to_github_failed() -> None:
         authorize=lambda *_: uuid4(),
         readiness=lambda: "AI_DISABLED",
         runner=None,
-        settings=test_settings(),
+        settings=sample_settings(),
         fetch=odd_fetch,
     )
     with pytest.raises(GithubRefusal) as refused:
@@ -432,7 +432,7 @@ def test_revoked_access_after_fetch_returns_nothing_and_queues_no_task() -> None
         authorize=denied,
         readiness=lambda: None,
         runner=runner,
-        settings=test_settings(),
+        settings=sample_settings(),
         fetch=fetch,
     )
     runner.start()
@@ -465,7 +465,7 @@ def test_more_than_max_fetches_concurrently_returns_github_busy() -> None:
         authorize=lambda *_: uuid4(),
         readiness=lambda: "AI_DISABLED",
         runner=None,
-        settings=test_settings(),
+        settings=sample_settings(),
         fetch=slow_fetch,
     )
     candidate, document = uuid4(), uuid4()
@@ -506,7 +506,7 @@ def test_profile_is_still_returned_without_text_when_ai_off_or_busy(
         authorize=lambda *_: owner,
         readiness=lambda: None,
         runner=runner,
-        settings=test_settings(),
+        settings=sample_settings(),
         fetch=fetch_without_text,
     )
     report = no_text.read("proof", candidate, 1, document, GithubRequest(account=ACCOUNT))
@@ -519,7 +519,7 @@ def test_profile_is_still_returned_without_text_when_ai_off_or_busy(
         authorize=lambda *_: owner,
         readiness=lambda: "AI_DISABLED",
         runner=None,
-        settings=test_settings(),
+        settings=sample_settings(),
         fetch=fetch_with_text,
     )
     report = ai_off.read("proof", candidate, 1, document, GithubRequest(account=ACCOUNT))
@@ -532,7 +532,7 @@ def test_profile_is_still_returned_without_text_when_ai_off_or_busy(
         authorize=lambda *_: owner,
         readiness=lambda: None,
         runner=runner,
-        settings=test_settings(),
+        settings=sample_settings(),
         fetch=fetch_with_text,
     )
     runner.start()
@@ -556,50 +556,46 @@ def test_summary_isolation_failure_and_expiry(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(github, "write_summary", fake_summary)
     owner, other_owner = uuid4(), uuid4()
     candidate, document, other_document = uuid4(), uuid4(), uuid4()
-    current_owner = owner
+    owners = {"owner": owner, "other": other_owner}
     evaluator = TaskEvaluator()
     evaluator.gate.clear()
     runner = make_runner(evaluator, ttl_s=0.2)
     reader = GithubReader(
         links=static_links(github_links()),
-        authorize=lambda *_: current_owner,
+        authorize=lambda proof, *_: owners[proof],
         readiness=lambda: None,
         runner=runner,
-        settings=test_settings(),
+        settings=sample_settings(),
         fetch=fetch_with_text,
     )
     runner.start()
     try:
-        first = reader.read("proof", candidate, 1, document, GithubRequest(account=ACCOUNT))
+        first = reader.read("owner", candidate, 1, document, GithubRequest(account=ACCOUNT))
         assert first.summary_id is not None
         # Queue a second owner behind the first to check queue_ahead.
-        current_owner = other_owner
-        second = reader.read("proof", candidate, 1, document, GithubRequest(account=ACCOUNT))
+        second = reader.read("other", candidate, 1, document, GithubRequest(account=ACCOUNT))
         assert second.summary_id is not None
-        queued = reader.summary("proof", candidate, 1, document, second.summary_id)
+        queued = reader.summary("other", candidate, 1, document, second.summary_id)
         assert (queued.state, queued.queue_ahead, queued.message) == ("queued", 1, None)
 
         evaluator.gate.set()
-        current_owner = owner
-        done = wait_state(reader, "proof", candidate, document, first.summary_id, "completed")
+        done = wait_state(reader, "owner", candidate, document, first.summary_id, "completed")
         assert done.result is not None
 
         # Another staff user or another CV cannot read this summary.
-        current_owner = other_owner
-        foreign = reader.summary("proof", candidate, 1, document, first.summary_id)
+        foreign = reader.summary("other", candidate, 1, document, first.summary_id)
         assert (foreign.state, foreign.error_code, foreign.result) == ("failed", INTERRUPTED, None)
-        current_owner = owner
-        wrong_doc = reader.summary("proof", candidate, 1, other_document, first.summary_id)
+        wrong_doc = reader.summary("owner", candidate, 1, other_document, first.summary_id)
         assert (wrong_doc.state, wrong_doc.error_code, wrong_doc.result) == (
             "failed",
             INTERRUPTED,
             None,
         )
-        unknown = reader.summary("proof", candidate, 1, document, uuid4())
+        unknown = reader.summary("owner", candidate, 1, document, uuid4())
         assert (unknown.state, unknown.error_code, unknown.result) == ("failed", INTERRUPTED, None)
 
         # Finished task expires with the exact Vietnamese message.
-        expired = wait_state(reader, "proof", candidate, document, first.summary_id, "expired")
+        expired = wait_state(reader, "owner", candidate, document, first.summary_id, "expired")
         assert (expired.result, expired.error_code, expired.message) == (
             None,
             None,
@@ -611,9 +607,9 @@ def test_summary_isolation_failure_and_expiry(monkeypatch: pytest.MonkeyPatch) -
             raise LocalAIError("AI_OUTPUT_INVALID")
 
         monkeypatch.setattr(github, "write_summary", broken)
-        failing = reader.read("proof", candidate, 1, document, GithubRequest(account=ACCOUNT))
+        failing = reader.read("owner", candidate, 1, document, GithubRequest(account=ACCOUNT))
         assert failing.summary_id is not None
-        failed = wait_state(reader, "proof", candidate, document, failing.summary_id, "failed")
+        failed = wait_state(reader, "owner", candidate, document, failing.summary_id, "failed")
         assert failed.error_code == "AI_OUTPUT_INVALID"
         assert failed.message == "Mô hình AI trả về kết quả không hợp lệ."
         assert failed.result is None
@@ -624,7 +620,7 @@ def test_summary_isolation_failure_and_expiry(monkeypatch: pytest.MonkeyPatch) -
 def test_shared_model_task_readiness_stays_independent_of_rubric_assistant(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    base = test_settings()
+    base = sample_settings()
     disabled_tasks = ModelTaskReadiness(base, None)
     disabled_assist = RubricAssistReadiness(base, None, tasks=disabled_tasks)
     assert disabled_tasks.reason(None) == "AI_DISABLED"
@@ -702,12 +698,169 @@ def test_shared_model_task_readiness_stays_independent_of_rubric_assistant(
 
 def test_cv_link_reader_wires_directly_into_github_reader() -> None:
     reader = GithubReader(
-        links=CvLinkReader(None, test_settings().resources),
+        links=CvLinkReader(None, sample_settings().resources),
         authorize=lambda *_: uuid4(),
         readiness=lambda: "AI_DISABLED",
         runner=None,
-        settings=test_settings(),
+        settings=sample_settings(),
         fetch=fetch_without_text,
     )
     with pytest.raises(DocumentError, match="^PDF_STORAGE_DISABLED$"):
         reader.read("proof", uuid4(), 1, uuid4(), GithubRequest(account=ACCOUNT))
+
+
+def test_queued_summary_stops_with_interrupted_when_consent_withdrawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner, other_owner, candidate, document = uuid4(), uuid4(), uuid4(), uuid4()
+    blocker_started = threading.Event()
+    release_blocker = threading.Event()
+    consent_live = True
+    ai_calls = 0
+
+    def counting_summary(
+        client: ModelClient, sources: Sequence[Any], settings: Any
+    ) -> GithubSummary:
+        nonlocal ai_calls
+        ai_calls += 1
+        return fake_summary(client, sources, settings)
+
+    def authorize(_proof: str, _cand: UUID, _rev: int, _doc: UUID) -> UUID:
+        if not consent_live:
+            raise DocumentError("STORAGE_DENIED")
+        return owner
+
+    monkeypatch.setattr(github, "write_summary", counting_summary)
+    runner = make_runner(TaskEvaluator())
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=authorize,
+        readiness=lambda: None,
+        runner=runner,
+        settings=sample_settings(),
+        fetch=fetch_with_text,
+    )
+
+    def block_runner(_client: ModelClient) -> str:
+        blocker_started.set()
+        release_blocker.wait(WAIT_S)
+        return "done"
+
+    runner.start()
+    try:
+        runner.submit_task(
+            ModelTask(owner=other_owner, role=ModelRole.AI1, budget_ms=10_000, work=block_runner)
+        )
+        assert blocker_started.wait(WAIT_S)
+
+        report = reader.read("proof", candidate, 1, document, GithubRequest(account=ACCOUNT))
+        assert report.summary_id is not None
+        assert reader.summary("proof", candidate, 1, document, report.summary_id).state == "queued"
+
+        consent_live = False
+        release_blocker.set()
+
+        deadline = time.monotonic() + WAIT_S
+        state = runner.task_state(report.summary_id, owner)
+        while state is not None and state.state in {"queued", "running"}:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+            state = runner.task_state(report.summary_id, owner)
+    finally:
+        release_blocker.set()
+        runner.stop()
+
+    assert ai_calls == 0
+    assert state is not None
+    assert (state.state, state.code, state.result) == ("failed", INTERRUPTED, None)
+
+
+def test_queued_summary_stops_when_recheck_returns_another_owner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner, other_owner, candidate, document = uuid4(), uuid4(), uuid4(), uuid4()
+    calls = 0
+    ai_calls = 0
+
+    def authorize(_proof: str, _cand: UUID, _rev: int, _doc: UUID) -> UUID:
+        nonlocal calls
+        calls += 1
+        return owner if calls == 1 else other_owner
+
+    def counting_summary(
+        client: ModelClient, sources: Sequence[Any], settings: Any
+    ) -> GithubSummary:
+        nonlocal ai_calls
+        ai_calls += 1
+        return fake_summary(client, sources, settings)
+
+    monkeypatch.setattr(github, "write_summary", counting_summary)
+    runner = make_runner(TaskEvaluator())
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=authorize,
+        readiness=lambda: None,
+        runner=runner,
+        settings=sample_settings(),
+        fetch=fetch_with_text,
+    )
+    runner.start()
+    try:
+        report = reader.read("proof", candidate, 1, document, GithubRequest(account=ACCOUNT))
+        assert report.summary_id is not None
+        deadline = time.monotonic() + WAIT_S
+        state = runner.task_state(report.summary_id, owner)
+        while state is not None and state.state in {"queued", "running"}:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+            state = runner.task_state(report.summary_id, owner)
+    finally:
+        runner.stop()
+
+    assert ai_calls == 0
+    assert state is not None
+    assert (state.state, state.code, state.result) == ("failed", INTERRUPTED, None)
+
+
+def test_summary_error_messages_omit_manual_scoring_and_name_refetch_button(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def crashing_summary(*_args: object) -> GithubSummary:
+        raise RuntimeError("synthetic unexpected error")
+
+    monkeypatch.setattr(github, "write_summary", crashing_summary)
+    owner, candidate, document = uuid4(), uuid4(), uuid4()
+    runner = make_runner(TaskEvaluator())
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda *_: owner,
+        readiness=lambda: None,
+        runner=runner,
+        settings=sample_settings(),
+        fetch=fetch_with_text,
+    )
+    runner.start()
+    try:
+        report = reader.read("proof", candidate, 1, document, GithubRequest(account=ACCOUNT))
+        assert report.summary_id is not None
+        crashed = wait_state(reader, "proof", candidate, document, report.summary_id, "failed")
+
+        def too_long(*_args: object) -> GithubSummary:
+            raise LocalAIError("AI_INPUT_TOO_LONG")
+
+        monkeypatch.setattr(github, "write_summary", too_long)
+        long_report = reader.read("proof", candidate, 1, document, GithubRequest(account=ACCOUNT))
+        assert long_report.summary_id is not None
+        over_limit = wait_state(
+            reader, "proof", candidate, document, long_report.summary_id, "failed"
+        )
+    finally:
+        runner.stop()
+
+    assert crashed.message is not None
+    assert "chấm tay" not in crashed.message.casefold()
+    assert "Lấy lại" in crashed.message
+    assert over_limit.message is not None
+    assert "chấm tay" not in over_limit.message.casefold()
+    assert "Lấy lại" in AI_BUSY_MESSAGE
+    assert "Thử lại" not in AI_BUSY_MESSAGE

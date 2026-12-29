@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from collections.abc import Sequence
 from functools import lru_cache
 
@@ -16,6 +17,7 @@ from cv_foundation.settings import ClosedModel, LocalAISettings
 from pydantic import StrictStr
 
 from cv_worker.local_ai.ai1 import (
+    LEVEL_UNITS,
     OUTPUT_INVALID,
     QUOTE_PATTERN,
     SENTENCE_PATTERN,
@@ -44,6 +46,29 @@ PROJECT_START_OPEN = "<<<BAT_DAU_DU_AN:"
 PROJECT_MARKER_CLOSE = ">>>"
 PROJECT_END_MARKER = "<<<KET_THUC_DU_AN>>>"
 _FORGED_MARKER = re.compile(r"<{3,}|>{3,}")
+_NEUTRALIZED_MARKER = re.compile(r"<(?: <){2,}|>(?: >){2,}")
+_MODEL_TAG = re.compile(r"<(/?(?:think|tool_call|tool_response))>", re.IGNORECASE)
+_RESTORED_MODEL_TAG = re.compile(r"<\u2060(/?(?:think|tool_call|tool_response))>", re.IGNORECASE)
+_BLANK_LINE = re.compile(r"\n[^\S\n]*\n")
+_BIDI_RE = re.compile(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+_CJK_RE = re.compile(
+    r"[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef]"
+)
+_SYNTAX_RE = re.compile(r"[\\_{}\[\]`|=]")
+_LEVEL_UNITS = rf"{LEVEL_UNITS}|ms|kb|mb|gb|tb|yêu\s+cầu"
+_SCORE_PATTERN = re.compile(
+    r"(?<![\w./-])(?:"
+    r"(?:100(?:[.,]0+)?|[1-9]?\d(?:[.,]\d+)?)\s*điểm(?!\w)"
+    r"|(?<!ngày )(?:"
+    r"[0-5](?:[.,]\d+)?\s*/\s*5"
+    r"|(?:10(?:[.,]0+)?|0?\d(?:[.,]\d+)?)\s*/\s*10"
+    r"|(?:100(?:[.,]0+)?|[1-9]?\d(?:[.,]\d+)?)\s*/\s*100"
+    r")(?![.,]?\d)(?![\w/])(?!\s*[kmg]?bps(?!\w))"
+    rf"|(?<!hạn )(?<!định )m[ứu]c\s*[1-5](?:\s*[-–]\s*\d+)?+(?![.,]?\d)(?!\w)"
+    rf"(?!\s*(?:{_LEVEL_UNITS})(?!\w))"
+    r")",
+    re.IGNORECASE,
+)
 
 # Scoring, praise, criticism or hiring-verdict phrases forbidden in summary statements.
 JUDGEMENT_WORDS: tuple[str, ...] = (
@@ -111,7 +136,43 @@ class _RawSummary(ClosedModel):
 
 
 def _neutralize_text(text: str) -> str:
-    return _FORGED_MARKER.sub(lambda match: " ".join(match.group(0)), neutralized(text))
+    safe = _MODEL_TAG.sub("<\u2060\\1>", neutralized(text))
+    return _FORGED_MARKER.sub(lambda match: " ".join(match.group(0)), safe)
+
+
+def _restore_text(text: str) -> str:
+    return _RESTORED_MODEL_TAG.sub(r"<\1>", restored(text))
+
+
+def _strip_invisible(text: str) -> str:
+    return "".join(char for char in text if unicodedata.category(char) != "Cf")
+
+
+def _has_forbidden_text(raw: str, normalized: str) -> bool:
+    return (
+        _BIDI_RE.search(raw) is not None
+        or _CJK_RE.search(normalized) is not None
+        or _SYNTAX_RE.search(normalized) is not None
+        or any(unicodedata.category(char) in {"Cc", "Cs", "Co"} for char in raw)
+    )
+
+
+def _has_forbidden_quote(raw: str) -> bool:
+    return _BIDI_RE.search(raw) is not None or any(
+        char not in "\n\t" and unicodedata.category(char) in {"Cc", "Cs", "Co"} for char in raw
+    )
+
+
+def _paragraphs(text: str) -> list[str]:
+    unix = text.replace("\r\n", "\n").replace("\r", "\n")
+    return [normalized for chunk in _BLANK_LINE.split(unix) if (normalized := normalize(chunk))]
+
+
+def _is_quotable(text: str) -> bool:
+    return any(
+        len(paragraph) >= QUOTE_MIN_CHARACTERS and any(char.isalnum() for char in paragraph)
+        for paragraph in _paragraphs(text)
+    )
 
 
 def _trim_text(text: str, limit: int) -> str:
@@ -123,25 +184,41 @@ def _trim_text(text: str, limit: int) -> str:
     return cut.rstrip()
 
 
+def _fit_neutralized(text: str, limit: int) -> str:
+    if limit <= 0:
+        return ""
+    if len(_neutralize_text(text[:limit])) <= limit:
+        return _trim_text(text, limit)
+    low, high = 0, min(len(text), limit)
+    while low < high:
+        mid = (low + high + 1) // 2
+        if len(_neutralize_text(text[:mid])) <= limit:
+            low = mid
+        else:
+            high = mid - 1
+    return _trim_text(text, low)
+
+
 def summary_sources(texts: Sequence[SummarySource]) -> list[SummarySource]:
-    """Keep project texts in order up to `SOURCE_CHARACTERS`, dropping projects with no room."""
+    """Keep quotable project texts in order up to `SOURCE_CHARACTERS` (after neutralization)."""
     kept: list[SummarySource] = []
     seen: set[str] = set()
     remaining = SOURCE_CHARACTERS
     for source in texts:
-        project, text = source.project, source.text.strip()
-        if not project.strip() or not text or project in seen:
+        project, text = " ".join(source.project.split()), source.text.strip()
+        if not project or project in seen or not _is_quotable(text):
             continue
-        if len(text) <= remaining:
+        neutral_len = len(_neutralize_text(text))
+        if neutral_len <= remaining:
             kept.append(SummarySource(project=project, text=text))
             seen.add(project)
-            remaining -= len(text)
+            remaining -= neutral_len
             if remaining == 0:
                 break
             continue
         if remaining >= QUOTE_MIN_CHARACTERS:
-            trimmed = _trim_text(text, remaining)
-            if len(trimmed) >= QUOTE_MIN_CHARACTERS:
+            trimmed = _fit_neutralized(text, remaining)
+            if _is_quotable(trimmed):
                 kept.append(SummarySource(project=project, text=trimmed))
         break
     return kept
@@ -217,9 +294,43 @@ def _judgement_pattern(words: tuple[str, ...]) -> re.Pattern[str]:
     return re.compile(rf"(?<!\w)(?:{escaped})(?!\w)")
 
 
+def _word_char(char: str) -> bool:
+    return char.isalnum() or unicodedata.combining(char) != 0
+
+
+def _splits_a_word(text: str, start: int, end: int) -> bool:
+    starts_inside = start > 0 and _word_char(text[start - 1]) and _word_char(text[start])
+    ends_inside = end < len(text) and _word_char(text[end - 1]) and _word_char(text[end])
+    return starts_inside or ends_inside
+
+
+def _quote_in_paragraphs(quote: str, paragraphs: Sequence[str]) -> bool:
+    if not any(char.isalnum() for char in quote):
+        return False
+    for paragraph in paragraphs:
+        start = paragraph.find(quote)
+        while start != -1:
+            end = start + len(quote)
+            if not _splits_a_word(paragraph, start, end):
+                return True
+            start = paragraph.find(quote, start + 1)
+    return False
+
+
+def _resolve_quote(quote: str, paragraphs: Sequence[str]) -> str | None:
+    if _quote_in_paragraphs(quote, paragraphs):
+        return quote
+    unspaced = _NEUTRALIZED_MARKER.sub(lambda match: match.group(0).replace(" ", ""), quote)
+    if unspaced != quote and _quote_in_paragraphs(unspaced, paragraphs):
+        return unspaced
+    return None
+
+
 def _has_judgement(text: str) -> bool:
-    folded = normalize(text).casefold()
-    return bool(JUDGEMENT_WORDS) and _judgement_pattern(JUDGEMENT_WORDS).search(folded) is not None
+    folded = normalize(_strip_invisible(text)).casefold()
+    return (
+        bool(JUDGEMENT_WORDS) and _judgement_pattern(JUDGEMENT_WORDS).search(folded) is not None
+    ) or _SCORE_PATTERN.search(folded) is not None
 
 
 def parse_summary(content: str, sources: Sequence[SummarySource]) -> GithubSummary:
@@ -230,7 +341,11 @@ def parse_summary(content: str, sources: Sequence[SummarySource]) -> GithubSumma
         raise LocalAIError(OUTPUT_INVALID) from None
     if len(raw.items) > MAX_ITEMS:
         raise LocalAIError(OUTPUT_INVALID)
-    by_project = {source.project: normalize(source.text) for source in sources}
+    by_project: dict[str, list[str]] = {}
+    for source in sources:
+        project = " ".join(source.project.split())
+        if project:
+            by_project.setdefault(project, _paragraphs(source.text))
     kept: list[GithubSummaryItem] = []
     seen_quotes: dict[str, list[str]] = {}
     seen_texts: set[tuple[str, str]] = set()
@@ -242,26 +357,38 @@ def parse_summary(content: str, sources: Sequence[SummarySource]) -> GithubSumma
             or not QUOTE_MIN_CHARACTERS <= len(item.quote) <= QUOTE_MAX_CHARACTERS
         ):
             raise LocalAIError(OUTPUT_INVALID)
-        text_vi, quote = normalize(item.text_vi), normalize(restored(item.quote))
+        raw_quote = _restore_text(item.quote)
+        text_vi = normalize(_strip_invisible(item.text_vi))
+        quote = normalize(_strip_invisible(raw_quote))
         if not text_vi or not quote:
             raise LocalAIError(OUTPUT_INVALID)
-        text_key = (item.project, text_vi.casefold())
-        quotes = seen_quotes.setdefault(item.project, [])
         if (
-            len(text_vi) < TEXT_MIN_CHARACTERS
-            or len(quote) < QUOTE_MIN_CHARACTERS
-            or len(quotes) >= MAX_ITEMS_PER_PROJECT
-            or quote not in by_project[item.project]
-            or _has_judgement(text_vi)
-            or instruction(quote)
-            or instruction(text_vi)
-            or text_key in seen_texts
-            or any(quote in prev or prev in quote for prev in quotes)
+            _has_forbidden_text(item.text_vi, text_vi)
+            or _has_forbidden_quote(raw_quote)
+            or not TEXT_MIN_CHARACTERS <= len(text_vi) <= TEXT_MAX_CHARACTERS
+            or not QUOTE_MIN_CHARACTERS <= len(quote) <= QUOTE_MAX_CHARACTERS
+            or not any(char.isalpha() for char in text_vi)
         ):
             dropped += 1
             continue
-        kept.append(GithubSummaryItem(project=item.project, text_vi=text_vi, quote=quote))
-        quotes.append(quote)
+        matched_quote = _resolve_quote(quote, by_project[item.project])
+        text_key = (item.project, text_vi.casefold())
+        quotes = seen_quotes.setdefault(item.project, [])
+        quote_folded = matched_quote.casefold() if matched_quote is not None else ""
+        if (
+            matched_quote is None
+            or len(matched_quote) < QUOTE_MIN_CHARACTERS
+            or len(quotes) >= MAX_ITEMS_PER_PROJECT
+            or _has_judgement(text_vi)
+            or instruction(matched_quote)
+            or instruction(text_vi)
+            or text_key in seen_texts
+            or any(quote_folded in prev or prev in quote_folded for prev in quotes)
+        ):
+            dropped += 1
+            continue
+        kept.append(GithubSummaryItem(project=item.project, text_vi=text_vi, quote=matched_quote))
+        quotes.append(quote_folded)
         seen_texts.add(text_key)
     return GithubSummary(prompt_version=GITHUB_SUMMARY_PROMPT_VERSION, items=kept, dropped=dropped)
 

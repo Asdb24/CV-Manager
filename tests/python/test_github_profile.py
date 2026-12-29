@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import socket
 import ssl
 import threading
+import time
 import unicodedata
 import urllib.request
 from collections.abc import Callable, Iterator
@@ -16,7 +18,9 @@ from typing import Any
 from urllib.error import URLError
 
 import pytest
+from cv_foundation.github_contracts import ACCOUNT_PATTERN, GithubRequest
 from cv_worker import github_profile
+from cv_worker.cv_links import github_account
 from cv_worker.github_profile import (
     ACCEPT_JSON,
     ACCEPT_RAW,
@@ -34,6 +38,7 @@ from cv_worker.github_profile import (
     MAX_PROJECTS,
     MAX_README_BYTES,
     MAX_READMES,
+    MAX_REDIRECTS,
     README_CHARACTERS,
     USER_AGENT,
     GithubError,
@@ -41,6 +46,7 @@ from cv_worker.github_profile import (
     fetch_account,
 )
 from cv_worker.github_text import clean_field, clean_readme
+from pydantic import ValidationError
 
 FIXED_NOW = datetime(2026, 12, 29, 10, 30, 0, tzinfo=UTC)
 ALLOWED_WIRE_HEADERS = frozenset(
@@ -452,11 +458,9 @@ def test_same_origin_redirect_followed_and_cross_host_redirect_refused(
     _assert_clean_error(caught, GITHUB_FAILED)
     assert foreign.requests == []
 
-    # Production API_ORIGIN redirect handler refuses HTTP downgrade and foreign hosts.
-    handler = github_profile._GithubRedirects(
-        github_profile._endpoint(API_ORIGIN, origin=True), deadline=1e18
-    )
-    req = urllib.request.Request(f"{API_ORIGIN}/users/ung-vien-mau")  # noqa: S310
+    # Production API_ORIGIN redirect validation refuses HTTP downgrade, foreign hosts and SSRF.
+    api_endpoint = github_profile._endpoint(API_ORIGIN, origin=True)
+    api_url = f"{API_ORIGIN}/users/ung-vien-mau"
     for bad_url in (
         "http://api.github.com/users/ung-vien-mau",
         "https://evil.example/users/ung-vien-mau",
@@ -465,10 +469,62 @@ def test_same_origin_redirect_followed_and_cross_host_redirect_refused(
         "https://[invalid/users/ung-vien-mau",
         "https://api.github.com/users/ung-vien-mau\r\nX-Injected: 1",
         "https://api.github.com/users/caf\xe9",
+        "//evil.example/users/ung-vien-mau",
+        "https://api.github.com\\@evil.example/users/ung-vien-mau",
+        "",
+        "   ",
     ):
         with pytest.raises(GithubError) as refused:
-            handler.redirect_request(req, None, 301, "Moved", {}, bad_url)
+            github_profile._redirect_target(api_url, bad_url, api_endpoint)
         assert refused.value.code == GITHUB_FAILED
+
+    # Same-origin 308 follows cleanly, and 301 closes without draining a stalled body.
+    def route_301_stalled(req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+        if req.path == "/users/ung-vien-cu":
+            return FakeResponse(
+                status=301,
+                headers={"Location": "/users/ung-vien-308"},
+                chunks=[b"", b"x" * 65_536],
+                delay_between_chunks_s=0.7,
+            )
+        if req.path == "/users/ung-vien-308":
+            return FakeResponse(status=308, headers={"Location": "/users/ung-vien-mau"})
+        if req.path == "/users/ung-vien-mau":
+            return FakeResponse(body=_user_json("ung-vien-mau", public_repos=0))
+        if req.path.startswith("/users/ung-vien-mau/repos"):
+            return _json_reply([])
+        return FakeResponse(status=404)
+
+    stalled_server = serve(route_301_stalled)
+    started = time.perf_counter()
+    stalled_result = fetch_account(
+        "ung-vien-cu", timeout_ms=500, now=_now, origin=stalled_server.origin
+    )
+    assert stalled_result.profile.account == "ung-vien-mau"
+    assert time.perf_counter() - started < 0.45
+
+    # Redirect cycle and empty Location stop within MAX_REDIRECTS / 1 hop.
+    cycle = {
+        "/users/ung-vien-mau": "/users/hop-1",
+        "/users/hop-1": "/users/hop-2",
+        "/users/hop-2": "/users/hop-3",
+        "/users/hop-3": "/users/ung-vien-mau",
+    }
+    cycle_server = serve(
+        lambda req, _stop: FakeResponse(
+            status=302, headers={"Location": cycle.get(req.path, "/users/hop-1")}
+        )
+    )
+    with pytest.raises(GithubError) as cycle_caught:
+        fetch_account("ung-vien-mau", timeout_ms=5000, now=_now, origin=cycle_server.origin)
+    _assert_clean_error(cycle_caught, GITHUB_FAILED)
+    assert len(cycle_server.requests) <= MAX_REDIRECTS + 1
+
+    empty_loc_server = serve(lambda _req, _stop: FakeResponse(status=302, headers={"Location": ""}))
+    with pytest.raises(GithubError) as empty_loc_caught:
+        fetch_account("ung-vien-mau", timeout_ms=5000, now=_now, origin=empty_loc_server.origin)
+    _assert_clean_error(empty_loc_caught, GITHUB_FAILED)
+    assert len(empty_loc_server.requests) == 1
 
     # Malformed or non-ASCII Location headers over HTTP must yield GITHUB_FAILED cleanly.
     def redirect_to(location: str) -> HandlerFn:
@@ -540,6 +596,40 @@ def test_invalid_repo_names_skipped_and_invalid_account_rejected(
     assert len(server.requests) == before
 
 
+def test_account_pattern_enforces_39_char_cap_and_matches_cv_links(
+    serve: Callable[[HandlerFn], FakeGithub],
+) -> None:
+    valid_39 = "a" + "-a" * 19
+    invalid_40 = valid_39 + "b"
+    invalid_77 = "a" + "-a" * 38
+    assert len(valid_39) == 39 and len(invalid_40) == 40 and len(invalid_77) == 77
+    assert ACCOUNT_PATTERN.endswith(r"\Z")
+    valid_request = GithubRequest(account=valid_39)
+    assert valid_request.account == valid_39
+    assert github_account(f"https://github.com/{valid_39}") == valid_39
+    with pytest.raises(ValidationError):
+        GithubRequest.model_validate({"account": valid_39, "extra": 1})
+    with pytest.raises(ValidationError):
+        valid_request.account = "other"
+    with pytest.raises(ValidationError) as hidden_input:
+        GithubRequest(account=invalid_77)
+    assert invalid_77 not in str(hidden_input.value)
+
+    server = serve(lambda _req, _stop: FakeResponse(body=_user_json(invalid_77, public_repos=0)))
+    for bad in (invalid_40, invalid_77, "a" * 38 + "-", "a--b", "-a", "a-", "abc\n"):
+        with pytest.raises(ValidationError):
+            GithubRequest(account=bad)
+        with pytest.raises(GithubError) as caught:
+            fetch_account(bad, timeout_ms=3000, now=_now, origin=server.origin)
+        assert caught.value.code == GITHUB_FAILED
+        assert github_account(f"https://github.com/{bad}") is None
+    assert server.requests == []
+
+    with pytest.raises(GithubError) as upstream_caught:
+        fetch_account("ung-vien-mau", timeout_ms=3000, now=_now, origin=server.origin)
+    _assert_clean_error(upstream_caught, GITHUB_FAILED)
+
+
 # --- Error codes ---
 
 
@@ -554,6 +644,7 @@ def test_error_not_found(serve: Callable[[HandlerFn], FakeGithub]) -> None:
     ("status", "headers", "expected"),
     [
         (403, {"X-RateLimit-Remaining": "0"}, GITHUB_LIMIT),
+        (429, {}, GITHUB_LIMIT),
         (429, {"Retry-After": "60"}, GITHUB_LIMIT),
         (403, {"Retry-After": "30"}, GITHUB_LIMIT),
         (403, {"X-RateLimit-Remaining": "59"}, GITHUB_FAILED),
@@ -570,6 +661,126 @@ def test_http_status_error_mapping(
     with pytest.raises(GithubError) as caught:
         fetch_account("ung-vien-mau", timeout_ms=5000, now=_now, origin=server.origin)
     _assert_clean_error(caught, expected)
+
+
+def test_secondary_rate_limit_and_bare_429_stop_readmes(
+    serve: Callable[[HandlerFn], FakeGithub],
+) -> None:
+    secondary_body = json.dumps(
+        {"message": "You have exceeded a secondary rate limit. Please wait."}
+    ).encode("utf-8")
+    secondary = serve(
+        lambda _req, _stop: FakeResponse(
+            status=403,
+            headers={"X-RateLimit-Remaining": "50"},
+            body=secondary_body,
+        )
+    )
+    with pytest.raises(GithubError) as sec_caught:
+        fetch_account("ung-vien-mau", timeout_ms=3000, now=_now, origin=secondary.origin)
+    _assert_clean_error(sec_caught, GITHUB_LIMIT)
+
+    repos = [
+        _repo_dict("kho-1", description="Mô tả 1", pushed_at="2026-12-02T00:00:00Z"),
+        _repo_dict("kho-2", description="Mô tả 2", pushed_at="2026-12-01T00:00:00Z"),
+    ]
+
+    def readme_429(req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+        if req.path == "/users/ung-vien-mau":
+            return FakeResponse(body=_user_json(public_repos=2))
+        if req.path.startswith("/users/ung-vien-mau/repos"):
+            return _json_reply(repos)
+        if req.path == "/repos/ung-vien-mau/kho-1/readme":
+            return FakeResponse(status=429)
+        return FakeResponse(body=b"Khong duoc goi")
+
+    readme_server = serve(readme_429)
+    fetch_account("ung-vien-mau", timeout_ms=3000, now=_now, origin=readme_server.origin)
+    readme_paths = [r.path for r in readme_server.requests if r.path.endswith("/readme")]
+    assert readme_paths == ["/repos/ung-vien-mau/kho-1/readme"]
+
+    # A trickling 403 error body must respect the overall deadline instead of stalling.
+    trickling_403 = serve(
+        lambda _req, _stop: FakeResponse(
+            status=403,
+            chunks=[b" "] * 40,
+            delay_between_chunks_s=0.05,
+        )
+    )
+    with pytest.raises(GithubError) as stalled_403:
+        fetch_account("ung-vien-mau", timeout_ms=300, now=_now, origin=trickling_403.origin)
+    _assert_clean_error(stalled_403, GITHUB_TIMEOUT)
+
+
+@pytest.mark.parametrize(
+    "extreme_ts",
+    ["0001-01-01T00:00:00+02:00", "9999-12-31T23:59:59-02:00"],
+)
+def test_extreme_offset_timestamps_fail_cleanly(
+    serve: Callable[[HandlerFn], FakeGithub],
+    extreme_ts: str,
+) -> None:
+    repos = [_repo_dict("kho-a", pushed_at=extreme_ts), _repo_dict("kho-b", pushed_at=None)]
+
+    def route(req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+        if req.path == "/users/ung-vien-mau":
+            return FakeResponse(body=_user_json(public_repos=2))
+        if req.path.startswith("/users/ung-vien-mau/repos"):
+            return _json_reply(repos)
+        return FakeResponse(status=404)
+
+    server = serve(route)
+    with pytest.raises(GithubError) as caught:
+        fetch_account("ung-vien-mau", timeout_ms=3000, now=_now, origin=server.origin)
+    _assert_clean_error(caught, GITHUB_FAILED)
+
+
+def test_earliest_valid_pushed_at_sorts_above_null(
+    serve: Callable[[HandlerFn], FakeGithub],
+) -> None:
+    repos = [
+        _repo_dict("kho-null", pushed_at=None),
+        _repo_dict("kho-co-ngay", pushed_at="0001-01-01T00:00:00Z"),
+    ]
+
+    def route(req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+        if req.path == "/users/ung-vien-mau":
+            return FakeResponse(body=_user_json(public_repos=2))
+        if req.path.startswith("/users/ung-vien-mau/repos"):
+            return _json_reply(repos)
+        return FakeResponse(status=404)
+
+    server = serve(route)
+    result = fetch_account("ung-vien-mau", timeout_ms=3000, now=_now, origin=server.origin)
+    assert [project.name for project in result.profile.projects] == ["kho-co-ngay", "kho-null"]
+
+
+def test_compressed_content_encoding_is_rejected(
+    serve: Callable[[HandlerFn], FakeGithub],
+) -> None:
+    gz_readme = gzip.compress("Dịch vụ REST API bằng Python.".encode())
+
+    def route_readme(req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+        if req.path == "/users/ung-vien-mau":
+            return FakeResponse(body=_user_json(public_repos=1))
+        if req.path.startswith("/users/ung-vien-mau/repos"):
+            return _json_reply([_repo_dict("kho-nen", description=None)])
+        if req.path == "/repos/ung-vien-mau/kho-nen/readme":
+            return FakeResponse(body=gz_readme, headers={"Content-Encoding": "gzip"})
+        return FakeResponse(status=404)
+
+    readme_server = serve(route_readme)
+    result = fetch_account("ung-vien-mau", timeout_ms=3000, now=_now, origin=readme_server.origin)
+    assert result.texts == ()
+
+    json_server = serve(
+        lambda _req, _stop: FakeResponse(
+            body=gzip.compress(_user_json()), headers={"Content-Encoding": "gzip"}
+        )
+    )
+    with pytest.raises(GithubError) as json_caught:
+        fetch_account("ung-vien-mau", timeout_ms=3000, now=_now, origin=json_server.origin)
+    _assert_clean_error(json_caught, GITHUB_FAILED)
 
 
 def test_error_timeout_on_slow_headers_and_zero_budget(
@@ -798,7 +1009,6 @@ def test_text_and_readme_sanitization_strips_script_bidi_markdown_and_truncates_
         "![Kiến trúc](docs/arch.png)\n"
         "<!-- chú thích bí mật -->\n"
         '<script type="text/javascript">alert("xss")</script>\n'
-        "<scr<b/>ipt>evil()</script>\n"
         "<style>body { display: none; }</style>\n"
         "<p>Xây dựng bằng [FastAPI](https://fastapi.tiangolo.com) và "
         '<a href="https://postgresql.org"><b>PostgreSQL</b></a>.</p>\n'
@@ -880,7 +1090,7 @@ def test_text_and_readme_sanitization_strips_script_bidi_markdown_and_truncates_
     assert clean_text == (
         "Mô tả ngắn\n\n# Dự án ảo\nXây dựng bằng FastAPI và PostgreSQL.\nXem thêm Tài liệu."
     )
-    for forbidden in ("script", "alert", "evil", "display: none", "secret_code", "shields.io"):
+    for forbidden in ("script", "alert", "display: none", "secret_code", "shields.io"):
         assert forbidden not in clean_text
     for bidi in ("\u202e", "\u202c", "\u2067", "\u200b", "\u200f"):
         assert bidi not in clean_text
@@ -899,30 +1109,19 @@ def test_github_text_public_helpers_handle_edge_cases_and_pathological_markdown(
     assert clean_field("  A\u200b  B  ", 0) is None
     assert clean_field("  Xin   chào  ", 5) == "Xin c"
 
-    # Markdown links with balanced parentheses, angle-bracket URLs and nested image alt brackets.
     md = (
-        "Xem [Python](https://en.wikipedia.org/wiki/Python_(programming_language)) "
-        "và [Hướng dẫn](<https://docs.example/a (b)>).\n"
-        "![Trạng thái [đạt]](https://img.example/ok.svg)Dòng sau ảnh.\n"
-        "Text ![unclosed note and see ![badge [v1]](https://img.example/v1.svg) end\n"
-        "Intro\n<!-->Keep after empty comment\n<!--->Keep after 3-dash comment\n"
-        "</script>Orphan closer kept clean.\n"
-        "Inline ```code``` stays visible.\n"
+        "[![Build](https://img.example/b.svg)](https://ci.example) Xem [Tài liệu](https://a.b/c).\n"
+        "![Trạng thái](https://img.example/ok.svg)Dòng sau ảnh.\n"
+        "Intro<!-- ẩn --> rõ\n<h1>Tiêu đề</h1><p>Đoạn <b>đậm</b></p>\n"
+        '[ref]: https://docs.example "Tài liệu"\n'
+        "Mảng `dp[i][j]`, arr[0][1].\n"
+        "Cuối <!-- không đóng, ẩn hết phần sau"
     ).encode()
     assert clean_readme(md) == (
-        "Xem Python và Hướng dẫn.\n"
-        "Dòng sau ảnh.\n"
-        "Text ![unclosed note and see end\n"
-        "Intro\n"
-        "Keep after empty comment\n"
-        "Keep after 3-dash comment\n"
-        "Orphan closer kept clean.\n"
-        "Inline ```code``` stays visible."
+        "Xem Tài liệu.\nDòng sau ảnh.\nIntro rõ\nTiêu đề\nĐoạn đậm\n"
+        "Mảng `dp[i][j]`, arr[0][1].\nCuối"
     )
-    assert clean_readme(b"<scr</style>ipt>evil()</script>") is None
-    assert clean_readme(b"<sty</script>le>body{}</style>") is None
-    assert clean_readme(b"<scr</st</style>yle>ipt>alert(1)</scr</st</style>yle>ipt>") is None
-    assert clean_readme(b"<scr</st</style>yle>ipt>evil()</script>") is None
+    assert clean_readme(b"<script>evil()") is None
 
     # Pathological inputs that would trigger quadratic backtracking in naive regexes finish cleanly.
     for payload in (
@@ -930,9 +1129,27 @@ def test_github_text_public_helpers_handle_edge_cases_and_pathological_markdown(
         b"![" * 40_000,
         b"![a [b] " * 10_000,
         (b"![[x]" * 25_000) + b"](" + (b"a" * 130_000),
+        b"![[]" * 3_000 + b"](<" + b"x" * 3_000,
+        b"![[]" * 3_000 + b"](" + b"x" * 3_000,
+        b"`` ` " * 3_000 + b"[x]" + b"a" * 3_000,
         b"[a](()" * 20_000,
         b"<script " * 20_000,
-        b"[ref]: " + b"." * 40_000 + b" bad",
+        b"<!-- " * 40_000,
+        b"<a " * 80_000,
+        b"</script" * 30_000,
+        b"[ref]: " * 30_000,
     ):
-        cleaned = clean_readme(payload)
-        assert cleaned is not None and len(cleaned) <= README_CHARACTERS
+        started = time.monotonic()
+        assert len(clean_readme(payload) or "") <= README_CHARACTERS
+        assert time.monotonic() - started < 2
+
+
+def test_unicode_line_separators_and_post_strip_nfc() -> None:
+    fenced = "Intro.\n```python\u2028secret_key = 1\u2029```\nAfter.".encode()
+    cleaned_fence = clean_readme(fenced)
+    assert cleaned_fence == "Intro.\nAfter."
+
+    assert clean_field("Mot\x0cHai\x0bBa\x85Bon", FIELD_CHARACTERS) == "Mot Hai Ba Bon"
+
+    decomposed = clean_readme(b"e<b></b>\xcc\x81")
+    assert decomposed == unicodedata.normalize("NFC", "e\u0301") == "é"

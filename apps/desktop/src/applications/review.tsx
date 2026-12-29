@@ -489,7 +489,7 @@ export function ReviewScreen({
             onOpenCv={cv.openCv}
             facts={
               activeDocumentId !== null
-                ? (level) => (
+                ? (level, visible) => (
                     <div className="grid min-w-0 grid-cols-1 gap-4 [&>section]:mt-0">
                       <FactsTab
                         facts={factsState}
@@ -511,6 +511,7 @@ export function ReviewScreen({
                           target={target}
                           documentId={activeDocumentId}
                           headingLevel={level}
+                          active={visible}
                         />
                       )}
                       <TimelineSection

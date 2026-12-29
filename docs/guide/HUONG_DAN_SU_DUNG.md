@@ -791,6 +791,9 @@ hoặc bôi đen để chép địa chỉ.
 - Đường dẫn chỉ lấy từ nội dung CV, chưa kiểm chứng; hãy xem kỹ địa chỉ trước khi mở.
 - Khi không tìm thấy địa chỉ nào, mục này ghi "Không tìm thấy đường dẫn trong nội dung CV." — ứng
   dụng không kết luận ứng viên không có GitHub hay trang cá nhân.
+- Khi có trang không đọc được chữ (ví dụ trang ảnh chụp hoặc bố cục phần mềm không đọc được), mục
+  này ghi thêm "Có N trang phần mềm không đọc được chữ, đường dẫn ở đó có thể bị thiếu.", kể cả khi
+  danh sách trống.
 - Đường dẫn không được lưu trong cơ sở dữ liệu và không đưa vào đầu vào chấm điểm của AI.
 - Khi bật **Ẩn tên khi chấm**, cả mục này (gồm phần lấy thông tin GitHub) được ẩn và không gọi máy
   chủ vì đường dẫn có thể lộ tên.
@@ -801,17 +804,19 @@ Khi mục **Đường dẫn trong CV** có đường dẫn tới một tài kho�
 khoản có nút **Lấy thông tin GitHub** (cùng một tài khoản xuất hiện nhiều lần trong CV chỉ hiện một
 nút). Nếu bạn không bấm, phần mềm không gửi yêu cầu nào lên mạng.
 
-- **Dữ liệu gửi đi:** chỉ tên tài khoản GitHub ghi trong CV và tên các kho công khai mà GitHub trả
-  về, để đọc hồ sơ công khai, danh sách dự án và tệp README từ `api.github.com`.
+- **Dữ liệu gửi đi:** chỉ tên tài khoản GitHub ghi trong CV và tên các kho công khai của tài khoản
+  đó (do GitHub trả về), để đọc hồ sơ công khai, danh sách dự án và tệp README từ `api.github.com`.
 - **Không gửi CV và không lưu lại:** phần mềm không gửi nội dung CV, họ tên hay thông tin liên hệ.
   Hồ sơ công khai và phần **AI tóm tắt, chưa kiểm chứng** (do AI chạy tại máy viết từ mô tả và
   README công khai, kèm câu gốc) chỉ giữ tạm trong bộ nhớ màn hình, không lưu vào cơ sở dữ liệu hay
-  ổ đĩa, và bị xóa ngay khi bạn đổi hồ sơ, đổi CV, bật **Ẩn tên khi chấm** hoặc rời màn hình.
+  ổ đĩa, và bị xóa ngay khi bạn đổi hồ sơ, đổi CV, bật **Ẩn tên khi chấm**, rời màn hình hoặc khi
+  không còn quyền xem hồ sơ.
 - **Chỉ để tham khảo:** dữ liệu công khai trên GitHub chưa được kiểm chứng là do ứng viên tự làm và
   không tính vào điểm hay kết quả đánh giá.
-- **Giới hạn lượt lấy:** GitHub giới hạn **60 lượt gọi mỗi giờ cho mỗi mạng** (dùng chung cho các
-  máy đi qua cùng mạng Internet). Khi chạm giới hạn, phần mềm báo chờ khoảng một giờ rồi bấm
-  **Thử lại** hoặc **Lấy lại**.
+- **Giới hạn lượt lấy:** GitHub giới hạn **60 yêu cầu mỗi giờ cho mỗi mạng** (dùng chung cho các
+  máy đi qua cùng mạng Internet), và **mỗi lần lấy dùng tối đa 8 yêu cầu** (1 cho hồ sơ, 1 cho danh
+  sách dự án và tối đa 6 cho tệp README). Khi chạm giới hạn, phần mềm báo chờ khoảng một giờ rồi
+  bấm **Thử lại** hoặc **Lấy lại**.
 
 ---
 

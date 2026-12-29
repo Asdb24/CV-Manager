@@ -4721,12 +4721,18 @@
             "minimum": 0.0,
             "title": "Omitted",
             "type": "integer"
+          },
+          "unread_pages": {
+            "minimum": 0.0,
+            "title": "Unread Pages",
+            "type": "integer"
           }
         },
         "required": [
           "document_id",
           "links",
-          "omitted"
+          "omitted",
+          "unread_pages"
         ],
         "title": "CvLinksReport",
         "type": "object"
@@ -6358,7 +6364,7 @@
         "description": "The account to read. It must be one the CV links to.",
         "properties": {
           "account": {
-            "pattern": "^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}$",
+            "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}\\Z",
             "title": "Account",
             "type": "string"
           }

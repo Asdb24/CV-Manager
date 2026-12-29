@@ -62,8 +62,9 @@ _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 _WINDOWS_TIMEOUT_ERROR = 10060
 _TIMEOUT_ERRNOS = frozenset({errno.ETIMEDOUT, _WINDOWS_TIMEOUT_ERROR})
-_RATE_LIMIT_STATUSES = frozenset({403, 429})
-_MIN_PUSHED_AT = datetime(1, 1, 2, tzinfo=UTC)
+_REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
+_ERROR_BODY_BYTES = 4096
+_MIN_PUSHED_AT = datetime(1, 1, 1, tzinfo=UTC)
 _ACCOUNT_RE = re.compile(ACCOUNT_PATTERN)
 _REPOSITORY_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 _FORBIDDEN_REPO_NAMES = frozenset({".", ".."})
@@ -121,14 +122,7 @@ def _endpoint(url: str, *, origin: bool = False) -> _Endpoint:
         host=host,
         port=port or _DEFAULT_PORTS[parsed.scheme],
     )
-    if origin and (
-        url != url.strip()
-        or "?" in url
-        or "#" in url
-        or parsed.path not in {"", "/"}
-        or parsed.query
-        or parsed.fragment
-    ):
+    if origin and (url != url.strip() or "?" in url or "#" in url or parsed.path not in {"", "/"}):
         raise GithubError(GITHUB_FAILED)
     if (
         origin
@@ -139,71 +133,8 @@ def _endpoint(url: str, *, origin: bool = False) -> _Endpoint:
     return endpoint
 
 
-class _GithubRequest(urllib.request.Request):
-    """GET request carrying redirect hop history without dynamic attribute mutation."""
-
-    def __init__(
-        self,
-        url: str,
-        *,
-        headers: dict[str, str],
-        origin_req_host: str | None = None,
-        unverifiable: bool = False,
-        redirect_hops: int = 0,
-        redirect_seen: frozenset[str] = frozenset(),
-    ) -> None:
-        super().__init__(
-            url,
-            headers=headers,
-            origin_req_host=origin_req_host,
-            unverifiable=unverifiable,
-            method="GET",
-        )
-        self.redirect_hops = redirect_hops
-        self.redirect_seen = redirect_seen or frozenset({self.full_url})
-
-
-class _GithubRedirects(urllib.request.HTTPRedirectHandler):
-    """Follow redirects only within the same scheme, host and port, without credentials."""
-
-    max_redirections = MAX_REDIRECTS
-
-    def __init__(self, endpoint: _Endpoint, deadline: float) -> None:
-        self._endpoint = endpoint
-        self._deadline = deadline
-
-    def redirect_request(
-        self,
-        req: urllib.request.Request,
-        fp: Any,
-        code: int,
-        msg: str,
-        headers: Any,
-        newurl: str,
-    ) -> _GithubRequest | None:
-        if time.monotonic() >= self._deadline:
-            raise GithubError(GITHUB_TIMEOUT) from None
-        if _endpoint(newurl) != self._endpoint:
-            raise GithubError(GITHUB_FAILED) from None
-        base = super().redirect_request(req, fp, code, msg, headers, newurl)
-        if base is None:
-            return None
-        base.remove_header("Authorization")
-        base.remove_header("Cookie")
-        hops = req.redirect_hops + 1 if isinstance(req, _GithubRequest) else 1
-        seen = (
-            req.redirect_seen | {base.full_url}
-            if isinstance(req, _GithubRequest)
-            else frozenset({req.full_url, base.full_url})
-        )
-        return _GithubRequest(
-            base.full_url,
-            headers=dict(base.headers),
-            origin_req_host=base.origin_req_host,
-            unverifiable=base.unverifiable,
-            redirect_hops=hops,
-            redirect_seen=seen,
-        )
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Return 3xx responses to `_Client` so redirect bodies are never drained."""
 
     def http_error_302(
         self,
@@ -213,57 +144,24 @@ class _GithubRedirects(urllib.request.HTTPRedirectHandler):
         msg: str,
         headers: Any,
     ) -> Any:
-        try:
-            if headers is None:
-                raise GithubError(GITHUB_FAILED) from None
-            location = headers.get("location")
-            if (
-                not isinstance(location, str)
-                or not location
-                or not location.isascii()
-                or _has_control_char(location)
-            ):
-                raise GithubError(GITHUB_FAILED) from None
-            try:
-                resolved_url = urljoin(req.full_url, location).replace(" ", "%20")
-            except ValueError:
-                raise GithubError(GITHUB_FAILED) from None
-            hops = req.redirect_hops if isinstance(req, _GithubRequest) else 0
-            seen = (
-                req.redirect_seen if isinstance(req, _GithubRequest) else frozenset({req.full_url})
-            )
-            if hops >= self.max_redirections or resolved_url in seen:
-                raise GithubError(GITHUB_FAILED) from None
-            redirected = self.redirect_request(req, fp, code, msg, headers, resolved_url)
-            if redirected is None:
-                raise GithubError(GITHUB_FAILED) from None
-            remaining = self._deadline - time.monotonic()
-            if remaining <= 0:
-                raise GithubError(GITHUB_TIMEOUT) from None
-        finally:
-            if fp is not None:
-                fp.close()
-        return self.parent.open(  # noqa: S310
-            redirected,
-            timeout=min(remaining, REQUEST_TIMEOUT_S),
-        )
+        return fp
 
     http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
 
 
-def _http_error_code(error: HTTPError, *, allow_not_found: bool) -> str:
+def _redirect_target(current_url: str, location: object, expected: _Endpoint) -> str:
+    if not isinstance(location, str) or not location.isascii() or _has_control_char(location):
+        raise GithubError(GITHUB_FAILED)
+    cleaned = location.strip()
+    if not cleaned:
+        raise GithubError(GITHUB_FAILED)
     try:
-        status = error.code
-        headers = error.headers
-    finally:
-        error.close()
-    if status == 404 and allow_not_found:
-        return GITHUB_NOT_FOUND
-    remaining = (headers.get("x-ratelimit-remaining") or "").strip() if headers is not None else ""
-    retry_after = (headers.get("retry-after") or "").strip() if headers is not None else ""
-    if status in _RATE_LIMIT_STATUSES and (remaining == "0" or bool(retry_after)):
-        return GITHUB_LIMIT
-    return GITHUB_FAILED
+        target = urljoin(current_url, cleaned).split("#", 1)[0].replace(" ", "%20")
+    except ValueError:
+        raise GithubError(GITHUB_FAILED) from None
+    if _endpoint(target) != expected:
+        raise GithubError(GITHUB_FAILED)
+    return target
 
 
 def _transport_error_code(error: OSError) -> str:
@@ -277,27 +175,15 @@ def _transport_error_code(error: OSError) -> str:
     return GITHUB_OFFLINE
 
 
-def _map_error_code(
-    error: HTTPError | http.client.HTTPException | OSError,
-    *,
-    allow_not_found: bool,
-) -> str:
-    if isinstance(error, HTTPError):
-        return _http_error_code(error, allow_not_found=allow_not_found)
-    if isinstance(error, http.client.HTTPException):
-        return GITHUB_FAILED
-    return _transport_error_code(error)
-
-
 class _Client:
     """Minimal HTTPS GET client enforcing a shared deadline, byte caps and redirect isolation."""
 
     def __init__(self, origin: str, deadline: float) -> None:
-        endpoint = _endpoint(origin, origin=True)
+        self._endpoint = _endpoint(origin, origin=True)
         self.base = origin.rstrip("/")
         self.deadline = deadline
-        handlers: list[urllib.request.BaseHandler] = [_GithubRedirects(endpoint, deadline)]
-        if endpoint.host in _LOOPBACK_HOSTS:
+        handlers: list[urllib.request.BaseHandler] = [_NoRedirect()]
+        if self._endpoint.host in _LOOPBACK_HOSTS:
             # Loopback test servers bypass any Windows system proxy.
             handlers.append(urllib.request.ProxyHandler({}))
         self._opener = urllib.request.build_opener(*handlers)
@@ -316,25 +202,17 @@ class _Client:
             "X-GitHub-Api-Version": API_VERSION,
             "Accept": accept,
         }
-        request = _GithubRequest(url, headers=headers)
+        request = urllib.request.Request(url, headers=headers, method="GET")  # noqa: S310
         return self._opener.open(request, timeout=timeout_seconds)  # noqa: S310
 
-    def _read_bounded(
+    def _read_chunks(
         self,
-        response: Any,
+        stream: Any,
         *,
         limit: int,
         allow_truncate: bool,
     ) -> tuple[bytes, bool]:
-        if response.status != 200:
-            raise GithubError(GITHUB_FAILED)
-        declared_size = (response.headers.get("content-length") or "").strip()
-        if not allow_truncate and declared_size.isascii() and declared_size.isdigit():
-            digits = declared_size.lstrip("0") or "0"
-            if len(digits) > len(str(limit)) or int(digits) > limit:
-                raise GithubError(GITHUB_FAILED)
-
-        read_chunk: Callable[[int], bytes] = getattr(response, "read1", response.read)
+        read_chunk: Callable[[int], bytes] = getattr(stream, "read1", stream.read)
         max_bytes = limit if allow_truncate else limit + 1
         chunks: list[bytes] = []
         total_bytes = 0
@@ -351,6 +229,74 @@ class _Client:
             raise GithubError(GITHUB_TIMEOUT)
         return b"".join(chunks), allow_truncate and total_bytes >= limit
 
+    def _read_bounded(
+        self,
+        response: Any,
+        *,
+        limit: int,
+        allow_truncate: bool,
+    ) -> tuple[bytes, bool]:
+        if response.status != 200:
+            raise GithubError(GITHUB_FAILED)
+        for encoding in response.headers.get_all("content-encoding") or ():
+            if encoding.strip().lower() not in {"", "identity"}:
+                raise GithubError(GITHUB_FAILED)
+        declared_size = (response.headers.get("content-length") or "").strip()
+        if not allow_truncate and declared_size.isascii() and declared_size.isdigit():
+            digits = declared_size.lstrip("0") or "0"
+            if len(digits) > len(str(limit)) or int(digits) > limit:
+                raise GithubError(GITHUB_FAILED)
+        return self._read_chunks(response, limit=limit, allow_truncate=allow_truncate)
+
+    def _http_error_code(self, error: HTTPError, *, allow_not_found: bool) -> str:
+        try:
+            status = error.code
+            headers = error.headers
+            if status == 404 and allow_not_found:
+                return GITHUB_NOT_FOUND
+            if status == 429:
+                return GITHUB_LIMIT
+            if status == 403:
+                remaining = (
+                    (headers.get("x-ratelimit-remaining") or "").strip()
+                    if headers is not None
+                    else ""
+                )
+                retry_after = (
+                    (headers.get("retry-after") or "").strip() if headers is not None else ""
+                )
+                if remaining == "0" or retry_after:
+                    return GITHUB_LIMIT
+                try:
+                    body, _ = self._read_chunks(error, limit=_ERROR_BODY_BYTES, allow_truncate=True)
+                except GithubError as read_error:
+                    return read_error.code
+                except OSError as read_error:
+                    return (
+                        GITHUB_TIMEOUT
+                        if _transport_error_code(read_error) == GITHUB_TIMEOUT
+                        else GITHUB_FAILED
+                    )
+                except http.client.HTTPException:
+                    return GITHUB_FAILED
+                if b"rate limit" in body.lower():
+                    return GITHUB_LIMIT
+            return GITHUB_FAILED
+        finally:
+            error.close()
+
+    def _map_error_code(
+        self,
+        error: HTTPError | http.client.HTTPException | OSError,
+        *,
+        allow_not_found: bool,
+    ) -> str:
+        if isinstance(error, HTTPError):
+            return self._http_error_code(error, allow_not_found=allow_not_found)
+        if isinstance(error, http.client.HTTPException):
+            return GITHUB_FAILED
+        return _transport_error_code(error)
+
     def get(
         self,
         url: str,
@@ -364,19 +310,28 @@ class _Client:
         checks the deadline between read chunks. Because the socket timeout is not tightened
         mid-stream, a stalled read may overshoot the deadline by at most one read timeout.
         """
-        if raw:
-            accept = ACCEPT_RAW
-            limit = MAX_README_BYTES
-        else:
-            accept = ACCEPT_JSON
-            limit = MAX_JSON_BYTES
+        accept, limit = (ACCEPT_RAW, MAX_README_BYTES) if raw else (ACCEPT_JSON, MAX_JSON_BYTES)
+        seen = {url}
+        current = url
         try:
-            with self._open_request(url, accept=accept) as response:
-                return self._read_bounded(response, limit=limit, allow_truncate=raw)
+            for hop in range(MAX_REDIRECTS + 1):
+                with self._open_request(current, accept=accept) as response:
+                    if response.status not in _REDIRECT_STATUSES:
+                        return self._read_bounded(response, limit=limit, allow_truncate=raw)
+                    if hop == MAX_REDIRECTS:
+                        raise GithubError(GITHUB_FAILED)
+                    target = _redirect_target(
+                        current, response.headers.get("location"), self._endpoint
+                    )
+                if target in seen:
+                    raise GithubError(GITHUB_FAILED)
+                seen.add(target)
+                current = target
         except GithubError:
             raise
         except (HTTPError, http.client.HTTPException, OSError) as error:
-            raise GithubError(_map_error_code(error, allow_not_found=not_found)) from None
+            raise GithubError(self._map_error_code(error, allow_not_found=not_found)) from None
+        raise GithubError(GITHUB_FAILED)
 
     def json(self, url: str, *, not_found: bool = False) -> Any:
         data, _ = self.get(url, not_found=not_found)
@@ -399,11 +354,11 @@ def _parse_timestamp(value: object) -> datetime:
         raise GithubError(GITHUB_FAILED)
     try:
         parsed = datetime.fromisoformat(value)
-    except ValueError:
+        if parsed.tzinfo is None:
+            raise GithubError(GITHUB_FAILED)
+        return parsed.astimezone(UTC)
+    except (ValueError, OverflowError):
         raise GithubError(GITHUB_FAILED) from None
-    if parsed.tzinfo is None:
-        raise GithubError(GITHUB_FAILED)
-    return parsed
 
 
 def _parse_non_negative_int(value: object) -> int:

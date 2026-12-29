@@ -1,7 +1,8 @@
 """What staff read of a candidate's public GitHub account, and AI 1's summary of it.
 
-Staff ask for it with a button; only then does the API contact GitHub, and it sends nothing but
-the account name that the CV itself links to. The answer is shown and never stored. It is not
+Staff ask for it with a button; only then does the API contact GitHub, and it sends
+only the account name that the CV itself links to and the names of the public repositories GitHub
+lists for that account. The answer is shown and never stored. It is not
 verified to be the candidate's own work, never scores anything and never reaches an assessment.
 """
 
@@ -11,16 +12,18 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, StrictBool, StrictInt, StrictStr
+from pydantic import ConfigDict, Field, StrictBool, StrictInt, StrictStr
 
 from cv_foundation.settings import ClosedModel
 
-ACCOUNT_PATTERN = r"^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}$"
+ACCOUNT_PATTERN = r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}\Z"
 
 
 class GithubRequest(ClosedModel):
     """The account to read. It must be one the CV links to."""
 
+    # Lookahead keeps the 39-char cap and no-`--` rule in `ACCOUNT_PATTERN` alone.
+    model_config = ConfigDict(regex_engine="python-re")
     account: Annotated[StrictStr, Field(pattern=ACCOUNT_PATTERN)]
 
 

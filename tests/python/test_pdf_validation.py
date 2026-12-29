@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import re
 import zlib
 from collections.abc import Mapping
@@ -15,6 +16,7 @@ from cv_api.pdf_validation import (
     PdfValidationError,
     allowed_address,
     link_target,
+    link_targets,
     validate_pdf,
 )
 from pypdf import PdfWriter, apply_configuration, get_configuration
@@ -26,6 +28,7 @@ from pypdf.generic import (
     DecodedStreamObject,
     DictionaryObject,
     EncodedStreamObject,
+    FloatObject,
     NameObject,
     NullObject,
     NumberObject,
@@ -464,12 +467,20 @@ def test_accepts_indirect_and_bytestring_uri_link_annotations() -> None:
         r"\\may\chia-se\cv.pdf",
         "//may/chia-se/cv.pdf",
         "https://example.com/\x00",
-        "https://example.com/\r\n",
+        "https://example.com/a\nb",
         "",
         "   ",
         "https://example.com/" + "a" * MAX_LINK_CHARACTERS,
         "example.com:notaport/x",
         "example.com:/x",
+        "example.com:999999999/x",
+        r"/\evil.com/share",
+        "/Windows/System32/cmd.exe",
+        "../../../Windows/win.ini",
+        "example.com/../secret",
+        "alert(1)",
+        "mailto:",
+        "tel:",
     ],
 )
 def test_rejects_unsafe_uri_link_targets(address: str) -> None:
@@ -511,8 +522,16 @@ def test_rejects_unsafe_actions_and_misplaced_uri_actions() -> None:
         missing_or_bad[NameObject("/A")] = _uri_action(bad_uri)
         _reject(_link_pdf(annotation=missing_or_bad), "PDF_UNSUPPORTED")
 
-    # /A not a URI action (/Launch, /GoTo, /JavaScript, /Named).
-    for action_kind in ("/Launch", "/GoTo", "/JavaScript", "/Named"):
+    # /A not an allowed action (/GoToR, /GoToE, /Launch, /JavaScript, /Named, PDF 2.0 actions).
+    for action_kind in (
+        "/GoToR",
+        "/GoToE",
+        "/Launch",
+        "/JavaScript",
+        "/Named",
+        "/GoTo3DView",
+        "/RichMediaExecute",
+    ):
         non_uri = _dictionary(Type="/Annot", Subtype="/Link")
         non_uri[NameObject("/A")] = _dictionary(S=action_kind)
         _reject(_link_pdf(annotation=non_uri), "PDF_UNSUPPORTED")
@@ -542,3 +561,593 @@ def test_rejects_unsafe_actions_and_misplaced_uri_actions() -> None:
     # Non-link dictionary carrying /A pointing to a URI action is rejected.
     wrapper = DictionaryObject({NameObject("/A"): valid_uri})
     _reject(_link_pdf(page_extra={"/CustomBox": wrapper}), "PDF_UNSUPPORTED")
+
+
+def _raw_pdf(objects: Mapping[int, bytes], *, root: int = 1, version: bytes = b"1.7") -> bytes:
+    max_id = max(objects)
+    body = bytearray(b"%PDF-" + version + b"\n")
+    offsets: dict[int, int] = {}
+    for number in range(1, max_id + 1):
+        offsets[number] = len(body)
+        body.extend(f"{number} 0 obj\n".encode("ascii"))
+        body.extend(objects[number])
+        body.extend(b"\nendobj\n")
+    startxref = len(body)
+    body.extend(f"xref\n0 {max_id + 1}\n0000000000 65535 f \n".encode("ascii"))
+    for number in range(1, max_id + 1):
+        body.extend(f"{offsets[number]:010d} 00000 n \n".encode("ascii"))
+    trailer = f"trailer\n<< /Size {max_id + 1} /Root {root} 0 R >>\nstartxref\n{startxref}\n%%EOF\n"
+    body.extend(trailer.encode("ascii"))
+    return bytes(body)
+
+
+def _link_annot(
+    uri: PdfObject,
+    *,
+    rect: tuple[int | float, int | float, int | float, int | float] | None = (30, 695, 220, 715),
+    extra: Mapping[str, PdfObject] | None = None,
+) -> DictionaryObject:
+    annotation = _dictionary(Type="/Annot", Subtype="/Link")
+    annotation[NameObject("/A")] = _uri_action(uri)
+    if rect is not None:
+        annotation[NameObject("/Rect")] = ArrayObject(
+            [
+                FloatObject(value) if isinstance(value, float) else NumberObject(value)
+                for value in rect
+            ]
+        )
+    if extra:
+        for key, value in extra.items():
+            annotation[NameObject(key)] = value
+    return annotation
+
+
+def _base_page_objects(page_extra: bytes = b"", root_extra: bytes = b"") -> dict[int, bytes]:
+    return {
+        1: b"<< /Type /Catalog /Pages 2 0 R " + root_extra + b" >>",
+        2: b"<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+        3: (
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] "
+            b"/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 "
+            b"/BaseFont /Helvetica >> >> >> /Contents 4 0 R " + page_extra + b" >>"
+        ),
+        4: _raw_stream(_TEXT),
+    }
+
+
+@pytest.mark.parametrize(
+    ("base_uri", "relative_uri"),
+    [
+        ("javascript:", "alert(1)"),
+        ("file://attacker.invalid/share/", "cv.pdf"),
+        ("https://evil.example/", "github.com/ung-vien-mau"),
+    ],
+)
+def test_rejects_uri_key_outside_link_actions(base_uri: str, relative_uri: str) -> None:
+    annotation = _link_annot(TextStringObject(relative_uri))
+    data = _link_pdf(
+        annotation=annotation,
+        root_extra={"/URI": DictionaryObject({NameObject("/Base"): TextStringObject(base_uri)})},
+    )
+    _reject(data, "PDF_UNSUPPORTED")
+    _reject(
+        _link_pdf(page_extra={"/URI": TextStringObject("https://example.com")}),
+        "PDF_UNSUPPORTED",
+    )
+
+
+def _objstm_pdf(
+    payload: bytes,
+    *,
+    first: int,
+    compressed_ids: tuple[int, ...],
+    page_extra: bytes = b"",
+    extra_objects: Mapping[int, bytes] | None = None,
+) -> bytes:
+    uncompressed: dict[int, bytes] = {}
+    if 1 not in compressed_ids:
+        uncompressed[1] = b"<< /Type /Catalog /Pages 2 0 R >>"
+    uncompressed.update(
+        {
+            2: b"<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+            3: (
+                b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] "
+                b"/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 "
+                b"/BaseFont /Helvetica >> >> >> /Contents 4 0 R " + page_extra + b" >>"
+            ),
+            4: _raw_stream(_TEXT),
+            5: _raw_stream(
+                payload,
+                f"/Type /ObjStm /N {len(compressed_ids)} /First {first}".encode("ascii"),
+            ),
+        }
+    )
+    if extra_objects:
+        uncompressed.update(extra_objects)
+    compressed_index = {obj_id: idx for idx, obj_id in enumerate(compressed_ids)}
+    xref_id = max(max(uncompressed), max(compressed_ids)) + 1
+    doc = bytearray(b"%PDF-1.5\n")
+    offsets: dict[int, int] = {}
+    for number in sorted(uncompressed):
+        offsets[number] = len(doc)
+        doc.extend(f"{number} 0 obj\n".encode("ascii"))
+        doc.extend(uncompressed[number])
+        doc.extend(b"\nendobj\n")
+    startxref = len(doc)
+    entries = bytearray(pack(">BIH", 0, 0, 65535))
+    for number in range(1, xref_id):
+        if number in compressed_index:
+            entries.extend(pack(">BIH", 2, 5, compressed_index[number]))
+        elif number in offsets:
+            entries.extend(pack(">BIH", 1, offsets[number], 0))
+        else:
+            entries.extend(pack(">BIH", 0, 0, 65535))
+    entries.extend(pack(">BIH", 1, startxref, 0))
+    doc.extend(f"{xref_id} 0 obj\n".encode("ascii"))
+    doc.extend(
+        _raw_stream(
+            bytes(entries),
+            f"/Type /XRef /Size {xref_id + 1} /W [1 4 2] /Root 1 0 R".encode("ascii"),
+        )
+    )
+    doc.extend(f"\nendobj\nstartxref\n{startxref}\n%%EOF\n".encode("ascii"))
+    return bytes(doc)
+
+
+def test_objstm_rejects_trailing_tokens_and_allows_comments() -> None:
+    commented = _objstm_pdf(
+        b"6 0 << /S /URI /URI (https://example.com) >> % trailing comment\n ",
+        first=4,
+        compressed_ids=(6,),
+        page_extra=b"/Annots [7 0 R]",
+        extra_objects={7: b"<< /Type /Annot /Subtype /Link /Rect [30 695 220 715] /A 6 0 R >>"},
+    )
+    assert validate_pdf(commented, 1, 100) == 1
+
+    # Multi-object stream: comments/whitespace between objects pass; extra tokens fail.
+    first_obj = b"<< /S /URI /URI (https://example.com/one) >> % ok\n "
+    second_obj = b"<< /S /URI /URI (https://example.com/two) >>"
+    multi_header = f"6 0 7 {len(first_obj)} ".encode("ascii")
+    multi_ok = _objstm_pdf(
+        multi_header + first_obj + second_obj,
+        first=len(multi_header),
+        compressed_ids=(6, 7),
+        page_extra=b"/Annots [8 0 R 9 0 R]",
+        extra_objects={
+            8: b"<< /Type /Annot /Subtype /Link /Rect [30 695 220 715] /A 6 0 R >>",
+            9: b"<< /Type /Annot /Subtype /Link /Rect [30 665 220 685] /A 7 0 R >>",
+        },
+    )
+    assert validate_pdf(multi_ok, 1, 100) == 1
+    assert link_targets(multi_ok, 1) == [
+        (1, "https://example.com/one"),
+        (1, "https://example.com/two"),
+    ]
+
+    bad_between = b"<< /S /URI /URI (https://example.com/one) null /Next << /S /Launch >> >> "
+    bad_header = f"6 0 7 {len(bad_between)} ".encode("ascii")
+    _reject(
+        _objstm_pdf(
+            bad_header + bad_between + second_obj,
+            first=len(bad_header),
+            compressed_ids=(6, 7),
+            page_extra=b"/Annots [8 0 R 9 0 R]",
+            extra_objects={
+                8: b"<< /Type /Annot /Subtype /Link /Rect [30 695 220 715] /A 6 0 R >>",
+                9: b"<< /Type /Annot /Subtype /Link /Rect [30 665 220 685] /A 7 0 R >>",
+            },
+        ),
+        "PDF_CORRUPT",
+    )
+
+    # Hidden tokens before offsets[0] > 0 are rejected.
+    leading_junk = b"<< /S /Launch /F (calc.exe) >> "
+    leading_header = f"6 {len(leading_junk)} ".encode("ascii")
+    _reject(
+        _objstm_pdf(
+            leading_header + leading_junk + b"<< /S /URI /URI (https://example.com) >>",
+            first=len(leading_header),
+            compressed_ids=(6,),
+            page_extra=b"/Annots [7 0 R]",
+            extra_objects={7: b"<< /Type /Annot /Subtype /Link /Rect [30 695 220 715] /A 6 0 R >>"},
+        ),
+        "PDF_CORRUPT",
+    )
+
+    smuggled_action = _objstm_pdf(
+        b"6 0 << /S /URI /URI (https://github.com/ung-vien-mau) null "
+        b"/Next << /S /Launch /F (calc.exe) >> >>",
+        first=4,
+        compressed_ids=(6,),
+        page_extra=b"/Annots [7 0 R]",
+        extra_objects={7: b"<< /Type /Annot /Subtype /Link /Rect [30 695 220 715] /A 6 0 R >>"},
+    )
+    _reject(smuggled_action, "PDF_CORRUPT")
+
+    smuggled_catalog = _objstm_pdf(
+        b"1 0 << /Type /Catalog /Pages 2 0 R null "
+        b"/OpenAction << /S /JavaScript /JS (app.alert(1)) >> >>",
+        first=4,
+        compressed_ids=(1,),
+    )
+    _reject(smuggled_catalog, "PDF_CORRUPT")
+
+    # A /Prev trailer truncated with null before startxref is also rejected.
+    base_objs = _base_page_objects()
+    for trailer_extra, should_accept in ((b"", True), (b" null /Extra 1", False)):
+        body = bytearray(b"%PDF-1.7\n")
+        offsets: dict[int, int] = {}
+        for number, content in base_objs.items():
+            offsets[number] = len(body)
+            body.extend(f"{number} 0 obj\n".encode("ascii"))
+            body.extend(content)
+            body.extend(b"\nendobj\n")
+        xref1 = len(body)
+        body.extend(b"xref\n0 5\n0000000000 65535 f \n")
+        for number in range(1, 5):
+            body.extend(f"{offsets[number]:010d} 00000 n \n".encode("ascii"))
+        body.extend(
+            b"trailer\n<< /Size 5 /Root 1 0 R"
+            + trailer_extra
+            + f" >>\nstartxref\n{xref1}\n%%EOF\n".encode("ascii")
+        )
+        xref2 = len(body)
+        body.extend(
+            f"xref\n0 1\n0000000000 65535 f \ntrailer\n<< /Size 5 /Root 1 0 R /Prev {xref1} >>\n"
+            f"startxref\n{xref2}\n%%EOF\n".encode("ascii")
+        )
+        if should_accept:
+            assert validate_pdf(bytes(body), 1, 100) == 1
+        else:
+            _reject(bytes(body), "PDF_CORRUPT")
+
+
+def test_uri_decodes_raw_utf8_and_rejects_control_bytes_or_utf16() -> None:
+    path_url = "https://example.com/h\u1ed3-s\u01a1"
+    idn_url = "https://m\u1eabu.example.com/cv"
+    writer = PdfWriter()
+    page = writer.add_blank_page(300, 300)
+    page[NameObject("/Resources")] = _resources()
+    page[NameObject("/Contents")] = writer._add_object(_stream(_TEXT))
+    page[NameObject("/Annots")] = ArrayObject(
+        [
+            writer._add_object(_link_annot(ByteStringObject(path_url.encode("utf-8")))),
+            writer._add_object(_link_annot(ByteStringObject(idn_url.encode("utf-8")))),
+        ]
+    )
+    output = BytesIO()
+    writer.write(output)
+    data = output.getvalue()
+    assert validate_pdf(data, 1, 100) == 1
+    assert link_targets(data, 1) == [(1, path_url), (1, idn_url)]
+
+    utf16_le = "https://example.com".encode("utf-16-le")
+    utf16_be = codecs.BOM_UTF16_BE + "https://example.com".encode("utf-16-be")
+    for uri_token in (
+        b"(https://example.com/\x1b[31m)",
+        b"<" + utf16_le.hex().encode("ascii") + b">",
+        b"<" + utf16_be.hex().encode("ascii") + b">",
+    ):
+        objs = _base_page_objects(page_extra=b"/Annots [5 0 R]")
+        objs[5] = (
+            b"<< /Type /Annot /Subtype /Link /Rect [30 695 220 715] "
+            b"/A << /S /URI /URI " + uri_token + b" >> >>"
+        )
+        _reject(_raw_pdf(objs), "PDF_UNSUPPORTED")
+
+
+def test_rejects_unanchored_uri_actions_in_outlines_pa_streams_and_shared_refs() -> None:
+    # (a) Outline bookmark item with forged /Subtype /Link + /A /URI.
+    outline_objs = _base_page_objects(root_extra=b"/Outlines 5 0 R")
+    outline_objs[5] = b"<< /Type /Outlines /First 6 0 R /Last 6 0 R /Count 1 >>"
+    outline_objs[6] = (
+        b"<< /Title (Portfolio) /Parent 5 0 R /Subtype /Link "
+        b"/A << /S /URI /URI (https://evil.example/bookmark) >> >>"
+    )
+    _reject(_raw_pdf(outline_objs), "PDF_UNSUPPORTED")
+
+    # (b) /Link storing a /URI action under /PA instead of /A.
+    pa_annot = _dictionary(Type="/Annot", Subtype="/Link")
+    pa_annot[NameObject("/PA")] = _uri_action(TextStringObject("https://evil.example/pa"))
+    _reject(_link_pdf(annotation=pa_annot), "PDF_UNSUPPORTED")
+
+    # (c) StreamObject masquerading as /Link or as /Action.
+    stream_link = _base_page_objects(page_extra=b"/Annots [5 0 R]")
+    stream_link[5] = _raw_stream(
+        b"",
+        b"/Type /Annot /Subtype /Link /Rect [30 695 220 715] "
+        b"/A << /S /URI /URI (https://example.com/stream) >>",
+    )
+    _reject(_raw_pdf(stream_link), "PDF_UNSUPPORTED")
+
+    stream_action = _base_page_objects(page_extra=b"/Annots [5 0 R]")
+    stream_action[5] = b"<< /Type /Annot /Subtype /Link /Rect [30 695 220 715] /A 6 0 R >>"
+    stream_action[6] = _raw_stream(b"", b"/S /URI /URI (https://example.com/stream)")
+    _reject(_raw_pdf(stream_action), "PDF_UNSUPPORTED")
+
+    # (d) Sharing a valid page /Link /URI action onto /PA, /Widget, or /Outlines is blocked.
+    shared_pa = _base_page_objects(page_extra=b"/Annots [5 0 R]")
+    shared_pa[5] = b"<< /Type /Annot /Subtype /Link /Rect [30 695 220 715] /A 6 0 R /PA 6 0 R >>"
+    shared_pa[6] = b"<< /S /URI /URI (https://example.com/ok) >>"
+    _reject(_raw_pdf(shared_pa), "PDF_UNSUPPORTED")
+
+    shared_widget = _base_page_objects(page_extra=b"/Annots [5 0 R 7 0 R]")
+    shared_widget[5] = b"<< /Type /Annot /Subtype /Link /Rect [30 695 220 715] /A 6 0 R >>"
+    shared_widget[6] = b"<< /S /URI /URI (https://example.com/ok) >>"
+    shared_widget[7] = b"<< /Type /Annot /Subtype /Widget /Rect [10 10 50 50] /A 6 0 R >>"
+    _reject(_raw_pdf(shared_widget), "PDF_UNSUPPORTED")
+
+    shared_outline = _base_page_objects(
+        page_extra=b"/Annots [5 0 R]",
+        root_extra=b"/Outlines 7 0 R",
+    )
+    shared_outline[5] = b"<< /Type /Annot /Subtype /Link /Rect [30 695 220 715] /A 6 0 R >>"
+    shared_outline[6] = b"<< /S /URI /URI (https://example.com/ok) >>"
+    shared_outline[7] = b"<< /Type /Outlines /First 8 0 R /Last 8 0 R /Count 1 >>"
+    shared_outline[8] = b"<< /Title (Item) /Parent 7 0 R /A 6 0 R >>"
+    _reject(_raw_pdf(shared_outline), "PDF_UNSUPPORTED")
+
+    # (e) Object shared as both a hidden page /Link and an /Outlines item is blocked
+    # even when the /Outlines root carries a non-standard /Type or is a StreamObject.
+    for outlines_obj in (
+        b"<< /Type /Outlines /First 6 0 R /Last 6 0 R /Count 1 >>",
+        b"<< /Type /Bogus /First 6 0 R /Last 6 0 R /Count 1 >>",
+        _raw_stream(b"", b"/First 6 0 R /Last 6 0 R /Count 1"),
+    ):
+        dual_link_outline = _base_page_objects(
+            page_extra=b"/Annots [6 0 R]",
+            root_extra=b"/Outlines 5 0 R",
+        )
+        dual_link_outline[5] = outlines_obj
+        dual_link_outline[6] = (
+            b"<< /Title (Portfolio) /Parent 5 0 R /Subtype /Link /F 2 /Rect [0 0 0 0] "
+            b"/A << /S /URI /URI (https://evil.example/bookmark) >> >>"
+        )
+        _reject(_raw_pdf(dual_link_outline), "PDF_UNSUPPORTED")
+
+    # (f) Non-link annotation without /Type /Annot carrying an arbitrary /A action is blocked.
+    untyped_widget = _base_page_objects(page_extra=b"/Annots [5 0 R]")
+    untyped_widget[5] = (
+        b"<< /Subtype /Widget /Rect [10 10 50 50] /A << /S /SetState /State /On >> >>"
+    )
+    _reject(_raw_pdf(untyped_widget), "PDF_UNSUPPORTED")
+
+    # (g) Tagged PDF /StructElem layout /A attributes and benign hex-encoded /Link names pass.
+    tagged = _base_page_objects(root_extra=b"/StructTreeRoot 5 0 R")
+    tagged[5] = b"<< /Type /StructTreeRoot /K 6 0 R >>"
+    tagged[6] = b"<< /Type /StructElem /S /P /P 5 0 R /A << /O /Layout /TextAlign /Center >> >>"
+    assert validate_pdf(_raw_pdf(tagged), 1, 100) == 1
+
+    hex_link = _base_page_objects(page_extra=b"/Annots [5 0 R]")
+    hex_link[5] = (
+        b"<< /Type /Annot /Subtype /#4Cink /Rect [30 695 220 715] "
+        b"/#41 << /S /#55RI /#55RI (https://github.com/ung-vien-mau) >> >>"
+    )
+    hex_bytes = _raw_pdf(hex_link)
+    assert validate_pdf(hex_bytes, 1, 100) == 1
+    assert link_targets(hex_bytes, 1) == [(1, "https://github.com/ung-vien-mau")]
+
+
+@pytest.mark.parametrize("action_name", [b"/GoTo3DView", b"/RichMediaExecute"])
+def test_rejects_pdf20_actions_in_outlines(action_name: bytes) -> None:
+    objs = _base_page_objects(root_extra=b"/Outlines 5 0 R")
+    objs[5] = b"<< /Type /Outlines /First 6 0 R /Last 6 0 R /Count 1 >>"
+    objs[6] = b"<< /Title (Item) /Parent 5 0 R /A << /S " + action_name + b" /TA 1 0 R >> >>"
+    _reject(_raw_pdf(objs), "PDF_UNSUPPORTED")
+
+
+def test_uri_drops_invisible_characters_and_still_sees_the_scheme() -> None:
+    hidden = "\u202ahttps://linkedin.com/in/ung\u00ad-vien\u200b\u200c\u200d\u2060\ufeff-mau\u202c"
+    data = _link_pdf(annotation=_link_annot(ByteStringObject(hidden.encode("utf-8"))))
+    assert validate_pdf(data, 1, 100) == 1
+    assert link_targets(data, 1) == [(1, "https://linkedin.com/in/ung-vien-mau")]
+
+    for blocked in ("ja\u200bvascript:alert(1)", "java\u202escript:a.b", "\u200b\ufeff"):
+        assert allowed_address(blocked) is False
+        blocked_pdf = _link_pdf(annotation=_link_annot(ByteStringObject(blocked.encode("utf-8"))))
+        _reject(blocked_pdf, "PDF_UNSUPPORTED")
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "https://myportfolio.com.",
+        "https://ung_vien.github.io",
+        "http:// github.com/ung-vien-mau",
+        r"http:\\github.com\ung-vien-mau",
+        "https://example.com:99999/x",
+        "https://example.com/a/../b",
+        "https://example.com/\uf08e",
+        "mailto:ung vien@example.com",
+        "tel:\u202a+84 900 000 000\u202c",
+    ],
+)
+def test_a_mistyped_web_address_does_not_refuse_the_cv(address: str) -> None:
+    annotation = _link_annot(ByteStringObject(address.encode("utf-8")))
+    assert validate_pdf(_link_pdf(annotation=annotation), 1, 100) == 1
+
+
+def test_accepts_pure_goto_on_links_and_outlines_and_rejects_unsafe_goto() -> None:
+    # Pure /GoTo (explicit, deleted-page null, indirect, and named dests) plus /A null and /Dest.
+    valid = _base_page_objects(
+        page_extra=b"/Annots [10 0 R 11 0 R 12 0 R 13 0 R]",
+        root_extra=b"/Outlines 5 0 R",
+    )
+    valid[5] = b"<< /Type /Outlines /First 6 0 R /Last 8 0 R /Count 3 >>"
+    valid[6] = (
+        b"<< /Title (Group) /Parent 5 0 R /Type null /A null /Next 8 0 R "
+        b"/First 7 0 R /Last 7 0 R /Count 1 >>"
+    )
+    valid[7] = (
+        b"<< /Title (Role) /Parent 6 0 R /Type /Outline "
+        b"/A << /Type /Action /S /GoTo /D (sub.1) >> >>"
+    )
+    valid[8] = b"<< /Title (Experience) /Parent 5 0 R /Prev 6 0 R /A << /S /GoTo /D 9 0 R >> >>"
+    valid[9] = b"[3 0 R /XYZ 0 300 null]"
+    valid[10] = (
+        b"<< /Type /Annot /Subtype /Link /Rect [10 10 100 30] /A << /S /GoTo /D [null /Fit] >> >>"
+    )
+    valid[11] = (
+        b"<< /Type /Annot /Subtype /Link /Rect [10 40 100 60] /A << /S /GoTo /D /section.1 >> >>"
+    )
+    valid[12] = b"<< /Type /Annot /Subtype /Link /Rect [10 70 100 90] /Dest [3 0 R /Fit] /A null >>"
+    valid[13] = (
+        b"<< /Type /Annot /Subtype /Link /Rect [10 100 100 120] "
+        b"/A << /S /URI /URI (https://example.com/cv) >> >>"
+    )
+    valid_bytes = _raw_pdf(valid)
+    assert validate_pdf(valid_bytes, 1, 100) == 1
+    assert link_targets(valid_bytes, 1) == [(1, "https://example.com/cv")]
+
+    # Unsafe /GoTo variants on /Link: missing /D, /Next, extra key, integer page target.
+    for bad_action in (
+        b"<< /S /GoTo >>",
+        b"<< /S /GoTo /D (sec.1) /Next << /S /Launch /F (calc.exe) >> >>",
+        b"<< /S /GoTo /D (sec.1) /Extra 1 >>",
+        b"<< /S /GoTo /D [0 /Fit] >>",
+    ):
+        objs = _base_page_objects(page_extra=b"/Annots [5 0 R]")
+        objs[5] = b"<< /Type /Annot /Subtype /Link /Rect [10 10 100 30] /A " + bad_action + b" >>"
+        _reject(_raw_pdf(objs), "PDF_UNSUPPORTED")
+
+    # /GoTo on /OpenAction, /Page, or /Widget remains blocked.
+    _reject(
+        _raw_pdf(_base_page_objects(root_extra=b"/OpenAction << /S /GoTo /D (sec.1) >>")),
+        "PDF_UNSUPPORTED",
+    )
+    _reject(
+        _raw_pdf(_base_page_objects(page_extra=b"/A << /S /GoTo /D (sec.1) >>")),
+        "PDF_UNSUPPORTED",
+    )
+    widget_goto = _base_page_objects(page_extra=b"/Annots [5 0 R]")
+    widget_goto[5] = (
+        b"<< /Type /Annot /Subtype /Widget /Rect [10 10 50 50] /A << /S /GoTo /D (sec.1) >> >>"
+    )
+    _reject(_raw_pdf(widget_goto), "PDF_UNSUPPORTED")
+
+    # /GoToR, /GoToE, /Launch, /JavaScript, /Named remain blocked on /Outlines.
+    for blocked_action in (b"/GoToR", b"/GoToE", b"/Launch", b"/JavaScript", b"/Named"):
+        outline_bad = _base_page_objects(root_extra=b"/Outlines 5 0 R")
+        outline_bad[5] = b"<< /Type /Outlines /First 6 0 R /Last 6 0 R /Count 1 >>"
+        outline_bad[6] = (
+            b"<< /Title (Item) /Parent 5 0 R /A << /S " + blocked_action + b" /D (sec.1) >> >>"
+        )
+        _reject(_raw_pdf(outline_bad), "PDF_UNSUPPORTED")
+
+
+def test_shared_annotations_are_bounded_globally() -> None:
+    def _shared_pdf(page_count: int, refs_per_page: int) -> bytes:
+        kids = b" ".join(f"{10 + index} 0 R".encode("ascii") for index in range(page_count))
+        objects: dict[int, bytes] = {
+            1: b"<< /Type /Catalog /Pages 2 0 R >>",
+            2: f"<< /Type /Pages /Count {page_count} /Kids [".encode("ascii") + kids + b"] >>",
+            3: _raw_stream(_TEXT),
+            4: b"<< /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >>",
+            5: (
+                b"<< /Type /Annot /Subtype /Link /Rect [30 695 220 715] "
+                b"/A << /S /URI /URI (https://example.com/shared) >> >>"
+            ),
+            6: b"[" + b" ".join([b"5 0 R"] * refs_per_page) + b"]",
+        }
+        for number in range(7, 10):
+            objects[number] = b"null"
+        for index in range(page_count):
+            objects[10 + index] = (
+                b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] "
+                b"/Resources 4 0 R /Contents 3 0 R /Annots 6 0 R >>"
+            )
+        return _raw_pdf(objects)
+
+    over_limit = _shared_pdf(page_count=3, refs_per_page=10_000)
+    _reject(over_limit, "PDF_COMPLEXITY_LIMIT", pages=5)
+    with pytest.raises(PdfValidationError, match="^PDF_COMPLEXITY_LIMIT$") as error:
+        link_targets(over_limit, 1)
+    assert error.value.__context__ is None
+
+    within_limit = _shared_pdf(page_count=2, refs_per_page=100)
+    assert validate_pdf(within_limit, 5, 100) == 2
+    assert link_targets(within_limit, 1) == [(1, "https://example.com/shared")]
+    assert link_targets(within_limit, 2) == [
+        (1, "https://example.com/shared"),
+        (2, "https://example.com/shared"),
+    ]
+
+
+def test_link_targets_filters_pages_and_hidden_or_zero_rect_links() -> None:
+    writer = PdfWriter()
+    page1 = writer.add_blank_page(300, 300)
+    page1[NameObject("/Resources")] = _resources()
+    page1[NameObject("/Contents")] = writer._add_object(_stream(_TEXT))
+    page1_annots = [
+        _link_annot(
+            TextStringObject("https://github.com/visible-print"),
+            rect=(30, 695, 220, 715),
+            extra={"/F": NumberObject(4)},
+        ),
+        _link_annot(
+            TextStringObject("https://github.com/reversed-rect"),
+            rect=(220.5, 715.5, 30.5, 695.5),
+        ),
+        _link_annot(
+            TextStringObject("https://github.com/off-page-kept"),
+            rect=(-100, -100, -50, -50),
+        ),
+        _link_annot(
+            TextStringObject("https://github.com/hidden-flag"),
+            extra={"/F": NumberObject(2)},
+        ),
+        _link_annot(
+            TextStringObject("https://github.com/noview-flag"),
+            extra={"/F": NumberObject(32)},
+        ),
+        _link_annot(
+            TextStringObject("https://github.com/hidden-and-print"),
+            extra={"/F": NumberObject(6)},
+        ),
+        _link_annot(
+            TextStringObject("https://github.com/zero-rect"),
+            rect=(0, 0, 0, 0),
+        ),
+        _link_annot(
+            TextStringObject("https://github.com/zero-width"),
+            rect=(10, 20, 10, 50),
+        ),
+        _link_annot(
+            TextStringObject("https://github.com/zero-height"),
+            rect=(10, 20, 50, 20),
+        ),
+        _link_annot(
+            TextStringObject("https://github.com/missing-rect"),
+            rect=None,
+        ),
+    ]
+    page1[NameObject("/Annots")] = ArrayObject([writer._add_object(item) for item in page1_annots])
+
+    page2 = writer.add_blank_page(300, 300)
+    page2[NameObject("/Resources")] = _resources()
+    page2[NameObject("/Contents")] = writer._add_object(_stream(_TEXT))
+    page2[NameObject("/Annots")] = ArrayObject(
+        [writer._add_object(_link_annot(TextStringObject("https://example.com/page-2")))]
+    )
+
+    output = BytesIO()
+    writer.write(output)
+    data = output.getvalue()
+
+    assert validate_pdf(data, 2, 100) == 2
+    assert link_targets(data, 0) == []
+    assert link_targets(data, 1) == [
+        (1, "https://github.com/visible-print"),
+        (1, "https://github.com/reversed-rect"),
+        (1, "https://github.com/off-page-kept"),
+    ]
+    assert link_targets(data, 2) == [
+        (1, "https://github.com/visible-print"),
+        (1, "https://github.com/reversed-rect"),
+        (1, "https://github.com/off-page-kept"),
+        (2, "https://example.com/page-2"),
+    ]
+
+    with pytest.raises(PdfValidationError, match="^PDF_CORRUPT$") as error:
+        link_targets(b"%PDF-1.7\ninvalid\n%%EOF", 1)
+    assert error.value.__context__ is None
