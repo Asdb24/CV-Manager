@@ -88,6 +88,8 @@ const {
 
 const LINKS_PATH =
   "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/links";
+const GITHUB_PATH =
+  "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/github";
 const APP_1 = "11111111-1111-4111-8111-111111111101";
 const POS_1 = "22222222-2222-4222-8222-222222222201";
 const RUBRIC_1 = "33333333-3333-4333-8333-333333333301";
@@ -581,6 +583,259 @@ test("CvLinksSection covers loading, links, omitted note, open failure, empty, r
   }
 });
 
+test("CvLinksSection wires GithubPanel per account, blind mode and open errors", async () => {
+  const { CvLinksSection: HarnessLinks } = loadTsxModule(
+    "apps/desktop/src/documents/links.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+  const FETCH_LABEL = "Lấy thông tin GitHub";
+  const projectUrl = "https://github.com/ung-vien-mot/du-an-mau";
+
+  const reportsByDoc = {
+    "doc-same-account": {
+      document_id: "doc-same-account",
+      links: [
+        {
+          kind: "github",
+          url: "https://github.com/Ung-Vien-Mau",
+          page: 1,
+          account: "Ung-Vien-Mau",
+        },
+        {
+          kind: "github",
+          url: "https://github.com/ung-vien-mau/du-an-1",
+          page: 1,
+          account: "ung-vien-mau",
+        },
+        {
+          kind: "github",
+          url: "https://github.com/explore",
+          page: 2,
+          account: null,
+        },
+        {
+          kind: "linkedin",
+          url: "https://linkedin.com/in/ung-vien-mau",
+          page: 2,
+          account: null,
+        },
+      ],
+      omitted: 0,
+    },
+    "doc-two-accounts": {
+      document_id: "doc-two-accounts",
+      links: [
+        {
+          kind: "github",
+          url: "https://github.com/ung-vien-mot",
+          page: 1,
+          account: "ung-vien-mot",
+        },
+        {
+          kind: "github",
+          url: "https://github.com/UNG-VIEN-MOT/du-an-phu",
+          page: 1,
+          account: "UNG-VIEN-MOT",
+        },
+        {
+          kind: "github",
+          url: "https://github.com/ung-vien-hai/du-an-hai",
+          page: 2,
+          account: "ung-vien-hai",
+        },
+      ],
+      omitted: 0,
+    },
+  };
+
+  let linksGets = 0;
+  const githubPosts = [];
+  const session = makeSession({
+    GET: async (apiPath, options) => {
+      assert.equal(apiPath, LINKS_PATH);
+      linksGets += 1;
+      const docId = options.params.path.document_id;
+      return {
+        response: { ok: true, status: 200 },
+        data: reportsByDoc[docId],
+      };
+    },
+    POST: async (apiPath, options) => {
+      assert.equal(apiPath, GITHUB_PATH);
+      const account = options.body.account;
+      githubPosts.push(account);
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          profile: {
+            account,
+            url: `https://github.com/${account}`,
+            display_name: "Ứng Viên Mẫu",
+            bio: "Hồ sơ mẫu.",
+            created_at: "2022-01-10T08:00:00Z",
+            public_repositories: 1,
+            projects: [
+              {
+                name: "du-an-mau",
+                url: `https://github.com/${account}/du-an-mau`,
+                description: "Dự án kiểm thử mở trình duyệt.",
+                language: "Python",
+                stars: 2,
+                fork: false,
+                archived: false,
+                pushed_at: "2026-11-10T08:00:00Z",
+              },
+            ],
+            languages: ["Python"],
+            fetched_at: "2026-12-20T09:00:00Z",
+          },
+          summary_id: null,
+          summary_message:
+            "AI tại máy chưa dùng được nên chưa có phần tóm tắt.",
+        },
+      };
+    },
+  });
+
+  const fetchButtons = (view) =>
+    view.findAll(
+      (node) => node.type === "button" && node.text().trim() === FETCH_LABEL,
+    );
+
+  setHarnessBlind(false);
+  const view = mount(HarnessLinks, {
+    session,
+    target: TARGET_1,
+    documentId: "doc-same-account",
+    headingLevel: 3,
+  });
+  try {
+    // 1. Two links for the same account (differing only in case) and a reserved page
+    //    render one fetch button under the first link of that account.
+    await view.waitFor(() =>
+      view.text().includes("https://github.com/ung-vien-mau/du-an-1"),
+    );
+    assert.equal(githubPosts.length, 0);
+    assert.equal(fetchButtons(view).length, 1);
+    const sameItems = view.findAll((node) => node.type === "li");
+    assert.equal(sameItems.length, 4);
+    assert.ok(sameItems[0].text().includes(FETCH_LABEL));
+    assert.ok(sameItems[0].text().includes("Ung-Vien-Mau"));
+    assert.equal(sameItems[1].text().includes(FETCH_LABEL), false);
+    assert.equal(sameItems[2].text().includes(FETCH_LABEL), false);
+    assert.equal(sameItems[3].text().includes(FETCH_LABEL), false);
+
+    // 2. Two distinct GitHub accounts render two fetch buttons, under the first row of each.
+    view.rerender({
+      session,
+      target: TARGET_1,
+      documentId: "doc-two-accounts",
+      headingLevel: 3,
+    });
+    await view.waitFor(() =>
+      view.text().includes("https://github.com/ung-vien-hai/du-an-hai"),
+    );
+    assert.equal(fetchButtons(view).length, 2);
+    const twoItems = view.findAll((node) => node.type === "li");
+    assert.equal(twoItems.length, 3);
+    assert.ok(twoItems[0].text().includes(FETCH_LABEL));
+    assert.equal(twoItems[1].text().includes(FETCH_LABEL), false);
+    assert.ok(twoItems[2].text().includes(FETCH_LABEL));
+
+    // 3. Opening a project inside GithubPanel surfaces LINKS_OPEN_FAILED on failure.
+    fetchButtons(view)[0].props.onClick();
+    await view.waitFor(() => view.text().includes("du-an-mau"));
+    assert.deepEqual(githubPosts, ["ung-vien-mot"]);
+    const openProject = view.find(
+      (node) =>
+        node.type === "button" && node.props["aria-label"] === "Mở du-an-mau",
+    );
+    assert.ok(openProject);
+
+    const opened = [];
+    let failOpen = true;
+    await withGlobals(
+      {
+        __TAURI__: {
+          core: {
+            invoke: async (command, args) => {
+              if (failOpen) return Promise.reject("LINK_FAILED");
+              opened.push([command, args]);
+              return null;
+            },
+          },
+          event: { listen: async () => () => {} },
+        },
+      },
+      async () => {
+        openProject.props.onClick();
+        await view.waitFor(() => view.text().includes(LINKS_OPEN_FAILED));
+        assert.ok(
+          view.find(
+            (node) =>
+              node.props.role === "alert" &&
+              node.text().includes(LINKS_OPEN_FAILED),
+          ),
+        );
+
+        failOpen = false;
+        openProject.props.onClick();
+        await view.waitFor(() => !view.text().includes(LINKS_OPEN_FAILED));
+        assert.deepEqual(opened, [["open_link", { url: projectUrl }]]);
+      },
+    );
+
+    // 4. Enabling blind scoring hides links and GithubPanel, wipes memory, and blocks requests.
+    const getsBeforeBlind = linksGets;
+    setHarnessBlind(true);
+    await view.waitFor(() => view.text().includes(LINKS_BLIND_NOTE));
+    assert.equal(fetchButtons(view).length, 0);
+    assert.equal(
+      view.findAll(
+        (node) =>
+          node.type === "section" &&
+          node.props["aria-label"] === "Thông tin GitHub",
+      ).length,
+      0,
+    );
+    assert.equal(
+      view.text().includes("https://github.com/ung-vien-mot"),
+      false,
+    );
+    assert.equal(
+      view.text().includes("https://github.com/ung-vien-hai/du-an-hai"),
+      false,
+    );
+    assert.equal(view.text().includes("du-an-mau"), false);
+    assert.equal(view.text().includes("Hồ sơ mẫu."), false);
+
+    // Switching CV while blind makes zero /links requests.
+    view.rerender({
+      session,
+      target: TARGET_1,
+      documentId: "doc-same-account",
+      headingLevel: 3,
+    });
+    await view.flush();
+    assert.equal(linksGets, getsBeforeBlind);
+    assert.ok(view.text().includes(LINKS_BLIND_NOTE));
+
+    // Turning blind scoring off reloads links and leaves GithubPanel clean (old data gone).
+    setHarnessBlind(false);
+    await view.waitFor(() =>
+      view.text().includes("https://github.com/Ung-Vien-Mau"),
+    );
+    assert.equal(fetchButtons(view).length, 1);
+    assert.equal(view.text().includes("Hồ sơ mẫu."), false);
+  } finally {
+    view.unmount();
+    setHarnessBlind(false);
+    session.clear();
+  }
+});
+
 test("ReviewScreen hides CV links in blind mode without calling the server", async () => {
   const { ReviewScreen: HarnessReview } = loadTsxModule(
     "apps/desktop/src/applications/review.tsx",
@@ -589,8 +844,16 @@ test("ReviewScreen hides CV links in blind mode without calling the server", asy
     "apps/desktop/src/applications/blind.ts",
   );
   let linksCalls = 0;
+  let githubCalls = 0;
 
   const session = makeSession({
+    POST: (apiPath) => {
+      if (apiPath === GITHUB_PATH) githubCalls += 1;
+      return Promise.resolve({
+        response: { ok: false, status: 404 },
+        error: {},
+      });
+    },
     GET: (apiPath) => {
       if (apiPath === LINKS_PATH) {
         linksCalls += 1;
@@ -803,6 +1066,8 @@ test("ReviewScreen hides CV links in blind mode without calling the server", asy
   try {
     await view.waitFor(() => view.text().includes(LINKS_BLIND_NOTE));
     assert.equal(linksCalls, 0);
+    assert.equal(githubCalls, 0);
+    assert.equal(view.text().includes("Lấy thông tin GitHub"), false);
     assert.equal(view.text().includes("ung-vien-mau-bi-mat"), false);
     assert.equal(view.text().includes("https://github.com"), false);
   } finally {

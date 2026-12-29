@@ -50,6 +50,7 @@ from cv_api.candidates import CandidateError, Candidates
 from cv_api.companies import Companies, CompanyError
 from cv_api.company_routes import metadata_router as company_metadata_router
 from cv_api.company_routes import router as company_router
+from cv_api.cv_links import CvLinkReader
 from cv_api.cv_links import router as cv_links_router
 from cv_api.documents import DocumentError, configured_documents
 from cv_api.erasure import Erasure
@@ -58,14 +59,7 @@ from cv_api.erasure_routes import validation_record as erasure_validation
 from cv_api.errors import classify, message
 from cv_api.fairness import FairnessChecks
 from cv_api.fairness_routes import router as fairness_router
-from cv_api.github import (
-    GithubFetch,
-    GithubReader,
-    GithubRefusal,
-    LinkFinder,
-    authorize_pdf,
-    unwired_links,
-)
+from cv_api.github import GithubFetch, GithubReader, GithubRefusal, authorize_pdf
 from cv_api.github_routes import router as github_router
 from cv_api.integrity import IntegrityError, IntegritySignals
 from cv_api.integrity_routes import router as integrity_router
@@ -134,10 +128,9 @@ def create_app(
     *,
     ai_evaluator: EvaluatorFactory | None = None,
     github_fetch: GithubFetch | None = None,
-    github_links: LinkFinder | None = None,
 ) -> FastAPI:
-    """`ai_evaluator`, `github_fetch` and `github_links` replace runtime or external
-    dependencies, for tests only."""
+    """`ai_evaluator` and `github_fetch` replace runtime or external dependencies, for tests
+    only."""
     database = configured_database(settings)
     # Read once so a broken manifest stops startup; asset files are checked per readiness call,
     # with hashing on a background thread so /ready never waits for it.
@@ -213,14 +206,13 @@ def create_app(
         pdf_router(documents, settings.resources, settings.network.request_timeout_ms, pdf_requests)
     )
     app.include_router(pdf_extraction_router(documents, settings.resources))
-    app.include_router(cv_links_router(documents, settings.resources))
-    github_authorize = authorize_pdf(documents, pdf_byte_limit(settings.resources))
+    cv_links = CvLinkReader(documents, settings.resources)
+    app.include_router(cv_links_router(cv_links))
     app.include_router(
         github_router(
             GithubReader(
-                # Part 1's CV link reader replaces unwired_links once merged.
-                find_links=github_links or unwired_links(github_authorize),
-                authorize=github_authorize,
+                links=cv_links,
+                authorize=authorize_pdf(documents, pdf_byte_limit(settings.resources)),
                 readiness=lambda: task_readiness.reason(ai_runner),
                 runner=ai_runner,
                 settings=settings,

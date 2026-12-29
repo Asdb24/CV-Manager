@@ -10,16 +10,16 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
 from uuid import UUID, uuid4
 
 import pytest
 from cv_api import github, rubric_assist
 from cv_api.ai_assessments import RUNNER_STOPPED, AiJobRunner
+from cv_api.cv_links import CvLinkReader
 from cv_api.documents import DocumentError
 from cv_api.github import (
     ACCOUNT_NOT_IN_CV,
@@ -31,7 +31,7 @@ from cv_api.github import (
     NO_TEXT_MESSAGE,
     GithubReader,
     GithubRefusal,
-    LinkFinder,
+    LinkReader,
 )
 from cv_api.rubric_assist import (
     DISABLED,
@@ -47,31 +47,12 @@ from cv_foundation.github_contracts import (
     GithubSummaryItem,
 )
 from cv_foundation.settings import Settings
+from cv_worker.cv_links import CvLink, CvLinks
 from cv_worker.github_profile import FetchedAccount, GithubError, ProjectText
 from cv_worker.local_ai.manifest import LocalAIManifest
 from cv_worker.local_ai.pipeline import Done, Lease, Outcome
 from cv_worker.local_ai.qualification import prompt_digests
 from cv_worker.local_ai.supervisor import INTERRUPTED, LocalAIError, ModelClient, ModelRole
-
-if TYPE_CHECKING:
-    from cv_worker.cv_links import CvLink, CvLinks
-else:
-    try:
-        from cv_worker.cv_links import CvLink, CvLinks
-    except ModuleNotFoundError:
-
-        @dataclass(frozen=True)
-        class CvLink:
-            kind: str
-            url: str
-            page: int
-            account: str | None = None
-
-        @dataclass(frozen=True)
-        class CvLinks:
-            links: list[CvLink]
-            omitted: int = 0
-
 
 ROOT = Path(__file__).resolve().parents[2]
 WAIT_S = 30.0
@@ -127,6 +108,18 @@ def github_links(account: str = ACCOUNT) -> CvLinks:
         ],
         omitted=0,
     )
+
+
+class StubLinks:
+    def __init__(self, reader: Callable[[str, UUID, int, UUID], CvLinks]) -> None:
+        self._reader = reader
+
+    def read(self, token: str, candidate: UUID, revision: int, document: UUID) -> CvLinks:
+        return self._reader(token, candidate, revision, document)
+
+
+def static_links(links: CvLinks) -> LinkReader:
+    return StubLinks(lambda _token, _cand, _rev, _doc: links)
 
 
 class FakeClient:
@@ -242,7 +235,7 @@ def test_read_matches_case_insensitively_keeps_no_tx_during_fetch_and_logs_nothi
             active_tx -= 1
 
     reader = GithubReader(
-        find_links=find_links,
+        links=StubLinks(find_links),
         authorize=authorize,
         readiness=lambda: None,
         runner=runner,
@@ -269,13 +262,6 @@ def test_read_matches_case_insensitively_keeps_no_tx_during_fetch_and_logs_nothi
     logged = "\n".join(record.getMessage() for record in caplog.records)
     for sensitive in (ACCOUNT, "Ung-Vien-Mau", PROJECT_NAME, PROJECT_QUOTE, SUMMARY_TEXT):
         assert sensitive not in logged
-
-
-def static_links(links: CvLinks) -> LinkFinder:
-    def find(_proof: str, _cand: UUID, _rev: int, _doc: UUID) -> CvLinks:
-        return links
-
-    return find
 
 
 def fetch_with_text(account: str, *, timeout_ms: int) -> FetchedAccount:
@@ -319,7 +305,7 @@ def test_account_not_in_cv_is_refused_without_fetching() -> None:
     ]
     for links in cases:
         reader = GithubReader(
-            find_links=static_links(links),
+            links=static_links(links),
             authorize=lambda *_: uuid4(),
             readiness=lambda: None,
             runner=None,
@@ -385,7 +371,7 @@ def test_every_fetch_error_maps_and_releases_semaphore(
         return sample_fetched(account, with_text=False)
 
     reader = GithubReader(
-        find_links=lambda *_: github_links(),
+        links=static_links(github_links()),
         authorize=lambda *_: uuid4(),
         readiness=lambda: "AI_DISABLED",
         runner=None,
@@ -412,7 +398,7 @@ def test_unknown_error_code_falls_back_to_github_failed() -> None:
         raise error
 
     reader = GithubReader(
-        find_links=lambda *_: github_links(),
+        links=static_links(github_links()),
         authorize=lambda *_: uuid4(),
         readiness=lambda: "AI_DISABLED",
         runner=None,
@@ -442,7 +428,7 @@ def test_revoked_access_after_fetch_returns_nothing_and_queues_no_task() -> None
         raise DocumentError("STORAGE_DENIED")
 
     reader = GithubReader(
-        find_links=lambda *_: github_links(),
+        links=static_links(github_links()),
         authorize=denied,
         readiness=lambda: None,
         runner=runner,
@@ -475,7 +461,7 @@ def test_more_than_max_fetches_concurrently_returns_github_busy() -> None:
         return sample_fetched(account, with_text=False)
 
     reader = GithubReader(
-        find_links=lambda *_: github_links(),
+        links=static_links(github_links()),
         authorize=lambda *_: uuid4(),
         readiness=lambda: "AI_DISABLED",
         runner=None,
@@ -516,7 +502,7 @@ def test_profile_is_still_returned_without_text_when_ai_off_or_busy(
 
     # 1. No project text.
     no_text = GithubReader(
-        find_links=lambda *_: github_links(),
+        links=static_links(github_links()),
         authorize=lambda *_: owner,
         readiness=lambda: None,
         runner=runner,
@@ -529,7 +515,7 @@ def test_profile_is_still_returned_without_text_when_ai_off_or_busy(
 
     # 2. Local AI unavailable.
     ai_off = GithubReader(
-        find_links=lambda *_: github_links(),
+        links=static_links(github_links()),
         authorize=lambda *_: owner,
         readiness=lambda: "AI_DISABLED",
         runner=None,
@@ -542,7 +528,7 @@ def test_profile_is_still_returned_without_text_when_ai_off_or_busy(
 
     # 3. Same staff user already has a task open on the runner (TASK_BUSY).
     reader = GithubReader(
-        find_links=lambda *_: github_links(),
+        links=static_links(github_links()),
         authorize=lambda *_: owner,
         readiness=lambda: None,
         runner=runner,
@@ -575,7 +561,7 @@ def test_summary_isolation_failure_and_expiry(monkeypatch: pytest.MonkeyPatch) -
     evaluator.gate.clear()
     runner = make_runner(evaluator, ttl_s=0.2)
     reader = GithubReader(
-        find_links=lambda *_: github_links(),
+        links=static_links(github_links()),
         authorize=lambda *_: current_owner,
         readiness=lambda: None,
         runner=runner,
@@ -712,3 +698,16 @@ def test_shared_model_task_readiness_stays_independent_of_rubric_assistant(
     finally:
         runner.stop()
     assert task_readiness.reason(runner) == RUNNER_STOPPED
+
+
+def test_cv_link_reader_wires_directly_into_github_reader() -> None:
+    reader = GithubReader(
+        links=CvLinkReader(None, test_settings().resources),
+        authorize=lambda *_: uuid4(),
+        readiness=lambda: "AI_DISABLED",
+        runner=None,
+        settings=test_settings(),
+        fetch=fetch_without_text,
+    )
+    with pytest.raises(DocumentError, match="^PDF_STORAGE_DISABLED$"):
+        reader.read("proof", uuid4(), 1, uuid4(), GithubRequest(account=ACCOUNT))

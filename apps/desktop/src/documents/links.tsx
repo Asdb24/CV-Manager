@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
-import { LevelHeading, type HeadingLevel } from "../heading-level";
+import { useBlindScoring } from "../applications/review/blind-pane";
+import { deeper, LevelHeading, type HeadingLevel } from "../heading-level";
 import { pdfLinks, PdfRequestError, type PdfTarget } from "./client";
+import { GithubPanel, LINK_ALERT_CLASS } from "./github";
 import {
   LINK_KIND_LABELS,
   LINKS_BLIND_NOTE,
@@ -63,22 +65,49 @@ export function CvLinksSection({
   const cid = target.candidate_id;
   const rev = target.revision;
   const key = `${cid}:${String(rev)}:${documentId}`;
-  const [loaded, setLoaded] = useState<{ key: string; state: LinksState }>({
+  const blindOn = useBlindScoring();
+  const [loaded, setLoaded] = useState<{
+    session: MemorySessionState;
+    key: string;
+    state: LinksState;
+  }>({
+    session,
     key,
     state: { kind: "loading" },
   });
-  const [openError, setOpenError] = useState<{ key: string; message: string }>({
+  const [openError, setOpenError] = useState<{
+    session: MemorySessionState;
+    key: string;
+    message: string;
+  }>({
+    session,
     key,
     message: "",
   });
   const [attempt, setAttempt] = useState(0);
-  const activeKey = useRef(key);
+  const activeOwner = useRef<{
+    session: MemorySessionState | null;
+    key: string;
+  }>({ session, key });
+  const openSeq = useRef(0);
 
   useEffect(() => {
-    activeKey.current = key;
+    activeOwner.current = { session, key };
+    openSeq.current += 1;
+    setLoaded({ session, key, state: { kind: "loading" } });
+    setOpenError({ session, key, message: "" });
+    if (blindOn) {
+      return () => {
+        openSeq.current += 1;
+        if (
+          activeOwner.current.session === session &&
+          activeOwner.current.key === key
+        ) {
+          activeOwner.current = { session: null, key: "" };
+        }
+      };
+    }
     const controller = new AbortController();
-    setLoaded({ key, state: { kind: "loading" } });
-    setOpenError({ key, message: "" });
     pdfLinks(
       session,
       { candidate_id: cid, revision: rev },
@@ -87,12 +116,13 @@ export function CvLinksSection({
     ).then(
       (report) => {
         if (!controller.signal.aborted) {
-          setLoaded({ key, state: { kind: "ready", report } });
+          setLoaded({ session, key, state: { kind: "ready", report } });
         }
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
         setLoaded({
+          session,
           key,
           state: {
             kind: "failed",
@@ -107,29 +137,51 @@ export function CvLinksSection({
     );
     return () => {
       controller.abort();
-      if (activeKey.current === key) activeKey.current = "";
+      openSeq.current += 1;
+      if (
+        activeOwner.current.session === session &&
+        activeOwner.current.key === key
+      ) {
+        activeOwner.current = { session: null, key: "" };
+      }
     };
-  }, [session, cid, rev, documentId, key, attempt]);
+  }, [session, cid, rev, documentId, key, attempt, blindOn]);
 
   const retry = useCallback(() => {
     setAttempt((count) => count + 1);
   }, []);
 
   const handleOpen = useCallback(
-    (url: string) => {
-      setOpenError({ key, message: "" });
-      void openLink(url).catch(() => {
-        if (activeKey.current === key) {
-          setOpenError({ key, message: LINKS_OPEN_FAILED });
+    async (url: string): Promise<void> => {
+      const seq = ++openSeq.current;
+      setOpenError({ session, key, message: "" });
+      try {
+        await openLink(url);
+      } catch {
+        if (
+          activeOwner.current.session === session &&
+          activeOwner.current.key === key &&
+          openSeq.current === seq
+        ) {
+          setOpenError({ session, key, message: LINKS_OPEN_FAILED });
         }
-      });
+      }
     },
-    [key],
+    [session, key],
   );
 
+  if (blindOn) {
+    return <CvLinksBlindSection headingLevel={headingLevel} />;
+  }
+
   const state: LinksState =
-    loaded.key === key ? loaded.state : { kind: "loading" };
-  const activeOpenError = openError.key === key ? openError.message : "";
+    loaded.session === session && loaded.key === key
+      ? loaded.state
+      : { kind: "loading" };
+  const activeOpenError =
+    openError.session === session && openError.key === key
+      ? openError.message
+      : "";
 
   function body() {
     if (state.kind === "loading") {
@@ -154,48 +206,68 @@ export function CvLinksSection({
       return <p className="m-0 text-sm text-muted-foreground">{LINKS_EMPTY}</p>;
     }
     const omitted = linksOmittedText(report.omitted);
+    const seenGithubAccounts = new Set<string>();
     return (
       <>
         {activeOpenError && (
-          <p
-            role="alert"
-            className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive-soft-fg"
-          >
+          <p role="alert" className={LINK_ALERT_CLASS}>
             {activeOpenError}
           </p>
         )}
         <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-2 p-0">
-          {report.links.map((item) => (
-            <li
-              key={`${item.kind}:${item.url}:${String(item.page)}`}
-              className="grid min-w-0 grid-cols-1 gap-1.5 rounded-[var(--radius)] border border-border bg-muted/35 p-2.5"
-            >
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-foreground">
-                  {LINK_KIND_LABELS[item.kind]}
-                </span>
-                <div className="flex flex-none items-center gap-2">
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    Trang {String(item.page)}
+          {report.links.map((item) => {
+            let githubAccount: string | null = null;
+            if (item.kind === "github" && item.account) {
+              const normalized = item.account.toLowerCase();
+              if (!seenGithubAccounts.has(normalized)) {
+                seenGithubAccounts.add(normalized);
+                githubAccount = item.account;
+              }
+            }
+            return (
+              <li
+                key={`${item.kind}:${item.url}:${String(item.page)}`}
+                className="grid min-w-0 grid-cols-1 gap-1.5 rounded-[var(--radius)] border border-border bg-muted/35 p-2.5"
+              >
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-foreground">
+                    {LINK_KIND_LABELS[item.kind]}
                   </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    aria-label={openLinkLabel(item.url)}
-                    onClick={() => {
-                      handleOpen(item.url);
-                    }}
-                  >
-                    Mở
-                  </Button>
+                  <div className="flex flex-none items-center gap-2">
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      Trang {String(item.page)}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      aria-label={openLinkLabel(item.url)}
+                      onClick={() => {
+                        void handleOpen(item.url);
+                      }}
+                    >
+                      Mở
+                    </Button>
+                  </div>
                 </div>
-              </div>
-              <span className="min-w-0 select-text break-all font-mono text-xs text-foreground">
-                {item.url}
-              </span>
-            </li>
-          ))}
+                <span className="min-w-0 select-text break-all font-mono text-xs text-foreground">
+                  {item.url}
+                </span>
+                {githubAccount !== null && (
+                  <div className="mt-1 border-t border-border pt-2">
+                    <GithubPanel
+                      session={session}
+                      target={target}
+                      documentId={documentId}
+                      account={githubAccount}
+                      headingLevel={deeper(headingLevel)}
+                      openLink={handleOpen}
+                    />
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
         {omitted && (
           <p className="m-0 text-[0.8125rem] text-muted-foreground">

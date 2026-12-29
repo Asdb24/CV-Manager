@@ -1,9 +1,9 @@
 """GitHub lookup and local AI summary over real loopback HTTP and PostgreSQL.
 
 Nothing here calls the real GitHub API or loads a real model: `create_app` receives a fake
-`github_fetch`, a PDF-backed `github_links` reader and the stub AI evaluator. Every request
-exercises real staff authentication, consent checks, PDF integrity verification and database
-readbacks."""
+`github_fetch` and the stub AI evaluator, while CV links come from real uploaded PDFs scanned by
+the shared `CvLinkReader`. Every request exercises real staff authentication, consent checks, PDF
+integrity verification and database readbacks."""
 
 from __future__ import annotations
 
@@ -12,21 +12,19 @@ import logging
 import threading
 import time
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from uuid import UUID, uuid4
 
 import network_fixture
 import pytest
 from cv_api.app import create_app
-from cv_api.auth_boundary import pdf_byte_limit
-from cv_api.documents import Documents
 from cv_api.github import (
     AI_BUSY_MESSAGE,
     AI_UNAVAILABLE_MESSAGE,
@@ -38,13 +36,22 @@ from cv_api.github import (
 from cv_foundation.contracts import SafeError
 from cv_foundation.github_contracts import GithubProfile, GithubProject
 from cv_foundation.settings import Settings
+from cv_worker import cv_links as scan
+from cv_worker.cv_links import CvLinks, run_link_scan
 from cv_worker.github_profile import FetchedAccount, GithubError, ProjectText
 from cv_worker.local_ai.manifest import LocalAIManifest
 from cv_worker.local_ai.supervisor import ModelRole
 from fastapi import FastAPI
 from network_fixture import network_workspace
 from pypdf import PdfWriter
-from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+from pypdf.generic import (
+    ArrayObject,
+    DecodedStreamObject,
+    DictionaryObject,
+    NameObject,
+    NumberObject,
+    TextStringObject,
+)
 from test_ai_assessments import (
     WAIT_S,
     Evaluator,
@@ -54,26 +61,6 @@ from test_ai_assessments import (
 )
 from test_applications import Recruitment, checked, setup_recruitment
 from test_rubric_assist import chat, snapshot
-
-if TYPE_CHECKING:
-    from cv_worker.cv_links import CvLink, CvLinks
-else:
-    try:
-        from cv_worker.cv_links import CvLink, CvLinks
-    except ModuleNotFoundError:
-
-        @dataclass(frozen=True)
-        class CvLink:
-            kind: str
-            url: str
-            page: int
-            account: str | None = None
-
-        @dataclass(frozen=True)
-        class CvLinks:
-            links: list[CvLink]
-            omitted: int = 0
-
 
 ACCOUNT = "ung-vien-mau"
 PROJECT_NAME = "cong-cu-api"
@@ -96,9 +83,9 @@ GOOD_SUMMARY = chat(
 )
 
 
-def make_pdf(message: bytes) -> bytes:
+def make_pdf(message: bytes, *, uris: tuple[str, ...] = ()) -> bytes:
     writer = PdfWriter()
-    page = writer.add_blank_page(width=400, height=300)
+    page = writer.add_blank_page(width=600, height=300)
     page[NameObject("/Resources")] = DictionaryObject(
         {
             NameObject("/Font"): DictionaryObject(
@@ -117,15 +104,40 @@ def make_pdf(message: bytes) -> bytes:
     content = DecodedStreamObject()
     content.set_data(b"BT /F1 14 Tf 20 250 Td (" + message + b") Tj ET")
     page[NameObject("/Contents")] = writer._add_object(content)
+    if uris:
+        entries = [
+            writer._add_object(
+                DictionaryObject(
+                    {
+                        NameObject("/Type"): NameObject("/Annot"),
+                        NameObject("/Subtype"): NameObject("/Link"),
+                        NameObject("/Rect"): ArrayObject(
+                            [NumberObject(value) for value in (20, 220, 220, 240)]
+                        ),
+                        NameObject("/A"): DictionaryObject(
+                            {
+                                NameObject("/S"): NameObject("/URI"),
+                                NameObject("/URI"): TextStringObject(uri),
+                            }
+                        ),
+                    }
+                )
+            )
+            for uri in uris
+        ]
+        page[NameObject("/Annots")] = ArrayObject(entries)
     output = BytesIO()
     writer.write(output)
     return output.getvalue()
 
 
 def upload_pdf(
-    r: Recruitment, text: bytes = b"GitHub: https://github.com/ung-vien-mau"
+    r: Recruitment,
+    text: bytes = b"Du an: Xem ma nguon",
+    *,
+    uris: tuple[str, ...] = (f"https://github.com/{ACCOUNT}/du-an-mau",),
 ) -> tuple[UUID, int]:
-    data = make_pdf(text)
+    data = make_pdf(text, uris=uris)
     key = str(uuid4())
     base = f"/staff/v1/candidates/{r.candidate['id']}/pdfs"
     checked(
@@ -193,7 +205,6 @@ class GithubCase:
     document_revision: int
     fetch_calls: list[tuple[str, int]]
     fetch_handler: list[GithubFetch]
-    links_by_doc: dict[UUID, CvLinks]
 
     def url(self, document_id: UUID | None = None, revision: int = 1) -> str:
         doc = document_id or self.document_id
@@ -224,15 +235,12 @@ def github_case(
     ai_root = tmp_path / "ai"
     docs_root = (tmp_path / "documents").resolve()
     docs_root.mkdir(parents=True, exist_ok=True)
-    apps: list[FastAPI] = []
-    built: list[Settings] = []
 
     def default_fetch(account: str, *, timeout_ms: int) -> FetchedAccount:
         return sample_fetched(account)
 
     fetch_calls: list[tuple[str, int]] = []
     fetch_handler: list[GithubFetch] = [default_fetch]
-    links_by_doc: dict[UUID, CvLinks] = {}
 
     def stubbed(_settings: Settings, _manifest: LocalAIManifest) -> Evaluator:
         return stub
@@ -240,20 +248,6 @@ def github_case(
     def dispatch_fetch(account: str, *, timeout_ms: int) -> FetchedAccount:
         fetch_calls.append((account, timeout_ms))
         return fetch_handler[0](account, timeout_ms=timeout_ms)
-
-    def find_links(proof: str, candidate_id: UUID, revision: int, document_id: UUID) -> CvLinks:
-        documents = apps[-1].state.documents
-        assert isinstance(documents, Documents)
-        # Real PostgreSQL + disk verification, closed before returning links.
-        documents.read(
-            proof,
-            candidate_id,
-            revision,
-            document_id,
-            admitted_pdf=True,
-            max_read_bytes=pdf_byte_limit(built[-1].resources),
-        )
-        return links_by_doc.get(document_id, CvLinks(links=[], omitted=0))
 
     def build(settings: Settings) -> FastAPI:
         base = enabled(settings, ai_root) if ai_enabled else settings
@@ -267,15 +261,11 @@ def github_case(
             "scanner_required": False,
         }
         configured = Settings.model_validate(raw)
-        built.append(configured)
-        app = create_app(
+        return create_app(
             configured,
             ai_evaluator=stubbed if ai_enabled else None,
             github_fetch=dispatch_fetch,
-            github_links=find_links,
         )
-        apps.append(app)
-        return app
 
     monkeypatch.setattr(network_fixture, "create_app", build)
     with network_workspace(config, monkeypatch, tmp_path) as workspace:
@@ -283,17 +273,6 @@ def github_case(
             wait_ready(workspace.client)
         r = setup_recruitment(workspace)
         doc_id, doc_rev = upload_pdf(r)
-        links_by_doc[doc_id] = CvLinks(
-            links=[
-                CvLink(
-                    kind="github",
-                    url=f"https://github.com/{ACCOUNT}",
-                    page=1,
-                    account=ACCOUNT,
-                )
-            ],
-            omitted=0,
-        )
         yield GithubCase(
             r=r,
             stub=stub,
@@ -301,7 +280,6 @@ def github_case(
             document_revision=doc_rev,
             fetch_calls=fetch_calls,
             fetch_handler=fetch_handler,
-            links_by_doc=links_by_doc,
         )
 
 
@@ -622,15 +600,16 @@ def test_concurrent_fetches_beyond_limit_return_503_busy(
     with github_case(pytestconfig, monkeypatch, tmp_path, ai_enabled=False) as off:
         entered = 0
         lock = threading.Lock()
-        full = threading.Event()
+        entered_events = [threading.Event() for _ in range(MAX_FETCHES)]
         release = threading.Event()
 
         def slow_fetch(account: str, *, timeout_ms: int) -> FetchedAccount:
             nonlocal entered
             with lock:
+                slot = entered
                 entered += 1
-                if entered == MAX_FETCHES:
-                    full.set()
+            if slot < len(entered_events):
+                entered_events[slot].set()
             release.wait(WAIT_S)
             return sample_fetched(account, with_text=False)
 
@@ -641,12 +620,17 @@ def test_concurrent_fetches_beyond_limit_return_503_busy(
                 off.url(),
                 headers=off.r.recruiter.headers(),
                 json={"account": ACCOUNT},
+                timeout=WAIT_S,
             )
 
         with ThreadPoolExecutor(max_workers=MAX_FETCHES) as pool:
-            pending = [pool.submit(call) for _ in range(MAX_FETCHES)]
+            pending: list[Future[Any]] = []
             try:
-                assert full.wait(WAIT_S)
+                # Stagger arrivals so each request finishes scanning the PDF (worker_concurrency=1)
+                # and holds its GitHub fetch slot before the next request starts.
+                for arrived in entered_events:
+                    pending.append(pool.submit(call))
+                    assert arrived.wait(WAIT_S)
                 overflow = call()
                 assert overflow.headers.get("cache-control") == "no-store"
                 parsed = SafeError.model_validate(checked(overflow, 503))
@@ -660,6 +644,67 @@ def test_concurrent_fetches_beyond_limit_return_503_busy(
 
         # After slots are released, a new lookup succeeds.
         assert checked(call())["profile"]["account"] == ACCOUNT
+
+
+def test_real_pdf_link_scan_and_shared_reader_with_links_route(
+    pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    with github_case(pytestconfig, monkeypatch, tmp_path, ai_enabled=False) as off:
+        client = off.r.workspace.client
+        recruiter = off.r.recruiter.headers()
+
+        # A PDF with no GitHub link refuses the lookup without fetching.
+        no_links_doc, _ = upload_pdf(off.r, text=b"CV khong co lien ket web", uris=())
+        missing = checked(
+            client.post(
+                off.url(document_id=no_links_doc),
+                headers=recruiter,
+                json={"account": ACCOUNT},
+            ),
+            409,
+        )
+        assert missing["code"] == "GITHUB_ACCOUNT_NOT_IN_CV"
+        assert off.fetch_calls == []
+
+        # A PDF with a plain-text GitHub URL (no annotation) is also matched by the real scanner.
+        text_doc, _ = upload_pdf(
+            off.r, text=b"GitHub: https://github.com/ung-vien-mau/kho-van-ban", uris=()
+        )
+        found = checked(
+            client.post(
+                off.url(document_id=text_doc),
+                headers=recruiter,
+                json={"account": ACCOUNT},
+            )
+        )
+        assert found["profile"]["account"] == ACCOUNT
+        assert off.fetch_calls == [(ACCOUNT, FETCH_TIMEOUT_MS)]
+
+        # /links and /github share one CvLinkReader instance and its scan concurrency slot.
+        started = threading.Event()
+        release = threading.Event()
+
+        def hold_scan(*args: Any, **kwargs: Any) -> CvLinks:
+            started.set()
+            assert release.wait(WAIT_S)
+            return run_link_scan(*args, **kwargs)
+
+        links_url = (
+            f"/staff/v1/candidates/{off.r.candidate['id']}/pdfs/{off.document_id}/links?revision=1"
+        )
+        with monkeypatch.context() as patch:
+            patch.setattr(scan, "run_link_scan", hold_scan)
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                pending = pool.submit(client.get, links_url, headers=recruiter, timeout=WAIT_S)
+                try:
+                    assert started.wait(WAIT_S)
+                    busy = client.post(off.url(), headers=recruiter, json={"account": ACCOUNT})
+                    assert busy.status_code == 503
+                    assert busy.json()["code"] == "PDF_EXTRACTION_BUSY"
+                finally:
+                    release.set()
+                scanned = checked(pending.result(timeout=WAIT_S))
+                assert scanned["links"][0]["account"] == ACCOUNT
 
 
 def test_failed_ai_summary_reports_error_code(case: GithubCase) -> None:

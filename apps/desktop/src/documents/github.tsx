@@ -9,26 +9,15 @@ import type { PdfTarget } from "./client";
 import * as api from "./github-client";
 import * as gh from "./github-model";
 
-const ALERT =
+export const LINK_ALERT_CLASS =
   "m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive-soft-fg";
-const ALERT_BOX = `${ALERT} grid justify-items-start gap-2`;
 const START = "grid justify-items-start gap-1.5";
 const MUTED = "m-0 text-xs text-muted-foreground";
 const MUTED_NUM = `${MUTED} tabular-nums`;
-const HANDLE = `ms-2 font-normal ${MUTED}`;
 const LIST = "m-0 grid list-none gap-2 p-0";
-const LANGS = "m-0 flex list-none flex-wrap gap-1.5 p-0";
-const BOX =
-  "grid min-w-0 gap-2.5 rounded-[var(--radius)] border border-border bg-card p-3";
-const ROW =
-  "grid gap-1 rounded-[var(--radius)] border border-border bg-muted/35 p-2.5 text-sm";
-const SUB = "grid gap-1.5 border-t border-border pt-2.5";
 const WRAP = "[overflow-wrap:anywhere]";
-const HEAD = `m-0 text-sm font-bold text-foreground ${WRAP}`;
-const SUBHEAD = "m-0 text-sm font-semibold text-foreground";
-const NAME = `font-semibold text-foreground ${WRAP}`;
-const DESC = `m-0 text-xs text-foreground ${WRAP}`;
-const BIO = `m-0 text-sm text-foreground ${WRAP}`;
+const BODY = `m-0 text-foreground ${WRAP}`;
+const HEADING = `${BODY} text-sm font-semibold`;
 
 type OpenLink = (url: string) => Promise<void>;
 type Summary =
@@ -63,21 +52,25 @@ function settleSummary(next: gh.GithubSummaryState): Summary {
 function projectRow(p: gh.GithubProject, openLink: OpenLink) {
   const meta = gh.projectMeta(p);
   return (
-    <li key={p.name} className={ROW}>
+    <li
+      key={p.name}
+      className="grid gap-1 rounded-[var(--radius)] border border-border bg-muted/35 p-2.5 text-sm"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong className={NAME}>{p.name}</strong>
+        <strong className={HEADING}>{p.name}</strong>
         <Button
+          type="button"
           variant="outline"
           size="xs"
           aria-label={`${gh.TEXT.open} ${p.name}`}
           onClick={() => {
-            void openLink(p.url).catch(() => undefined);
+            void openLink(p.url);
           }}
         >
           {gh.TEXT.open}
         </Button>
       </div>
-      {p.description && <p className={DESC}>{p.description}</p>}
+      {p.description && <p className={`${BODY} text-xs`}>{p.description}</p>}
       {meta.length > 0 && <p className={MUTED_NUM}>{meta.join(" · ")}</p>}
     </li>
   );
@@ -88,7 +81,7 @@ function summaryBody(summary: Summary, message: string | null) {
     return <p className={MUTED}>{message ?? gh.TEXT.summaryEmpty}</p>;
   if (summary.kind === "failed")
     return (
-      <p role="alert" className={ALERT}>
+      <p role="alert" className={LINK_ALERT_CLASS}>
         {summary.message}
       </p>
     );
@@ -219,9 +212,12 @@ export function GithubPanel(p: GithubPanelProps) {
   if (active.kind === "failed")
     return (
       <section className={START} aria-label={gh.TEXT.panel}>
-        <div role="alert" className={ALERT_BOX}>
+        <div
+          role="alert"
+          className={`${LINK_ALERT_CLASS} grid justify-items-start gap-2`}
+        >
           <p className="m-0">{active.message}</p>
-          <Button variant="outline" size="sm" onClick={load}>
+          <Button type="button" variant="outline" size="sm" onClick={load}>
             {gh.TEXT.retry}
           </Button>
         </div>
@@ -231,7 +227,13 @@ export function GithubPanel(p: GithubPanelProps) {
     const loading = active.kind === "loading";
     return (
       <section className={START} aria-label={gh.TEXT.panel}>
-        <Button variant="outline" size="sm" disabled={loading} onClick={load}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={loading}
+          onClick={load}
+        >
           {gh.TEXT.fetch}
         </Button>
         <p role={loading ? "status" : undefined} className={MUTED}>
@@ -248,12 +250,23 @@ export function GithubPanel(p: GithubPanelProps) {
     Boolean(profile.display_name) && profile.display_name !== profile.account;
 
   return (
-    <section className={BOX} aria-label={gh.TEXT.panel}>
+    <section
+      className="grid min-w-0 gap-2.5 rounded-[var(--radius)] border border-border bg-card p-3"
+      aria-label={gh.TEXT.panel}
+    >
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="grid min-w-0 gap-0.5">
-          <LevelHeading level={headingLevel} className={HEAD}>
+          <LevelHeading
+            level={headingLevel}
+            className={`${BODY} text-sm font-bold`}
+          >
             {profile.display_name ?? profile.account}
-            {showHandle && <span className={HANDLE}> {profile.account}</span>}
+            {showHandle && (
+              <span className="ms-2 text-xs font-normal text-muted-foreground">
+                {" "}
+                {profile.account}
+              </span>
+            )}
           </LevelHeading>
           <p className={MUTED_NUM}>
             <time dateTime={profile.created_at}>
@@ -262,13 +275,16 @@ export function GithubPanel(p: GithubPanelProps) {
             · {gh.publicReposText(profile.public_repositories)}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={load}>
+        <Button type="button" variant="outline" size="sm" onClick={load}>
           {gh.TEXT.refetch}
         </Button>
       </header>
-      {profile.bio && <p className={BIO}>{profile.bio}</p>}
+      {profile.bio && <p className={`${BODY} text-sm`}>{profile.bio}</p>}
       {profile.languages.length > 0 && (
-        <ul className={LANGS} aria-label="Ngôn ngữ">
+        <ul
+          className="m-0 flex list-none flex-wrap gap-1.5 p-0"
+          aria-label="Ngôn ngữ"
+        >
           {profile.languages.map((lang) => (
             <li key={lang}>
               <Badge size="sm">{lang}</Badge>
@@ -300,8 +316,11 @@ export function GithubPanel(p: GithubPanelProps) {
           </ul>
         </>
       )}
-      <section className={SUB} aria-label={gh.TEXT.summaryTitle}>
-        <LevelHeading level={deeper(headingLevel)} className={SUBHEAD}>
+      <section
+        className="grid gap-1.5 border-t border-border pt-2.5"
+        aria-label={gh.TEXT.summaryTitle}
+      >
+        <LevelHeading level={deeper(headingLevel)} className={HEADING}>
           {gh.TEXT.summaryTitle}
         </LevelHeading>
         {summaryBody(active.summary, active.report.summary_message)}

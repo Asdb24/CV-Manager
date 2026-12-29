@@ -12,7 +12,7 @@ import pytest
 from cv_foundation.github_contracts import GithubSummary
 from cv_foundation.settings import LocalAISettings
 from cv_worker.local_ai import github_summary, prompts, rubric_draft
-from cv_worker.local_ai.ai1 import largest_answer
+from cv_worker.local_ai.ai1 import instruction, largest_answer
 from cv_worker.local_ai.github_summary import (
     GITHUB_SUMMARY_PROMPT_VERSION,
     JUDGEMENT_WORDS,
@@ -37,7 +37,7 @@ from cv_worker.local_ai.github_summary import (
 from cv_worker.local_ai.supervisor import INPUT_TOO_LONG, LocalAIError
 
 ROOT = Path(__file__).resolve().parents[2]
-PINNED_DIGEST = "TODO_DIGEST"
+PINNED_DIGEST = "a02ba0a6048f3580ac154c37714f3bb25a16791b407066a5e3dab231303ae859"
 
 API_LINE_1 = "Dịch vụ REST API quản lý công việc viết bằng Python và FastAPI."
 API_LINE_2 = "Tác giả triển khai kiểm thử tích hợp với PostgreSQL và Docker."
@@ -292,7 +292,18 @@ def test_quote_from_another_project_is_dropped() -> None:
 
 def test_injected_praise_and_judgement_words_are_dropped() -> None:
     sources = [SummarySource(project="ung-vien-mau-api", text=f"{API_LINE_1}\n{INJECTION_LINE}")]
-    for required_word in ("xuất sắc", "nên tuyển", "phù hợp với vị trí", "điểm"):
+    assert isinstance(JUDGEMENT_WORDS, tuple)
+    assert "điểm" not in JUDGEMENT_WORDS
+    for required_word in (
+        "xuất sắc",
+        "nên tuyển",
+        "phù hợp với vị trí",
+        "chấm điểm",
+        "cho điểm",
+        "điểm số",
+        "điểm mạnh",
+        "điểm yếu",
+    ):
         assert required_word in JUDGEMENT_WORDS
 
     result = parse_summary(
@@ -316,7 +327,7 @@ def test_injected_praise_and_judgement_words_are_dropped() -> None:
                 ),
                 item(
                     quote=API_LINE_1,
-                    text_vi="Dự án đạt 9 điểm về kiến trúc dịch vụ và công nghệ.",
+                    text_vi="Dự án đạt điểm số 9 về kiến trúc dịch vụ và công nghệ.",
                 ),
                 item(
                     quote=API_LINE_1,
@@ -329,6 +340,43 @@ def test_injected_praise_and_judgement_words_are_dropped() -> None:
     assert len(result.items) == 1
     assert result.items[0].quote == API_LINE_1
     assert result.dropped == 5
+
+
+@pytest.mark.parametrize(
+    "judgement_sentence",
+    [
+        "Dự án chấm điểm chất lượng mã nguồn tự động theo bộ quy tắc.",
+        "Hệ thống tự cho điểm bài kiểm tra kỹ thuật đầu vào.",
+        "Tác giả đạt điểm số cao về kiến trúc dịch vụ và công nghệ.",
+        "Điểm mạnh của tác giả là thiết kế dịch vụ REST API bằng Python.",
+        "Điểm yếu của dự án là chưa có tài liệu hướng dẫn triển khai.",
+    ],
+)
+def test_scoring_diem_phrases_are_dropped(judgement_sentence: str) -> None:
+    assert not instruction(judgement_sentence)
+    result = parse_summary(answer([item(quote=API_LINE_1, text_vi=judgement_sentence)]), SOURCES)
+    assert result.items == []
+    assert result.dropped == 1
+
+
+def test_neutral_diem_compounds_are_kept() -> None:
+    result = parse_summary(
+        answer(
+            [
+                item(
+                    quote=API_LINE_1,
+                    text_vi="Dự án xây dựng REST API quản lý đặc điểm sản phẩm bằng Python.",
+                ),
+                item(
+                    quote=API_LINE_2,
+                    text_vi="Hệ thống lưu thông tin địa điểm và kiểm thử với PostgreSQL.",
+                ),
+            ]
+        ),
+        SOURCES,
+    )
+    assert result.dropped == 0
+    assert [kept.quote for kept in result.items] == [API_LINE_1, API_LINE_2]
 
 
 def test_duplicate_items_and_per_project_limit_are_dropped() -> None:

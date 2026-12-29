@@ -761,8 +761,8 @@ khi dữ liệu ứng viên đã bị xóa.
 
 1. Bấm **Xem CV**. Dùng **Trang trước** và **Trang sau** để lật trang.
 2. CV được đọc tự động ngay sau khi tải lên. Ở khung **Thông tin trong CV**, chỉ cần bấm **Đọc CV**
-   nếu tài liệu chưa được đọc hoặc cần đọc lại. Phía dưới là mục **Đường dẫn trong CV** liệt kê các
-   địa chỉ web tìm thấy trong CV để bạn kiểm tra và mở bằng trình duyệt của máy.
+   nếu tài liệu chưa được đọc hoặc cần đọc lại. Phía dưới là mục **Đường dẫn trong CV** (xem bên
+   dưới).
 3. Với mỗi mục, bấm **Trang {n}** để xem chỗ trích, rồi chọn:
    - **Đúng** nếu máy đọc đúng CV (đổi thành `✓ Đã xác nhận`);
    - **Sửa** để nhập **Giá trị đúng**, rồi bấm **Lưu** (hoặc **Hủy**). Khi đổi một quyết định đã
@@ -780,19 +780,35 @@ Thông tin đã xác nhận là bằng chứng để chọn mức khi chấm. H�
 và trước khi chấm. Khi chấm tay hoặc chấm trực tiếp trên CV, mở màn hình **Chấm điểm** (xem
 [mục 13](#13-chấm-điểm)).
 
+### Đường dẫn trong CV
+
+Mục **Đường dẫn trong CV** hiện bên dưới **Thông tin trong CV**, ở cả khung **Xem CV** trong hồ sơ
+ứng viên lẫn tab **Thông tin trong CV** của màn **Chấm điểm**. Mục này liệt kê các địa chỉ web tìm
+thấy trong chữ CV và dưới liên kết bấm được (như chữ "Xem mã nguồn"), phân loại theo **GitHub**,
+**LinkedIn** và **Trang khác**, kèm số trang. Bấm **Mở** để mở địa chỉ bằng trình duyệt của máy,
+hoặc bôi đen để chép địa chỉ.
+
+- Đường dẫn chỉ lấy từ nội dung CV, chưa kiểm chứng; hãy xem kỹ địa chỉ trước khi mở.
+- Khi không tìm thấy địa chỉ nào, mục này ghi "Không tìm thấy đường dẫn trong nội dung CV." — ứng
+  dụng không kết luận ứng viên không có GitHub hay trang cá nhân.
+- Đường dẫn không được lưu trong cơ sở dữ liệu và không đưa vào đầu vào chấm điểm của AI.
+- Khi bật **Ẩn tên khi chấm**, cả mục này (gồm phần lấy thông tin GitHub) được ẩn và không gọi máy
+  chủ vì đường dẫn có thể lộ tên.
+
 ### Lấy thông tin GitHub
 
-Khi CV có đường dẫn GitHub trong mục **Đường dẫn trong CV**, dòng đó có nút **Lấy thông tin
-GitHub**. Nếu bạn không bấm, phần mềm không gửi yêu cầu nào lên mạng.
+Khi mục **Đường dẫn trong CV** có đường dẫn tới một tài khoản GitHub, dưới dòng đầu tiên của mỗi tài
+khoản có nút **Lấy thông tin GitHub** (cùng một tài khoản xuất hiện nhiều lần trong CV chỉ hiện một
+nút). Nếu bạn không bấm, phần mềm không gửi yêu cầu nào lên mạng.
 
 - **Dữ liệu gửi đi:** chỉ tên tài khoản GitHub ghi trong CV và tên các kho công khai mà GitHub trả
   về, để đọc hồ sơ công khai, danh sách dự án và tệp README từ `api.github.com`.
-- **Dữ liệu không gửi đi và không lưu lại:** không gửi nội dung CV, họ tên hay thông tin liên hệ.
-  Hồ sơ công khai và phần **AI tóm tắt, chưa kiểm chứng** (do AI chạy tại máy viết, kèm câu gốc)
-  chỉ giữ tạm trong bộ nhớ màn hình, không lưu vào cơ sở dữ liệu hay ổ đĩa, và bị xóa ngay khi bạn
-  đổi hồ sơ, đổi CV, bật **Ẩn tên khi chấm** hoặc rời màn hình.
-- **Không kiểm chứng và không tính vào điểm:** dữ liệu công khai trên GitHub chưa được kiểm chứng
-  là do ứng viên tự làm, chỉ để tham khảo và không tính vào điểm hay kết quả đánh giá.
+- **Không gửi CV và không lưu lại:** phần mềm không gửi nội dung CV, họ tên hay thông tin liên hệ.
+  Hồ sơ công khai và phần **AI tóm tắt, chưa kiểm chứng** (do AI chạy tại máy viết từ mô tả và
+  README công khai, kèm câu gốc) chỉ giữ tạm trong bộ nhớ màn hình, không lưu vào cơ sở dữ liệu hay
+  ổ đĩa, và bị xóa ngay khi bạn đổi hồ sơ, đổi CV, bật **Ẩn tên khi chấm** hoặc rời màn hình.
+- **Chỉ để tham khảo:** dữ liệu công khai trên GitHub chưa được kiểm chứng là do ứng viên tự làm và
+  không tính vào điểm hay kết quả đánh giá.
 - **Giới hạn lượt lấy:** GitHub giới hạn **60 lượt gọi mỗi giờ cho mỗi mạng** (dùng chung cho các
   máy đi qua cùng mạng Internet). Khi chạm giới hạn, phần mềm báo chờ khoảng một giờ rồi bấm
   **Thử lại** hoặc **Lấy lại**.
@@ -1186,21 +1202,9 @@ chấm tay được theo bộ tiêu chí.
 Tab này có cùng chức năng xác nhận thông tin máy đọc như ở
 [mục 10](#xem-cv-và-xác-nhận-thông-tin-máy-đọc), cộng bộ lọc **Tất cả**, **Chưa xem (n)** và lọc
 theo loại (**Kỹ năng**, **Thời lượng, con số**, **Thời gian làm việc**, **Học vấn**, **Mô tả công
-việc**). Phía dưới lần lượt là **Đường dẫn trong CV** và **Dòng thời gian** (xem
+việc**). Phía dưới lần lượt là **Đường dẫn trong CV** (xem [mục 10](#đường-dẫn-trong-cv) và
+[Lấy thông tin GitHub](#lấy-thông-tin-github)) và **Dòng thời gian** (xem
 [mục 14](#dòng-thời-gian)). **Đúng** và **Bỏ** được lưu ngay khi bấm.
-
-#### Đường dẫn trong CV
-
-Mục **Đường dẫn trong CV** (cũng hiện ở khung **Xem CV** trong hồ sơ ứng viên) liệt kê các địa chỉ
-web tìm thấy trong chữ CV và dưới liên kết bấm được (như chữ "Xem mã nguồn"), phân loại theo
-**GitHub**, **LinkedIn** và **Trang khác**, kèm số trang. Bấm **Mở** để mở địa chỉ bằng trình
-duyệt của máy, hoặc bôi đen để chép địa chỉ.
-
-- Các đường dẫn chỉ lấy từ nội dung CV, chưa kiểm chứng; hãy xem kỹ địa chỉ trước khi mở.
-- Khi không tìm thấy địa chỉ nào, mục này ghi "Không tìm thấy đường dẫn trong nội dung CV." — ứng
-  dụng không kết luận ứng viên không có GitHub hay trang cá nhân.
-- Khi bật **Ẩn tên khi chấm**, mục này được ẩn và không gọi máy chủ vì đường dẫn có thể lộ tên.
-- Đường dẫn không được lưu trong cơ sở dữ liệu và không đưa vào đầu vào của AI.
 
 ### Tab Lịch sử
 
@@ -1258,7 +1262,8 @@ Khi bật:
   báo cáo in.
 - Cột trái hiện **Bản chữ AI đọc** thay cho PDF. Tên, liên hệ và các dòng có nhãn như tuổi, giới
   tính được thay bằng "[đã ẩn]".
-- Mục **Đường dẫn trong CV** được ẩn và không gọi máy chủ vì đường dẫn có thể lộ tên.
+- Mục **Đường dẫn trong CV** (gồm phần lấy thông tin GitHub) được ẩn và không gọi máy chủ vì đường
+  dẫn có thể lộ tên.
 - Màn **So sánh** không mở tệp CV.
 
 Lưu ý:

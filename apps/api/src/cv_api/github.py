@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from threading import BoundedSemaphore
-from typing import TYPE_CHECKING, Protocol
+from typing import Protocol
 from uuid import UUID
 
 from cv_foundation.database import Transaction
@@ -22,15 +22,13 @@ from cv_foundation.github_contracts import (
     GithubSummaryState,
 )
 from cv_foundation.settings import Settings
+from cv_worker.cv_links import CvLinks
 from cv_worker.github_profile import FetchedAccount, GithubError, fetch_account
 from cv_worker.local_ai.github_summary import SummarySource, summary_sources, write_summary
 from cv_worker.local_ai.supervisor import INTERRUPTED, LocalAIError, ModelRole
 
 from cv_api.ai_assessments import TASK_BUSY, AiJobRunner, ModelTask
 from cv_api.documents import DocumentError, Documents
-
-if TYPE_CHECKING:
-    from cv_worker.cv_links import CvLinks
 
 MAX_FETCHES = 2
 FETCH_TIMEOUT_MS = 30_000
@@ -58,9 +56,12 @@ ERRORS: dict[str, tuple[int, str]] = {
     "GITHUB_FAILED": (503, "GitHub trả lời không như mong đợi. Hãy thử lại."),
 }
 
-type LinkFinder = Callable[[str, UUID, int, UUID], CvLinks]
 type PdfAuthorizer = Callable[[str, UUID, int, UUID], UUID]
 type ReadinessCheck = Callable[[], str | None]
+
+
+class LinkReader(Protocol):
+    def read(self, token: str, candidate: UUID, revision: int, document: UUID, /) -> CvLinks: ...
 
 
 class GithubFetch(Protocol):
@@ -124,16 +125,6 @@ def authorize_pdf(documents: Documents | None, max_bytes: int) -> PdfAuthorizer:
     return authorize
 
 
-def unwired_links(authorize: PdfAuthorizer) -> LinkFinder:
-    """Fail-closed placeholder until Part 1's CV link reader is wired in `app.py`."""
-
-    def find(proof: str, candidate: UUID, revision: int, document: UUID) -> CvLinks:
-        authorize(proof, candidate, revision, document)
-        raise _refusal(ACCOUNT_NOT_IN_CV)
-
-    return find
-
-
 @dataclass(frozen=True)
 class _Scope:
     """Which candidate and CV a summary belongs to: its context in the runner."""
@@ -145,21 +136,21 @@ class _Scope:
 class GithubReader:
     def __init__(
         self,
-        find_links: LinkFinder,
+        links: LinkReader,
         authorize: PdfAuthorizer,
         readiness: ReadinessCheck,
         runner: AiJobRunner | None,
         settings: Settings,
         fetch: GithubFetch = fetch_account,
     ) -> None:
-        self.find_links, self.authorize, self.readiness = find_links, authorize, readiness
+        self.links, self.authorize, self.readiness = links, authorize, readiness
         self.runner, self.settings, self.fetch = runner, settings, fetch
         self._slots = BoundedSemaphore(MAX_FETCHES)
 
     def read(
         self, proof: str, candidate_id: UUID, revision: int, document_id: UUID, body: GithubRequest
     ) -> GithubReport:
-        links = self.find_links(proof, candidate_id, revision, document_id)
+        links = self.links.read(proof, candidate_id, revision, document_id)
         matched = _matched_account(links, body.account)
         if matched is None:
             raise _refusal(ACCOUNT_NOT_IN_CV)

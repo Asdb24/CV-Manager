@@ -40,6 +40,7 @@ from cv_worker.github_profile import (
     ProjectText,
     fetch_account,
 )
+from cv_worker.github_text import clean_field, clean_readme
 
 FIXED_NOW = datetime(2026, 12, 29, 10, 30, 0, tzinfo=UTC)
 ALLOWED_WIRE_HEADERS = frozenset(
@@ -461,10 +462,41 @@ def test_same_origin_redirect_followed_and_cross_host_redirect_refused(
         "https://evil.example/users/ung-vien-mau",
         "https://sub.api.github.com/users/ung-vien-mau",
         "https://api.github.com:8443/users/ung-vien-mau",
+        "https://[invalid/users/ung-vien-mau",
+        "https://api.github.com/users/ung-vien-mau\r\nX-Injected: 1",
+        "https://api.github.com/users/caf\xe9",
     ):
         with pytest.raises(GithubError) as refused:
             handler.redirect_request(req, None, 301, "Moved", {}, bad_url)
         assert refused.value.code == GITHUB_FAILED
+
+    # Malformed or non-ASCII Location headers over HTTP must yield GITHUB_FAILED cleanly.
+    def redirect_to(location: str) -> HandlerFn:
+        def route(_req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+            return FakeResponse(status=301, headers={"Location": location})
+
+        return route
+
+    for bad_location in ("https://[invalid/users/ung-vien-mau", "/users/caf\xe9"):
+        malformed_redirect = serve(redirect_to(bad_location))
+        with pytest.raises(GithubError) as malformed_caught:
+            fetch_account(
+                "ung-vien-mau", timeout_ms=5000, now=_now, origin=malformed_redirect.origin
+            )
+        _assert_clean_error(malformed_caught, GITHUB_FAILED)
+
+    # Redirect self-loop must fail cleanly instead of hanging.
+    loop_server = serve(lambda req, _stop: FakeResponse(status=301, headers={"Location": req.path}))
+    with pytest.raises(GithubError) as loop_caught:
+        fetch_account("ung-vien-mau", timeout_ms=5000, now=_now, origin=loop_server.origin)
+    _assert_clean_error(loop_caught, GITHUB_FAILED)
+    assert len(loop_server.requests) == 1
+
+    # Query/fragment suffixes on origin must be rejected.
+    for bad_origin in ("https://api.github.com?", "https://api.github.com#"):
+        with pytest.raises(GithubError) as origin_caught:
+            fetch_account("ung-vien-mau", timeout_ms=5000, now=_now, origin=bad_origin)
+        _assert_clean_error(origin_caught, GITHUB_FAILED)
 
 
 # --- Validation of account and repository names ---
@@ -599,6 +631,8 @@ def test_error_offline_on_dns_and_tls(
         json.dumps(
             {"login": "ung-vien-mau", "created_at": "2022-01-01", "public_repos": True}
         ).encode("utf-8"),
+        b'{"public_repos": ' + b"9" * 5000 + b"}",
+        b"[" * 2000 + b"]" * 2000,
     ],
 )
 def test_error_failed_on_malformed_json(
@@ -607,6 +641,15 @@ def test_error_failed_on_malformed_json(
     server = serve(lambda _req, _stop: FakeResponse(body=bad_body))
     with pytest.raises(GithubError) as caught:
         fetch_account("ung-vien-mau", timeout_ms=5000, now=_now, origin=server.origin)
+    _assert_clean_error(caught, GITHUB_FAILED)
+
+
+def test_oversized_content_length_digits_fail_cleanly(
+    serve: Callable[[HandlerFn], FakeGithub],
+) -> None:
+    huge_header = serve(lambda _req, _stop: FakeResponse(headers={"Content-Length": "9" * 5000}))
+    with pytest.raises(GithubError) as caught:
+        fetch_account("ung-vien-mau", timeout_ms=5000, now=_now, origin=huge_header.origin)
     _assert_clean_error(caught, GITHUB_FAILED)
 
 
@@ -848,3 +891,48 @@ def test_text_and_readme_sanitization_strips_script_bidi_markdown_and_truncates_
     kept_lines = long_text.split("\n")
     assert all(line.endswith(line_unit) for line in kept_lines)
     assert len(long_text) + 1 + len(f"{len(kept_lines):03d}: {line_unit}") > README_CHARACTERS
+
+
+def test_github_text_public_helpers_handle_edge_cases_and_pathological_markdown() -> None:
+    assert clean_field(None, FIELD_CHARACTERS) is None
+    assert clean_field("   \u202e\x00\t  ", FIELD_CHARACTERS) is None
+    assert clean_field("  A\u200b  B  ", 0) is None
+    assert clean_field("  Xin   chào  ", 5) == "Xin c"
+
+    # Markdown links with balanced parentheses, angle-bracket URLs and nested image alt brackets.
+    md = (
+        "Xem [Python](https://en.wikipedia.org/wiki/Python_(programming_language)) "
+        "và [Hướng dẫn](<https://docs.example/a (b)>).\n"
+        "![Trạng thái [đạt]](https://img.example/ok.svg)Dòng sau ảnh.\n"
+        "Text ![unclosed note and see ![badge [v1]](https://img.example/v1.svg) end\n"
+        "Intro\n<!-->Keep after empty comment\n<!--->Keep after 3-dash comment\n"
+        "</script>Orphan closer kept clean.\n"
+        "Inline ```code``` stays visible.\n"
+    ).encode()
+    assert clean_readme(md) == (
+        "Xem Python và Hướng dẫn.\n"
+        "Dòng sau ảnh.\n"
+        "Text ![unclosed note and see end\n"
+        "Intro\n"
+        "Keep after empty comment\n"
+        "Keep after 3-dash comment\n"
+        "Orphan closer kept clean.\n"
+        "Inline ```code``` stays visible."
+    )
+    assert clean_readme(b"<scr</style>ipt>evil()</script>") is None
+    assert clean_readme(b"<sty</script>le>body{}</style>") is None
+    assert clean_readme(b"<scr</st</style>yle>ipt>alert(1)</scr</st</style>yle>ipt>") is None
+    assert clean_readme(b"<scr</st</style>yle>ipt>evil()</script>") is None
+
+    # Pathological inputs that would trigger quadratic backtracking in naive regexes finish cleanly.
+    for payload in (
+        b"[" * 40_000,
+        b"![" * 40_000,
+        b"![a [b] " * 10_000,
+        (b"![[x]" * 25_000) + b"](" + (b"a" * 130_000),
+        b"[a](()" * 20_000,
+        b"<script " * 20_000,
+        b"[ref]: " + b"." * 40_000 + b" bad",
+    ):
+        cleaned = clean_readme(payload)
+        assert cleaned is not None and len(cleaned) <= README_CHARACTERS

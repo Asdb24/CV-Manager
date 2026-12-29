@@ -45,14 +45,36 @@ PROJECT_MARKER_CLOSE = ">>>"
 PROJECT_END_MARKER = "<<<KET_THUC_DU_AN>>>"
 _FORGED_MARKER = re.compile(r"<{3,}|>{3,}")
 
-# Scoring, praise, criticism or hiring-verdict words forbidden in summary statements.
-_JUDGEMENT_LIST = (
-    "xuất sắc, tuyệt vời, hoàn hảo, tài năng, rất giỏi, rất tốt, yếu kém, kém cỏi, đánh giá cao,"
-    " nên tuyển, đáng tuyển, đề xuất tuyển, nên loại, mời phỏng vấn, nên phỏng vấn,"
-    " phù hợp với vị trí, phù hợp vị trí, ứng viên phù hợp, đạt yêu cầu, xếp loại,"
-    " trình độ cao, trình độ thấp, điểm"
+# Scoring, praise, criticism or hiring-verdict phrases forbidden in summary statements.
+JUDGEMENT_WORDS: tuple[str, ...] = (
+    "xuất sắc",
+    "tuyệt vời",
+    "hoàn hảo",
+    "tài năng",
+    "rất giỏi",
+    "rất tốt",
+    "yếu kém",
+    "kém cỏi",
+    "đánh giá cao",
+    "nên tuyển",
+    "đáng tuyển",
+    "đề xuất tuyển",
+    "nên loại",
+    "mời phỏng vấn",
+    "nên phỏng vấn",
+    "phù hợp với vị trí",
+    "phù hợp vị trí",
+    "ứng viên phù hợp",
+    "đạt yêu cầu",
+    "xếp loại",
+    "trình độ cao",
+    "trình độ thấp",
+    "chấm điểm",
+    "cho điểm",
+    "điểm số",
+    "điểm mạnh",
+    "điểm yếu",
 )
-JUDGEMENT_WORDS: tuple[str, ...] = tuple(w.strip() for w in _JUDGEMENT_LIST.split(","))
 
 SUMMARY_SYSTEM_PROMPT = f"""Bạn tóm tắt nội dung công khai từ các dự án GitHub để nhân viên tuyển
 dụng biết từng dự án làm gì, dùng công nghệ gì và phần việc nào được ghi rõ là tác giả làm.
@@ -196,7 +218,7 @@ def _judgement_pattern(words: tuple[str, ...]) -> re.Pattern[str]:
 
 
 def _has_judgement(text: str) -> bool:
-    folded = text.casefold()
+    folded = normalize(text).casefold()
     return bool(JUDGEMENT_WORDS) and _judgement_pattern(JUDGEMENT_WORDS).search(folded) is not None
 
 
