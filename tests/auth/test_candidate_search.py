@@ -28,7 +28,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 from test_candidate_limits_configuration import advance, business, service
 
-from scripts import phase11_configure_limits as limits_operator
+from scripts import candidate_limits as limits_operator
 
 HEAD = "0038_candidate_search"
 PREDECESSOR = "0037_candidate_limits"

@@ -1,6 +1,5 @@
-import { evidenceScratch } from "../../scripts/evidence.mjs";
 import { test, expect } from "@playwright/test";
-import { projection } from "../../scripts/config.mjs";
+import { projection, root } from "../../scripts/config.mjs";
 import path from "node:path";
 
 const client = projection(
@@ -8,6 +7,7 @@ const client = projection(
   process.env["APP_CONFIG_FILE"],
   process.env["APP_PROFILE"],
 );
+const screenshots = path.join(root, ".local/ui-shell/screenshots");
 for (const colorScheme of ["light", "dark"] as const) {
   for (const [kind, origin, sizes] of [
     [
@@ -169,7 +169,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         expect(errors).toEqual([]);
         await page.screenshot({
           path: path.join(
-            evidenceScratch("screenshots"),
+            screenshots,
             `${kind}-${String(width)}x${String(height)}-${colorScheme}.png`,
           ),
           fullPage: true,

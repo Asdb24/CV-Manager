@@ -34,8 +34,6 @@ from test_rubric_sql_migration import (
 from test_rubric_sql_structure import command as rubric_command
 from test_rubrics import body, definition_body, setup_job
 
-from scripts.rubric_sql_observations import retain
-
 pytest_plugins = ["test_companies"]
 HEAD = "0035_rubric_utf8_terms"
 PREDECESSOR = "0032_rubric_text_readability"
@@ -124,7 +122,7 @@ def test_restricted_jd_dates_reject_atomically_and_leave_keys_usable(
 ) -> None:
     w, a = workspace, authority
     c = company_create(w, a, "SYNTHETIC date contract")["id"]
-    for index, value in enumerate(INVALID_DATES):
+    for value in INVALID_DATES:
         p = position_create(w, a, c)
         endpoint = prefix(c) + "/" + p["id"] + "/jd-versions"
         key = uuid4()
@@ -133,32 +131,16 @@ def test_restricted_jd_dates_reject_atomically_and_leave_keys_usable(
             endpoint, headers=a.headers(str(key)), json=jd_body(a, p, reference_date=value)
         )
         assert http.status_code == 422 and rows(w) == before
-        rejected = []
         for _ in range(2):
             with pytest.raises(PositionError, match="POSITION_INPUT_INVALID"):
                 jd_command(w, a, c, p, value, key)
             assert rows(w) == before
             history = w.client.get(endpoint, headers=a.headers(), params={})
             assert history.status_code == 200 and history.json()["items"] == []
-            rejected.append(
-                {"rows": rows(w), "history": history.json(), "status": history.status_code}
-            )
         saved = jd_command(w, a, c, p, "2024-02-29", key)
         after = rows(w)
         replay = jd_command(w, a, c, p, "2024-02-29", key)
         assert saved["jd"]["id"] == replay["jd"]["id"] and replay["replayed"] and rows(w) == after
-        retain(
-            "date-rejection-" + str(index),
-            {
-                "input": value,
-                "before": before,
-                "rejected": rejected,
-                "saved": saved,
-                "replay": replay,
-                "after_saved": after,
-                "after_replay": rows(w),
-            },
-        )
 
 
 def test_boundary_dates_and_explicit_null_roundtrip(
@@ -222,12 +204,10 @@ def test_quality_parity_at_actual_command_and_draft_readback(
     key = uuid4()
     http = w.client.post(endpoint, headers=a.headers(str(key)), json=bad)
     assert http.status_code == 422 and rows(w) == before
-    rejected = []
     for _ in range(2):
         with pytest.raises(PositionError, match="RUBRIC_APPROVAL_INCOMPLETE"):
             rubric_command(w, a, c, p, bad, key)
         assert rows(w) == before
-        rejected.append(rows(w))
     saved = rubric_command(w, a, c, p, good, key)
     after = rows(w)
     replay = rubric_command(w, a, c, p, good, key)
@@ -245,19 +225,6 @@ def test_quality_parity_at_actual_command_and_draft_readback(
     draft = rubric_command(w, a, c, p, bad, uuid4())
     read_draft = w.client.get(endpoint + "/" + draft["result_id"], headers=a.headers(), params={})
     assert read_draft.status_code == 200 and not read_draft.json()["quality"]["approval_ready"]
-    retain(
-        "quality-" + case,
-        {
-            "before": before,
-            "rejected": rejected,
-            "saved": saved,
-            "replay": replay,
-            "after_saved": after,
-            "after_replay": after,
-            "approved_read": read.json(),
-            "draft_read": read_draft.json(),
-        },
-    )
 
 
 PROTECTED_TERMS = (
@@ -290,7 +257,6 @@ def test_protected_term_utf8_whitespace_and_normalization_match_python(
     good.update(status="approved", reviewed_warnings=["SEMANTIC_REVIEW:practice"])
     endpoint = prefix(c) + "/" + p["id"] + "/rubric-definitions"
     before = rows(w)
-    observed = []
     for term in PROTECTED_TERMS:
         for variant in [term, unicodedata.normalize("NFD", term.upper()).replace(" ", "\t")]:
             bad = deepcopy(good)
@@ -305,8 +271,6 @@ def test_protected_term_utf8_whitespace_and_normalization_match_python(
                 with pytest.raises(PositionError, match="RUBRIC_APPROVAL_INCOMPLETE"):
                     rubric_command(w, a, c, p, bad, key)
                 assert rows(w) == before
-            observed.append({"term": term, "variant": variant, "http_status": http.status_code})
-    retain("protected-term-utf8-parity", {"observed": observed, "before": before, "after": rows(w)})
 
 
 def test_protected_term_upgrade_refuses_existing_approved_without_rewriting_history(
@@ -328,18 +292,6 @@ def test_protected_term_upgrade_refuses_existing_approved_without_rewriting_hist
         with pytest.raises(Exception, match="RUBRIC_EXISTING_QUALITY_INVALID"):
             migrate(w, "upgrade", HEAD)
         assert rows(w) == before and catalog(w) == cat
-        retain(
-            "protected-term-utf8-install-refusal",
-            {
-                "predecessor": predecessor,
-                "saved": saved,
-                "read": read,
-                "before": before,
-                "after": rows(w),
-                "before_catalog": cat,
-                "after_catalog": catalog(w),
-            },
-        )
 
 
 def test_unicode_identity_matches_pinned_python_on_casefold_whitespace_and_boundaries(
@@ -378,14 +330,6 @@ def test_unicode_identity_matches_pinned_python_on_casefold_whitespace_and_bound
             (values,),
         ).fetchall()
     assert actual == [(value, text_identity(value)) for value in values]
-    retain(
-        "unicode-identity-parity",
-        {
-            "unicode_version": unicodedata.unidata_version,
-            "observations": actual,
-            "expected": [(v, text_identity(v)) for v in values],
-        },
-    )
 
 
 @pytest.mark.parametrize(
@@ -399,7 +343,6 @@ def test_predecessor_failure_and_transactional_install_refusal_or_preservation(
     ) as w:
         a = company_authority(w)
         c, p, j, s = legacy_setup_job(w, a)
-        before_observation = {}
         if case == "jd_infinity":
             saved = legacy_position_command(
                 w,
@@ -424,13 +367,6 @@ def test_predecessor_failure_and_transactional_install_refusal_or_preservation(
                 assert raw is not None and raw[0]["reference_date"] == "infinity"
                 with pytest.raises(ValueError):
                     JDRecord.model_validate(raw[0])
-            # Current HTTP depends on v2, unavailable in this explicit0032 fixture.
-            before_observation = {
-                "sql_committed": True,
-                "projection_decode_refused": True,
-                "current_http_executed": False,
-                "saved": saved,
-            }
         else:
             data = definition_body(p, j, s)
             data.update(status="approved", reviewed_warnings=["SEMANTIC_REVIEW:practice"])
@@ -439,12 +375,6 @@ def test_predecessor_failure_and_transactional_install_refusal_or_preservation(
             saved = legacy_rubric_command(w, a, c, p, data, uuid4())
             read = legacy_rubric_read(w, a, p["id"], saved["result_id"])
             assert read["quality"]["approval_ready"] == (case == "valid")
-            before_observation = {
-                "sql_committed": True,
-                "history_projection_decoded": True,
-                "current_http_executed": False,
-                "quality": read["quality"],
-            }
         before, cat = rows(w), catalog(w)
         if case == "valid":
             migrate(w, "upgrade", HEAD)
@@ -464,18 +394,6 @@ def test_predecessor_failure_and_transactional_install_refusal_or_preservation(
             ):
                 migrate(w, "upgrade", HEAD)
             assert rows(w) == before and catalog(w) == cat
-        retain(
-            "install-" + case,
-            {
-                "predecessor": PREDECESSOR,
-                "case": case,
-                "before_observation": before_observation,
-                "before": before,
-                "after": rows(w),
-                "before_catalog": cat,
-                "after_catalog": catalog(w),
-            },
-        )
 
 
 def test_new_empty_migration_downgrade_and_upgrade(

@@ -93,7 +93,7 @@ staff authentication. Missing or incompatible limits return the safe
 `CANDIDATE_CONFIGURATION_INVALID`/503; staff authentication and company operations
 retain their own authority checks.
 
-The explicit `scripts.phase11_configure_limits` development/test command requires
+The explicit `scripts.candidate_limits` development/test command requires
 `--database-config`, `--app-config`, `--profile`, `--instance-id` and
 `--expected-revision`, plus the configured API database secret environment.
 It verifies that both configurations identify the same existing synthetic target,

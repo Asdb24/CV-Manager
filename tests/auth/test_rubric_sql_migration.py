@@ -20,8 +20,6 @@ from test_companies import Authority, company_authority, historical_transaction
 from test_rubric_sql_structure import snapshot
 from test_rubrics import definition_body
 
-from scripts.rubric_sql_observations import retain
-
 PREDECESSOR = "0030_rubric_feature_guard"
 HEAD = "0032_rubric_text_readability"
 
@@ -264,21 +262,6 @@ def test_populated_forward_or_refused_install_preserves_all_bytes(
             with pytest.raises(RuntimeError, match="POPULATED_DOWNGRADE_FORBIDDEN"):
                 migrate(w, "downgrade", PREDECESSOR)
             assert snapshot(w) == after and catalog(w) == after_catalog
-        retain(
-            "migration-" + case,
-            {
-                "case": case,
-                "before": before,
-                "before_catalog": before_catalog,
-                "after": after,
-                "after_catalog": after_catalog,
-                "error": None if case == "valid" else "RUBRIC_EXISTING_STRUCTURE_INVALID",
-                "history_projection_decoded": case == "valid",
-                "downgrade_refused": case == "valid",
-                "after_denied": snapshot(w),
-                "catalog_after_denied": catalog(w),
-            },
-        )
 
 
 def test_empty_database_can_downgrade_then_upgrade_under_existing_policy(
@@ -293,17 +276,6 @@ def test_empty_database_can_downgrade_then_upgrade_under_existing_policy(
         assert not any("rubric_structure_v1" in row[0] for row in old_catalog["functions"])
         migrate(w, "upgrade", "head")
         assert catalog(w)["revision"] == [(HEAD,)] and snapshot(w) == before
-        retain(
-            "migration-empty",
-            {
-                "case": "empty",
-                "before": before,
-                "after_down": after_down,
-                "after_up": snapshot(w),
-                "down_revision": old_catalog["revision"],
-                "up_revision": catalog(w)["revision"],
-            },
-        )
 
 
 TEXT_CASES = [
@@ -350,7 +322,6 @@ def test_text_predecessor_rows_are_preserved_or_refused(
         )
         before, before_catalog = snapshot(w), catalog(w)
         error = "RUBRIC_EXISTING_TEXT_INVALID" if source else "RUBRIC_EXISTING_STRUCTURE_INVALID"
-        history_status: str | None = None
         if case == "valid_text_predecessor":
             migrate(w, "upgrade", "head")
             from cv_api import companies, positions
@@ -360,7 +331,6 @@ def test_text_predecessor_rows_are_preserved_or_refused(
             after, after_catalog = snapshot(w), catalog(w)
             assert after == before and after_catalog["revision"] == [(HEAD,)]
             read = legacy_rubric_read(w, a, p["id"], saved["result_id"])
-            history_status = "decoded"
             assert read["status"] == "approved"
             with pytest.raises(RuntimeError, match="POPULATED_DOWNGRADE_FORBIDDEN"):
                 migrate(w, "downgrade", predecessor)
@@ -370,18 +340,3 @@ def test_text_predecessor_rows_are_preserved_or_refused(
                 migrate(w, "upgrade", "head")
             after, after_catalog = snapshot(w), catalog(w)
             assert after == before and after_catalog == before_catalog
-        retain(
-            "migration-" + case,
-            {
-                "case": case,
-                "before": before,
-                "before_catalog": before_catalog,
-                "after": after,
-                "after_catalog": after_catalog,
-                "error": None if case == "valid_text_predecessor" else error,
-                "history_status": history_status,
-                "downgrade_refused": case == "valid_text_predecessor",
-                "after_denied": snapshot(w),
-                "catalog_after_denied": catalog(w),
-            },
-        )

@@ -15,5 +15,3 @@ contracts/generated
 # Vendored upstream copies and byte-frozen evidence fixtures keep their exact bytes.
 packages/ui/src/reference/vendor
 tests/auth/fixtures
-# Generated verification catalogs are rewritten by tooling, not by hand.
-infra/verification

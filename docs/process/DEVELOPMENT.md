@@ -601,13 +601,9 @@ uv run python scripts/test_postgres.py stop
 PostgreSQL trên Windows tạo một tiến trình cho mỗi kết nối. Không chạy hai bộ `tests/auth`
 song song trên cùng một cluster: Windows có thể dừng tiến trình con (mã `0xC0000142`).
 
-## Công cụ lịch sử
+## Kiểm thử hợp đồng và máy khách API
 
-Một phần `scripts/verification/` và các script `scripts/phase*.py` còn lại thuộc quy trình
-bằng chứng cũ, được giữ lại cho các script và kiểm thử còn đang gọi chúng. Một số test Node
-(`tests/runtime.mjs`, `tests/ui-accessibility-repair.mjs`) vẫn cần `CV_EVIDENCE_CONTEXT`;
-`node scripts/tasks.mjs test` và `scripts/clients.mjs check` chạy bình thường không cần
-ngữ cảnh bằng chứng. CI không chạy các kiểm thử cần ngữ cảnh bằng chứng; máy khách API được
-CI kiểm bằng cách chạy `clients.mjs generate` rồi xem `git diff` có rỗng không. Các test
-trong `tests/auth` chỉ ghi bằng chứng khi có `CV_EVIDENCE_CONTEXT`; không có thì chạy như
-test thường.
+`node scripts/tasks.mjs test` chạy `pytest tests/python`, toàn bộ kiểm thử hợp đồng Node
+(bao gồm `tests/runtime.mjs`) và `scripts/clients.mjs check`. CI chạy bộ kiểm thử hợp đồng
+Node (bao gồm `tests/runtime.mjs`) và kiểm máy khách API bằng cách chạy
+`scripts/clients.mjs generate` rồi kiểm tra `git diff` rỗng.

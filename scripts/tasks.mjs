@@ -26,6 +26,7 @@ const clientTests = [
   "presentation",
   "report-print",
   "request-retry",
+  "runtime",
   "screening-orchestrator",
   "selection",
   "session-forbidden",
@@ -112,12 +113,21 @@ function appEnvironment(component) {
     ...process.env,
     APP_CONFIG_FILE: path.resolve(root, args[positions.config + 1]),
     APP_PROFILE: args[positions.profile + 1],
+    PYTHONDONTWRITEBYTECODE: "1",
     CV_CLIENT_CONFIG: JSON.stringify(config),
     CV_DESKTOP_ORIGIN: config.desktop_origin,
     CV_WEB_ORIGIN: config.web_origin,
     CV_PUBLIC_API_ORIGIN: config.api_origin,
     CV_REQUEST_TIMEOUT_MS: String(config.request_timeout_ms),
   };
+}
+function next(mode, env) {
+  const { web_host: host, web_port: port } = JSON.parse(env.CV_CLIENT_CONFIG);
+  const argv = [mode];
+  if (mode === "dev" || mode === "build") argv.push("--webpack");
+  if (mode === "dev" || mode === "start")
+    argv.push("--hostname", host, "--port", String(port));
+  js("next/dist/bin/next", argv, path.join(root, "apps/web"), env);
 }
 switch (task) {
   case "install:frozen":
@@ -194,27 +204,36 @@ switch (task) {
       "apps/desktop/src-tauri/Cargo.toml",
     ]);
     break;
-  case "typecheck":
+  case "typecheck": {
+    const configFile = path.join(root, "infra/config/test.json");
+    const client = projection("web", configFile, "test");
     // Explicit isolated test fixture for framework route generation, not runtime fallback.
-    run(
-      python,
-      ["-B", "-m", "scripts.verification.workspaces", "next", "typegen"],
-      root,
-      {
-        ...process.env,
-        APP_CONFIG_FILE: path.join(root, "infra/config/test.json"),
-        APP_PROFILE: "test",
-      },
-    );
+    js("next/dist/bin/next", ["typegen"], path.join(root, "apps/web"), {
+      ...process.env,
+      APP_CONFIG_FILE: configFile,
+      APP_PROFILE: "test",
+      PYTHONDONTWRITEBYTECODE: "1",
+      CV_CLIENT_CONFIG: JSON.stringify(client),
+      CV_DESKTOP_ORIGIN: client.desktop_origin,
+      CV_WEB_ORIGIN: client.web_origin,
+      CV_PUBLIC_API_ORIGIN: client.api_origin,
+      CV_REQUEST_TIMEOUT_MS: String(client.request_timeout_ms),
+    });
     for (const pkg of [
       "packages/api-client",
       "packages/ui",
       "apps/desktop",
+      "apps/web",
       "tests/ui",
     ])
-      js("typescript/bin/tsc", ["-p", path.join(pkg, "tsconfig.json")]);
+      js("typescript/bin/tsc", [
+        "-p",
+        path.join(pkg, "tsconfig.json"),
+        ...(pkg === "apps/web" ? ["--incremental", "false"] : []),
+      ]);
     run(python, ["-m", "mypy"]);
     break;
+  }
   case "test":
     run(python, ["-m", "pytest", "tests/python"]);
     for (const name of clientTests)
@@ -235,65 +254,6 @@ switch (task) {
     break;
   case "migration:check":
     run(python, ["scripts/migration_check.py"]);
-    run(python, ["scripts/database_migration_check.py", ...args]);
-    run(python, ["scripts/database_legacy_precision_check.py", ...args]);
-    break;
-  case "database:check": {
-    if (positions.config < 0 || !args[positions.config + 1])
-      throw new Error("EXPLICIT_DATABASE_TEST_CONFIG_REQUIRED");
-    run(python, ["scripts/migration_check.py"]);
-    const cluster = "scripts/database_cluster.py";
-    function clusterIsRunning() {
-      const result = invoke(
-        python,
-        [cluster, "status", ...args],
-        root,
-        process.env,
-        ["ignore", "pipe", "inherit"],
-      );
-      if (result.status !== 0)
-        throw new Error("DATABASE_CLUSTER_STATUS_FAILED");
-      return JSON.parse(result.stdout.toString()).running === true;
-    }
-    const wasRunning = clusterIsRunning();
-    let code = 0;
-    try {
-      for (const command of [
-        [cluster, "start", ...args],
-        [
-          "scripts/database_migrate.py",
-          "upgrade",
-          "0017_used_definition_seals",
-          ...args,
-        ],
-        [
-          "-m",
-          "pytest",
-          "tests/database",
-          "--database-config",
-          args[positions.config + 1],
-          "-q",
-        ],
-        ["scripts/database_query_evidence.py", ...args],
-        ["scripts/database_catalog.py", ...args],
-      ]) {
-        const result = invoke(python, command);
-        if (result.status !== 0) {
-          code = result.status ?? 1;
-          break;
-        }
-      }
-    } finally {
-      if (!wasRunning && clusterIsRunning()) {
-        const stopped = invoke(python, [cluster, "stop", ...args]);
-        if (stopped.status !== 0 && code === 0) code = stopped.status ?? 1;
-      }
-    }
-    if (code !== 0) process.exit(code);
-    break;
-  }
-  case "infra:check":
-    run(python, ["-m", "scripts.infra_check"]);
     break;
   case "licenses:record":
     run(python, ["scripts/licenses.py"]);
@@ -312,12 +272,7 @@ switch (task) {
       );
     }
     if (webEnv) {
-      run(
-        python,
-        ["-B", "-m", "scripts.verification.workspaces", "next", "build"],
-        root,
-        webEnv,
-      );
+      next("build", webEnv);
     }
     if (desktopEnv) {
       mkdirSync(path.join(root, ".local"), { recursive: true });
@@ -344,41 +299,21 @@ switch (task) {
       appEnvironment("desktop"),
     );
     break;
-  case "dev:web": {
-    const env = appEnvironment("web");
-    run(
-      python,
-      ["-B", "-m", "scripts.verification.workspaces", "next", "dev"],
-      root,
-      env,
-    );
+  case "dev:web":
+    next("dev", appEnvironment("web"));
+    break;
+  case "verify:ui":
+  case "verify:ui:dev": {
+    appEnvironment("desktop");
+    const webEnv = appEnvironment("web");
+    if (task === "verify:ui") next("build", webEnv);
+    const config =
+      task === "verify:ui:dev"
+        ? "tests/ui/playwright.dev.config.ts"
+        : "tests/ui/playwright.config.ts";
+    js("@playwright/test/cli.js", ["test", "-c", config], root, webEnv);
     break;
   }
-  case "verify:ui":
-  case "verify:ui:dev":
-    appEnvironment("desktop");
-    run(
-      python,
-      [
-        "-B",
-        "-m",
-        "scripts.verification.workspaces",
-        "browser",
-        ...(task === "verify:ui:dev" ? ["--development"] : []),
-      ],
-      root,
-      appEnvironment("web"),
-    );
-    break;
-  case "verify:audit":
-    appEnvironment("desktop");
-    js(
-      "@playwright/test/cli.js",
-      ["test", "-c", "tests/ui/playwright.audit.config.ts"],
-      root,
-      appEnvironment("web"),
-    );
-    break;
   default:
     throw new Error("UNKNOWN_REQUIRED_TASK");
 }

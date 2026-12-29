@@ -1,6 +1,6 @@
 # PostgreSQL data dictionary
 
-Generated from the actual migrated PostgreSQL catalog by `scripts/database_catalog.py`.
+Generated from the actual migrated PostgreSQL catalog.
 No recruitment records or credentials are exported. Read DATABASE_DESIGN.md for nullable semantics, authority, workflow and deletion limits.
 
 Catalog SHA-256: `17dfedd58061ddd11657748e37bf571479b153f09a04186c0bcf1788eb4537c0`.

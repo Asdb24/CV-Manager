@@ -27,8 +27,6 @@ from psycopg.types.json import Jsonb
 from test_companies import RoleAuthority, disable_staff
 from test_companies import create as company_create
 
-from scripts.verification.storage import Child
-
 pytest_plugins = ["test_companies"]
 
 
@@ -739,9 +737,7 @@ def test_model_free_core_and_actual_http_socket(
         assert not thread.is_alive()
 
 
-def test_actual_scoped_query_plans(
-    workspace: AuthWorkspace, authority: RoleAuthority, pytestconfig: pytest.Config
-) -> None:
+def test_actual_scoped_query_plans(workspace: AuthWorkspace, authority: RoleAuthority) -> None:
     w, a = workspace, authority
     c = company_create(w, a, "SYNTHETIC query company")["id"]
     with w.connect() as db:
@@ -797,18 +793,6 @@ def test_actual_scoped_query_plans(
         db.execute("SELECT cv.auth_validate_transaction()")
     assert plans[0]["plan"][0]["Plan"]["Actual Rows"] == w.settings.resources.position_page_size + 1
     assert plans[2]["plan"][0]["Plan"]["Actual Rows"] == w.settings.resources.position_page_size + 1
-    if pytestconfig.getoption("evidence_export"):
-        Child.from_environment().json(
-            "position-query-plans.json",
-            {
-                "role": "cv_runtime",
-                "observed_role_rls_forced_rls": observed,
-                "company_rows": w.configuration.synthetic_company_count,
-                "plans": plans,
-                "planner_forcing": False,
-                "forced_rls": True,
-            },
-        )
 
 
 def test_list_all_positions_across_companies_search_pagination_and_archive(

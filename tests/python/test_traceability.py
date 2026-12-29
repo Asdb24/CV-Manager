@@ -130,8 +130,8 @@ def test_a_done_row_needs_a_test_that_a_pull_request_workflow_runs() -> None:
         "on:\n  pull_request:\n    paths:\n      - tests/unrun.mjs\n"
         "jobs:\n  - run: pwsh -File tests/smoke.ps1\n"
     )
-    manual = "on:\n  workflow_dispatch:\njobs:\n  - run: node tests/unrun.mjs\n"
-    workflows = {"ci.yml": CI, "release.yml": release, "quality.yml": manual}
+    manual_release = "on:\n  workflow_dispatch:\njobs:\n  - run: node tests/unrun.mjs\n"
+    workflows = {"ci.yml": CI, "release.yml": release}
     rows = {
         "tests/python/test_a.py": True,
         "tests/ui-format.mjs": True,
@@ -146,6 +146,13 @@ def test_a_done_row_needs_a_test_that_a_pull_request_workflow_runs() -> None:
         assert (problems == []) is runs, test
         if not runs:
             assert "XONG_WITHOUT_A_TEST_THAT_CI_RUNS" in problems[0]
+    manual_problems = check_table(
+        "| AAA-001 | a | XONG | `src/a.py` | `tests/unrun.mjs` | x |\n",
+        ["AAA-001"],
+        files,
+        {"ci.yml": CI, "release.yml": manual_release},
+    )
+    assert manual_problems and "XONG_WITHOUT_A_TEST_THAT_CI_RUNS" in manual_problems[0]
 
 
 def test_the_dropped_rows_match_the_owners_decision_in_both_documents() -> None:

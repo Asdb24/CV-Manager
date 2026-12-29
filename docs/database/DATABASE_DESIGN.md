@@ -102,7 +102,7 @@ Synthetic policy validity is test fixture authority only. No real recruitment so
 
 ## Query and index rationale
 
-The repeatable `database_query_evidence.py --config infra/config/database-test.json` uses configured volumes/page size and deterministic synthetic IDs in agency B. It runs ANALYZE, then measures queries through the actual `cv_runtime` login after session binding, outputting full JSON ANALYZE/BUFFERS plans, database revision and row counts.
+The baseline query-plan sample below ran ANALYZE against configured synthetic volumes and page size in agency B, then measured queries through the actual `cv_runtime` login after session binding with `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`. Runtime query-plan checks for companies and positions are exercised in `tests/auth/test_company_acceptance.py` and `tests/auth/test_positions.py`.
 
 | Planned query | Observed access path | Rationale |
 | --- | --- | --- |
@@ -114,7 +114,7 @@ The recorded sample contains 2,001 companies and 3,002 candidate/scope/applicati
 
 ## Migration and recovery limits
 
-The hash ledger in `contracts/migration-state.json` freezes every applied Python/SQL revision. `migration_check.py` checks the actual linear Alembic graph and exact file inventory/hashes. The canonical `migration:check --config ...` also runs a real disposable-database lifecycle. It cannot pass by checking a scaffold or offline SQL alone.
+The hash ledger in `contracts/migration-state.json` freezes every applied Python/SQL revision. `scripts/migration_check.py` (invoked by `npm run migration:check` and CI) checks the actual linear Alembic graph and exact file inventory/hashes. Real disposable-database upgrade, downgrade, and preservation lifecycles run in `tests/database` and `tests/auth` against clusters created by `scripts/test_postgres.py`.
 
 The lifecycle tests empty upgrade/downgrade/re-upgrade, preserves an existing company record across the public/advisory and subsequent forward migrations, and rejects populated downgrade. Empty downgrade is developer verification only. Backups, restore rehearsal, forward production recovery and artifact upgrades remain 16. Lifecycle preservation compares every pre-existing table across a forward upgrade from revision 0004, using two synthetic agencies with users/sessions, owned policies, companies/positions, JD/engine/rubric/criteria, candidates/scopes/contacts/profiles/applications and a separate preserved company. The evidence records exact per-table counts, including empty tables. New construction transaction metadata is excluded from the comparison of pre-existing business values. This does not claim production backup recovery.
 

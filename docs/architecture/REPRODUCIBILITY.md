@@ -34,12 +34,10 @@ The dependency ledger includes noninstalled foreign-platform optional npm packag
 | `npm run test` | Foundation and actual Windows file tests, real API/worker process lifecycle/port checks, generated client scratch/negative checks |
 | `npm run client:generate` | Export actual tagged FastAPI schemas and generate all four separated bindings |
 | `npm run client:check` | Re-export/regenerate in scratch and compare bytes; invoke actual checker against deliberately stale type/schema artifacts |
-| `npm run migration:check` | Check complete Alembic scaffold, owner 03 and zero revisions; no upgrade claim |
+| `npm run migration:check` | Check the linear Alembic revision graph and frozen migration file inventory/hashes |
 | `npm run build -- --config infra/config/development.json --profile development` | Build Vite, Next.js/TypeScript and actual Windows Tauri debug executable; no release bundle |
 | `npm run verify:ui -- --config infra/config/development.json --profile development` | Start real API, Vite and the completed production Next build; required viewports/themes, keyboard/state checks and screenshots |
 | `npm run verify:ui:dev -- --config infra/config/development.json --profile development` | Run the same 10 shell/state/keyboard checks with the actual Next development server |
-| `npm run verify:audit -- --config infra/config/development.json --profile development` | Actual Lighthouse audits of desktop/public shell; report automated accessibility findings and measurement limits |
-| `npm run infra:check` | Real Compose config checks for both synthetic profiles and rejection of missing secrets; no database starts |
 | `GET /ready` (`capabilities.local_ai`) | Local AI runtime and GGUF models are placed manually under `dependencies.runtime_root` and `dependencies.model_root` (see [DEVELOPMENT.md](../process/DEVELOPMENT.md) and [M2_LOCAL_AI.md](../design/M2_LOCAL_AI.md)); readiness checks every file in [model-manifest.json](../../contracts/model-manifest.json) by size and SHA-256 (rejecting unpinned `ggml*.dll`) plus prompt digests on a background thread without loading a model or downloading from the network. No external AI provider is supported |
 | `npm run licenses:record` | Save exact installed/locked upstream metadata, including optional platform dependencies |
 

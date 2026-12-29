@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -16,9 +14,6 @@ from cv_foundation.candidate_contracts import candidate_constraints
 from cv_foundation.database import SCHEMA_REVISION
 from psycopg.types.json import Jsonb
 from role_business_fixture import bootstrap_business
-
-from scripts.verification.core import private_path, read_json
-from scripts.verification.storage import Child
 
 
 @dataclass(repr=False)
@@ -104,29 +99,6 @@ def legacy_candidate_fixture(workspace: AuthWorkspace) -> LegacyCandidateFixture
             db.execute("SET CONSTRAINTS ALL IMMEDIATE")
             db.execute("SELECT cv.auth_validate_transaction()")
         result = row[0]
-
-        if os.environ.get("CV_EVIDENCE_CONTEXT"):
-            child = Child.from_environment()
-            run = read_json(child.folder / "run.json")
-            folder = private_path(
-                child.root,
-                Path(run["requirements_path"]).parent / "policy-exchanges" / run["run_id"],
-            )
-            folder.mkdir(parents=True, exist_ok=True)
-            # Synthetic request/response only, no authorization headers or tokens.
-            # Kept outside command scratch so the coordinator cannot export it.
-            with (folder / (uuid4().hex + ".json")).open("x", encoding="utf-8") as stream:
-                json.dump(
-                    {
-                        "kind": kind,
-                        "actual_sql_payload": request,
-                        "transport": "legacy restricted SQL, not HTTP",
-                        "actual_sql_result": result,
-                    },
-                    stream,
-                    ensure_ascii=False,
-                    indent=2,
-                )
         assert "policy_id" in result and result["policy_id"]
         return str(result["policy_id"])
 
