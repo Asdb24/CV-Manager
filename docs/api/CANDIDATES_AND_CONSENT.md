@@ -1,8 +1,7 @@
 # Candidate person, source and purpose-consent API
 
 Owner: Phase11. Current implementation is in progress; this contract does not
-establish runtime acceptance. See [status](../phases/PHASE_11_STATUS.md) and
-[owned requirements](../verification/phase-11/REQUIREMENTS.md).
+establish runtime acceptance.
 
 All operations require the current staff session. The backend derives the agency
 after authentication and checks the selected purpose grant. Requests cannot set a

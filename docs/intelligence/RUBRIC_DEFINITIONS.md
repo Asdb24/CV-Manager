@@ -1,7 +1,7 @@
 # Rubric definitions
 
-Phase 10 authors definitions. The current gate is recorded in [Phase10 status](../phases/PHASE_10_STATUS.md).
-The supplied contract and [owned amendment](../product/RUBRIC_AMENDMENT_2026_10_20.md) govern.
+Phase 10 authors definitions.
+[Owned amendment](../product/RUBRIC_AMENDMENT_2026_10_20.md) governs.
 
 An authored version pins one same-job JD, ordered stable criterion keys, exact decimal weights,
 five described levels, evidence requirements, source versions, mandatory predicates and a

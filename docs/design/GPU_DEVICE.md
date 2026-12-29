@@ -177,8 +177,8 @@ Máy RTX 4060 Laptop, cắm sạc, driver NVIDIA 621.47, ngày 26/12/2026. Lô 5
 
 ## Kiểm định
 
-- Bộ 24 CV phát triển chưa có nhãn và chưa có holdout (mục "Việc của chủ dự án" trong
-  `docs/process/STATUS.md`), nên chưa đo được đúng sai theo người chấm. Đo được: GPU có cho
+- Bộ 24 CV phát triển chưa có nhãn và chưa có holdout (quyết định 08/12/2026 trong
+  `docs/product/DEFERRED_SCOPE.md`), nên chưa đo được đúng sai theo người chấm. Đo được: GPU có cho
   **cùng kết quả như CPU** không. Chạy `ai_check` trên 24 CV với `device=cpu` và
   `device=cuda`, so mức, trạng thái "Chưa rõ" và trích dẫn từng tiêu chí; đo R1 (lặp lại), R2
   (RAM), R3 (thời gian).

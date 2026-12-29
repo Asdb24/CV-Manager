@@ -2,7 +2,7 @@
 title: Scope boundaries and deferred work
 version: 1.0
 date_created: 2026-10-12
-owner: Product authority from Phase 01 objective
+owner: Product authority
 tags: [scope, deferred]
 ---
 
@@ -24,11 +24,11 @@ The required scope is defined in [product](PRODUCT_SPEC.md), [quality](QUALITY_A
 
 External AI provider APIs are PROHIBITED, not an optional deferred integration. Required local AI failure never authorizes an external fallback. Real personal datasets, paid hosting signups and public external deployment are not authorized by this phase. Final approved synthetic HTTPS qualification remains mandatory in Phase 17; absence there is STOP.
 
-Mandatory future implementation is not deferred: public job browse/search/detail, anonymous text-PDF/contact/consent intake, connected staff publication/inbox/review, standalone/connected identity/data boundaries, genuine employee-Windows AI in both modes, canonical exact scores, five manual stages, reports, private runtimes, installer/portable and offline zero recipient technical setup. All are UNVERIFIED runtime until their primary owners execute acceptance. [The phase roadmap](../architecture/PHASE_ROADMAP.md) records ownership and exact prompt filenames; no future prompt is generated here.
+Mandatory future implementation is not deferred: public job browse/search/detail, anonymous text-PDF/contact/consent intake, connected staff publication/inbox/review, standalone/connected identity/data boundaries, genuine employee-Windows AI in both modes, canonical exact scores, five manual stages, reports, private runtimes, installer/portable and offline zero recipient technical setup. All are UNVERIFIED runtime until their primary owners execute acceptance.
 
 ## Phase 05 amendment (2026-10-14)
 
-The separately supplied Phase 05 prompt and user roadmap choice supersede remaining 18-phase numbers. Original definitions/IDs/dated evidence above remain intact. Current owner mappings are in [ACCEPTANCE_LEDGER](ACCEPTANCE_LEDGER.md) and exact order in [PHASE_ROADMAP](../architecture/PHASE_ROADMAP.md). Release payload recipes are Phase 34, GitHub-hosted Windows x64 builds Phase 40, clean offline qualification Phase 41, approved HTTPS Phase 42, and final measurements/handoff Phases 43–45. Packaging is per-user NSIS with retained LocalAppData data and single-EXE portable with a writable local NTFS sibling workspace. No local/self-hosted recipient-PC release packaging, automatic public Release or deployment is authorized. Runtime behavior remains UNVERIFIED at its new owner.
+This planning amendment supersedes the original 18-phase numbering while keeping the definitions and IDs above intact. Current owner mappings are in [ACCEPTANCE_LEDGER](ACCEPTANCE_LEDGER.md). Release payload recipes are Phase 34, GitHub-hosted Windows x64 builds Phase 40, clean offline qualification Phase 41, approved HTTPS Phase 42, and final measurements/handoff Phases 43–45. Packaging is per-user NSIS with retained LocalAppData data and single-EXE portable with a writable local NTFS sibling workspace. No local/self-hosted recipient-PC release packaging, automatic public Release or deployment is authorized. Runtime behavior remains UNVERIFIED at its new owner.
 
 ## Rubric assistant amendment (2026-12-03)
 

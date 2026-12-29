@@ -1,8 +1,7 @@
 # Quy trình phát triển
 
 Áp dụng cho mọi việc mới từ 18/11/2026. Tài liệu này thay các quy tắc bằng chứng cũ
-(seal, receipt, catalog hash, reviewer cố định) cho phần việc mới. Hồ sơ lịch sử của
-Phase 01–15 được giữ nguyên, không sửa.
+(seal, receipt, catalog hash, reviewer cố định) cho phần việc mới.
 
 ## Một thay đổi đi qua những bước nào
 
@@ -604,10 +603,11 @@ song song trên cùng một cluster: Windows có thể dừng tiến trình con 
 
 ## Công cụ lịch sử
 
-`tests/verification`, `scripts/verification/` và các script `scripts/phase*.py` còn lại thuộc
-quy trình bằng chứng cũ. Một số test Node (`tests/runtime.mjs`, `tests/ui-accessibility-repair.mjs`,
-`tests/quality-ci.mjs`) và lệnh `scripts/clients.mjs check` cần "evidence context" của công
-cụ đó. CI không chạy các phần này; máy khách API được CI kiểm bằng cách chạy `clients.mjs generate`
-rồi xem `git diff` có rỗng không. Các test trong `tests/auth` chỉ ghi
-bằng chứng khi có `CV_EVIDENCE_CONTEXT`; không có thì chạy như test thường. Workflow
-`quality.yml` (chạy tay) được giữ nguyên cho hồ sơ cũ.
+Một phần `scripts/verification/` và các script `scripts/phase*.py` còn lại thuộc quy trình
+bằng chứng cũ, được giữ lại cho các script và kiểm thử còn đang gọi chúng. Một số test Node
+(`tests/runtime.mjs`, `tests/ui-accessibility-repair.mjs`) vẫn cần `CV_EVIDENCE_CONTEXT`;
+`node scripts/tasks.mjs test` và `scripts/clients.mjs check` chạy bình thường không cần
+ngữ cảnh bằng chứng. CI không chạy các kiểm thử cần ngữ cảnh bằng chứng; máy khách API được
+CI kiểm bằng cách chạy `clients.mjs generate` rồi xem `git diff` có rỗng không. Các test
+trong `tests/auth` chỉ ghi bằng chứng khi có `CV_EVIDENCE_CONTEXT`; không có thì chạy như
+test thường.

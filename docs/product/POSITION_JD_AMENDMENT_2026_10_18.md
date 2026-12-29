@@ -7,10 +7,8 @@ owner: User authority; Phase09 implementation; AI A consolidated amendment
 
 # Phase09 owned amendment
 
-The separately supplied Phase09 prompt, revision `2026-10-18-three-model-ai-v4`,
-authorizes position operations and immutable JD versions after the bounded08, evidence
-Fix, PREP_02, v2 documentary and core-development readiness gates. Its actual execution
-outcome is recorded in [Phase09 status](../phases/PHASE_09_STATUS.md).
+Revision `2026-10-18-three-model-ai-v4` defines position operations and immutable JD
+versions after the core-development readiness gates.
 
 This amendment defines only Phase09 requirements and the references it exposes for later
 owners. AI A owns consolidation of the product/architecture/ledger before its experiment.
@@ -23,7 +21,7 @@ publication, rubric authoring, desktop position UI or restore is qualified here.
 | --- | --- | --- |
 | P09-SUP-01 | PRODUCT_SPEC/SCR-001–005 and PREP_02 SUP-01 describe0–4/Unknown and integer0–100 | Readiness references the prospective `ordinal-1-5-unknown-v1` definition, separate Unknown, exact weights100, exact total `sum(weight*level)/sum(weight)` and one final half-up rounding to two decimals. Phase10 authors the rubric/policy;17 implements arithmetic. No historical rating/engine/rubric/evaluation is converted. |
 | P09-SUP-02 | E5+d1,3 GiB and templates/no-third-model future plan | The intended future stack is E5 retrieval, d1 typed1–5/Unknown decisions and official Qwen3-1.7B Q8_0 as an unqualified Vietnamese generation candidate, sequential CPU residency under4,294,967,296 aggregate bytes, with90s assessment and separate120s generation bounds. Phase09 changes no executable AI settings, model manifest, assets or timers. AI A reconciles and qualification proves the full exact definition before16. |
-| P09-SUP-03 | Prior handoffs say09 NOT_STARTED and require successful PREP_03 | Accepted core readiness admits this separately supplied non-AI phase. The new Phase09 status alone records its result. Old pointers, STOPs and their dates remain unchanged; no successor starts automatically. |
+| P09-SUP-03 | Prior handoffs say09 NOT_STARTED and require successful PREP_03 | Accepted core readiness admits this non-AI scope. Prior STOPs and their dates remain unchanged; no successor starts automatically. |
 
 Unchanged current staff/purpose authority, final authorization, privacy, manual stages,
 history, forward migrations, related-write/idempotency/audit transactions and realm
@@ -48,7 +46,7 @@ The corrected diagnostic observer's bounded PASS does not qualify AI quality or 
 P09-001–008 support DOM-002, DAT-001/002, SEC-001–004 and CFG-001/002/005 in this API
 scope. Full rubric/position UI remains10; operational company restore remains12 under
 DAT-004/ADR075/085, separate from backup38. No full DOM-002 or later-runtime claim follows
-from an API-only gate. All45 prompt filenames/order and34/40/41/42 owners remain fixed.
+from an API-only gate. Owners 34/40/41/42 remain fixed.
 
 The staff-approved recommendation policy remains unbound here. Phase10 must describe exact
 nonoverlapping thresholds, boundary/mandatory/Unknown handling and approver/version.

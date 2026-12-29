@@ -1,8 +1,8 @@
 # Phase 03 persistence design
 
-Date: 2026-10-13. Current head: `0017_used_definition_seals`, seventeen frozen forward migrations. Predecessor: exact Phase 02 `Gate decision: PASS`; all 253 recorded source/evidence hashes were verified before Phase 03 edits. The full supplied Phase 03 prompt governs this run.
+Date: 2026-10-13. Original baseline head: `0017_used_definition_seals`, seventeen frozen forward migrations (extended by later forward revisions documented below).
 
-The current nine-command checkpoint passed: formatting, lint, strict typing (36 files), tests (59 Python plus actual API/worker lifecycle), generated clients, database (94 real PostgreSQL tests plus query plans/catalog), migration lifecycle, infrastructure config and desktop/web builds. Commands/timestamps/logs are in evidence-03. The same independent reviewer has also approved this head; its scoped report is recorded in evidence-03/independent-review-0017.json.
+The nine-command Phase 03 checkpoint passed: formatting, lint, strict typing (36 files), tests (59 Python plus actual API/worker lifecycle), generated clients, database (94 real PostgreSQL tests plus query plans/catalog), migration lifecycle, infrastructure config and desktop/web builds.
 
 The single reviewer Copernicus (`01a13300-1440-7733-87f9-04521f464566`) reported seven defects at 0010. Forward 0011–0017 now address all seven: exact decimal arithmetic, required revision/public pins, occurrence/history bindings, adapter-owned finalization with private non-consumable obligations for reads/mutations/replays, and full source/evidence calculation identity. All affected and full current checks pass. The same reviewer closed R1–R7 and the additional construction-time P1 at 0017 with PASS. No second reviewer was created. Final main evidence/requirement audit is complete; no mandatory Phase 03 condition remains unresolved.
 
@@ -43,7 +43,7 @@ erDiagram
     advisory_run ||--o{ advisory_review : records
 ```
 
-The diagram shows principal relationships; the [generated dictionary](DATA_DICTIONARY.md) and [actual catalog](../phases/evidence-03/schema-catalog.json) enumerate all columns, composite foreign keys, checks, indexes, RLS policies, functions and triggers. Relationships never infer person identity from email, name or content hash.
+The diagram shows principal relationships; the [generated dictionary](DATA_DICTIONARY.md) enumerates all columns, composite foreign keys, checks, indexes, RLS policies, functions and triggers. Relationships never infer person identity from email, name or content hash.
 
 All agency references carry `tenant_id`; personal children additionally carry `scope_id`. A privacy scope pins one person (or initially anonymous intake), purpose, privacy epoch and six policy versions. Agency `realm_key` identifies the workspace context. Standalone and central server use distinct databases and credentials; schema identity does not implement synchronization or mode switching.
 
@@ -102,7 +102,7 @@ Synthetic policy validity is test fixture authority only. No real recruitment so
 
 ## Query and index rationale
 
-The repeatable `database_query_evidence.py --config infra/config/database-test.json` uses configured volumes/page size and deterministic synthetic IDs in agency B. It runs ANALYZE, then measures queries through the actual `cv_runtime` login after session binding. [Query plans](../phases/evidence-03/query-plans.json) contain full JSON ANALYZE/BUFFERS output, database revision and row counts.
+The repeatable `database_query_evidence.py --config infra/config/database-test.json` uses configured volumes/page size and deterministic synthetic IDs in agency B. It runs ANALYZE, then measures queries through the actual `cv_runtime` login after session binding, outputting full JSON ANALYZE/BUFFERS plans, database revision and row counts.
 
 | Planned query | Observed access path | Rationale |
 | --- | --- | --- |

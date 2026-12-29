@@ -1268,8 +1268,7 @@ PostgreSQL 18.
 - `tests/standalone/standalone_fixture.py`: `run(command, *args, stdin=None)`, parsing only the last
   stdout line as the result and the others as events.
 - Docs: PACKAGING sections 3, 6, 11 and 14 (layout, recover-secrets, restore procedure, in place
-  only, damaged-cluster procedure, residual limits including hand restores and folder rollback);
-  STATUS section 3.
+  only, damaged-cluster procedure, residual limits including hand restores and folder rollback).
 - `tests/standalone/test_backup_restore.py` (real PostgreSQL, Vietnamese paths). Data comes from a
   helper `tests/standalone/workspace_http.py` that drives `serve` over HTTP (bootstrap, admin
   login, policies, position, candidates with consent, PDF upload, withdraw, erase), ported from

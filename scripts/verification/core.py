@@ -1,4 +1,4 @@
-"""Shared schema, path, source and external-baseline checks; no artifact writer."""
+"""Shared schema, path and source checks; no artifact writer."""
 
 from __future__ import annotations
 
@@ -22,9 +22,6 @@ OWNER = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 RUN_ID = re.compile(r"[0-9]{8}T[0-9]{12}Z-[a-f0-9]{16}\Z")
 IDENTIFIER = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 EXCLUSIONS = (
-    "docs/phases/",
-    "docs/verification-runs/",
-    "docs/verification/fix-before-phase-09/STATUS.md",
     ".local/",
     ".git/",
     "node_modules/",
@@ -252,114 +249,6 @@ def environment(profile: str) -> dict[str, str]:
         ).strip(),
         "profile": profile,
     }  # noqa: S603
-
-
-def protected_paths(root: Path) -> set[str]:
-    paths = {
-        p.relative_to(root).as_posix()
-        for p in (root / "docs/phases").rglob("*")
-        if p.is_file()
-        and (
-            re.match(r"docs/phases/evidence-0[1-8]/", p.relative_to(root).as_posix())
-            or re.match(r"docs/phases/PHASE_0[1-8]_", p.relative_to(root).as_posix())
-        )
-    }
-    migration = read_json(root / "contracts/migration-state.json")
-    paths.update(migration["files_sha256"])
-    paths.add("contracts/migration-state.json")
-    return paths
-
-
-def historical_manifests(root: Path) -> dict[str, Any]:
-    """Validate current closed bytes, never reinterpret old implementation fingerprints."""
-    last_path = root / "docs/phases/evidence-08/current-source-evidence-manifest.json"
-    last = read_json(last_path)
-    protected = protected_paths(root)
-    checked = 0
-    for name, expected in last["files_sha256"].items():
-        if name in protected:
-            fail(
-                "HISTORICAL_MANIFEST_MISMATCH", sha(contained(root, name).read_bytes()) == expected
-            )
-            checked += 1
-    disposition = read_json(
-        root / "docs/phases/evidence-08/predecessor-record-integrity-disposition.json"
-    )
-    old = read_json(root / "docs/phases/evidence-07/final-source-evidence-manifest.json")
-    name = "docs/phases/evidence-07/company-query-plans.json"
-    fail(
-        "ADR083_EXCEPTION_INVALID",
-        old["files_sha256"][name]
-        == disposition["original_sha256"]
-        == "aa417233194ee41b108f5c0356a4dba865a8acae1a9fa4977d9aa258f2b3a220",
-    )
-    fail(
-        "ADR083_EXCEPTION_INVALID",
-        sha((root / name).read_bytes())
-        == disposition["observed_replacement_sha256"]
-        == "f55c82a630d836e6a6a138c84f6af4b8e82c53996c92a6593f869c6abb468f6b",
-    )
-    fail(
-        "ADR083_EXCEPTION_INVALID",
-        disposition["original_content_restored"] is False
-        and disposition["user_disposition"]["answer"]
-        == "Chấp nhận chứng cứ bổ sung, giữ công khai việc mất bản gốc",
-    )
-    migration = read_json(root / "contracts/migration-state.json")
-    for name, expected in migration["files_sha256"].items():
-        fail("FROZEN_MIGRATION_MISMATCH", sha(contained(root, name).read_bytes()) == expected)
-    return {
-        "closed_files_checked": checked,
-        "adr083": "accepted disclosed replacement, not original-byte restoration",
-        "latest_manifest_sha256": sha(last_path.read_bytes()),
-    }
-
-
-def baseline(root: Path, settings_path: Path, *, compare_index: bool = True) -> dict[str, Any]:
-    settings = read_json(settings_path)
-    fail("EVIDENCE_SETTINGS_INVALID", settings.get("schema") == "cv-evidence-settings/v1")
-    base_value = settings.get("external_baseline_root")
-    fail("BASELINE_ROOT_REQUIRED", isinstance(base_value, str) and Path(base_value).is_absolute())
-    base = Path(cast(str, base_value))
-    no_links(base)
-    fail("BASELINE_INSIDE_WORKTREE", not base.resolve().is_relative_to(root.resolve()))
-    snapshot_id = settings.get("snapshot_id", "")
-    fail("BASELINE_ID_INVALID", bool(RUN_ID.fullmatch(snapshot_id)))
-    folder = contained(base, snapshot_id)
-    inventory_path = folder / "inventory.json"
-    raw = inventory_path.read_bytes()
-    fail("BASELINE_DIGEST_MISMATCH", sha(raw) == settings.get("inventory_sha256"))
-    fail(
-        "BASELINE_COMPLETION_INVALID",
-        read_json(folder / "COMPLETE.json")
-        == {"inventory_sha256": sha(raw), "snapshot_id": snapshot_id},
-    )
-    inventory = read_json(inventory_path)
-    fail("BASELINE_SCHEMA_INVALID", inventory.get("schema") == "cv-evidence-baseline/v1")
-    fail("HISTORICAL_FILE_SET_CHANGED", set(inventory["files"]) == protected_paths(root))
-    for name, expected in inventory["files"].items():
-        original = contained(root, name)
-        copy = contained(folder / "files", name)
-        for path in [original, copy]:
-            fail(
-                "BASELINE_BYTE_MISMATCH",
-                path.stat().st_size == expected["size"]
-                and sha(path.read_bytes()) == expected["sha256"],
-            )
-    if compare_index:
-        index = Path(git(root, "rev-parse", "--git-path", "index"))
-        if not index.is_absolute():
-            index = root / index
-        fail("GIT_INDEX_CHANGED", sha(index.read_bytes()) == inventory["git_index_sha256"])
-        fail("GIT_HEAD_CHANGED", git_head(root) == inventory["git_head"])
-    historical_manifests(root)
-    return {
-        "snapshot_id": snapshot_id,
-        "inventory_sha256": sha(raw),
-        "files": len(inventory["files"]),
-        "unchanged": True,
-        "original07_bytes_restored": False,
-    }
 
 
 def redact(data: bytes, sentinels: tuple[bytes, ...] = ()) -> bytes:

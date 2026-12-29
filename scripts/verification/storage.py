@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import re
 import secrets
 import time
 from collections.abc import Iterator
@@ -13,25 +12,17 @@ from pathlib import Path
 from typing import Any
 
 from .core import (
-    IDENTIFIER,
-    OWNER,
-    RUN_ID,
     SCHEMA,
     SECRET,
     EvidenceError,
-    baseline,
     contained,
     encoded,
-    environment,
     fail,
-    git,
-    git_head,
     no_links,
     policy,
     read_json,
     relative,
     sha,
-    source,
     utc,
 )
 from .processes import process_identity
@@ -46,11 +37,6 @@ def publish_file(
 ) -> dict[str, Any]:
     """A hard-link publishes all bytes atomically and refuses an occupied name."""
     fail("ARTIFACT_RESOURCE_LIMIT", len(content) <= limit)
-    full = (root / relative(name)).absolute().as_posix()
-    fail(
-        "CLOSED_LEGACY_EVIDENCE",
-        not re.search(r"/docs/phases/(?:evidence-0[1-8](?:/|$)|PHASE_0[1-8]_)", full),
-    )
     fail("SENSITIVE_EVIDENCE_CONTENT", not SECRET.search(content))
     fail("RUN_ALREADY_SEALED", not (root / "seal.json").exists())
     for parent in root.parents:
@@ -107,134 +93,6 @@ def publication_lock(scratch: Path, seconds: float) -> Iterator[None]:
         yield
     finally:
         lock.unlink()  # Only our exclusive lock; never steal an older/active lock.
-
-
-class Coordinator:
-    """Exactly one creator process; no reopen, lock stealing or child finalization."""
-
-    def __init__(
-        self,
-        root: Path,
-        owner: str,
-        run_id: str,
-        evidence_root: str,
-        settings: Path,
-        profile: str,
-        requirements: str,
-    ):
-        fail("OWNER_REQUIRED", bool(OWNER.fullmatch(owner)))
-        fail("RUN_ID_INVALID", bool(RUN_ID.fullmatch(run_id)))
-        fail(
-            "EVIDENCE_ROOT_INVALID", relative(evidence_root).as_posix() == "docs/verification-runs"
-        )
-        self.root = root
-        self.policy = policy(root)
-        self.baseline = baseline(root, settings)
-        self.settings = settings
-        self.source = source(root)
-        self.environment = environment(profile)
-        self.folder = contained(root, f"{evidence_root}/{owner}/{run_id}")
-        self.folder.parent.mkdir(parents=True, exist_ok=True)
-        no_links(self.folder.parent)
-        try:
-            self.folder.mkdir(exist_ok=False)
-        except FileExistsError as error:
-            raise EvidenceError("RUN_ID_OCCUPIED") from error
-        self.pid = os.getpid()
-        self.children: set[int] = set()
-        self.active_commands: set[str] = set()
-        self.spec = read_json(contained(root, requirements))
-        self.write(
-            "coordinator.json",
-            {
-                "schema": SCHEMA,
-                "pid": self.pid,
-                "owner": owner,
-                "run_id": run_id,
-                "created_at": utc(),
-                "close_policy": "creator-process-only; no lock recovery",
-            },
-        )
-        self.write(
-            "run.json",
-            {
-                "schema": SCHEMA,
-                "owner": owner,
-                "run_id": run_id,
-                "source": self.source,
-                "environment": self.environment,
-                "baseline": self.baseline,
-                "settings_reference": settings.relative_to(root).as_posix(),
-                "requirements_path": requirements,
-                "requirements_sha256": sha(contained(root, requirements).read_bytes()),
-                "git_head": git_head(root),
-                "git_dirty_metadata": git(
-                    root, "status", "--porcelain=v1", "--untracked-files=normal"
-                ),
-                "git_index_entries_sha256": sha(git(root, "ls-files", "--stage").encode()),
-            },
-        )
-
-    def assert_owner(self) -> None:
-        fail(
-            "COORDINATOR_OWNERSHIP_REQUIRED",
-            os.getpid() == self.pid
-            and read_json(self.folder / "coordinator.json")["pid"] == self.pid,
-        )
-        fail("RUN_ALREADY_SEALED", not (self.folder / "seal.json").exists())
-
-    def write(self, name: str, value: Any) -> dict[str, Any]:
-        fail("COORDINATOR_OWNERSHIP_REQUIRED", os.getpid() == self.pid)
-        return publish_file(
-            self.folder, name, encoded(value), limit=self.policy["max_artifact_bytes"]
-        )
-
-    def bytes(self, name: str, content: bytes) -> dict[str, Any]:
-        self.assert_owner()
-        return publish_file(self.folder, name, content, limit=self.policy["max_artifact_bytes"])
-
-    def finish_command(self, name: str, value: Any) -> None:
-        context = read_json(self.folder / name / "child-context.json")
-        scratch = contained(self.root, context["scratch_relative"])
-        with publication_lock(scratch, self.policy["process_grace_seconds"]):
-            self.write(name + "/end.json", value)
-
-    def command_context(self, command: str, attempt: int) -> tuple[str, Path, Path]:
-        self.assert_owner()
-        fail("COMMAND_IDENTIFIER_INVALID", bool(IDENTIFIER.fullmatch(command)))
-        fail("COMMAND_ATTEMPT_INVALID", type(attempt) is int and attempt > 0)
-        name = f"commands/{command}/attempt-{attempt}"
-        self.write(
-            name + "/registration.json",
-            {
-                "role": "child",
-                "namespace": name + "/artifacts/",
-                "command": command,
-                "attempt": attempt,
-                "registered_at": utc(),
-            },
-        )
-        run = read_json(self.folder / "run.json")
-        scratch_name = (
-            f".local/evidence-scratch/{run['owner']}/{run['run_id']}/{command}/attempt-{attempt}"
-        )
-        scratch = contained(self.root, scratch_name)
-        scratch.mkdir(parents=True, exist_ok=False)
-        self.write(
-            name + "/child-context.json",
-            {
-                "schema": SCHEMA,
-                "role": "child",
-                "project_root": str(self.root),
-                "run_relative": self.folder.relative_to(self.root).as_posix(),
-                "namespace": name + "/artifacts/",
-                "scratch_relative": scratch_name,
-                "coordinator_pid": self.pid,
-                "registration": name + "/registration.json",
-            },
-        )
-        self.active_commands.add(name)
-        return name, self.folder / name / "child-context.json", scratch
 
 
 class Child:

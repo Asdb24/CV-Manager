@@ -277,7 +277,7 @@ dừng khi có câu trả lời khác; xong thì nút chạy AI mở mà không 
 3. **AI**: `citations`, `ai1`, `ai2`, `pipeline` + test trên fake.
 4. **Lưu và API**: migration 0052, dịch vụ, route, luồng chạy nền + test database/auth.
 5. **Giao diện**: khối đề xuất AI + Playwright trên fake.
-6. **Thật**: `scripts/ai_check.py` chạy hai mô hình thật, đo R2/R3; sửa tài liệu E5; README, STATUS.
+6. **Thật**: `scripts/ai_check.py` chạy hai mô hình thật, đo R2/R3; sửa tài liệu E5; README.
 7. **Review**: rà soát độc lập, sửa, chạy đủ bộ test, PR.
 
 ## Sai lệch đã chấp nhận

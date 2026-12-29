@@ -1,4 +1,3 @@
-import { evidenceJson, requireEvidenceContext } from "./evidence.mjs";
 import { spawnSync } from "node:child_process";
 import { readFile, writeFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
@@ -6,7 +5,6 @@ import openapiTS, { astToString } from "openapi-typescript";
 import { python, root } from "./config.mjs";
 
 const action = process.argv[2];
-if (action === "check") requireEvidenceContext();
 if (!["generate", "check"].includes(action))
   throw new Error("GENERATION_ACTION_REQUIRED");
 const artifactArgument = process.argv.indexOf("--artifact-root");
@@ -66,7 +64,6 @@ try {
   if (drift.length)
     throw new Error(`GENERATED_CLIENT_DRIFT: ${drift.join(", ")}`);
   if (action === "check" && artifactArgument < 0) {
-    const negative = [];
     const fixtureRoot = path.join(scratch, "artifacts");
     for (const [relative, content] of generated) {
       const target = path.join(fixtureRoot, relative);
@@ -92,13 +89,6 @@ try {
           !probe.stderr.includes(`GENERATED_CLIENT_DRIFT: ${relative}`)
         )
           throw new Error(`STALE_OUTPUT_NOT_REJECTED: ${kind}`);
-        negative.push({
-          kind,
-          artifact: extension,
-          deliberately_stale_result: "REJECTED",
-          exitCode: probe.status,
-          checker: "actual child-process scratch regeneration",
-        });
         await writeFile(stale, expected);
       }
     }
@@ -114,11 +104,6 @@ try {
       )
     )
       throw new Error("PUBLIC_SCHEMA_PRIVATE_LEAK");
-    evidenceJson("client-check-results.json", {
-      drift: [],
-      scratchRegeneration: "PASS",
-      negative,
-    });
   }
   console.log(
     action === "generate"

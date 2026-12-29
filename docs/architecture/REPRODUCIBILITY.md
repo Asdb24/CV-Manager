@@ -1,6 +1,6 @@
 # Reproducibility and toolchain
 
-Date: 2026-10-13. Phase work began 2026-10-12; Phase 01 baseline remains dated 2026-10-12. These are developer commands for the Phase 02 foundation. They do not install a recipient-ready release. Run from the project root on Windows 11 x64; keep the complete current phase prompt and dated evidence.
+Date: 2026-10-13. Phase work began 2026-10-12; Phase 01 baseline remains dated 2026-10-12. These are developer commands for the Phase 02 foundation. They do not install a recipient-ready release. Run from the project root on Windows 11 x64.
 
 ## Inventory and compatible pins
 
@@ -51,6 +51,6 @@ For Compose use `.venv/Scripts/python.exe scripts/compose.py --profile developme
 
 ## Evidence and limits
 
-Checkpoint logs are in `docs/phases/evidence-02`. Runtime/client/UI/model structured results and screenshots are generated in ignored `.local` and copied into dated phase evidence for handoff. Source/lock/artifact hashes tie the final report to the inspected snapshot; historical Phase 01 evidence remains preserved. Main-agent self-review is the required Phase 02 arrangement, not an independent review.
+Runtime/client/UI/model structured results and screenshots are generated in ignored `.local`.
 
-Local AI runtime and GGUF models are placed manually with no network downloads or external provider fallback; AI 1 and AI 2 run sequentially under a 5 GiB per-process working-set ceiling, and AI proposals require staff confirmation or override (see [M2_LOCAL_AI.md](../design/M2_LOCAL_AI.md)). Actual application data persistence, identity, native bridges, private runtimes, offline artifacts, approved HTTPS staging, real onboarding, product memory and advice-quality measurements remain UNVERIFIED with their owners. The next permitted prompt after Phase 02 PASS is exactly `PHASE_03_POSTGRESQL_SCHEMA_AND_MIGRATIONS.md`.
+Local AI runtime and GGUF models are placed manually with no network downloads or external provider fallback; AI 1 and AI 2 run sequentially under a 5 GiB per-process working-set ceiling, and AI proposals require staff confirmation or override (see [M2_LOCAL_AI.md](../design/M2_LOCAL_AI.md)). Actual application data persistence, identity, native bridges, private runtimes, offline artifacts, approved HTTPS staging, real onboarding, product memory and advice-quality measurements remain UNVERIFIED with their owners.
