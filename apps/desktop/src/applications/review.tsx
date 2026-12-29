@@ -19,6 +19,7 @@ import type { Candidate } from "../candidates/client";
 import { CONSENT_EXPIRED_NOTICE } from "../candidates/consent";
 import type { PdfTarget } from "../documents/client";
 import { usePdfFacts } from "../documents/facts";
+import { CvLinksBlindSection, CvLinksSection } from "../documents/links";
 import { CvAiSource, CvPageTarget } from "../documents/page-target";
 import { PdfPane } from "../documents/viewer";
 import { rememberScreen } from "../screen-memory";
@@ -502,6 +503,16 @@ export function ReviewScreen({
                           });
                         }}
                       />
+                      {blindOn ? (
+                        <CvLinksBlindSection headingLevel={level} />
+                      ) : (
+                        <CvLinksSection
+                          session={session}
+                          target={target}
+                          documentId={activeDocumentId}
+                          headingLevel={level}
+                        />
+                      )}
                       <TimelineSection
                         state={timeline.state}
                         retry={timeline.retry}

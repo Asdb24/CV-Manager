@@ -28,7 +28,7 @@ from cv_api.auth_boundary import pdf_byte_limit
 from cv_api.auth_routes import OperationKey, StaffProof
 from cv_api.authentication import AuthenticationError
 from cv_api.documents import DocumentError, Documents
-from cv_api.pdf_routes import Revision
+from cv_api.pdf_routes import Revision, admitted_pdf_storage
 
 logger = logging.getLogger(__name__)
 Item = Annotated[int, Path(ge=1, le=10_000)]
@@ -170,11 +170,7 @@ def router(configured: Documents | None, resources: Resources) -> APIRouter:
     cap = min(resources.worker_concurrency, resources.temp_capacity_bytes // byte_limit)
 
     def storage() -> Documents:
-        if configured is None:
-            raise DocumentError("PDF_STORAGE_DISABLED")
-        if configured.policy.scanner_required:
-            raise DocumentError("STORAGE_SECURITY_CHECK_REQUIRED")
-        return configured
+        return admitted_pdf_storage(configured)
 
     def read(
         token: str, candidate: UUID, revision: int, document: UUID, part: str, item: int | None

@@ -38,6 +38,7 @@ import {
 } from "./client";
 import { usePdfUploads, type UploadItem } from "./uploads";
 import { PdfFacts } from "./facts";
+import { CvLinksSection } from "./links";
 import { PdfViewer } from "./viewer";
 import "./style.css";
 
@@ -147,13 +148,12 @@ export function CandidatePdfs({
         readingCheck.current = new AbortController();
         const ids = new Set(batch.map((item) => item.id));
         setReadingStates((current) => {
-          const kept: Record<string, PdfReadingState> = {};
-          let changed = false;
-          for (const [key, value] of Object.entries(current)) {
-            if (ids.has(key)) kept[key] = value;
-            else changed = true;
-          }
-          return changed ? kept : current;
+          const kept = Object.fromEntries(
+            Object.entries(current).filter(([key]) => ids.has(key)),
+          );
+          return Object.keys(kept).length === Object.keys(current).length
+            ? current
+            : kept;
         });
       }
       const signal = readingCheck.current
@@ -396,6 +396,17 @@ export function CandidatePdfs({
                   item.phase === "waiting" && item.record
                     ? "Đang chờ đọc CV"
                     : phaseLabel[item.phase];
+                const retryBtn = (text: string, duplicate = false) => (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      queue.retry(item.id, duplicate);
+                    }}
+                  >
+                    {text}
+                  </Button>
+                );
                 return (
                   <li
                     key={item.id}
@@ -445,44 +456,17 @@ export function CandidatePdfs({
                           <>
                             {item.phase === "read_failed" &&
                               item.record &&
-                              canWrite && (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => {
-                                    queue.retry(item.id);
-                                  }}
-                                >
-                                  Đọc lại
-                                </Button>
-                              )}
+                              canWrite &&
+                              retryBtn("Đọc lại")}
                             {item.file &&
                               canWrite &&
                               item.target.revision === revision &&
-                              ["failed", "cancelled"].includes(item.phase) && (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => {
-                                    queue.retry(item.id);
-                                  }}
-                                >
-                                  Thử lại
-                                </Button>
-                              )}
+                              ["failed", "cancelled"].includes(item.phase) &&
+                              retryBtn("Thử lại")}
                             {item.phase === "duplicate" &&
                               canWrite &&
-                              item.target.revision === revision && (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => {
-                                    queue.retry(item.id, true);
-                                  }}
-                                >
-                                  Vẫn lưu tệp này
-                                </Button>
-                              )}
+                              item.target.revision === revision &&
+                              retryBtn("Vẫn lưu tệp này", true)}
                             <Button
                               variant="ghost"
                               size="sm"
@@ -614,14 +598,22 @@ export function CandidatePdfs({
               reload();
             }}
             aside={(goTo) => (
-              <PdfFacts
-                session={session}
-                target={{ candidate_id: targetId, revision }}
-                documentId={viewer.id}
-                canWrite={canWrite}
-                reading={readingInQueue(viewer.id)}
-                goTo={goTo}
-              />
+              <div className="pdf-viewer-aside">
+                <PdfFacts
+                  session={session}
+                  target={{ candidate_id: targetId, revision }}
+                  documentId={viewer.id}
+                  canWrite={canWrite}
+                  reading={readingInQueue(viewer.id)}
+                  goTo={goTo}
+                />
+                <CvLinksSection
+                  session={session}
+                  target={{ candidate_id: targetId, revision }}
+                  documentId={viewer.id}
+                  headingLevel={3}
+                />
+              </div>
             )}
           />
         )}

@@ -49,6 +49,7 @@ from cv_api.candidates import CandidateError, Candidates
 from cv_api.companies import Companies, CompanyError
 from cv_api.company_routes import metadata_router as company_metadata_router
 from cv_api.company_routes import router as company_router
+from cv_api.cv_links import router as cv_links_router
 from cv_api.documents import DocumentError, configured_documents
 from cv_api.erasure import Erasure
 from cv_api.erasure_routes import router as erasure_router
@@ -189,6 +190,7 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
         pdf_router(documents, settings.resources, settings.network.request_timeout_ms, pdf_requests)
     )
     app.include_router(pdf_extraction_router(documents, settings.resources))
+    app.include_router(cv_links_router(documents, settings.resources))
     app.add_exception_handler(DocumentError, pdf_error)
     app.add_exception_handler(PdfValidationError, pdf_error)
     companies = Companies(authentication, settings.resources)

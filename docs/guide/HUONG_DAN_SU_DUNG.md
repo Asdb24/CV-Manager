@@ -746,8 +746,9 @@ Giới hạn:
 - Tối đa 10 MB và 100 trang mỗi tệp.
 - Hàng đợi nhận tối đa 16 tệp.
 - PDF phải có lớp chữ. Ảnh chụp hoặc bản scan không đọc được.
-- PDF có mật khẩu, liên kết, biểu mẫu hoặc nội dung tương tác bị từ chối. Với trường hợp sau,
-  mở CV, chọn In → Microsoft Print to PDF để lưu thành bản PDF mới, rồi tải bản đó lên.
+- PDF có mật khẩu, biểu mẫu, liên kết không an toàn hoặc nội dung tương tác bị từ chối (liên kết
+  web, email và điện thoại thông thường được nhận). Với trường hợp bị từ chối, mở CV, chọn In →
+  Microsoft Print to PDF để lưu thành bản PDF mới, rồi tải bản đó lên.
 
 Mỗi CV hiện tên tệp và số trang ("{số} trang"; khi có từ hai phiên bản trở lên hiện thêm " · bản
 {n}"). Để ẩn một phiên bản, bấm **Gỡ** rồi **Gỡ tài liệu** trong hộp thoại. Để hiện lại, bấm **Khôi
@@ -758,7 +759,8 @@ khi dữ liệu ứng viên đã bị xóa.
 
 1. Bấm **Xem CV**. Dùng **Trang trước** và **Trang sau** để lật trang.
 2. CV được đọc tự động ngay sau khi tải lên. Ở khung **Thông tin trong CV**, chỉ cần bấm **Đọc CV**
-   nếu tài liệu chưa được đọc hoặc cần đọc lại.
+   nếu tài liệu chưa được đọc hoặc cần đọc lại. Phía dưới là mục **Đường dẫn trong CV** liệt kê các
+   địa chỉ web tìm thấy trong CV để bạn kiểm tra và mở bằng trình duyệt của máy.
 3. Với mỗi mục, bấm **Trang {n}** để xem chỗ trích, rồi chọn:
    - **Đúng** nếu máy đọc đúng CV (đổi thành `✓ Đã xác nhận`);
    - **Sửa** để nhập **Giá trị đúng**, rồi bấm **Lưu** (hoặc **Hủy**). Khi đổi một quyết định đã
@@ -1165,8 +1167,21 @@ chấm tay được theo bộ tiêu chí.
 Tab này có cùng chức năng xác nhận thông tin máy đọc như ở
 [mục 10](#xem-cv-và-xác-nhận-thông-tin-máy-đọc), cộng bộ lọc **Tất cả**, **Chưa xem (n)** và lọc
 theo loại (**Kỹ năng**, **Thời lượng, con số**, **Thời gian làm việc**, **Học vấn**, **Mô tả công
-việc**). Phía dưới là **Dòng thời gian** (xem [mục 14](#dòng-thời-gian)). **Đúng** và **Bỏ** được
-lưu ngay khi bấm.
+việc**). Phía dưới lần lượt là **Đường dẫn trong CV** và **Dòng thời gian** (xem
+[mục 14](#dòng-thời-gian)). **Đúng** và **Bỏ** được lưu ngay khi bấm.
+
+#### Đường dẫn trong CV
+
+Mục **Đường dẫn trong CV** (cũng hiện ở khung **Xem CV** trong hồ sơ ứng viên) liệt kê các địa chỉ
+web tìm thấy trong chữ CV và dưới liên kết bấm được (như chữ "Xem mã nguồn"), phân loại theo
+**GitHub**, **LinkedIn** và **Trang khác**, kèm số trang. Bấm **Mở** để mở địa chỉ bằng trình
+duyệt của máy, hoặc bôi đen để chép địa chỉ.
+
+- Các đường dẫn chỉ lấy từ nội dung CV, chưa kiểm chứng; hãy xem kỹ địa chỉ trước khi mở.
+- Khi không tìm thấy địa chỉ nào, mục này ghi "Không tìm thấy đường dẫn trong nội dung CV." — ứng
+  dụng không kết luận ứng viên không có GitHub hay trang cá nhân.
+- Khi bật **Ẩn tên khi chấm**, mục này được ẩn và không gọi máy chủ vì đường dẫn có thể lộ tên.
+- Đường dẫn không được lưu trong cơ sở dữ liệu và không đưa vào đầu vào của AI.
 
 ### Tab Lịch sử
 
@@ -1224,6 +1239,7 @@ Khi bật:
   báo cáo in.
 - Cột trái hiện **Bản chữ AI đọc** thay cho PDF. Tên, liên hệ và các dòng có nhãn như tuổi, giới
   tính được thay bằng "[đã ẩn]".
+- Mục **Đường dẫn trong CV** được ẩn và không gọi máy chủ vì đường dẫn có thể lộ tên.
 - Màn **So sánh** không mở tệp CV.
 
 Lưu ý:
@@ -1660,8 +1676,9 @@ việc bạn nên làm.
 - "Không tìm thấy chữ đọc được. Hãy chọn PDF có lớp văn bản." — dùng PDF xuất từ trình soạn thảo,
   không dùng ảnh chụp hay bản scan. Nếu không có, chấm tay và dùng **Tôi đã đọc CV và chấm theo CV
   này**.
-- "Tệp PDF có thể chứa liên kết, biểu mẫu hoặc nội dung tương tác…" — in CV ra Microsoft Print to
-  PDF rồi tải bản mới.
+- "Tệp PDF có biểu mẫu, liên kết không an toàn hoặc nội dung tương tác…" — các liên kết web,
+  email và điện thoại thông thường vẫn được nhận; nếu bị từ chối, in CV ra Microsoft Print to PDF
+  rồi tải bản mới.
 - "Tệp vượt giới hạn kích thước cho phép." / "Tệp PDF vượt giới hạn số trang." — dùng tệp dưới 10
   MB và 100 trang.
 - "Tệp PDF bị hỏng hoặc chưa đầy đủ." / "Dữ liệu tệp không có chữ ký định dạng PDF hợp lệ." — xuất

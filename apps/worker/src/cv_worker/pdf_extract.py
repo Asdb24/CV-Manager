@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import unicodedata
+from collections.abc import Sequence
 from hashlib import sha256
 from importlib.metadata import version
 from pathlib import Path
@@ -94,21 +95,15 @@ def _run_child() -> int:
     return 0
 
 
-def run_pdf_extraction(
+def run_child(
+    module: str,
+    arguments: Sequence[str],
     data: bytes,
     *,
-    content_digest: str,
-    max_pages: int,
-    max_characters: int,
     timeout_ms: int,
-    expected_definition: str | None = None,
-) -> Extraction:
-    if sha256(data).hexdigest() != content_digest:
-        raise ExtractionError("EXTRACTION_SOURCE_UNAVAILABLE")
-    definition = expected_definition or definition_digest(
-        parser_definition(max_pages, max_characters)
-    )
-    # The parser needs no API credentials, proxy variables, user profile or model paths.
+) -> bytes:
+    """Run a bounded worker module over stdin/stdout with a minimal environment."""
+    # The worker needs no API credentials, proxy variables, user profile or model paths.
     environment = (
         {key: os.environ[key] for key in ("SystemRoot", "WINDIR") if key in os.environ}
         if sys.platform == "win32"
@@ -116,16 +111,7 @@ def run_pdf_extraction(
     )
     try:
         completed = subprocess.run(  # noqa: S603 - fixed module and numeric limits, no shell
-            [
-                sys.executable,
-                "-I",
-                "-B",
-                "-m",
-                "cv_worker.pdf_extract",
-                str(max_pages),
-                str(max_characters),
-                definition,
-            ],
+            [sys.executable, "-I", "-B", "-m", module, *arguments],
             input=data,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -142,8 +128,31 @@ def run_pdf_extraction(
         raise ExtractionError("EXTRACTION_PDF_INVALID")
     if completed.returncode != 0 or len(completed.stdout) > MAX_RESULT_BYTES:
         raise ExtractionError("EXTRACTION_WORKER_FAILURE")
+    return completed.stdout
+
+
+def run_pdf_extraction(
+    data: bytes,
+    *,
+    content_digest: str,
+    max_pages: int,
+    max_characters: int,
+    timeout_ms: int,
+    expected_definition: str | None = None,
+) -> Extraction:
+    if sha256(data).hexdigest() != content_digest:
+        raise ExtractionError("EXTRACTION_SOURCE_UNAVAILABLE")
+    definition = expected_definition or definition_digest(
+        parser_definition(max_pages, max_characters)
+    )
+    stdout = run_child(
+        "cv_worker.pdf_extract",
+        (str(max_pages), str(max_characters), definition),
+        data,
+        timeout_ms=timeout_ms,
+    )
     try:
-        extraction = Extraction.model_validate_json(completed.stdout)
+        extraction = Extraction.model_validate_json(stdout)
     except ValidationError:
         raise ExtractionError("EXTRACTION_WORKER_FAILURE") from None
     pages = extraction.pages
