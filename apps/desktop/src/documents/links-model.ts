@@ -28,6 +28,12 @@ export function linksOmittedText(count: number): string | null {
   return count > 0 ? `Còn ${String(count)} đường dẫn khác không hiện.` : null;
 }
 
+export function linksUnreadPagesText(count: number): string | null {
+  return count > 0
+    ? `Có ${String(count)} trang phần mềm không đọc được chữ, đường dẫn ở đó có thể bị thiếu.`
+    : null;
+}
+
 export function openLinkLabel(url: string): string {
   return `Mở ${url} bằng trình duyệt`;
 }

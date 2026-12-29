@@ -72,6 +72,10 @@ const { CvLinksBlindSection, CvLinksSection } =
   await import("../apps/desktop/src/documents/links.tsx");
 
 const model = loadTsxModule("apps/desktop/src/documents/links-model.ts");
+const { pdfLinks } = loadTsxModule("apps/desktop/src/documents/client.ts");
+const { PDF_READING_TIMEOUT_MS } = loadTsxModule(
+  "apps/desktop/src/documents/timeouts.ts",
+);
 const {
   LINK_KIND_LABELS,
   LINKS_BLIND_NOTE,
@@ -82,6 +86,7 @@ const {
   LINKS_SUBTITLE,
   LINKS_TITLE,
   linksOmittedText,
+  linksUnreadPagesText,
   openLink,
   openLinkLabel,
 } = model;
@@ -124,15 +129,21 @@ function makeSession(handlers = {}) {
     timeoutMs: 1000,
   });
   session.accept(session.ticket(), { token: "synthetic-token", identity });
-  session.client = () => ({
+  session.client = (clientOptions) => ({
     GET: async (apiPath, options) =>
       handlers.GET
-        ? handlers.GET(apiPath, options)
-        : { response: { ok: false, status: 404 }, error: {} },
+        ? handlers.GET(apiPath, options, clientOptions)
+        : {
+            response: { ok: false, status: 404, headers: new Headers() },
+            error: {},
+          },
     POST: async (apiPath, options) =>
       handlers.POST
-        ? handlers.POST(apiPath, options)
-        : { response: { ok: false, status: 404 }, error: {} },
+        ? handlers.POST(apiPath, options, clientOptions)
+        : {
+            response: { ok: false, status: 404, headers: new Headers() },
+            error: {},
+          },
   });
   return session;
 }
@@ -181,10 +192,40 @@ test("labels, copy and omitted/action text match exact Vietnamese wording", () =
   });
   assert.equal(linksOmittedText(0), null);
   assert.equal(linksOmittedText(4), "Còn 4 đường dẫn khác không hiện.");
+  assert.equal(linksUnreadPagesText(0), null);
+  assert.equal(
+    linksUnreadPagesText(2),
+    "Có 2 trang phần mềm không đọc được chữ, đường dẫn ở đó có thể bị thiếu.",
+  );
   assert.equal(
     openLinkLabel("https://github.com/ung-vien-mau"),
     "Mở https://github.com/ung-vien-mau bằng trình duyệt",
   );
+});
+
+test("pdfLinks uses PDF_READING_TIMEOUT_MS", async () => {
+  const seen = [];
+  const session = makeSession({
+    GET: async (apiPath, options, clientOptions) => {
+      seen.push({ apiPath, options, clientOptions });
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          document_id: "doc-1",
+          links: [],
+          omitted: 0,
+          unread_pages: 0,
+        },
+      };
+    },
+  });
+  const controller = new AbortController();
+  const report = await pdfLinks(session, TARGET_1, "doc-1", controller.signal);
+  assert.equal(report.document_id, "doc-1");
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].apiPath, LINKS_PATH);
+  assert.equal(seen[0].clientOptions?.timeoutMs, PDF_READING_TIMEOUT_MS);
+  assert.equal(seen[0].options.signal, controller.signal);
 });
 
 test("openLink uses shell when present, window.open otherwise, and refuses non-web URLs", async () => {
@@ -209,12 +250,13 @@ test("openLink uses shell when present, window.open otherwise, and refuses non-w
       ]);
 
       for (const bad of [
+        "",
         "javascript:alert(1)",
         "file:///C:/Windows/win.ini",
         "mailto:ung-vien-mau@example.com",
         "github.com/ung-vien-mau",
       ]) {
-        await assert.rejects(openLink(bad), /^Error: LINK_REFUSED$/u);
+        await assert.rejects(openLink(bad), /^Error: LINK_REFUSED$/u, bad);
       }
       assert.equal(invoked.length, 1);
     },
@@ -266,14 +308,23 @@ test("openLink uses shell when present, window.open otherwise, and refuses non-w
     },
     async () => {
       await openLink("http://example.com/ho-so");
+      await openLink("https://example.com:8080/path?tab=1#sec");
       assert.deepEqual(opened, [
         ["http://example.com/ho-so", "_blank", "noopener,noreferrer"],
+        [
+          "https://example.com:8080/path?tab=1#sec",
+          "_blank",
+          "noopener,noreferrer",
+        ],
       ]);
-      await assert.rejects(
-        openLink("javascript:alert(1)"),
-        /^Error: LINK_REFUSED$/u,
-      );
-      assert.equal(opened.length, 1);
+      for (const bad of [
+        "javascript:alert(1)",
+        "file:///C:/Windows/win.ini",
+        "mailto:ung-vien-mau@example.com",
+      ]) {
+        await assert.rejects(openLink(bad), /^Error: LINK_REFUSED$/u, bad);
+      }
+      assert.equal(opened.length, 2);
     },
   );
 
@@ -331,7 +382,12 @@ test("CvLinksSection covers loading, links, omitted note, open failure, empty, r
       if (mode === "empty") {
         return Promise.resolve({
           response: { ok: true, status: 200 },
-          data: { document_id: "doc-empty", links: [], omitted: 0 },
+          data: {
+            document_id: "doc-empty",
+            links: [],
+            omitted: 0,
+            unread_pages: 0,
+          },
         });
       }
       if (mode === "server-error") {
@@ -358,6 +414,7 @@ test("CvLinksSection covers loading, links, omitted note, open failure, empty, r
               },
             ],
             omitted: 0,
+            unread_pages: 0,
           },
         });
       }
@@ -395,6 +452,7 @@ test("CvLinksSection covers loading, links, omitted note, open failure, empty, r
             },
           ],
           omitted: 3,
+          unread_pages: 0,
         },
       });
     },
@@ -437,6 +495,7 @@ test("CvLinksSection covers loading, links, omitted note, open failure, empty, r
           },
         ],
         omitted: 3,
+        unread_pages: 0,
       },
     });
     await view.waitFor(() =>
@@ -623,6 +682,7 @@ test("CvLinksSection wires GithubPanel per account, blind mode and open errors",
         },
       ],
       omitted: 0,
+      unread_pages: 0,
     },
     "doc-two-accounts": {
       document_id: "doc-two-accounts",
@@ -647,6 +707,7 @@ test("CvLinksSection wires GithubPanel per account, blind mode and open errors",
         },
       ],
       omitted: 0,
+      unread_pages: 0,
     },
   };
 
@@ -744,7 +805,7 @@ test("CvLinksSection wires GithubPanel per account, blind mode and open errors",
     assert.equal(twoItems[1].text().includes(FETCH_LABEL), false);
     assert.ok(twoItems[2].text().includes(FETCH_LABEL));
 
-    // 3. Opening a project inside GithubPanel surfaces LINKS_OPEN_FAILED on failure.
+    // 3. Opening a project inside GithubPanel surfaces its open error with the project URL.
     fetchButtons(view)[0].props.onClick();
     await view.waitFor(() => view.text().includes("du-an-mau"));
     assert.deepEqual(githubPosts, ["ung-vien-mot"]);
@@ -776,7 +837,8 @@ test("CvLinksSection wires GithubPanel per account, blind mode and open errors",
           view.find(
             (node) =>
               node.props.role === "alert" &&
-              node.text().includes(LINKS_OPEN_FAILED),
+              node.text().includes(LINKS_OPEN_FAILED) &&
+              node.text().includes(projectUrl),
           ),
         );
 
@@ -836,27 +898,108 @@ test("CvLinksSection wires GithubPanel per account, blind mode and open errors",
   }
 });
 
-test("ReviewScreen hides CV links in blind mode without calling the server", async () => {
-  const { ReviewScreen: HarnessReview } = loadTsxModule(
-    "apps/desktop/src/applications/review.tsx",
+test("CvLinksSection shows unread_pages warning both with links and when empty", async () => {
+  const { CvLinksSection: HarnessLinks } = loadTsxModule(
+    "apps/desktop/src/documents/links.tsx",
   );
-  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
-    "apps/desktop/src/applications/blind.ts",
-  );
-  let linksCalls = 0;
-  let githubCalls = 0;
+  const reports = {
+    "doc-with-links": {
+      document_id: "doc-with-links",
+      links: [
+        {
+          kind: "web",
+          url: "https://example.com/cv",
+          page: 1,
+          account: null,
+        },
+      ],
+      omitted: 0,
+      unread_pages: 2,
+    },
+    "doc-empty-unread": {
+      document_id: "doc-empty-unread",
+      links: [],
+      omitted: 0,
+      unread_pages: 3,
+    },
+    "doc-empty-clean": {
+      document_id: "doc-empty-clean",
+      links: [],
+      omitted: 0,
+      unread_pages: 0,
+    },
+  };
+  const session = makeSession({
+    GET: async (apiPath, options) => {
+      assert.equal(apiPath, LINKS_PATH);
+      return {
+        response: { ok: true, status: 200 },
+        data: reports[options.params.path.document_id],
+      };
+    },
+  });
 
+  const view = mount(HarnessLinks, {
+    session,
+    target: TARGET_1,
+    documentId: "doc-with-links",
+    headingLevel: 3,
+  });
+  try {
+    await view.waitFor(() => view.text().includes("https://example.com/cv"));
+    assert.ok(
+      view
+        .text()
+        .includes(
+          "Có 2 trang phần mềm không đọc được chữ, đường dẫn ở đó có thể bị thiếu.",
+        ),
+    );
+
+    view.rerender({
+      session,
+      target: TARGET_1,
+      documentId: "doc-empty-unread",
+      headingLevel: 3,
+    });
+    await view.waitFor(() => view.text().includes(LINKS_EMPTY));
+    assert.equal(view.findAll((node) => node.type === "ul").length, 0);
+    assert.ok(
+      view
+        .text()
+        .includes(
+          "Có 3 trang phần mềm không đọc được chữ, đường dẫn ở đó có thể bị thiếu.",
+        ),
+    );
+
+    view.rerender({
+      session,
+      target: TARGET_1,
+      documentId: "doc-empty-clean",
+      headingLevel: 3,
+    });
+    await view.waitFor(
+      () =>
+        view.text().includes(LINKS_EMPTY) &&
+        !view.text().includes("không đọc được chữ"),
+    );
+  } finally {
+    view.unmount();
+    session.clear();
+  }
+});
+
+function makeReviewSession({ onLinks, onGithub }) {
   const session = makeSession({
     POST: (apiPath) => {
-      if (apiPath === GITHUB_PATH) githubCalls += 1;
+      if (apiPath === GITHUB_PATH) onGithub();
       return Promise.resolve({
-        response: { ok: false, status: 404 },
+        response: { ok: false, status: 404, headers: new Headers() },
         error: {},
       });
     },
     GET: (apiPath) => {
       if (apiPath === LINKS_PATH) {
-        linksCalls += 1;
+        onLinks();
         return Promise.resolve({
           response: { ok: true, status: 200 },
           data: {
@@ -870,6 +1013,7 @@ test("ReviewScreen hides CV links in blind mode without calling the server", asy
               },
             ],
             omitted: 0,
+            unread_pages: 0,
           },
         });
       }
@@ -1050,9 +1194,29 @@ test("ReviewScreen hides CV links in blind mode without calling the server", asy
         });
       }
       return Promise.resolve({
-        response: { ok: false, status: 404 },
+        response: { ok: false, status: 404, headers: new Headers() },
         error: {},
       });
+    },
+  });
+  return session;
+}
+
+test("ReviewScreen hides CV links in blind mode without calling the server", async () => {
+  const { ReviewScreen: HarnessReview } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+  let linksCalls = 0;
+  let githubCalls = 0;
+  const session = makeReviewSession({
+    onLinks: () => {
+      linksCalls += 1;
+    },
+    onGithub: () => {
+      githubCalls += 1;
     },
   });
 
@@ -1074,5 +1238,361 @@ test("ReviewScreen hides CV links in blind mode without calling the server", asy
     view.unmount();
     setHarnessBlind(false);
     session.clear();
+  }
+});
+
+test("ReviewScreen only scans CV links when the Thông tin trong CV tab is open", async () => {
+  const { ReviewScreen: HarnessReview } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+  let linksCalls = 0;
+  const session = makeReviewSession({
+    onLinks: () => {
+      linksCalls += 1;
+    },
+    onGithub: () => {},
+  });
+
+  setHarnessBlind(false);
+  const view = mount(HarnessReview, {
+    session,
+    applicationId: APP_1,
+    openReview() {},
+    blocked: false,
+  });
+  try {
+    await view.waitFor(() =>
+      Boolean(
+        view.find(
+          (node) =>
+            node.props.role === "tab" &&
+            node.text().includes("Thông tin trong CV"),
+        ),
+      ),
+    );
+    await view.flush();
+    assert.equal(linksCalls, 0);
+
+    const factsTab = view.find(
+      (node) =>
+        node.props.role === "tab" && node.text().includes("Thông tin trong CV"),
+    );
+    factsTab.props.onClick();
+    await view.waitFor(() =>
+      view.text().includes("https://github.com/ung-vien-mau-bi-mat"),
+    );
+    assert.equal(linksCalls, 1);
+
+    const scoreTab = view.find(
+      (node) => node.props.role === "tab" && node.text().includes("Chấm điểm"),
+    );
+    scoreTab.props.onClick();
+    await view.flush();
+    const factsTabAgain = view.find(
+      (node) =>
+        node.props.role === "tab" && node.text().includes("Thông tin trong CV"),
+    );
+    factsTabAgain.props.onClick();
+    await view.flush();
+    assert.equal(linksCalls, 1);
+    assert.ok(view.text().includes("https://github.com/ung-vien-mau-bi-mat"));
+  } finally {
+    view.unmount();
+    setHarnessBlind(false);
+    session.clear();
+  }
+});
+
+test("CvLinksSection defers scanning across CV switches while inactive", async () => {
+  const { CvLinksSection: HarnessLinks } = loadTsxModule(
+    "apps/desktop/src/documents/links.tsx",
+  );
+  const requested = [];
+  const session = makeSession({
+    GET: async (apiPath, options) => {
+      assert.equal(apiPath, LINKS_PATH);
+      const docId = options.params.path.document_id;
+      requested.push(docId);
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          document_id: docId,
+          links: [
+            {
+              kind: "web",
+              url: `https://example.com/${docId}`,
+              page: 1,
+              account: null,
+            },
+          ],
+          omitted: 0,
+          unread_pages: 0,
+        },
+      };
+    },
+  });
+
+  const view = mount(HarnessLinks, {
+    session,
+    target: TARGET_1,
+    documentId: "doc-1",
+    headingLevel: 3,
+    active: false,
+  });
+  try {
+    await view.flush();
+    assert.deepEqual(requested, []);
+
+    view.rerender({
+      session,
+      target: TARGET_1,
+      documentId: "doc-2",
+      headingLevel: 3,
+      active: false,
+    });
+    await view.flush();
+    assert.deepEqual(requested, []);
+
+    view.rerender({
+      session,
+      target: TARGET_1,
+      documentId: "doc-2",
+      headingLevel: 3,
+      active: true,
+    });
+    await view.waitFor(() => view.text().includes("https://example.com/doc-2"));
+    assert.deepEqual(requested, ["doc-2"]);
+
+    // Hide tab, switch to doc-3, then back to doc-2 while hidden: no background scan.
+    view.rerender({
+      session,
+      target: TARGET_1,
+      documentId: "doc-2",
+      headingLevel: 3,
+      active: false,
+    });
+    view.rerender({
+      session,
+      target: TARGET_1,
+      documentId: "doc-3",
+      headingLevel: 3,
+      active: false,
+    });
+    await view.flush();
+    assert.equal(view.text().includes("https://example.com/doc-2"), false);
+    assert.deepEqual(requested, ["doc-2"]);
+
+    view.rerender({
+      session,
+      target: TARGET_1,
+      documentId: "doc-2",
+      headingLevel: 3,
+      active: false,
+    });
+    await view.flush();
+    assert.deepEqual(requested, ["doc-2"]);
+
+    // Fresh target object with same candidate/revision does not refetch; revision change does.
+    view.rerender({
+      session,
+      target: TARGET_1,
+      documentId: "doc-2",
+      headingLevel: 3,
+      active: true,
+    });
+    await view.waitFor(() => view.text().includes("https://example.com/doc-2"));
+    assert.deepEqual(requested, ["doc-2", "doc-2"]);
+
+    view.rerender({
+      session,
+      target: { candidate_id: TARGET_1.candidate_id, revision: 1 },
+      documentId: "doc-2",
+      headingLevel: 3,
+      active: true,
+    });
+    await view.flush();
+    assert.deepEqual(requested, ["doc-2", "doc-2"]);
+
+    view.rerender({
+      session,
+      target: { candidate_id: TARGET_1.candidate_id, revision: 2 },
+      documentId: "doc-2",
+      headingLevel: 3,
+      active: true,
+    });
+    await view.waitFor(() => requested.length === 3);
+    assert.deepEqual(requested, ["doc-2", "doc-2", "doc-2"]);
+  } finally {
+    view.unmount();
+    session.clear();
+  }
+});
+
+test("CvLinksSection keeps scanning across tab hides and restarts cleanly on session switch", async () => {
+  const { CvLinksSection: HarnessLinks } = loadTsxModule(
+    "apps/desktop/src/documents/links.tsx",
+  );
+  let resolveHidden;
+  let hiddenSignal;
+  let hiddenCalls = 0;
+  const session0 = makeSession({
+    GET: (apiPath, options) => {
+      assert.equal(apiPath, LINKS_PATH);
+      hiddenCalls += 1;
+      hiddenSignal = options.signal;
+      return new Promise((resolve) => {
+        resolveHidden = resolve;
+      });
+    },
+  });
+  let resolveFirst;
+  let firstSignal;
+  let calls = 0;
+  const session1 = makeSession({
+    GET: (apiPath, options) => {
+      assert.equal(apiPath, LINKS_PATH);
+      calls += 1;
+      firstSignal = options.signal;
+      return new Promise((resolve) => {
+        resolveFirst = resolve;
+      });
+    },
+  });
+  let resolveSecond;
+  let secondCalls = 0;
+  const session2 = makeSession({
+    GET: (apiPath) => {
+      assert.equal(apiPath, LINKS_PATH);
+      secondCalls += 1;
+      return new Promise((resolve) => {
+        resolveSecond = resolve;
+      });
+    },
+  });
+
+  const view = mount(HarnessLinks, {
+    session: session0,
+    target: TARGET_1,
+    documentId: "doc-1",
+    headingLevel: 3,
+    active: true,
+  });
+  try {
+    assert.equal(hiddenCalls, 1);
+    assert.equal(hiddenSignal.aborted, false);
+
+    // Hiding the tab while scanning keeps the request running and preserves the result.
+    view.rerender({
+      session: session0,
+      target: TARGET_1,
+      documentId: "doc-1",
+      headingLevel: 3,
+      active: false,
+    });
+    assert.equal(hiddenSignal.aborted, false);
+    resolveHidden({
+      response: { ok: true, status: 200 },
+      data: {
+        document_id: "doc-1",
+        links: [
+          {
+            kind: "web",
+            url: "https://example.com/xong-khi-an",
+            page: 1,
+            account: null,
+          },
+        ],
+        omitted: 0,
+        unread_pages: 0,
+      },
+    });
+    await view.flush();
+    view.rerender({
+      session: session0,
+      target: TARGET_1,
+      documentId: "doc-1",
+      headingLevel: 3,
+      active: true,
+    });
+    await view.waitFor(() =>
+      view.text().includes("https://example.com/xong-khi-an"),
+    );
+    assert.equal(hiddenCalls, 1);
+
+    // Switching session cancels prior work, clears old results, and starts fresh.
+    view.rerender({
+      session: session1,
+      target: TARGET_1,
+      documentId: "doc-1",
+      headingLevel: 3,
+      active: true,
+    });
+    assert.equal(calls, 1);
+    assert.equal(firstSignal.aborted, false);
+    assert.equal(
+      view.text().includes("https://example.com/xong-khi-an"),
+      false,
+    );
+
+    view.rerender({
+      session: session2,
+      target: TARGET_1,
+      documentId: "doc-1",
+      headingLevel: 3,
+      active: true,
+    });
+    assert.equal(firstSignal.aborted, true);
+    assert.equal(secondCalls, 1);
+    assert.ok(view.text().includes(LINKS_LOADING));
+
+    // Late resolution from the old session never appears.
+    resolveFirst({
+      response: { ok: true, status: 200 },
+      data: {
+        document_id: "doc-1",
+        links: [
+          {
+            kind: "web",
+            url: "https://example.com/phien-cu",
+            page: 1,
+            account: null,
+          },
+        ],
+        omitted: 0,
+        unread_pages: 0,
+      },
+    });
+    await view.flush();
+    assert.equal(view.text().includes("https://example.com/phien-cu"), false);
+    assert.ok(view.text().includes(LINKS_LOADING));
+
+    resolveSecond({
+      response: { ok: true, status: 200 },
+      data: {
+        document_id: "doc-1",
+        links: [
+          {
+            kind: "web",
+            url: "https://example.com/phien-moi",
+            page: 1,
+            account: null,
+          },
+        ],
+        omitted: 0,
+        unread_pages: 0,
+      },
+    });
+    await view.waitFor(() =>
+      view.text().includes("https://example.com/phien-moi"),
+    );
+    assert.equal(view.text().includes("https://example.com/phien-cu"), false);
+  } finally {
+    view.unmount();
+    session0.clear();
+    session1.clear();
+    session2.clear();
   }
 });

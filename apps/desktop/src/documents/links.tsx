@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import { useBlindScoring } from "../applications/review/blind-pane";
@@ -15,6 +15,7 @@ import {
   LINKS_SUBTITLE,
   LINKS_TITLE,
   linksOmittedText,
+  linksUnreadPagesText,
   openLink,
   openLinkLabel,
   type CvLinksReport,
@@ -25,8 +26,21 @@ type LinksState =
   | { kind: "ready"; report: CvLinksReport }
   | { kind: "failed"; message: string };
 
+const LOADING: LinksState = { kind: "loading" };
 const SECTION_CLASS =
   "mt-4 grid min-w-0 grid-cols-1 gap-2.5 border-t border-border pt-4";
+
+const sessionIds = new WeakMap<MemorySessionState, number>();
+let nextSessionId = 0;
+
+function sessionId(session: MemorySessionState): number {
+  let id = sessionIds.get(session);
+  if (id === undefined) {
+    id = ++nextSessionId;
+    sessionIds.set(session, id);
+  }
+  return id;
+}
 
 /** Shown instead of `CvLinksSection` while blind scoring is on; makes no server request. */
 export function CvLinksBlindSection({
@@ -47,11 +61,7 @@ export function CvLinksBlindSection({
   );
 }
 
-/**
- * "Đường dẫn trong CV": web links scanned on demand from the active CV, never stored or sent to
- * the AI. Changing candidate or CV cancels the previous request and starts blank.
- */
-export function CvLinksSection({
+function CvLinksBody({
   session,
   target,
   documentId,
@@ -62,52 +72,15 @@ export function CvLinksSection({
   documentId: string;
   headingLevel: HeadingLevel;
 }) {
-  const cid = target.candidate_id;
-  const rev = target.revision;
-  const key = `${cid}:${String(rev)}:${documentId}`;
-  const blindOn = useBlindScoring();
-  const [loaded, setLoaded] = useState<{
-    session: MemorySessionState;
-    key: string;
-    state: LinksState;
-  }>({
-    session,
-    key,
-    state: { kind: "loading" },
-  });
-  const [openError, setOpenError] = useState<{
-    session: MemorySessionState;
-    key: string;
-    message: string;
-  }>({
-    session,
-    key,
-    message: "",
-  });
+  const { candidate_id: cid, revision: rev } = target;
+  const [state, setState] = useState<LinksState>(LOADING);
   const [attempt, setAttempt] = useState(0);
-  const activeOwner = useRef<{
-    session: MemorySessionState | null;
-    key: string;
-  }>({ session, key });
-  const openSeq = useRef(0);
+  const [openError, setOpenError] = useState(false);
+  const loadAbort = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    activeOwner.current = { session, key };
-    openSeq.current += 1;
-    setLoaded({ session, key, state: { kind: "loading" } });
-    setOpenError({ session, key, message: "" });
-    if (blindOn) {
-      return () => {
-        openSeq.current += 1;
-        if (
-          activeOwner.current.session === session &&
-          activeOwner.current.key === key
-        ) {
-          activeOwner.current = { session: null, key: "" };
-        }
-      };
-    }
     const controller = new AbortController();
+    loadAbort.current = controller;
     pdfLinks(
       session,
       { candidate_id: cid, revision: rev },
@@ -116,168 +89,180 @@ export function CvLinksSection({
     ).then(
       (report) => {
         if (!controller.signal.aborted) {
-          setLoaded({ session, key, state: { kind: "ready", report } });
+          setState({ kind: "ready", report });
         }
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
-        setLoaded({
-          session,
-          key,
-          state: {
-            kind: "failed",
-            message:
-              error instanceof PdfRequestError &&
-              error.code !== "PDF_REQUEST_FAILED"
-                ? error.message
-                : LINKS_FAILED,
-          },
+        setState({
+          kind: "failed",
+          message:
+            error instanceof PdfRequestError &&
+            error.code !== "PDF_REQUEST_FAILED"
+              ? error.message
+              : LINKS_FAILED,
         });
       },
     );
     return () => {
       controller.abort();
-      openSeq.current += 1;
-      if (
-        activeOwner.current.session === session &&
-        activeOwner.current.key === key
-      ) {
-        activeOwner.current = { session: null, key: "" };
-      }
     };
-  }, [session, cid, rev, documentId, key, attempt, blindOn]);
+  }, [session, cid, rev, documentId, attempt]);
 
-  const retry = useCallback(() => {
-    setAttempt((count) => count + 1);
-  }, []);
-
-  const handleOpen = useCallback(
-    async (url: string): Promise<void> => {
-      const seq = ++openSeq.current;
-      setOpenError({ session, key, message: "" });
-      try {
-        await openLink(url);
-      } catch {
-        if (
-          activeOwner.current.session === session &&
-          activeOwner.current.key === key &&
-          openSeq.current === seq
-        ) {
-          setOpenError({ session, key, message: LINKS_OPEN_FAILED });
-        }
-      }
-    },
-    [session, key],
-  );
-
-  if (blindOn) {
-    return <CvLinksBlindSection headingLevel={headingLevel} />;
+  async function handleOpen(url: string): Promise<void> {
+    const signal = loadAbort.current?.signal;
+    setOpenError(false);
+    try {
+      await openLink(url);
+    } catch {
+      if (signal && !signal.aborted) setOpenError(true);
+    }
   }
 
-  const state: LinksState =
-    loaded.session === session && loaded.key === key
-      ? loaded.state
-      : { kind: "loading" };
-  const activeOpenError =
-    openError.session === session && openError.key === key
-      ? openError.message
-      : "";
+  if (state.kind === "loading") {
+    return (
+      <p role="status" className="m-0 text-sm text-muted-foreground">
+        {LINKS_LOADING}
+      </p>
+    );
+  }
+  if (state.kind === "failed") {
+    return (
+      <div role="alert" className="grid justify-items-start gap-2">
+        <p className="m-0 text-sm">{state.message}</p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setState(LOADING);
+            setAttempt((count) => count + 1);
+          }}
+        >
+          Thử lại
+        </Button>
+      </div>
+    );
+  }
 
-  function body() {
-    if (state.kind === "loading") {
-      return (
-        <p role="status" className="m-0 text-sm text-muted-foreground">
-          {LINKS_LOADING}
-        </p>
-      );
-    }
-    if (state.kind === "failed") {
-      return (
-        <div role="alert" className="grid justify-items-start gap-2">
-          <p className="m-0 text-sm">{state.message}</p>
-          <Button type="button" variant="outline" size="sm" onClick={retry}>
-            Thử lại
-          </Button>
-        </div>
-      );
-    }
-    const { report } = state;
-    if (report.links.length === 0) {
-      return <p className="m-0 text-sm text-muted-foreground">{LINKS_EMPTY}</p>;
-    }
-    const omitted = linksOmittedText(report.omitted);
-    const seenGithubAccounts = new Set<string>();
+  const { report } = state;
+  const unreadPages = linksUnreadPagesText(report.unread_pages);
+  if (report.links.length === 0) {
     return (
       <>
-        {activeOpenError && (
-          <p role="alert" className={LINK_ALERT_CLASS}>
-            {activeOpenError}
-          </p>
-        )}
-        <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-2 p-0">
-          {report.links.map((item) => {
-            let githubAccount: string | null = null;
-            if (item.kind === "github" && item.account) {
-              const normalized = item.account.toLowerCase();
-              if (!seenGithubAccounts.has(normalized)) {
-                seenGithubAccounts.add(normalized);
-                githubAccount = item.account;
-              }
-            }
-            return (
-              <li
-                key={`${item.kind}:${item.url}:${String(item.page)}`}
-                className="grid min-w-0 grid-cols-1 gap-1.5 rounded-[var(--radius)] border border-border bg-muted/35 p-2.5"
-              >
-                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-foreground">
-                    {LINK_KIND_LABELS[item.kind]}
-                  </span>
-                  <div className="flex flex-none items-center gap-2">
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      Trang {String(item.page)}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      aria-label={openLinkLabel(item.url)}
-                      onClick={() => {
-                        void handleOpen(item.url);
-                      }}
-                    >
-                      Mở
-                    </Button>
-                  </div>
-                </div>
-                <span className="min-w-0 select-text break-all font-mono text-xs text-foreground">
-                  {item.url}
-                </span>
-                {githubAccount !== null && (
-                  <div className="mt-1 border-t border-border pt-2">
-                    <GithubPanel
-                      session={session}
-                      target={target}
-                      documentId={documentId}
-                      account={githubAccount}
-                      headingLevel={deeper(headingLevel)}
-                      openLink={handleOpen}
-                    />
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        {omitted && (
+        <p className="m-0 text-sm text-muted-foreground">{LINKS_EMPTY}</p>
+        {unreadPages && (
           <p className="m-0 text-[0.8125rem] text-muted-foreground">
-            {omitted}
+            {unreadPages}
           </p>
         )}
       </>
     );
   }
 
+  const omitted = linksOmittedText(report.omitted);
+  const seenGithubAccounts = new Set<string>();
+  return (
+    <>
+      {openError && (
+        <p role="alert" className={LINK_ALERT_CLASS}>
+          {LINKS_OPEN_FAILED}
+        </p>
+      )}
+      <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-2 p-0">
+        {report.links.map((item) => {
+          let githubAccount: string | null = null;
+          if (item.kind === "github" && item.account) {
+            const normalized = item.account.toLowerCase();
+            if (!seenGithubAccounts.has(normalized)) {
+              seenGithubAccounts.add(normalized);
+              githubAccount = item.account;
+            }
+          }
+          return (
+            <li
+              key={`${item.kind}:${item.url}:${String(item.page)}`}
+              className="grid min-w-0 grid-cols-1 gap-1.5 rounded-[var(--radius)] border border-border bg-muted/35 p-2.5"
+            >
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-foreground">
+                  {LINK_KIND_LABELS[item.kind]}
+                </span>
+                <div className="flex flex-none items-center gap-2">
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    Trang {String(item.page)}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    aria-label={openLinkLabel(item.url)}
+                    onClick={() => {
+                      void handleOpen(item.url);
+                    }}
+                  >
+                    Mở
+                  </Button>
+                </div>
+              </div>
+              <span className="min-w-0 select-text break-all font-mono text-xs text-foreground">
+                {item.url}
+              </span>
+              {githubAccount !== null && (
+                <div className="mt-1 border-t border-border pt-2">
+                  <GithubPanel
+                    key={githubAccount.toLowerCase()}
+                    session={session}
+                    target={target}
+                    documentId={documentId}
+                    account={githubAccount}
+                    headingLevel={deeper(headingLevel)}
+                    openLink={openLink}
+                  />
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {omitted && (
+        <p className="m-0 text-[0.8125rem] text-muted-foreground">{omitted}</p>
+      )}
+      {unreadPages && (
+        <p className="m-0 text-[0.8125rem] text-muted-foreground">
+          {unreadPages}
+        </p>
+      )}
+    </>
+  );
+}
+
+/**
+ * "Đường dẫn trong CV": web links scanned on demand from the active CV, never stored or sent to
+ * the AI. Changing candidate, CV, session or blind mode remounts clean and cancels prior work.
+ */
+export function CvLinksSection({
+  session,
+  target,
+  documentId,
+  headingLevel,
+  active = true,
+}: {
+  session: MemorySessionState;
+  target: PdfTarget;
+  documentId: string;
+  headingLevel: HeadingLevel;
+  active?: boolean;
+}) {
+  const blindOn = useBlindScoring();
+  const key = `${String(sessionId(session))}:${target.candidate_id}:${String(target.revision)}:${documentId}`;
+  const [seenKey, setSeenKey] = useState<string | null>(
+    !blindOn && active ? key : null,
+  );
+  const nextSeen = !blindOn && (active || seenKey === key) ? key : null;
+  if (seenKey !== nextSeen) setSeenKey(nextSeen);
+
+  if (blindOn) return <CvLinksBlindSection headingLevel={headingLevel} />;
   return (
     <section className={SECTION_CLASS} aria-label={LINKS_TITLE}>
       <div className="grid gap-0.5">
@@ -291,7 +276,15 @@ export function CvLinksSection({
           {LINKS_SUBTITLE}
         </p>
       </div>
-      {body()}
+      {nextSeen !== null && (
+        <CvLinksBody
+          key={key}
+          session={session}
+          target={target}
+          documentId={documentId}
+          headingLevel={headingLevel}
+        />
+      )}
     </section>
   );
 }

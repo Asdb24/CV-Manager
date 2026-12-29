@@ -11,9 +11,9 @@ export function pdfUploadTimeoutMs(bytes: number, controlMs: number): number {
 }
 
 /**
- * Reading a CV may wait up to 10 s for the single server PDF slot plus up to
- * worker_task_timeout_ms (60 s) of extraction. Two minutes lets a slow read
- * finish instead of aborting on the 10 s control timeout and leaving the next
- * queued upload to hit the still-locked PDF slot.
+ * Reading a CV or scanning its links may wait up to 10 s for the single server
+ * PDF/scan slot plus up to worker_task_timeout_ms (60 s) of extraction. Two
+ * minutes lets a slow read finish instead of aborting on the 10 s control
+ * timeout and leaving the next queued request to hit the still-locked slot.
  */
 export const PDF_READING_TIMEOUT_MS = 120_000;

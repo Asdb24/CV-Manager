@@ -2,6 +2,7 @@ import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { PdfTarget } from "./client";
 import * as gh from "./github-model";
+import { PDF_READING_TIMEOUT_MS } from "./timeouts";
 
 export type GithubDoc = { target: PdfTarget; documentId: string };
 type Result<T> = { data?: T; error?: unknown; response: Response };
@@ -23,7 +24,11 @@ function received<T>(result: Result<T>, code: string, fallback: string): T {
   const { status } = result.response;
   const refused = status >= 400 && !outcomeUnknown(status);
   const err = result.error as { code?: unknown; message?: unknown } | undefined;
-  if (typeof err?.code === "string" && typeof err.message === "string")
+  if (
+    typeof err?.code === "string" &&
+    typeof err.message === "string" &&
+    err.message.length > 0
+  )
     throw new GithubRequestError(err.code, err.message, refused);
   throw new GithubRequestError(code, fallback, refused);
 }
@@ -41,7 +46,7 @@ export async function readCandidateGithub(
   account: string,
   signal?: AbortSignal,
 ): Promise<gh.GithubReport> {
-  const client = session.client({ timeoutMs: gh.GITHUB_FETCH_TIMEOUT_MS });
+  const client = session.client({ timeoutMs: PDF_READING_TIMEOUT_MS });
   const res = await client.POST(BASE, {
     params: docParams(doc),
     body: { account },

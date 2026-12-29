@@ -320,10 +320,12 @@ export async function pdfLinks(
   signal?: AbortSignal,
 ): Promise<CvLinksReport> {
   return received(
-    await session.client().GET(`${base}/{document_id}/links`, {
-      params: documentParams(target, documentId),
-      signal: signal ?? null,
-    }),
+    await session
+      .client({ timeoutMs: PDF_READING_TIMEOUT_MS })
+      .GET(`${base}/{document_id}/links`, {
+        params: documentParams(target, documentId),
+        signal: signal ?? null,
+      }),
   );
 }
 

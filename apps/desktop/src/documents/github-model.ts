@@ -10,7 +10,7 @@ export type GithubSummaryItem = components["schemas"]["GithubSummaryItem"];
 export type GithubSummaryState = components["schemas"]["GithubSummaryState"];
 
 export const INITIAL_PROJECTS = 5;
-export const GITHUB_FETCH_TIMEOUT_MS = 45_000;
+export const MAX_SUMMARY_POLL_ERRORS = 5;
 export const POLL_MS = { start: 2_000, step: 2_000, max: 10_000 } as const;
 
 export const TEXT = {
@@ -20,6 +20,9 @@ export const TEXT = {
   loading: "Đang lấy từ GitHub…",
   retry: "Thử lại",
   fetchFailed: "Chưa lấy được thông tin từ GitHub. Hãy thử lại.",
+  fetchTimeout: "Quá thời gian chờ lấy thông tin từ GitHub.",
+  openFailed:
+    "Chưa mở được trình duyệt. Bạn có thể chép địa chỉ và mở bằng tay.",
   fork: "Sao chép từ kho khác",
   archived: "Đã đóng",
   open: "Mở",
@@ -27,13 +30,20 @@ export const TEXT = {
   summaryTitle: "AI tóm tắt, chưa kiểm chứng",
   summaryWaiting: "AI đang đọc các dự án…",
   summaryEmpty: "Các dự án không ghi đủ thông tin để tóm tắt.",
-  summaryFailed: "Chưa tóm tắt được nội dung GitHub.",
+  summaryFailed: "Chưa tóm tắt được nội dung GitHub. Bấm Lấy lại để làm lại.",
 } as const;
 
 const STAMP = /^(\d{2}\/\d{2}\/\d{4}) (\d{2}:\d{2})$/u;
 
 export const githubNoticeText = (account: string): string =>
-  `Phần mềm sẽ gửi tên tài khoản ${account} tới GitHub để lấy dữ liệu công khai. Nội dung CV không được gửi đi.`;
+  `Phần mềm sẽ gửi tên tài khoản ${account} và tên các kho công khai của tài khoản đó tới GitHub để lấy dữ liệu công khai. Nội dung CV không được gửi đi.`;
+export const renamedAccountText = (
+  requested: string,
+  actual: string,
+): string | null =>
+  requested.toLowerCase() === actual.toLowerCase()
+    ? null
+    : `GitHub cho biết tài khoản này nay tên là ${actual}.`;
 export const publicReposText = (count: number): string =>
   `${String(count)} kho công khai`;
 export const moreProjectsLabel = (count: number, open: boolean): string =>

@@ -8,7 +8,15 @@ import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const gh = loadTsxModule("apps/desktop/src/documents/github-model.ts");
 const api = loadTsxModule("apps/desktop/src/documents/github-client.ts");
-const { GithubPanel } = loadTsxModule("apps/desktop/src/documents/github.tsx");
+const { PDF_READING_TIMEOUT_MS } = loadTsxModule(
+  "apps/desktop/src/documents/timeouts.ts",
+);
+const { GithubPanel, LINK_ALERT_CLASS } = loadTsxModule(
+  "apps/desktop/src/documents/github.tsx",
+);
+const { CvLinksSection } = loadTsxModule(
+  "apps/desktop/src/documents/links.tsx",
+);
 const { setBlindScoring } = loadTsxModule(
   "apps/desktop/src/applications/blind.ts",
 );
@@ -141,7 +149,13 @@ function makeSession({ onPost, onGet } = {}) {
 test("github-model helpers format labels, dates and polling backoff", () => {
   assert.equal(
     gh.githubNoticeText(ACCOUNT),
-    `Phần mềm sẽ gửi tên tài khoản ${ACCOUNT} tới GitHub để lấy dữ liệu công khai. Nội dung CV không được gửi đi.`,
+    `Phần mềm sẽ gửi tên tài khoản ${ACCOUNT} và tên các kho công khai của tài khoản đó tới GitHub để lấy dữ liệu công khai. Nội dung CV không được gửi đi.`,
+  );
+  assert.equal(gh.renamedAccountText(ACCOUNT, ACCOUNT), null);
+  assert.equal(gh.renamedAccountText(ACCOUNT, ACCOUNT.toUpperCase()), null);
+  assert.equal(
+    gh.renamedAccountText(ACCOUNT, "ten-moi"),
+    "GitHub cho biết tài khoản này nay tên là ten-moi.",
   );
   assert.equal(gh.publicReposText(12), "12 kho công khai");
   assert.equal(gh.moreProjectsLabel(2, false), "Xem thêm 2 dự án");
@@ -251,7 +265,7 @@ test("github-client sends expected endpoints, timeout and maps server errors", a
   assert.deepEqual(gotReport, report);
   assert.equal(posts.length, 1);
   assert.equal(posts[0].apiPath, POST_PATH);
-  assert.equal(posts[0].options.timeoutMs, gh.GITHUB_FETCH_TIMEOUT_MS);
+  assert.equal(posts[0].options.timeoutMs, PDF_READING_TIMEOUT_MS);
   assert.deepEqual(posts[0].init.params, {
     path: { candidate_id: "cand-1", document_id: "doc-1" },
     query: { revision: 3 },
@@ -480,6 +494,12 @@ test("GithubPanel renders profile, 5-project fold, metadata, openLink, disclaime
     refetch.props.onClick();
     await settle(view);
     assert.equal(posts.length, 2);
+    assert.equal(view.text().includes("du-an-6"), false);
+    const refold = view.find(
+      (n) => n.type === "button" && n.text().includes("Xem thêm 2 dự án"),
+    );
+    assert.ok(refold);
+    assert.equal(refold.props["aria-expanded"], false);
   } finally {
     view.unmount();
   }
@@ -830,34 +850,57 @@ test("unmount, document/candidate switch and blind scoring abort, stop polling a
   }
 
   // 3. Switching CV, switching candidate, and enabling blind scoring clear memory and stop polling.
-  const { session, posts, gets } = makeSession({
+  let summaryGets = 0;
+  const { session, posts } = makeSession({
     onPost: async () => ({
       response: { ok: true, status: 200 },
       data: makeReport(),
     }),
-    onGet: async () => ({
-      response: { ok: true, status: 200 },
-      data: {
-        state: "running",
-        queue_ahead: 0,
-        result: null,
-        error_code: null,
-        message: null,
-      },
-    }),
+    onGet: async (apiPath, init) => {
+      if (apiPath.endsWith("/links")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            document_id: init.params.path.document_id,
+            links: [
+              {
+                kind: "github",
+                url: `https://github.com/${ACCOUNT}`,
+                page: 1,
+                account: ACCOUNT,
+              },
+            ],
+            omitted: 0,
+            unread_pages: 0,
+          },
+        };
+      }
+      summaryGets += 1;
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          state: "running",
+          queue_ahead: 0,
+          result: null,
+          error_code: null,
+          message: null,
+        },
+      };
+    },
   });
   const baseProps = {
     session,
     target: DOC.target,
     documentId: DOC.documentId,
-    account: ACCOUNT,
     headingLevel: 3,
-    openLink: async () => undefined,
   };
-  const v3 = mount(GithubPanel, baseProps);
+  const fetchBtn = (view) =>
+    view.find((n) => n.type === "button" && n.text().trim() === gh.TEXT.fetch);
+  const v3 = mount(CvLinksSection, baseProps);
   const t3 = installWindowTimers();
   try {
-    v3.find((n) => n.type === "button").props.onClick();
+    await settle(v3);
+    fetchBtn(v3).props.onClick();
     await settle(v3);
     assert.ok(v3.text().includes("Lập trình viên backend tổng hợp."));
     assert.equal(t3.pendingCount(), 1);
@@ -869,10 +912,10 @@ test("unmount, document/candidate switch and blind scoring abort, stop polling a
     assert.equal(v3.text().includes("Lập trình viên backend tổng hợp."), false);
     assert.ok(v3.text().includes(gh.githubNoticeText(ACCOUNT)));
     assert.equal(posts.length, 1);
-    assert.equal(gets.length, 0);
+    assert.equal(summaryGets, 0);
 
     // Fetch again, then switch candidate -> memory dropped, timer stopped.
-    v3.find((n) => n.type === "button").props.onClick();
+    fetchBtn(v3).props.onClick();
     await settle(v3);
     assert.equal(t3.pendingCount(), 1);
     v3.rerender({
@@ -886,7 +929,7 @@ test("unmount, document/candidate switch and blind scoring abort, stop polling a
     assert.equal(posts.length, 2);
 
     // Fetch again, then enable blind scoring -> hidden, memory wiped, timer stopped.
-    v3.find((n) => n.type === "button").props.onClick();
+    fetchBtn(v3).props.onClick();
     await settle(v3);
     assert.ok(v3.text().includes("Lập trình viên backend tổng hợp."));
     assert.equal(t3.pendingCount(), 1);
@@ -894,8 +937,13 @@ test("unmount, document/candidate switch and blind scoring abort, stop polling a
     setBlindScoring(true);
     await settle(v3);
     assert.equal(t3.pendingCount(), 0);
-    assert.equal(v3.tree().length, 0);
-    assert.equal(v3.text(), "");
+    assert.equal(
+      v3.findAll(
+        (n) => n.type === "section" && n.props["aria-label"] === gh.TEXT.panel,
+      ).length,
+      0,
+    );
+    assert.equal(v3.text().includes("Lập trình viên backend tổng hợp."), false);
 
     // Turn blind scoring off -> returns to clean idle state (old data never reappears).
     setBlindScoring(false);
@@ -908,5 +956,464 @@ test("unmount, document/candidate switch and blind scoring abort, stop polling a
     setBlindScoring(false);
     v3.unmount();
     t3.restore();
+  }
+});
+
+test("GithubPanel stops summary polling after MAX_SUMMARY_POLL_ERRORS consecutive errors", async () => {
+  setBlindScoring(false);
+  let calls = 0;
+  // 2 errors, then 1 success (resets streak), then MAX_SUMMARY_POLL_ERRORS consecutive errors.
+  const { session } = makeSession({
+    onPost: async () => ({
+      response: { ok: true, status: 200 },
+      data: makeReport(),
+    }),
+    onGet: async () => {
+      calls += 1;
+      if (calls === 3) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            state: "running",
+            queue_ahead: 0,
+            result: null,
+            error_code: null,
+            message: null,
+          },
+        };
+      }
+      if (calls % 2 === 0) throw new TypeError("Failed to fetch");
+      return { response: { ok: false, status: 503 }, error: null };
+    },
+  });
+  const view = mount(GithubPanel, {
+    session,
+    target: DOC.target,
+    documentId: DOC.documentId,
+    account: ACCOUNT,
+    headingLevel: 3,
+    openLink: async () => undefined,
+  });
+  const timers = installWindowTimers();
+  try {
+    view
+      .find((n) => n.type === "button" && n.text().includes("Lấy thông tin"))
+      .props.onClick();
+    await settle(view);
+
+    const expectedPolls = 3 + gh.MAX_SUMMARY_POLL_ERRORS;
+    for (let i = 0; i < expectedPolls; i += 1) {
+      assert.equal(timers.pendingCount(), 1);
+      timers.runNext();
+      await settle(view);
+    }
+    assert.equal(calls, expectedPolls);
+    assert.equal(timers.pendingCount(), 0);
+    const alert = view.find((n) => n.props.role === "alert");
+    assert.ok(alert);
+    assert.ok(alert.text().includes(gh.TEXT.summaryFailed));
+    assert.ok(alert.text().includes("Lấy lại"));
+    // Profile remains visible when polling loses connection.
+    assert.ok(view.text().includes("Ứng Viên Mẫu"));
+  } finally {
+    view.unmount();
+    timers.restore();
+  }
+});
+
+test("GithubPanel locks refetch while AI summarizes and preserves profile when refetch fails", async () => {
+  setBlindScoring(false);
+  let postCall = 0;
+  const secondPost = deferred();
+  const { session, posts } = makeSession({
+    onPost: () => {
+      postCall += 1;
+      if (postCall === 1) {
+        return Promise.resolve({
+          response: { ok: true, status: 200 },
+          data: makeReport(),
+        });
+      }
+      if (postCall === 2) return secondPost.promise;
+      return Promise.resolve({
+        response: { ok: false, status: 404 },
+        error: {
+          code: "GITHUB_NOT_FOUND",
+          message: "Không tìm thấy tài khoản GitHub này.",
+        },
+      });
+    },
+    onGet: async () => ({
+      response: { ok: true, status: 200 },
+      data: {
+        state: "completed",
+        queue_ahead: 0,
+        result: { prompt_version: "gh-v1", items: [], dropped: 0 },
+        error_code: null,
+        message: null,
+      },
+    }),
+  });
+  const view = mount(GithubPanel, {
+    session,
+    target: DOC.target,
+    documentId: DOC.documentId,
+    account: ACCOUNT,
+    headingLevel: 3,
+    openLink: async () => undefined,
+  });
+  const timers = installWindowTimers();
+  try {
+    const fetchBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Lấy thông tin"),
+    );
+    fetchBtn.props.onClick();
+    await settle(view);
+
+    // Locked while summary is waiting.
+    const lockedRefetch = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Lấy lại",
+    );
+    assert.equal(lockedRefetch.props.disabled, true);
+    lockedRefetch.props.onClick();
+    assert.equal(posts.length, 1);
+
+    // Unlocks once summary settles.
+    timers.runNext();
+    await settle(view);
+    const refetch = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Lấy lại",
+    );
+    assert.equal(Boolean(refetch.props.disabled), false);
+
+    // Refetch keeps current profile visible while loading and after failure.
+    refetch.props.onClick();
+    await view.flush();
+    assert.equal(posts.length, 2);
+    assert.ok(view.text().includes("Ứng Viên Mẫu"));
+    assert.ok(view.text().includes("Đang lấy từ GitHub…"));
+    const busyRefetch = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Lấy lại",
+    );
+    assert.equal(busyRefetch.props.disabled, true);
+
+    const limitMessage =
+      "GitHub tạm giới hạn số lần lấy từ mạng này. Thử lại sau khoảng một giờ.";
+    secondPost.resolve({
+      response: { ok: false, status: 503 },
+      error: { code: "GITHUB_LIMIT", message: limitMessage },
+    });
+    await settle(view);
+
+    assert.ok(view.text().includes("Ứng Viên Mẫu"));
+    assert.ok(view.text().includes("du-an-1"));
+    const alert = view.find((n) => n.props.role === "alert");
+    assert.ok(alert);
+    assert.ok(alert.text().includes(limitMessage));
+    const readyRefetch = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Lấy lại",
+    );
+    assert.equal(Boolean(readyRefetch.props.disabled), false);
+
+    // 404 GITHUB_NOT_FOUND on refetch also keeps the viewed profile and shows error.
+    readyRefetch.props.onClick();
+    await settle(view);
+    assert.ok(view.text().includes("Ứng Viên Mẫu"));
+    const notFoundAlert = view.find((n) => n.props.role === "alert");
+    assert.ok(notFoundAlert);
+    assert.ok(
+      notFoundAlert.text().includes("Không tìm thấy tài khoản GitHub này."),
+    );
+  } finally {
+    view.unmount();
+    timers.restore();
+  }
+});
+
+test("GithubPanel wipes profile when access is refused during summary poll or refetch", async () => {
+  setBlindScoring(false);
+
+  // 1. Refused (403) during summary poll clears profile from screen.
+  const pollDenied = makeSession({
+    onPost: async () => ({
+      response: { ok: true, status: 200 },
+      data: makeReport(),
+    }),
+    onGet: async () => ({
+      response: { ok: false, status: 403 },
+      error: {
+        code: "STORAGE_DENIED",
+        message: "Ứng viên đã rút đồng ý xử lý dữ liệu.",
+      },
+    }),
+  }).session;
+  const v1 = mount(GithubPanel, {
+    session: pollDenied,
+    target: DOC.target,
+    documentId: DOC.documentId,
+    account: ACCOUNT,
+    headingLevel: 3,
+    openLink: async () => undefined,
+  });
+  const t1 = installWindowTimers();
+  try {
+    v1.find((n) => n.type === "button").props.onClick();
+    await settle(v1);
+    assert.ok(v1.text().includes("Ứng Viên Mẫu"));
+    t1.runNext();
+    await settle(v1);
+    assert.equal(t1.pendingCount(), 0);
+    assert.equal(v1.text().includes("Ứng Viên Mẫu"), false);
+    assert.equal(v1.text().includes("du-an-1"), false);
+    const alert1 = v1.find((n) => n.props.role === "alert");
+    assert.ok(alert1);
+    assert.ok(alert1.text().includes("Ứng viên đã rút đồng ý xử lý dữ liệu."));
+  } finally {
+    v1.unmount();
+    t1.restore();
+  }
+
+  // 2. Unstructured 403 during summary poll wipes profile without naming "Lấy lại".
+  const pollRawDenied = makeSession({
+    onPost: async () => ({
+      response: { ok: true, status: 200 },
+      data: makeReport(),
+    }),
+    onGet: async () => ({
+      response: { ok: false, status: 403 },
+      error: null,
+    }),
+  }).session;
+  const vRaw = mount(GithubPanel, {
+    session: pollRawDenied,
+    target: DOC.target,
+    documentId: DOC.documentId,
+    account: ACCOUNT,
+    headingLevel: 3,
+    openLink: async () => undefined,
+  });
+  const tRaw = installWindowTimers();
+  try {
+    vRaw.find((n) => n.type === "button").props.onClick();
+    await settle(vRaw);
+    tRaw.runNext();
+    await settle(vRaw);
+    assert.equal(vRaw.text().includes("Ứng Viên Mẫu"), false);
+    const rawAlert = vRaw.find((n) => n.props.role === "alert");
+    assert.ok(rawAlert);
+    assert.ok(rawAlert.text().includes(gh.TEXT.fetchFailed));
+    assert.equal(rawAlert.text().includes("Lấy lại"), false);
+  } finally {
+    vRaw.unmount();
+    tRaw.restore();
+  }
+
+  // 3. Refused (404 STORAGE_NOT_FOUND) during refetch also wipes the displayed profile.
+  let postCall = 0;
+  const refetchDenied = makeSession({
+    onPost: async () => {
+      postCall += 1;
+      if (postCall === 1) {
+        return {
+          response: { ok: true, status: 200 },
+          data: makeReport({ summary_id: null }),
+        };
+      }
+      return {
+        response: { ok: false, status: 404 },
+        error: {
+          code: "STORAGE_NOT_FOUND",
+          message: "Không còn quyền xem tài liệu này.",
+        },
+      };
+    },
+  }).session;
+  const v2 = mount(GithubPanel, {
+    session: refetchDenied,
+    target: DOC.target,
+    documentId: DOC.documentId,
+    account: ACCOUNT,
+    headingLevel: 3,
+    openLink: async () => undefined,
+  });
+  try {
+    v2.find((n) => n.type === "button").props.onClick();
+    await settle(v2);
+    assert.ok(v2.text().includes("Ứng Viên Mẫu"));
+    const refetchBtn = v2.find(
+      (n) => n.type === "button" && n.text().trim() === "Lấy lại",
+    );
+    refetchBtn.props.onClick();
+    await settle(v2);
+    assert.equal(v2.text().includes("Ứng Viên Mẫu"), false);
+    assert.equal(v2.text().includes("du-an-1"), false);
+    const alert2 = v2.find((n) => n.props.role === "alert");
+    assert.ok(alert2);
+    assert.ok(alert2.text().includes("Không còn quyền xem tài liệu này."));
+  } finally {
+    v2.unmount();
+  }
+});
+
+test("GithubPanel reports timeout errors with dedicated message", async () => {
+  setBlindScoring(false);
+  const { session } = makeSession({
+    onPost: async () => {
+      throw new DOMException("Timed out", "TimeoutError");
+    },
+  });
+  const view = mount(GithubPanel, {
+    session,
+    target: DOC.target,
+    documentId: DOC.documentId,
+    account: ACCOUNT,
+    headingLevel: 3,
+    openLink: async () => undefined,
+  });
+  try {
+    view.find((n) => n.type === "button").props.onClick();
+    await settle(view);
+    const alert = view.find((n) => n.props.role === "alert");
+    assert.ok(alert);
+    assert.ok(alert.text().includes(gh.TEXT.fetchTimeout));
+  } finally {
+    view.unmount();
+  }
+});
+
+test("GithubPanel includes failing project URL in browser-open error alert", async () => {
+  setBlindScoring(false);
+  let failOpen = true;
+  const projectUrl = `https://github.com/${ACCOUNT}/du-an-1`;
+  const { session } = makeSession({
+    onPost: async () => ({
+      response: { ok: true, status: 200 },
+      data: makeReport({ summary_id: null }),
+    }),
+  });
+  const view = mount(GithubPanel, {
+    session,
+    target: DOC.target,
+    documentId: DOC.documentId,
+    account: ACCOUNT,
+    headingLevel: 3,
+    openLink: async () => {
+      if (failOpen) throw new Error("LINK_FAILED");
+    },
+  });
+  try {
+    view.find((n) => n.type === "button").props.onClick();
+    await settle(view);
+
+    const openBtn = view.find(
+      (n) => n.type === "button" && n.props["aria-label"] === "Mở du-an-1",
+    );
+    openBtn.props.onClick();
+    await settle(view);
+    const openAlert = view.find((n) => n.props.role === "alert");
+    assert.ok(openAlert);
+    assert.ok(openAlert.text().includes(gh.TEXT.openFailed));
+    assert.ok(openAlert.text().includes(projectUrl));
+
+    failOpen = false;
+    openBtn.props.onClick();
+    await settle(view);
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+  } finally {
+    view.unmount();
+  }
+});
+
+test("GithubPanel shows rename notice only when returned handle differs beyond case", async () => {
+  setBlindScoring(false);
+  let returnedAccount = "tai-khoan-moi";
+  const { session } = makeSession({
+    onPost: async () => ({
+      response: { ok: true, status: 200 },
+      data: makeReport({
+        summary_id: null,
+        profile: {
+          account: returnedAccount,
+          url: `https://github.com/${returnedAccount}`,
+        },
+      }),
+    }),
+  });
+  const view = mount(GithubPanel, {
+    session,
+    target: DOC.target,
+    documentId: DOC.documentId,
+    account: ACCOUNT,
+    headingLevel: 3,
+    openLink: async () => undefined,
+  });
+  try {
+    view.find((n) => n.type === "button").props.onClick();
+    await settle(view);
+    const renamedNotice =
+      "GitHub cho biết tài khoản này nay tên là tai-khoan-moi.";
+    assert.ok(view.text().includes(renamedNotice));
+
+    returnedAccount = ACCOUNT.toUpperCase();
+    const refetchBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Lấy lại",
+    );
+    refetchBtn.props.onClick();
+    await settle(view);
+    assert.equal(
+      view.text().includes("GitHub cho biết tài khoản này nay tên là"),
+      false,
+    );
+  } finally {
+    view.unmount();
+  }
+});
+
+test("GithubPanel treats completed summary with null result as failed and wraps narrow content", async () => {
+  setBlindScoring(false);
+  const { session } = makeSession({
+    onPost: async () => ({
+      response: { ok: true, status: 200 },
+      data: makeReport(),
+    }),
+    onGet: async () => ({
+      response: { ok: true, status: 200 },
+      data: {
+        state: "completed",
+        queue_ahead: 0,
+        result: null,
+        error_code: null,
+        message: null,
+      },
+    }),
+  });
+  const view = mount(GithubPanel, {
+    session,
+    target: DOC.target,
+    documentId: DOC.documentId,
+    account: ACCOUNT,
+    headingLevel: 3,
+    openLink: async () => undefined,
+  });
+  const timers = installWindowTimers();
+  try {
+    assert.ok(LINK_ALERT_CLASS.includes("[overflow-wrap:anywhere]"));
+    assert.ok(LINK_ALERT_CLASS.includes("min-w-0"));
+
+    view.find((n) => n.type === "button").props.onClick();
+    await settle(view);
+    timers.runNext();
+    await settle(view);
+
+    const summaryAlert = view.find((n) => n.props.role === "alert");
+    assert.ok(summaryAlert);
+    assert.ok(summaryAlert.text().includes(gh.TEXT.summaryFailed));
+    assert.equal(view.text().includes(gh.TEXT.summaryEmpty), false);
+  } finally {
+    view.unmount();
+    timers.restore();
   }
 });
