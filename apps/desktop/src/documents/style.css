@@ -90,11 +90,6 @@
   overflow-y: auto;
 }
 
-.pdf-viewer-aside .pdf-facts {
-  max-height: none;
-  overflow-y: visible;
-}
-
 .pdf-viewer-aside > section {
   margin-top: 0;
   padding-inline: 8px;
@@ -105,11 +100,8 @@
   display: grid;
   align-content: start;
   gap: 0.625rem;
-  /* Room for the 3px focus ring and its 2px offset inside this scroll box. */
+  /* Room for the 3px focus ring and its 2px offset inside the viewer's scroll box. */
   padding: 8px;
-  min-height: 0;
-  max-height: 66dvh;
-  overflow-y: auto;
   font-size: 0.875rem;
 }
 

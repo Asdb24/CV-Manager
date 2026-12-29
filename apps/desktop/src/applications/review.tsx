@@ -474,7 +474,7 @@ export function ReviewScreen({
         </section>
         <div
           ref={work}
-          className="@container/review-work flex min-w-0 flex-col rounded-[var(--radius-card)] border border-border bg-card px-4 pt-3.5 pb-4 text-sm leading-[1.6] text-foreground shadow-[var(--shadow-panel,var(--shadow-card))] [&_.assessment-panel]:my-0 [&_.pdf-facts]:max-h-none! [&_.pdf-facts]:overflow-visible! [&_.pdf-facts]:p-0! [&_:is(p,h3,h4,td,dd)]:[overflow-wrap:anywhere]"
+          className="@container/review-work flex min-w-0 flex-col rounded-[var(--radius-card)] border border-border bg-card px-4 pt-3.5 pb-4 text-sm leading-[1.6] text-foreground shadow-[var(--shadow-panel,var(--shadow-card))] [&_.assessment-panel]:my-0 [&_.pdf-facts]:p-0! [&_:is(p,h3,h4,td,dd)]:[overflow-wrap:anywhere]"
         >
           <AssessmentPanel
             session={session}

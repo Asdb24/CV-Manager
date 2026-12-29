@@ -24,12 +24,13 @@ export function DesktopSidebar({
   const [expanded, setExpanded] = useState(false);
   const sidebar = useRef<HTMLElement>(null);
   const timer = useRef<number | undefined>(undefined);
-  const overlay = expanded && !pinned;
+  const open = pinned || expanded;
+  const overlay = open && !pinned;
 
-  function expand(open: boolean, delay: number) {
+  function expand(next: boolean, delay: number) {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
-      setExpanded(open);
+      setExpanded(next);
     }, delay);
   }
 
@@ -89,16 +90,15 @@ export function DesktopSidebar({
             expand(false, 0);
         }}
         className={cn(
-          "absolute inset-y-0 left-0 overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-          pinned || expanded ? "w-60" : "w-20",
+          "absolute inset-y-0 left-0 overflow-clip border-r border-sidebar-border bg-sidebar transition-[width,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          open ? "w-60" : "w-20",
           overlay && "shadow-[var(--shadow-panel)]",
         )}
       >
-        <SidebarNavContent
-          {...content}
-          pinned={pinned}
-          isCompact={!pinned && !expanded}
-        />
+        {/* At its final width at once: only the edge slides, the items never shift. */}
+        <div className={cn("h-full", open ? "w-60" : "w-20")}>
+          <SidebarNavContent {...content} pinned={pinned} isCompact={!open} />
+        </div>
       </aside>
     </div>
   );

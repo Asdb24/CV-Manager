@@ -145,7 +145,7 @@ export function SidebarNavContent({
         closeDrawer?.();
       }}
       className={cn(
-        "relative flex min-h-11 w-full cursor-pointer items-center rounded-[var(--radius)] border py-2 text-sm font-semibold transition-[color,background-color,border-color,box-shadow,transform,padding,gap] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring motion-reduce:transition-none",
+        "relative flex min-h-11 w-full cursor-pointer items-center rounded-[var(--radius)] border py-2 text-sm font-semibold transition-[color,background-color,border-color,box-shadow,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring motion-reduce:transition-none",
         isCompact ? "justify-center gap-0 px-0" : "gap-2.5 px-2.5",
         route === "settings"
           ? "z-10 cv-selected-25d cv-selected-25d-lift border-[var(--selected-surface-border)] bg-sidebar-accent text-sidebar-accent-foreground"
@@ -175,7 +175,7 @@ export function SidebarNavContent({
       <span
         aria-hidden={isCompact}
         className={cn(
-          "overflow-hidden whitespace-nowrap transition-[opacity,max-width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          "overflow-hidden whitespace-nowrap",
           isCompact ? "max-w-0 opacity-0" : "max-w-36 opacity-100",
         )}
       >
@@ -188,7 +188,7 @@ export function SidebarNavContent({
     <div className="flex h-full flex-col">
       <div
         className={cn(
-          "flex shrink-0 items-center border-b border-sidebar-border py-3.5 transition-[padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          "flex shrink-0 items-center border-b border-sidebar-border py-3.5",
           isCompact ? "justify-center px-2" : "justify-between gap-1.5 px-3",
         )}
       >
@@ -208,7 +208,7 @@ export function SidebarNavContent({
           <span
             aria-hidden={isCompact}
             className={cn(
-              "min-w-0 overflow-hidden whitespace-nowrap transition-[opacity,max-width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+              "min-w-0 overflow-hidden whitespace-nowrap",
               isCompact ? "max-w-0 opacity-0" : "max-w-36 opacity-100",
             )}
           >
@@ -287,7 +287,7 @@ export function SidebarNavContent({
                   <p
                     aria-hidden={isCompact}
                     className={cn(
-                      "m-0 overflow-hidden whitespace-nowrap px-2.5 text-xs font-semibold text-muted-foreground transition-[opacity,max-height,padding] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+                      "m-0 overflow-hidden whitespace-nowrap px-2.5 text-xs font-semibold text-muted-foreground",
                       isCompact
                         ? "max-h-0 pb-0 opacity-0"
                         : "max-h-6 pb-0.5 opacity-100",
@@ -329,7 +329,7 @@ export function SidebarNavContent({
                             closeDrawer?.();
                           }}
                           className={cn(
-                            "relative z-10 flex w-full cursor-pointer items-center rounded-[var(--radius)] border border-transparent py-2 text-sm font-semibold transition-[color,background-color,padding,gap,transform] duration-300 ease-[cubic-bezier(0.32,0.08,0.18,1)] focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring active:scale-[0.985] motion-reduce:transition-none motion-reduce:active:scale-100",
+                            "relative z-10 flex w-full cursor-pointer items-center rounded-[var(--radius)] border border-transparent py-2 text-sm font-semibold transition-[color,background-color,transform] duration-300 ease-[cubic-bezier(0.32,0.08,0.18,1)] focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring active:scale-[0.985] motion-reduce:transition-none motion-reduce:active:scale-100",
                             isCompact
                               ? "min-h-12 justify-center gap-0 px-0"
                               : "min-h-11 gap-2.5 px-2.5",
@@ -356,7 +356,7 @@ export function SidebarNavContent({
                           <span
                             aria-hidden={isCompact}
                             className={cn(
-                              "flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap transition-[opacity,max-width,flex-grow] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+                              "flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap",
                               isCompact
                                 ? "max-w-0 flex-none opacity-0"
                                 : "max-w-44 flex-1 opacity-100",
