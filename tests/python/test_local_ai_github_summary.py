@@ -381,9 +381,7 @@ def test_empty_item_list_and_empty_sources_return_empty_summary() -> None:
 
     client = FakeClient(chat(answer()))
     empty = run(client, sources=[])
-    assert empty == GithubSummary(
-        prompt_version=GITHUB_SUMMARY_PROMPT_VERSION, items=[], dropped=0
-    )
+    assert empty == GithubSummary(prompt_version=GITHUB_SUMMARY_PROMPT_VERSION, items=[], dropped=0)
     assert client.posted == [] and client.settled == 0
 
 

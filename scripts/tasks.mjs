@@ -169,6 +169,7 @@ switch (task) {
     run(process.execPath, ["tests/runtime.mjs"]);
     run(process.execPath, ["tests/integrity-labels.mjs"]);
     run(process.execPath, ["tests/timeline-view.mjs"]);
+    run(process.execPath, ["tests/cv-links-view.mjs"]);
     run(process.execPath, ["tests/blind-view.mjs"]);
     run(process.execPath, ["tests/fairness-view.mjs"]);
     run(process.execPath, ["tests/github-view.mjs"]);

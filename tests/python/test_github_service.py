@@ -87,9 +87,7 @@ def test_settings() -> Settings:
     return Settings.model_validate(raw)
 
 
-def sample_fetched(
-    account: str = ACCOUNT, *, with_text: bool = True
-) -> FetchedAccount:
+def sample_fetched(account: str = ACCOUNT, *, with_text: bool = True) -> FetchedAccount:
     now = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
     profile = GithubProfile(
         account=account,
@@ -194,9 +192,7 @@ def wait_state(
         time.sleep(0.01)
 
 
-def fake_summary(
-    _client: ModelClient, sources: Sequence[Any], _settings: Any
-) -> GithubSummary:
+def fake_summary(_client: ModelClient, sources: Sequence[Any], _settings: Any) -> GithubSummary:
     return GithubSummary(
         prompt_version="gh-v1",
         items=[
@@ -701,9 +697,7 @@ def test_shared_model_task_readiness_stays_independent_of_rubric_assistant(
 
         # Unpinned rubric assistant stops only the assistant, not shared model tasks.
         monkeypatch.setattr(rubric_assist, "qualified", lambda *_: False)
-        unpinned_assist = RubricAssistReadiness(
-            enabled_settings, manifest, tasks=task_readiness
-        )
+        unpinned_assist = RubricAssistReadiness(enabled_settings, manifest, tasks=task_readiness)
         assert unpinned_assist.reason(runner) == PROMPT_MISMATCH
         assert task_readiness.reason(runner) is None
 

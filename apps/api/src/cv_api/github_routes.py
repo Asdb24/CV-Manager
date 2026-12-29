@@ -23,16 +23,24 @@ def router(service: GithubReader) -> APIRouter:
 
     @routes.post("", response_model=GithubReport, operation_id="readCandidateGithub")
     def read(
-        candidate_id: UUID, document_id: UUID, revision: Revision, body: GithubRequest,
+        candidate_id: UUID,
+        document_id: UUID,
+        revision: Revision,
+        body: GithubRequest,
         token: StaffProof,
     ) -> GithubReport:
         return service.read(token, candidate_id, revision, document_id, body)
 
     @routes.get(
-        "/summaries/{summary_id}", response_model=GithubSummaryState, operation_id="getGithubSummary"
+        "/summaries/{summary_id}",
+        response_model=GithubSummaryState,
+        operation_id="getGithubSummary",
     )
     def summary(
-        candidate_id: UUID, document_id: UUID, summary_id: UUID, revision: Revision,
+        candidate_id: UUID,
+        document_id: UUID,
+        summary_id: UUID,
+        revision: Revision,
         token: StaffProof,
     ) -> GithubSummaryState:
         return service.summary(token, candidate_id, revision, document_id, summary_id)

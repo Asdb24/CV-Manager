@@ -59,6 +59,7 @@ registerHooks({
         format: "module",
         shortCircuit: true,
         source: ts.transpileModule(readFileSync(new URL(url), "utf8"), {
+          fileName: url,
           compilerOptions: {
             target: ts.ScriptTarget.ES2022,
             module: ts.ModuleKind.ESNext,
@@ -1028,6 +1029,8 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
     "apps/desktop/src/compare/shortlist-model.ts",
     "apps/desktop/src/compare/shortlist-print.tsx",
     "apps/desktop/src/compare/table.tsx",
+    "apps/desktop/src/documents/links-model.ts",
+    "apps/desktop/src/documents/links.tsx",
     "apps/desktop/src/reports/list.tsx",
     "apps/desktop/src/reports/page.tsx",
     "apps/desktop/src/reports/position-applications.tsx",

@@ -31,7 +31,7 @@ use windows_sys::Win32::UI::Shell;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, MessageBoxW,
     SetForegroundWindow, ShowWindow, IDYES, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION,
-    MB_ICONWARNING, MB_OK, MB_YESNO, SW_RESTORE,
+    MB_ICONWARNING, MB_OK, MB_YESNO, SW_RESTORE, SW_SHOWNORMAL,
 };
 
 use crate::runtime::STOP_WAIT;
@@ -403,6 +403,26 @@ pub(crate) fn pick_folder(owner: isize, title: &str) -> Result<Option<String>, (
         CoTaskMemFree(pidl.cast());
         resolve_folder_path(ok, &path).map(Some)
     }
+}
+
+/// Opens a web URL in the user's default browser. `ShellExecuteW` reports success with a value
+/// greater than 32.
+pub(crate) fn open_in_browser(url: &str) -> bool {
+    let verb = wide("open");
+    let target = wide(url);
+    // SAFETY: `verb` and `target` are valid NUL-terminated UTF-16 strings alive for this call;
+    // null hwnd, parameters and directory ask the shell to open the target with defaults.
+    let result = unsafe {
+        Shell::ShellExecuteW(
+            null_mut(),
+            verb.as_ptr(),
+            target.as_ptr(),
+            null(),
+            null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    result as usize > 32
 }
 
 /// A native information box, modal to `owner` (a window handle as a number; 0 for none).

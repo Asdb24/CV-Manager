@@ -198,8 +198,7 @@ class GithubCase:
     def url(self, document_id: UUID | None = None, revision: int = 1) -> str:
         doc = document_id or self.document_id
         return (
-            f"/staff/v1/candidates/{self.r.candidate['id']}/pdfs/{doc}"
-            f"/github?revision={revision}"
+            f"/staff/v1/candidates/{self.r.candidate['id']}/pdfs/{doc}/github?revision={revision}"
         )
 
     def summary_url(

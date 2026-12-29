@@ -103,7 +103,7 @@ _ERRORS = {
     "PDF_PAGE_LIMIT": (422, "Tệp PDF vượt giới hạn số trang."),
     "PDF_UNSUPPORTED": (
         422,
-        "Tệp PDF có thể chứa liên kết, biểu mẫu hoặc nội dung tương tác nên chưa nhận được. "
+        "Tệp PDF có biểu mẫu, liên kết không an toàn hoặc nội dung tương tác nên chưa nhận được. "
         "Hãy mở CV, chọn In → Microsoft Print to PDF để lưu thành bản PDF mới, "
         "rồi tải bản đó lên lại.",
     ),
@@ -111,6 +111,7 @@ _ERRORS = {
     "PDF_STORAGE_DISABLED": (503, "Kho PDF chưa được cấu hình."),
     "PDF_EXTRACTION_BUSY": (503, "Đang đọc CV khác. Hãy thử lại."),
     "PDF_EXTRACTION_UNAVAILABLE": (503, "Hiện chưa thể đọc CV."),
+    "PDF_LINKS_UNAVAILABLE": (503, "Hiện chưa tìm được đường dẫn trong CV."),
     "FACT_EXTRACTION_REQUIRED": (409, "CV chưa được đọc. Hãy đọc CV trước."),
     "FACT_INPUT_INVALID": (422, "Kiểm tra quyết định, giá trị sửa và ghi chú."),
     "FACT_NOT_FOUND": (404, "Không tìm thấy thông tin này trong bản đọc CV hiện tại."),
@@ -122,6 +123,15 @@ _ERRORS = {
     "IDEMPOTENCY_CONFLICT": (409, IDEMPOTENCY_CONFLICT_MESSAGE),
     "ROLE_COMMAND_RECONCILIATION_REQUIRED": (409, ROLE_COMMAND_RECONCILIATION_MESSAGE),
 }
+
+
+def admitted_pdf_storage(configured: Documents | None) -> Documents:
+    """Return configured storage ready for admitted PDF reads (scanner check satisfied)."""
+    if configured is None:
+        raise DocumentError("PDF_STORAGE_DISABLED")
+    if configured.policy.scanner_required:
+        raise DocumentError("STORAGE_SECURITY_CHECK_REQUIRED")
+    return configured
 
 
 async def pdf_error(_: Request, exc: Exception) -> JSONResponse:

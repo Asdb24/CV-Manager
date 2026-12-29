@@ -2,6 +2,7 @@
 
 mod backups;
 mod jobs;
+mod links;
 mod models;
 mod native;
 mod runtime;
@@ -475,6 +476,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             bootstrap_proof,
             pick_folder,
+            links::open_link,
             models_status,
             models_scan,
             models_scan_cancel,

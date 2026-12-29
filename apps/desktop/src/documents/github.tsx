@@ -87,11 +87,19 @@ function summaryBody(summary: Summary, message: string | null) {
   if (summary.kind === "none")
     return <p className={MUTED}>{message ?? gh.TEXT.summaryEmpty}</p>;
   if (summary.kind === "failed")
-    return <p role="alert" className={ALERT}>{summary.message}</p>;
+    return (
+      <p role="alert" className={ALERT}>
+        {summary.message}
+      </p>
+    );
   if (summary.kind === "waiting") {
     const ahead = gh.queueAheadText(summary.state?.queue_ahead ?? 0);
     const line = gh.TEXT.summaryWaiting + (ahead ? ` ${ahead}` : "");
-    return <p role="status" className={MUTED}>{line}</p>;
+    return (
+      <p role="status" className={MUTED}>
+        {line}
+      </p>
+    );
   }
   if (summary.items.length === 0)
     return <p className={MUTED}>{gh.TEXT.summaryEmpty}</p>;

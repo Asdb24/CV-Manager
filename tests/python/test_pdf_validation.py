@@ -4,20 +4,33 @@ from __future__ import annotations
 
 import re
 import zlib
+from collections.abc import Mapping
 from io import BytesIO
 from struct import pack
 
 import pytest
-from cv_api.pdf_validation import PdfValidationError, validate_pdf
+from cv_api.pdf_validation import (
+    LINK_SCHEMES,
+    MAX_LINK_CHARACTERS,
+    PdfValidationError,
+    allowed_address,
+    link_target,
+    validate_pdf,
+)
 from pypdf import PdfWriter, apply_configuration, get_configuration
 from pypdf.actions import JavaScript
 from pypdf.generic import (
     ArrayObject,
+    BooleanObject,
+    ByteStringObject,
     DecodedStreamObject,
     DictionaryObject,
     EncodedStreamObject,
     NameObject,
+    NullObject,
     NumberObject,
+    PdfObject,
+    TextStringObject,
 )
 
 _TEXT = b"BT /F1 12 Tf 10 200 Td (Resume) Tj ET"
@@ -341,3 +354,191 @@ def test_resolves_an_indirect_filter_without_losing_object_position() -> None:
     output = BytesIO()
     writer.write(output)
     assert validate_pdf(output.getvalue(), 1, 6) == 1
+
+
+def _link_pdf(
+    *,
+    annotation: DictionaryObject | None = None,
+    page_extra: Mapping[str, PdfObject] | None = None,
+    root_extra: Mapping[str, PdfObject] | None = None,
+) -> bytes:
+    writer = PdfWriter()
+    page = writer.add_blank_page(300, 300)
+    page[NameObject("/Resources")] = _resources()
+    page[NameObject("/Contents")] = writer._add_object(_stream(_TEXT))
+    if annotation is not None:
+        page[NameObject("/Annots")] = ArrayObject([writer._add_object(annotation)])
+    if page_extra:
+        for key, value in page_extra.items():
+            page[NameObject(key)] = value
+    if root_extra:
+        root = writer.root_object
+        for key, value in root_extra.items():
+            root[NameObject(key)] = value
+    output = BytesIO()
+    writer.write(output)
+    return output.getvalue()
+
+
+def _uri_action(
+    uri: PdfObject | None = None,
+    *,
+    extra: Mapping[str, PdfObject] | None = None,
+) -> DictionaryObject:
+    action = DictionaryObject({NameObject("/S"): NameObject("/URI")})
+    if uri is not None:
+        action[NameObject("/URI")] = uri
+    if extra:
+        for key, value in extra.items():
+            action[NameObject(key)] = value
+    return action
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "https://github.com/ung-vien-mau",
+        "http://example.com/ho-so",
+        "HTTPS://EXAMPLE.COM/CV",
+        "mailto:ung-vien-mau@example.com",
+        "tel:+84-900-000-001",
+        "www.example.com",
+        "github.com/ung-vien-mau",
+        "example.com:8080/du-an",
+        "  https://example.com/du-an  ",
+    ],
+)
+def test_accepts_safe_uri_link_annotations(address: str) -> None:
+    annotation = _dictionary(Type="/Annot", Subtype="/Link")
+    annotation[NameObject("/A")] = _uri_action(TextStringObject(address))
+    assert validate_pdf(_link_pdf(annotation=annotation), 1, 100) == 1
+    assert allowed_address(address) is True
+
+
+def test_accepts_indirect_and_bytestring_uri_link_annotations() -> None:
+    writer = PdfWriter()
+    page = writer.add_blank_page(300, 300)
+    page[NameObject("/Resources")] = _resources()
+    page[NameObject("/Contents")] = writer._add_object(_stream(_TEXT))
+
+    indirect_uri = writer._add_object(TextStringObject("https://example.com/gian-tiep"))
+    action = _uri_action(
+        indirect_uri,
+        extra={
+            "/Type": NameObject("/Action"),
+            "/IsMap": BooleanObject(False),
+        },
+    )
+    indirect_action = writer._add_object(action)
+    first = _dictionary(Type="/Annot", Subtype="/Link")
+    first[NameObject("/A")] = indirect_action
+
+    # A /Link annotation may omit /Type, use /IsMap null, and encode /URI as UTF-8 bytes.
+    second = _dictionary(Subtype="/Link")
+    second[NameObject("/A")] = _uri_action(
+        ByteStringObject("https://example.com/hồ-sơ".encode()),
+        extra={"/IsMap": NullObject()},
+    )
+    page[NameObject("/Annots")] = ArrayObject(
+        [writer._add_object(first), writer._add_object(second)]
+    )
+    output = BytesIO()
+    writer.write(output)
+    assert validate_pdf(output.getvalue(), 1, 100) == 1
+    assert LINK_SCHEMES == frozenset({"http", "https", "mailto", "tel"})
+    exact_limit = "https://example.com/" + "a" * (MAX_LINK_CHARACTERS - 20)
+    assert len(exact_limit) == MAX_LINK_CHARACTERS
+    assert allowed_address(exact_limit) is True
+    assert allowed_address(exact_limit + "a") is False
+    assert link_target(None) is None
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "javascript:alert(1)",
+        "JAVASCRIPT:alert(1)",
+        "file:///C:/Windows/win.ini",
+        "data:text/html,synthetic",
+        "ftp://example.com/cv.pdf",
+        r"\\may\chia-se\cv.pdf",
+        "//may/chia-se/cv.pdf",
+        "https://example.com/\x00",
+        "https://example.com/\r\n",
+        "",
+        "   ",
+        "https://example.com/" + "a" * MAX_LINK_CHARACTERS,
+        "example.com:notaport/x",
+        "example.com:/x",
+    ],
+)
+def test_rejects_unsafe_uri_link_targets(address: str) -> None:
+    annotation = _dictionary(Type="/Annot", Subtype="/Link")
+    annotation[NameObject("/A")] = _uri_action(TextStringObject(address))
+    assert allowed_address(address) is False
+    _reject(_link_pdf(annotation=annotation), "PDF_UNSUPPORTED")
+
+
+def test_rejects_unsafe_actions_and_misplaced_uri_actions() -> None:
+    valid_uri = _uri_action(TextStringObject("https://example.com/an-toan"))
+
+    # /URI action with /Next chained action.
+    with_next = _dictionary(Type="/Annot", Subtype="/Link")
+    with_next[NameObject("/A")] = _uri_action(
+        TextStringObject("https://example.com"),
+        extra={"/Next": _dictionary(S="/Launch")},
+    )
+    _reject(_link_pdf(annotation=with_next), "PDF_UNSUPPORTED")
+
+    # /URI action with wrong /Type or non-boolean /IsMap.
+    for extra in ({"/Type": NameObject("/Other")}, {"/IsMap": NumberObject(1)}):
+        bad_meta = _dictionary(Type="/Annot", Subtype="/Link")
+        bad_meta[NameObject("/A")] = _uri_action(
+            TextStringObject("https://example.com"),
+            extra=extra,
+        )
+        _reject(_link_pdf(annotation=bad_meta), "PDF_UNSUPPORTED")
+
+    # Missing /URI, non-string /URI, and undecodable UTF-8 ByteStringObject /URI.
+    for bad_uri in (
+        None,
+        NumberObject(42),
+        NameObject("/https"),
+        ArrayObject([TextStringObject("https://example.com")]),
+        ByteStringObject(b"\xff\xfe"),
+    ):
+        missing_or_bad = _dictionary(Type="/Annot", Subtype="/Link")
+        missing_or_bad[NameObject("/A")] = _uri_action(bad_uri)
+        _reject(_link_pdf(annotation=missing_or_bad), "PDF_UNSUPPORTED")
+
+    # /A not a URI action (/Launch, /GoTo, /JavaScript, /Named).
+    for action_kind in ("/Launch", "/GoTo", "/JavaScript", "/Named"):
+        non_uri = _dictionary(Type="/Annot", Subtype="/Link")
+        non_uri[NameObject("/A")] = _dictionary(S=action_kind)
+        _reject(_link_pdf(annotation=non_uri), "PDF_UNSUPPORTED")
+
+    # /A on a /Page, even with a valid URI action or a forged /Subtype /Link.
+    _reject(_link_pdf(page_extra={"/A": valid_uri}), "PDF_UNSUPPORTED")
+    _reject(
+        _link_pdf(page_extra={"/A": valid_uri, "/Subtype": NameObject("/Link")}),
+        "PDF_UNSUPPORTED",
+    )
+
+    # /A on another annotation kind (with and without /Type /Annot).
+    for other_annot in (
+        _dictionary(Type="/Annot", Subtype="/Text"),
+        _dictionary(Subtype="/Text"),
+    ):
+        other_annot[NameObject("/A")] = valid_uri
+        _reject(_link_pdf(annotation=other_annot), "PDF_UNSUPPORTED")
+
+    # /OpenAction and /AA remain blocked even when they point to a valid URI action.
+    _reject(_link_pdf(root_extra={"/OpenAction": valid_uri}), "PDF_UNSUPPORTED")
+    _reject(
+        _link_pdf(page_extra={"/AA": DictionaryObject({NameObject("/O"): valid_uri})}),
+        "PDF_UNSUPPORTED",
+    )
+
+    # Non-link dictionary carrying /A pointing to a URI action is rejected.
+    wrapper = DictionaryObject({NameObject("/A"): valid_uri})
+    _reject(_link_pdf(page_extra={"/CustomBox": wrapper}), "PDF_UNSUPPORTED")

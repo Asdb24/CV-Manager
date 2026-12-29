@@ -20,6 +20,8 @@ from pypdf.errors import DependencyError, FileNotDecryptedError, LimitReachedErr
 from pypdf.filters import ASCIIHexDecode, FlateDecode, LZWDecode, RunLengthDecode
 from pypdf.generic import (
     ArrayObject,
+    BooleanObject,
+    ByteStringObject,
     ContentStream,
     DecodedStreamObject,
     DictionaryObject,
@@ -31,6 +33,7 @@ from pypdf.generic import (
     NumberObject,
     PdfObject,
     StreamObject,
+    TextStringObject,
     read_object,
 )
 
@@ -133,6 +136,12 @@ _ACTIVE_NAMES = frozenset(
 )
 _IMAGE_FILTERS = frozenset({"/DCTDecode", "/JPXDecode", "/CCITTFaxDecode"})
 _PATH_OPERANDS = {b"m": 2, b"l": 2, b"c": 6, b"v": 4, b"y": 4, b"h": 0, b"re": 4}
+MAX_LINK_CHARACTERS = 2048
+LINK_SCHEMES = frozenset({"http", "https", "mailto", "tel"})
+_URI_ACTION_KEYS = frozenset({"/Type", "/S", "/URI", "/IsMap"})
+_ACTIVE_NAME_KEYS = ("/Type", "/Subtype", "/S")
+_ACTION_CONTAINERS = frozenset({"/Page", "/Pages", "/Annot"})
+_RFC3986_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*\Z")
 
 _DURING_VALIDATION: ContextVar[list[str] | None] = ContextVar(
     "pdf_validation_diagnostics", default=None
@@ -192,6 +201,71 @@ def _resolve(value: PdfObject | None) -> PdfObject | None:
         if isinstance(value, IndirectObject) or value is None:
             raise PdfValidationError("PDF_CORRUPT")
     return value
+
+
+def allowed_address(address: str) -> bool:
+    """Return whether a PDF URI action target is a safe web, mailto, tel or domain address."""
+    if any(unicodedata.category(char).startswith("C") for char in address):
+        return False
+    text = address.strip()
+    if not 1 <= len(text) <= MAX_LINK_CHARACTERS:
+        return False
+    if text.startswith(("\\", "//")):
+        return False
+    head = re.split(r"[/?#]", text, maxsplit=1)[0]
+    if ":" not in head:
+        return True
+    prefix, rest = head.split(":", 1)
+    if "." in prefix:
+        # A dot before ':' marks a bare host with a port (example.com:8080/x), not a scheme.
+        return (
+            bool(rest)
+            and rest.isascii()
+            and rest.isdigit()
+            and not prefix.startswith(".")
+            and not prefix.endswith(".")
+            and ".." not in prefix
+            and not any(char.isspace() for char in prefix)
+        )
+    return _RFC3986_SCHEME.fullmatch(prefix) is not None and prefix.lower() in LINK_SCHEMES
+
+
+def link_target(action: PdfObject | None) -> str | None:
+    """Return the target string of a plain `/URI` action dictionary, or `None`."""
+    resolved = _resolve(action)
+    if not isinstance(resolved, DictionaryObject) or isinstance(resolved, StreamObject):
+        return None
+    if not set(resolved).issubset(_URI_ACTION_KEYS):
+        return None
+    subtype = _resolve(resolved.get("/S"))
+    if not isinstance(subtype, NameObject) or subtype != "/URI":
+        return None
+    kind = _resolve(resolved.get("/Type"))
+    if kind is not None and (not isinstance(kind, NameObject) or kind != "/Action"):
+        return None
+    is_map = _resolve(resolved.get("/IsMap"))
+    if is_map is not None and not isinstance(is_map, BooleanObject | NullObject):
+        return None
+    uri = _resolve(resolved.get("/URI"))
+    if isinstance(uri, TextStringObject):
+        address = str(uri)
+    elif isinstance(uri, ByteStringObject):
+        try:
+            address = uri.decode("utf-8")
+        except UnicodeDecodeError:
+            return None
+    else:
+        return None
+    return address.strip() if allowed_address(address) else None
+
+
+def _is_link_annotation(value: DictionaryObject) -> bool:
+    kind = _resolve(value.get("/Type"))
+    return (
+        (kind is None or (isinstance(kind, NameObject) and kind == "/Annot"))
+        and isinstance(subtype := _resolve(value.get("/Subtype")), NameObject)
+        and subtype == "/Link"
+    )
 
 
 class _StrictReader(PdfReader):
@@ -563,15 +637,21 @@ def _inspect_objects(reader: _StrictReader) -> None:
             continue
         if _ACTIVE_KEYS.intersection(value):
             raise PdfValidationError("PDF_UNSUPPORTED")
-        if any(
+        if link_target(value) is None and any(
             isinstance(name := _resolve(value.get(key)), NameObject) and name in _ACTIVE_NAMES
-            for key in ("/Type", "/Subtype", "/S")
+            for key in _ACTIVE_NAME_KEYS
         ):
             raise PdfValidationError("PDF_UNSUPPORTED")
-        if "/A" in value and (
-            value.get("/Type") in ("/Page", "/Pages", "/Annot") or value.get("/Subtype") == "/Link"
-        ):
-            raise PdfValidationError("PDF_UNSUPPORTED")
+        if "/A" in value:
+            target = link_target(value["/A"])
+            if _is_link_annotation(value):
+                if target is None:
+                    raise PdfValidationError("PDF_UNSUPPORTED")
+            elif (
+                isinstance(kind := _resolve(value.get("/Type")), NameObject)
+                and kind in _ACTION_CONTAINERS
+            ) or target is not None:
+                raise PdfValidationError("PDF_UNSUPPORTED")
         pending.extend(value.values())
 
 
