@@ -5,7 +5,7 @@ viên của đơn vị. Bạn không cần biết lập trình. Tài liệu nói
 đưa mô hình AI vào máy, cách nâng cấp, xóa dữ liệu và xử lý khi ứng dụng không mở được. Cách dùng
 hằng ngày (ứng viên, CV, chấm điểm) nằm trong [Hướng dẫn sử dụng](HUONG_DAN_SU_DUNG.md).
 
-Tài liệu viết cho phiên bản 1.1.4. Cách đọc giống hướng dẫn sử dụng: tên nút, mục menu và ô nhập
+Tài liệu viết cho phiên bản 1.1.5. Cách đọc giống hướng dẫn sử dụng: tên nút, mục menu và ô nhập
 được in **đậm**. Câu ứng dụng hiện ra được đặt trong ngoặc kép "...". Phần trong ngoặc nhọn, ví
 dụ {mã}, là chỗ ứng dụng điền nội dung cụ thể, hoặc chỗ bạn thay bằng giá trị của máy mình, ví dụ
 {tên tài khoản}. Khi gõ, không gõ dấu ngoặc nhọn.
@@ -32,9 +32,13 @@ của Windows tính theo kiểu MiB, GiB nhưng ghi chữ MB, GB.
 
 - **Hệ điều hành**: Windows 11 bản 64 bit.
 - **Quyền**: không cần quyền quản trị Windows. Bộ cài chỉ cài cho tài khoản Windows đang dùng.
-- **Mạng**: không cần Internet để cài và dùng. Chỉ cần mạng nếu bạn muốn tải mô hình AI ngay trong
-  ứng dụng (xem [mục 4](#4-mô-hình-ai)) hoặc cập nhật ngay trong ứng dụng
-  ([mục 6](#6-nâng-cấp-lên-phiên-bản-mới)). Ngoài hai việc đó, ứng dụng không gọi ra ngoài máy.
+- **Mạng**: không cần Internet để cài và dùng. Chỉ cần mạng trong các trường hợp do người dùng
+  chủ động bật hoặc bấm: tải mô hình AI ngay trong ứng dụng (xem [mục 4](#4-mô-hình-ai)),
+  kiểm tra và cập nhật ngay trong ứng dụng ([mục 6](#6-nâng-cấp-lên-phiên-bản-mới)), và khi
+  nhân viên bấm **Lấy thông tin GitHub** để đọc hồ sơ và kho công khai của một tài khoản
+  GitHub có trong CV (chỉ gửi tên tài khoản và tên các kho công khai mà GitHub trả về, không gửi
+  nội dung CV, không lưu, không tính điểm; phần AI tóm tắt chạy ngay trên máy).
+  Ngoài các việc đó, ứng dụng không gọi ra ngoài máy.
 - **Phần mềm khác**: không cần cài Python, PostgreSQL, Node hay Docker. Bộ cài đã mang theo những
   gì ứng dụng cần, trừ WebView2.
 - **WebView2**: tên đầy đủ là Microsoft Edge WebView2 Runtime. Đây là thành phần của Windows dùng
@@ -1085,8 +1089,11 @@ cũng hiện như trên.
 
 ## 10. Giới hạn của phiên bản này
 
-- **Chỉ chạy offline trên một máy.** Không có bản web, không có máy chủ trung tâm, không chia sẻ dữ
-  liệu giữa các máy.
+- **Chỉ chạy trên một máy, không cần mạng.** Không có bản web, không có máy chủ trung tâm, không
+  chia sẻ dữ liệu giữa các máy. Ứng dụng chỉ gọi ra ngoài máy khi người dùng chủ động tải mô hình
+  AI, bật kiểm tra cập nhật, hoặc khi nhân viên bấm **Lấy thông tin GitHub** cho một tài khoản
+  GitHub có trong CV (chỉ gửi tên tài khoản và tên các kho công khai mà GitHub trả về, không gửi
+  nội dung CV, không lưu và không tính điểm; AI tóm tắt chạy ngay trên máy).
 - **Chỉ dùng dữ liệu tổng hợp.** Cấu hình chỉ chấp nhận dữ liệu tổng hợp (giả định). Không đưa hồ
   sơ ứng viên thật vào ứng dụng.
 - **AI chưa kiểm định độc lập.** Dự án không công bố độ chính xác của AI. AI chỉ đề xuất; nhân viên
