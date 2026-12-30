@@ -1263,45 +1263,42 @@ def test_other_candidate_application_and_foreign_agency_refused_without_fetching
     assert case.stub.tasks == []
     assert snapshot(r) == before
 
-    # An archived application (or parent position) fetches GitHub with empty criteria.
+    # Archived own application, parent position, or another candidate's archived application
+    # must all be refused with 404 before any outbound GitHub fetch.
     with r.workspace.connect() as db:
         db.execute(
-            "UPDATE cv.application SET removed_at=clock_timestamp() WHERE id=%s",
-            (own_app["id"],),
+            "UPDATE cv.application SET removed_at=clock_timestamp() WHERE id IN (%s,%s)",
+            (own_app["id"], other_app["id"]),
         )
-    archived = checked(
-        r.workspace.client.post(
+    for archived_id in (own_app["id"], other_app["id"]):
+        archived = r.workspace.client.post(
             case.url(),
             headers=r.recruiter.headers(),
-            json={"account": ACCOUNT, "application_id": own_app["id"]},
+            json={"account": ACCOUNT, "application_id": archived_id},
         )
-    )
-    assert archived["profile"]["account"] == ACCOUNT and archived["summary_id"] is not None
-    done = finished(case, str(archived["summary_id"]))
-    assert done["state"] == "completed"
-    assert len(done["result"]["items"]) == 1
-    assert done["result"]["matches"] == []
-    assert len(case.stub.clients[-1].requests) == 1
+        assert archived.headers.get("cache-control") == "no-store"
+        assert SafeError.model_validate(checked(archived, 404)).code == "APPLICATION_NOT_FOUND"
 
     with r.workspace.connect() as db:
-        db.execute("UPDATE cv.application SET removed_at=NULL WHERE id=%s", (own_app["id"],))
+        db.execute(
+            "UPDATE cv.application SET removed_at=NULL WHERE id IN (%s,%s)",
+            (own_app["id"], other_app["id"]),
+        )
         db.execute(
             "UPDATE cv.position SET removed_at=clock_timestamp() WHERE id=%s",
             (r.position["position_id"],),
         )
-    archived_pos = checked(
-        r.workspace.client.post(
+    for archived_id in (own_app["id"], other_app["id"]):
+        archived_pos = r.workspace.client.post(
             case.url(),
             headers=r.recruiter.headers(),
-            json={"account": ACCOUNT, "application_id": own_app["id"]},
+            json={"account": ACCOUNT, "application_id": archived_id},
         )
-    )
-    assert archived_pos["summary_id"] is not None
-    pos_done = finished(case, str(archived_pos["summary_id"]))
-    assert pos_done["state"] == "completed"
-    assert len(pos_done["result"]["items"]) == 1
-    assert pos_done["result"]["matches"] == []
-    assert len(case.stub.clients[-1].requests) == 1
+        assert archived_pos.headers.get("cache-control") == "no-store"
+        assert SafeError.model_validate(checked(archived_pos, 404)).code == "APPLICATION_NOT_FOUND"
+
+    assert case.fetch_calls == []
+    assert case.stub.tasks == []
 
 
 def test_archived_application_between_summary_and_matches_stops_second_ai_call(
@@ -1334,15 +1331,54 @@ def test_archived_application_between_summary_and_matches_stops_second_ai_call(
                 (application["id"],),
             )
         resume_summary.set()
-        done = finished(case, summary_id)
+        assert case.runner is not None
+        deadline = time.monotonic() + WAIT_S
+        state = case.runner.task_state(UUID(summary_id), UUID(case.r.recruiter.user))
+        while state is not None and state.state in {"queued", "running"}:
+            assert time.monotonic() < deadline
+            time.sleep(0.02)
+            state = case.runner.task_state(UUID(summary_id), UUID(case.r.recruiter.user))
     finally:
         resume_summary.set()
         case.stub.on_task_request = None
         case.stub.task_answers.clear()
 
     assert len(case.stub.clients[-1].requests) == 1
-    assert (done["state"], done["error_code"], done["result"]) == (
-        "failed",
-        "AI_INTERRUPTED",
-        None,
+    assert state is not None
+    assert (state.state, state.code, state.result) == ("failed", "AI_INTERRUPTED", None)
+    denied = case.r.workspace.client.get(
+        case.summary_url(summary_id), headers=case.r.recruiter.headers()
     )
+    assert denied.headers.get("cache-control") == "no-store"
+    assert SafeError.model_validate(checked(denied, 404)).code == "APPLICATION_NOT_FOUND"
+
+
+def test_completed_application_summary_refused_after_archive(case: GithubCase) -> None:
+    application = case.r.create()["application"]
+    case.fetch_handler[0] = lambda account, *, timeout_ms: sample_fetched(
+        account, with_text=True, with_contributions=True
+    )
+    case.stub.task_answers = [GOOD_SUMMARY, GOOD_MATCHES]
+
+    report = checked(
+        case.r.workspace.client.post(
+            case.url(),
+            headers=case.r.recruiter.headers(),
+            json={"account": ACCOUNT, "application_id": application["id"]},
+        )
+    )
+    summary_id = str(report["summary_id"])
+    done = finished(case, summary_id)
+    assert done["state"] == "completed" and len(done["result"]["matches"]) == 2
+
+    with case.r.workspace.connect() as db:
+        db.execute(
+            "UPDATE cv.application SET removed_at=clock_timestamp() WHERE id=%s",
+            (application["id"],),
+        )
+    refused = case.r.workspace.client.get(
+        case.summary_url(summary_id), headers=case.r.recruiter.headers()
+    )
+    assert refused.headers.get("cache-control") == "no-store"
+    assert SafeError.model_validate(checked(refused, 404)).code == "APPLICATION_NOT_FOUND"
+    assert PROJECT_QUOTE not in refused.text and CONTRIB_QUOTE not in refused.text

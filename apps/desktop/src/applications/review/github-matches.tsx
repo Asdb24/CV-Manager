@@ -22,16 +22,19 @@ function GithubAccountStrip({
   phase: gs.GithubAccountPhase;
   onFetch: () => void;
 }) {
-  if (phase.kind !== "ready")
+  if (phase.kind !== "ready") {
+    const label = gh.githubAccountLabel(account);
     return (
       <gUi.GithubPendingCard
         phase={phase}
         account={account}
-        label={gh.githubAccountLabel(account)}
+        label={label}
+        title={phase.kind !== "idle" ? label : undefined}
         className={`${STRIP} justify-items-start`}
         onFetch={onFetch}
       />
     );
+  }
 
   const { profile, summary_message: msg } = phase.report;
   const label = gh.githubAccountLabel(profile.account);
@@ -125,10 +128,18 @@ export function useReviewGithubMatches(
     );
     const seen = new Set<string>();
     let ready = false;
+    let incomplete = false;
     for (const account of accounts) {
       const p = gs.accountPhase(snapshot, account);
-      if (p.kind !== "ready" || p.summary.kind !== "done" || !p.summary.matches)
+      if (p.kind === "idle") continue;
+      if (
+        p.kind !== "ready" ||
+        p.summary.kind !== "done" ||
+        !p.summary.matches
+      ) {
+        incomplete = true;
         continue;
+      }
       ready = true;
       for (const [k, items] of gh.resolveGithubMatches(
         p.report.profile,
@@ -143,7 +154,11 @@ export function useReviewGithubMatches(
           }
         }
     }
-    return ready ? byKey : null;
+    if (!ready) return null;
+    // An account still being read, or one that failed, may hold the related work.
+    if (incomplete)
+      for (const [k, items] of byKey) if (items.length === 0) byKey.delete(k);
+    return byKey;
   }, [snapshot, criteria]);
 }
 

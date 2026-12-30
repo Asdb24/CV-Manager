@@ -8,8 +8,9 @@ import json
 import logging
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -19,7 +20,7 @@ from uuid import UUID, uuid4
 import pytest
 from cv_api import github, rubric_assist
 from cv_api.ai_assessments import RUNNER_STOPPED, AiJobRunner, ModelTask
-from cv_api.assessments import AssessmentError
+from cv_api.assessments import AssessmentError, Assessments
 from cv_api.cv_links import CvLinkReader
 from cv_api.documents import DocumentError
 from cv_api.github import (
@@ -41,6 +42,7 @@ from cv_api.rubric_assist import (
     RubricAssistReadiness,
 )
 from cv_foundation.assessment_contracts import CriterionView
+from cv_foundation.database import SCHEMA_REVISION, PersistenceError
 from cv_foundation.github_contracts import (
     GithubContribution,
     GithubContributions,
@@ -1154,6 +1156,7 @@ def test_application_read_runs_criteria_before_fetch_combines_sources_and_sets_b
         "authorize",
         "criteria",
         "authorize",
+        "criteria",
         "write_summary",
         "authorize",
         "criteria",
@@ -1611,3 +1614,193 @@ def test_model_task_uses_supplied_identity_and_rejects_duplicate() -> None:
                 identity=identity,
             )
         )
+
+
+def test_assessments_criteria_rejects_foreign_candidate_inside_transaction() -> None:
+    candidate, other_candidate, application = uuid4(), uuid4(), uuid4()
+    queries: list[str] = []
+    committed: list[bool] = []
+
+    class FakeTx:
+        def execute(self, statement: str, _params: tuple[Any, ...] = ()) -> Any:
+            queries.append(statement)
+            if statement == "SELECT cv.database_ready()":
+                return SimpleNamespace(fetchone=lambda: (SCHEMA_REVISION,))
+            if statement == "SELECT cv.application_get_v1(%s)":
+                return SimpleNamespace(fetchone=lambda: ({"candidate_id": str(other_candidate)},))
+            raise AssertionError(f"unexpected query: {statement}")
+
+    class FakeAuth:
+        @contextmanager
+        def staff(self, _proof: str) -> Iterator[FakeTx]:
+            yield FakeTx()
+            committed.append(True)
+            raise PersistenceError("CANDIDATE_ACCESS_DENIED")
+
+    service = Assessments(FakeAuth(), sample_settings().resources)  # type: ignore[arg-type]
+    with pytest.raises(AssessmentError) as refused:
+        service.criteria("proof", candidate, application)
+    assert (str(refused.value), refused.value.status) == ("APPLICATION_NOT_FOUND", 404)
+    assert committed == []
+    assert queries == [
+        "SELECT cv.database_ready()",
+        "SELECT cv.application_get_v1(%s)",
+    ]
+
+
+def test_summary_rechecks_scoped_application_after_completion_and_allows_cancel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(github, "write_summary", fake_summary)
+    monkeypatch.setattr(github, "write_matches", fake_matches)
+    owner, candidate, document, application = uuid4(), uuid4(), uuid4(), uuid4()
+    app_live = True
+    summary_started = threading.Event()
+    release_summary = threading.Event()
+
+    def read_criteria(_proof: str, _cand: UUID, _app: UUID) -> Sequence[CriterionView]:
+        if not app_live:
+            raise AssessmentError("APPLICATION_NOT_FOUND", 404, "Không tìm thấy hồ sơ.")
+        return sample_criteria()
+
+    evaluator = TaskEvaluator()
+    runner = make_runner(evaluator)
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda *_: owner,
+        readiness=lambda: None,
+        runner=runner,
+        settings=sample_settings(),
+        fetch=fetch_with_text,
+        criteria=read_criteria,
+    )
+    runner.start()
+    try:
+        report = reader.read(
+            "proof",
+            candidate,
+            1,
+            document,
+            GithubRequest(account=ACCOUNT, application_id=application),
+        )
+        assert report.summary_id is not None
+        done = wait_state(reader, "proof", candidate, document, report.summary_id, "completed")
+        assert done.result is not None and done.result.matches is not None
+        task = runner.task_state(report.summary_id, owner)
+        assert task is not None
+        assert task.context == github._Scope(candidate, document, application)
+
+        # Archiving or purging the application immediately refuses cached matches on poll.
+        app_live = False
+        with pytest.raises(GithubRefusal) as refused:
+            reader.summary("proof", candidate, 1, document, report.summary_id)
+        assert (refused.value.code, refused.value.status) == ("APPLICATION_NOT_FOUND", 404)
+
+        # An orphaned running task can still be cancelled after the application is gone.
+        app_live = True
+
+        def slow_summary(
+            client: ModelClient, sources: Sequence[Any], settings: Any
+        ) -> GithubSummary:
+            summary_started.set()
+            assert release_summary.wait(WAIT_S)
+            return fake_summary(client, sources, settings)
+
+        monkeypatch.setattr(github, "write_summary", slow_summary)
+        second = reader.read(
+            "proof",
+            candidate,
+            1,
+            document,
+            GithubRequest(account=ACCOUNT, application_id=application),
+        )
+        assert second.summary_id is not None
+        assert summary_started.wait(WAIT_S)
+        app_live = False
+        reader.cancel_summary("proof", candidate, 1, document, second.summary_id)
+        cancelled = runner.task_state(second.summary_id, owner)
+        assert cancelled is not None
+        assert (cancelled.state, cancelled.code) == ("failed", INTERRUPTED)
+    finally:
+        release_summary.set()
+        runner.stop()
+
+
+@pytest.mark.parametrize("with_criteria", [True, False])
+def test_queued_application_summary_stops_before_write_summary_when_application_gone(
+    monkeypatch: pytest.MonkeyPatch, with_criteria: bool
+) -> None:
+    owner, other_owner = uuid4(), uuid4()
+    candidate, document, application = uuid4(), uuid4(), uuid4()
+    blocker_started = threading.Event()
+    release_blocker = threading.Event()
+    app_live = True
+    summary_calls = 0
+    match_calls = 0
+
+    def read_criteria(_proof: str, _cand: UUID, _app: UUID) -> Sequence[CriterionView]:
+        if not app_live:
+            raise AssessmentError("APPLICATION_NOT_FOUND", 404, "Không tìm thấy hồ sơ.")
+        return sample_criteria() if with_criteria else []
+
+    def counting_summary(
+        client: ModelClient, sources: Sequence[Any], settings: Any
+    ) -> GithubSummary:
+        nonlocal summary_calls
+        summary_calls += 1
+        return fake_summary(client, sources, settings)
+
+    def counting_matches(*_args: object) -> list[GithubCriterionMatch]:
+        nonlocal match_calls
+        match_calls += 1
+        raise AssertionError("write_matches must not run when application is gone")
+
+    monkeypatch.setattr(github, "write_summary", counting_summary)
+    monkeypatch.setattr(github, "write_matches", counting_matches)
+    runner = make_runner(TaskEvaluator())
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda *_: owner,
+        readiness=lambda: None,
+        runner=runner,
+        settings=sample_settings(),
+        fetch=fetch_with_text,
+        criteria=read_criteria,
+    )
+
+    def block_runner(_client: ModelClient) -> str:
+        blocker_started.set()
+        assert release_blocker.wait(WAIT_S)
+        return "done"
+
+    runner.start()
+    try:
+        runner.submit_task(
+            ModelTask(owner=other_owner, role=ModelRole.AI1, budget_ms=10_000, work=block_runner)
+        )
+        assert blocker_started.wait(WAIT_S)
+
+        report = reader.read(
+            "proof",
+            candidate,
+            1,
+            document,
+            GithubRequest(account=ACCOUNT, application_id=application),
+        )
+        assert report.summary_id is not None
+        app_live = False
+        release_blocker.set()
+
+        deadline = time.monotonic() + WAIT_S
+        state = runner.task_state(report.summary_id, owner)
+        while state is not None and state.state in {"queued", "running"}:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+            state = runner.task_state(report.summary_id, owner)
+    finally:
+        release_blocker.set()
+        runner.stop()
+
+    assert summary_calls == 0 and match_calls == 0
+    assert state is not None
+    assert (state.state, state.code, state.result) == ("failed", INTERRUPTED, None)

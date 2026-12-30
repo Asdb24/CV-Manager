@@ -2621,3 +2621,304 @@ test("useReviewGithubMatches deduplicates renamed handles and keeps OpenErrorAle
     timers.restore();
   }
 });
+
+test("GithubReviewStrip displays account name and keeps strip frame in loading and failed states", async () => {
+  const LINKS_PATH =
+    "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/links";
+  const pendingFirst = deferred();
+  const { session } = makeSession({
+    onGet: async (apiPath) => {
+      assert.equal(apiPath, LINKS_PATH);
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          document_id: DOC.documentId,
+          links: [
+            {
+              kind: "github",
+              url: "https://github.com/ung-vien-mot",
+              page: 1,
+              account: "ung-vien-mot",
+            },
+            {
+              kind: "github",
+              url: "https://github.com/ung-vien-hai",
+              page: 1,
+              account: "ung-vien-hai",
+            },
+          ],
+          omitted: 0,
+          unread_pages: 0,
+        },
+      };
+    },
+    onPost: (_apiPath, init) => {
+      if (init.body.account === "ung-vien-mot") return pendingFirst.promise;
+      return Promise.resolve({
+        response: { ok: false, status: 404 },
+        error: {
+          code: "GITHUB_NOT_FOUND",
+          message: "Không tìm thấy tài khoản GitHub này.",
+        },
+      });
+    },
+  });
+  const store = gs.createGithubStore(session, {
+    target: DOC.target,
+    documentId: DOC.documentId,
+    applicationId: "app-1",
+  });
+  const view = mount(GithubReviewStrip, { store });
+  try {
+    store.loadLinks();
+    await settle(view);
+    // Idle strips show notice text without redundant "GitHub: ..." header.
+    assert.equal(view.text().includes("GitHub: ung-vien-mot"), false);
+
+    store.fetch("ung-vien-mot");
+    store.fetch("ung-vien-hai");
+    await settle(view);
+
+    const sections = view.findAll((n) => n.type === "section");
+    assert.equal(sections.length, 2);
+    assert.ok(sections[0].text().includes("GitHub: ung-vien-mot"));
+    assert.ok(sections[0].text().includes("Đang lấy từ GitHub…"));
+    assert.ok(sections[1].text().includes("GitHub: ung-vien-hai"));
+    assert.ok(
+      sections[1].text().includes("Không tìm thấy tài khoản GitHub này."),
+    );
+    assert.ok(sections[1].props.className.includes("border-border"));
+  } finally {
+    view.unmount();
+    store.dispose();
+  }
+});
+
+test("GithubPanel treats partial empty contributions as unavailable instead of claiming none", async () => {
+  setBlindScoring(false);
+  const { session } = makeSession({
+    onPost: async () => ({
+      response: { ok: true, status: 200 },
+      data: makeReport({
+        summary_id: null,
+        profile: { contributions: { partial: true, repositories: [] } },
+      }),
+    }),
+  });
+  const view = mount(GithubPanel, {
+    session,
+    target: DOC.target,
+    documentId: DOC.documentId,
+    account: ACCOUNT,
+    headingLevel: 3,
+    openLink: async () => undefined,
+  });
+  try {
+    view.find((n) => n.type === "button").props.onClick();
+    await settle(view);
+    assert.ok(view.text().includes(gh.TEXT.contributionsUnavailable));
+    assert.equal(view.text().includes(gh.TEXT.contributionsEmpty), false);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("useReviewGithubMatches hides empty criterion line while another fetched account is pending or failed, keeping found matches", async () => {
+  const LINKS_PATH =
+    "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/links";
+  const CRITERIA = [{ key: "python" }, { key: "sql" }];
+  let secondMode = "failed";
+  const { session } = makeSession({
+    onGet: async (apiPath, init) => {
+      if (apiPath === LINKS_PATH) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            document_id: DOC.documentId,
+            links: [
+              {
+                kind: "github",
+                url: "https://github.com/ung-vien-mot",
+                page: 1,
+                account: "ung-vien-mot",
+              },
+              {
+                kind: "github",
+                url: "https://github.com/ung-vien-hai",
+                page: 1,
+                account: "ung-vien-hai",
+              },
+            ],
+            omitted: 0,
+            unread_pages: 0,
+          },
+        };
+      }
+      const sid = init.params.path.summary_id;
+      if (sid === "sum-mot") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            state: "completed",
+            queue_ahead: 0,
+            result: {
+              prompt_version: "gh-v1",
+              items: [],
+              matches: [
+                {
+                  criterion_key: "python",
+                  source: "du-an-1",
+                  quote: "FastAPI",
+                },
+              ],
+              dropped: 0,
+            },
+            error_code: null,
+            message: null,
+          },
+        };
+      }
+      if (secondMode === "failed") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            state: "failed",
+            queue_ahead: 0,
+            result: null,
+            error_code: "AI_FAILED",
+            message: "AI lỗi",
+          },
+        };
+      }
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          state: "completed",
+          queue_ahead: 0,
+          result: {
+            prompt_version: "gh-v1",
+            items: [],
+            matches: [],
+            dropped: 0,
+          },
+          error_code: null,
+          message: null,
+        },
+      };
+    },
+    onPost: async (_apiPath, init) => {
+      const acct = init.body.account;
+      return {
+        response: { ok: true, status: 200 },
+        data: makeReport({
+          summary_id:
+            acct === "ung-vien-mot" ? "sum-mot" : `sum-hai-${secondMode}`,
+          profile: { account: acct, url: `https://github.com/${acct}` },
+        }),
+      };
+    },
+  });
+  function Harness({ store }) {
+    const map = useReviewGithubMatches(store, CRITERIA);
+    return React.createElement(
+      "div",
+      null,
+      React.createElement(GithubReviewStrip, { store }),
+      ...CRITERIA.map((c) => {
+        const items = map?.get(c.key) ?? null;
+        return React.createElement(
+          "article",
+          { key: c.key, "data-criterion": c.key },
+          items !== null
+            ? React.createElement(CriterionGithubMatches, {
+                matches: items,
+                open: async () => undefined,
+              })
+            : null,
+        );
+      }),
+    );
+  }
+  const store = gs.createGithubStore(session, {
+    target: DOC.target,
+    documentId: DOC.documentId,
+    applicationId: "app-1",
+  });
+  const view = mount(Harness, { store });
+  const timers = installWindowTimers();
+  try {
+    store.loadLinks();
+    await settle(view);
+
+    // Only acc-1 fetched (acc-2 stays idle) -> python matched, sql shows empty line.
+    store.fetch("ung-vien-mot");
+    await settle(view);
+    timers.runNext();
+    await settle(view);
+    assert.ok(
+      view
+        .find((n) => n.props["data-criterion"] === "python")
+        .text()
+        .includes("du-an-1"),
+    );
+    assert.equal(
+      view
+        .find((n) => n.props["data-criterion"] === "sql")
+        .text()
+        .trim(),
+      gh.TEXT.matchesEmpty,
+    );
+
+    // Fetching acc-2 (waiting then failed) hides sql empty line while keeping python match.
+    store.fetch("ung-vien-hai");
+    await settle(view);
+    assert.ok(
+      view
+        .find((n) => n.props["data-criterion"] === "python")
+        .text()
+        .includes("du-an-1"),
+    );
+    assert.equal(
+      view
+        .find((n) => n.props["data-criterion"] === "sql")
+        .text()
+        .trim(),
+      "",
+    );
+
+    timers.runNext();
+    await settle(view);
+    assert.ok(view.text().includes(gh.TEXT.matchesUnavailable));
+    assert.ok(
+      view
+        .find((n) => n.props["data-criterion"] === "python")
+        .text()
+        .includes("du-an-1"),
+    );
+    assert.equal(
+      view
+        .find((n) => n.props["data-criterion"] === "sql")
+        .text()
+        .trim(),
+      "",
+    );
+
+    // Once acc-2 refetches and completes with matches: [], sql empty line returns.
+    secondMode = "done";
+    store.fetch("ung-vien-hai");
+    await settle(view);
+    timers.runNext();
+    await settle(view);
+    assert.equal(
+      view
+        .find((n) => n.props["data-criterion"] === "sql")
+        .text()
+        .trim(),
+      gh.TEXT.matchesEmpty,
+    );
+  } finally {
+    view.unmount();
+    store.dispose();
+    timers.restore();
+  }
+});

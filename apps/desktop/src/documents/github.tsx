@@ -164,21 +164,23 @@ export function GithubPendingCard({
   phase,
   account,
   label,
+  title,
   className = START,
   onFetch,
 }: {
   phase: PendingPhase;
   account: string;
   label: string;
+  title?: string | undefined;
   className?: string;
   onFetch: () => void;
 }) {
   const loading = phase.kind === "loading";
   return (
-    <section
-      className={phase.kind === "failed" ? START : className}
-      aria-label={label}
-    >
+    <section className={className} aria-label={label}>
+      {title && (
+        <span className={`${BODY} text-xs font-semibold`}>{title}</span>
+      )}
       {phase.kind === "failed" ? (
         <div
           role="alert"
@@ -233,7 +235,8 @@ const contributionsBody = (
   contributions: gh.GithubProfile["contributions"],
   onOpen: (url: string) => void,
 ) =>
-  !contributions ? (
+  !contributions ||
+  (contributions.repositories.length === 0 && contributions.partial) ? (
     <p className={MUTED_TEXT}>{gh.TEXT.contributionsUnavailable}</p>
   ) : contributions.repositories.length === 0 ? (
     <p className={MUTED_TEXT}>{gh.TEXT.contributionsEmpty}</p>
@@ -246,7 +249,7 @@ const contributionsBody = (
           url={c.url}
           onOpen={onOpen}
         >
-          <p className={MUTED_NUM_TEXT}>
+          <p className={`${MUTED_NUM_TEXT} first-letter:uppercase`}>
             {gh.contributionCountText(
               c.merged_pull_requests,
               contributions.partial,

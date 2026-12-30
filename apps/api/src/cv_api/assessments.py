@@ -233,13 +233,11 @@ class Assessments:
 
     def criteria(self, proof: str, candidate: UUID, application: UUID) -> list[CriterionView]:
         with self.transaction(proof) as tx:
-            context = self.value(tx, "SELECT cv.assessment_context_v1(%s)", (application,))
-            if context.get("archived"):
-                return []
             record = self.value(tx, "SELECT cv.application_get_v1(%s)", (application,))
-        owner = record.get("candidate_id") if isinstance(record, dict) else None
-        if owner is None or UUID(str(owner)) != candidate:
-            raise fail("APPLICATION_NOT_FOUND")
+            owner = record.get("candidate_id") if isinstance(record, dict) else None
+            if owner is None or UUID(str(owner)) != candidate:
+                raise fail("APPLICATION_NOT_FOUND")
+            context = self.value(tx, "SELECT cv.assessment_context_v1(%s)", (application,))
         definition, _ = self.rubric(context)
         return criteria_views(definition)
 
