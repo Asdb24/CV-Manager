@@ -208,7 +208,7 @@ jobs:
           node ../../node_modules/@tauri-apps/cli/tauri.js build --no-bundle --config src-tauri/tauri.release.conf.json --config $config
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
-          foreach ($from in '0.1.0', '0.1.1', '0.1.2', '1.1.4') {
+          foreach ($from in '0.1.0', '0.1.1', '0.1.2', '1.1.4', '1.1.5') {
             pwsh -NoProfile -File tests/installer-upgrade.ps1 -From $from -Installer $env:CV_INSTALLER -Payload $env:CV_STANDALONE_PAYLOAD -OlderShell apps/desktop/src-tauri/target/release/agency-cv-shell.exe -PublicKey $public
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }

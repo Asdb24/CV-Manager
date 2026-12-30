@@ -19,6 +19,7 @@ import type { Candidate } from "../candidates/client";
 import { CONSENT_EXPIRED_NOTICE } from "../candidates/consent";
 import type { PdfTarget } from "../documents/client";
 import { usePdfFacts } from "../documents/facts";
+import { useOwnedGithubStore } from "../documents/github";
 import { CvLinksBlindSection, CvLinksSection } from "../documents/links";
 import { CvAiSource, CvPageTarget } from "../documents/page-target";
 import { PdfPane } from "../documents/viewer";
@@ -127,6 +128,20 @@ export function ReviewScreen({
     documentId: cv.activeDocumentId,
     onChanged: factsChanged,
   });
+  const githubStore = useOwnedGithubStore(
+    session,
+    !blindOn &&
+      currentLoaded !== null &&
+      cv.target !== null &&
+      cv.activeDocumentId !== null
+      ? {
+          target: cv.target,
+          documentId: cv.activeDocumentId,
+          applicationId: currentLoaded.application.id,
+        }
+      : null,
+    true,
+  );
   const handleMoved = useCallback((updated: Application) => {
     setLoaded((previous) =>
       previous &&
@@ -482,6 +497,7 @@ export function ReviewScreen({
             canWrite={canWrite}
             headingLevel={2}
             refreshKey={factsVersion}
+            githubStore={githubStore}
             factsState={factsState}
             factsVersionNumber={cv.shownVersion}
             viewingNewestCv={cv.viewingNewest}
@@ -512,6 +528,7 @@ export function ReviewScreen({
                           documentId={activeDocumentId}
                           headingLevel={level}
                           active={visible}
+                          store={githubStore}
                         />
                       )}
                       <TimelineSection

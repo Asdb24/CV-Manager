@@ -1,38 +1,216 @@
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { FoldButton } from "../fold-button";
 import { deeper, LevelHeading, type HeadingLevel } from "../heading-level";
 import type { PdfTarget } from "./client";
-import * as api from "./github-client";
 import * as gh from "./github-model";
+import * as gs from "./github-store";
 
 const WRAP = "[overflow-wrap:anywhere]";
 export const LINK_ALERT_CLASS = `m-0 min-w-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive-soft-fg ${WRAP}`;
 const START = "grid min-w-0 justify-items-start gap-1.5";
-const MUTED = `m-0 min-w-0 text-xs text-muted-foreground ${WRAP}`;
-const MUTED_NUM = `${MUTED} tabular-nums`;
+export const MUTED_TEXT = `m-0 min-w-0 text-xs text-muted-foreground ${WRAP}`;
+export const MUTED_NUM_TEXT = `${MUTED_TEXT} tabular-nums`;
 const LIST = "m-0 grid min-w-0 list-none gap-2 p-0";
 const BODY = `m-0 min-w-0 text-foreground ${WRAP}`;
 const HEADING = `${BODY} text-sm font-semibold`;
+const NOOP = () => () => {};
+const NULL_SNAP = (): gs.GithubStoreSnapshot | null => null;
 
-type Summary =
-  | { kind: "none" }
-  | { kind: "waiting"; ahead: number }
-  | { kind: "done"; items: readonly gh.GithubSummaryItem[] }
-  | { kind: "failed"; message: string };
-type Phase =
-  | { kind: "idle" }
-  | { kind: "loading" }
-  | { kind: "failed"; message: string }
-  | {
-      kind: "ready";
-      report: gh.GithubReport;
-      summary: Summary;
-      reloading: boolean;
-      reloadError: string | null;
+export function useSessionKey(session: MemorySessionState): string | null {
+  const subscribe = useCallback(
+    (cb: () => void) => session.subscribe(cb),
+    [session],
+  );
+  const read = () => session.identity()?.session_id ?? null;
+  return useSyncExternalStore(subscribe, read, read);
+}
+
+/** Creates and disposes one `GithubStore` per (session, candidate, revision, CV, application). */
+export function useOwnedGithubStore(
+  session: MemorySessionState,
+  scope: gs.GithubStoreScope | null,
+  autoLoadLinks: boolean,
+): gs.GithubStore | null {
+  const sessionKey = useSessionKey(session);
+  const dep = scope
+    ? `${scope.target.candidate_id}\0${String(scope.target.revision)}\0${scope.documentId}\0${scope.applicationId ?? "\x01"}`
+    : null;
+  const store = useMemo(
+    () =>
+      scope && sessionKey !== null
+        ? gs.createGithubStore(session, scope)
+        : null,
+    [session, sessionKey, dep],
+  );
+  useEffect(() => {
+    if (!store) return;
+    store.activate();
+    return () => {
+      store.dispose();
     };
+  }, [store]);
+  useEffect(() => {
+    if (store && autoLoadLinks) store.loadLinks();
+  }, [store, autoLoadLinks]);
+  return store;
+}
+
+export const useGithubSnapshot = (
+  store: gs.GithubStore | null,
+): gs.GithubStoreSnapshot | null =>
+  useSyncExternalStore(
+    store ? store.subscribe : NOOP,
+    store ? store.getSnapshot : NULL_SNAP,
+    store ? store.getSnapshot : NULL_SNAP,
+  );
+
+export function useLinkOpener(
+  key: unknown,
+  open: (url: string) => Promise<void>,
+) {
+  const [err, setErr] = useState<{ key: unknown; url: string } | null>(null);
+  const st = useRef({ live: true, seq: 0, key });
+  st.current.key = key;
+  useEffect(() => {
+    st.current.live = true;
+    return () => {
+      st.current.live = false;
+    };
+  }, []);
+  return {
+    errorUrl: key !== null && err !== null && err.key === key ? err.url : null,
+    clear: () => {
+      st.current.seq += 1;
+      setErr(null);
+    },
+    openUrl: (url: string) => {
+      const req = ++st.current.seq;
+      setErr(null);
+      void Promise.resolve()
+        .then(() => open(url))
+        .catch(() => {
+          const s = st.current;
+          if (s.live && s.seq === req && s.key === key && key !== null)
+            setErr({ key, url });
+        });
+    },
+  };
+}
+
+export const OpenErrorAlert = ({ url }: { url: string | null }) =>
+  url ? (
+    <p role="alert" className={LINK_ALERT_CLASS}>
+      {gh.TEXT.openFailed}{" "}
+      <span className="select-text break-all font-mono">{url}</span>
+    </p>
+  ) : null;
+
+export function GithubSourceItem({
+  name,
+  url,
+  onOpen,
+  compact,
+  children,
+}: {
+  name: string;
+  url: string;
+  onOpen: (url: string) => void;
+  compact?: boolean;
+  children: ReactNode;
+}) {
+  const box = compact
+    ? "bg-card px-2.5 py-2 text-xs"
+    : "bg-muted/35 p-2.5 text-sm";
+  return (
+    <li
+      className={`grid min-w-0 gap-1 rounded-[var(--radius)] border border-border ${box}`}
+    >
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <strong className={compact ? `${BODY} font-semibold` : HEADING}>
+          {name}
+        </strong>
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          aria-label={`${gh.TEXT.open} ${name}`}
+          onClick={() => {
+            onOpen(url);
+          }}
+        >
+          {gh.TEXT.open}
+        </Button>
+      </div>
+      {children}
+    </li>
+  );
+}
+
+type PendingPhase = Exclude<gs.GithubAccountPhase, { kind: "ready" }>;
+
+export function GithubPendingCard({
+  phase,
+  account,
+  label,
+  title,
+  className = START,
+  onFetch,
+}: {
+  phase: PendingPhase;
+  account: string;
+  label: string;
+  title?: string | undefined;
+  className?: string;
+  onFetch: () => void;
+}) {
+  const loading = phase.kind === "loading";
+  return (
+    <section className={className} aria-label={label}>
+      {title && (
+        <span className={`${BODY} text-xs font-semibold`}>{title}</span>
+      )}
+      {phase.kind === "failed" ? (
+        <div
+          role="alert"
+          className={`${LINK_ALERT_CLASS} grid w-full justify-items-start gap-2`}
+        >
+          <p className={`m-0 min-w-0 ${WRAP}`}>{phase.message}</p>
+          <Button type="button" variant="outline" size="sm" onClick={onFetch}>
+            {gh.TEXT.retry}
+          </Button>
+        </div>
+      ) : (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loading}
+            onClick={onFetch}
+          >
+            {gh.TEXT.fetch}
+          </Button>
+          <p role={loading ? "status" : undefined} className={MUTED_TEXT}>
+            {loading ? gh.TEXT.loading : gh.githubNoticeText(account)}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
 export type GithubPanelProps = {
   session: MemorySessionState;
   target: PdfTarget;
@@ -40,74 +218,74 @@ export type GithubPanelProps = {
   account: string;
   headingLevel: HeadingLevel;
   openLink: (url: string) => Promise<void>;
-};
-const IDLE: Phase = { kind: "idle" };
-
-const failText = (err: unknown): string => {
-  if (err instanceof api.GithubRequestError) return err.message;
-  if (err instanceof DOMException && err.name === "TimeoutError")
-    return gh.TEXT.fetchTimeout;
-  return gh.TEXT.fetchFailed;
+  store?: gs.GithubStore;
 };
 
-const isAccessRefused = (err: unknown): boolean =>
-  err instanceof api.GithubRequestError &&
-  err.refused &&
-  err.code !== "GITHUB_NOT_FOUND";
-
-function settleSummary(next: gh.GithubSummaryState): Summary {
-  if (next.state === "completed" && next.result)
-    return { kind: "done", items: next.result.items };
-  return { kind: "failed", message: next.message ?? gh.TEXT.summaryFailed };
-}
-
-function projectRow(p: gh.GithubProject, onOpen: (url: string) => void) {
+const projectRow = (p: gh.GithubProject, onOpen: (url: string) => void) => {
   const meta = gh.projectMeta(p);
   return (
-    <li
-      key={p.name}
-      className="grid min-w-0 gap-1 rounded-[var(--radius)] border border-border bg-muted/35 p-2.5 text-sm"
-    >
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <strong className={HEADING}>{p.name}</strong>
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          aria-label={`${gh.TEXT.open} ${p.name}`}
-          onClick={() => {
-            onOpen(p.url);
-          }}
-        >
-          {gh.TEXT.open}
-        </Button>
-      </div>
+    <GithubSourceItem key={p.name} name={p.name} url={p.url} onOpen={onOpen}>
       {p.description && <p className={`${BODY} text-xs`}>{p.description}</p>}
-      {meta.length > 0 && <p className={MUTED_NUM}>{meta.join(" · ")}</p>}
-    </li>
+      {meta.length > 0 && <p className={MUTED_NUM_TEXT}>{meta.join(" · ")}</p>}
+    </GithubSourceItem>
   );
-}
+};
 
-function summaryBody(summary: Summary, message: string | null) {
+const contributionsBody = (
+  contributions: gh.GithubProfile["contributions"],
+  onOpen: (url: string) => void,
+) =>
+  !contributions ||
+  (contributions.repositories.length === 0 && contributions.partial) ? (
+    <p className={MUTED_TEXT}>{gh.TEXT.contributionsUnavailable}</p>
+  ) : contributions.repositories.length === 0 ? (
+    <p className={MUTED_TEXT}>{gh.TEXT.contributionsEmpty}</p>
+  ) : (
+    <ul className={LIST} aria-label={gh.TEXT.contributionsTitle}>
+      {contributions.repositories.map((c) => (
+        <GithubSourceItem
+          key={c.repository}
+          name={c.repository}
+          url={c.url}
+          onOpen={onOpen}
+        >
+          <p className={`${MUTED_NUM_TEXT} first-letter:uppercase`}>
+            {gh.contributionCountText(
+              c.merged_pull_requests,
+              contributions.partial,
+            )}
+          </p>
+          {c.titles.length > 0 && (
+            <ul className="m-0 grid min-w-0 list-disc gap-0.5 ps-4 text-xs text-foreground">
+              {c.titles.map((title, i) => (
+                <li key={i} className={`min-w-0 ${WRAP}`}>
+                  {title}
+                </li>
+              ))}
+            </ul>
+          )}
+        </GithubSourceItem>
+      ))}
+    </ul>
+  );
+
+function summaryBody(summary: gs.GithubSummaryPhase, message: string | null) {
   if (summary.kind === "none")
-    return <p className={MUTED}>{message ?? gh.TEXT.summaryEmpty}</p>;
+    return <p className={MUTED_TEXT}>{message ?? gh.TEXT.summaryEmpty}</p>;
   if (summary.kind === "failed")
     return (
       <p role="alert" className={LINK_ALERT_CLASS}>
         {summary.message}
       </p>
     );
-  if (summary.kind === "waiting") {
-    const ahead = gh.queueAheadText(summary.ahead);
+  if (summary.kind === "waiting")
     return (
-      <p role="status" className={MUTED}>
-        {gh.TEXT.summaryWaiting}
-        {ahead ? ` ${ahead}` : ""}
+      <p role="status" className={MUTED_TEXT}>
+        {gh.summaryWaitingText(summary.ahead)}
       </p>
     );
-  }
   if (summary.items.length === 0)
-    return <p className={MUTED}>{gh.TEXT.summaryEmpty}</p>;
+    return <p className={MUTED_TEXT}>{gh.TEXT.summaryEmpty}</p>;
   return (
     <ul className="m-0 grid min-w-0 list-disc gap-1.5 ps-5 text-sm text-foreground">
       {summary.items.map((item, i) => (
@@ -120,10 +298,19 @@ function summaryBody(summary: Summary, message: string | null) {
   );
 }
 
-/**
- * Staff-triggered public GitHub lookup and local AI summary; memory-only.
- * Relies on `CvLinksSection` for blind-mode hiding and keyed remounts.
- */
+const cardSection = (title: string, level: HeadingLevel, body: ReactNode) => (
+  <section
+    className="grid min-w-0 gap-1.5 border-t border-border pt-2.5"
+    aria-label={title}
+  >
+    <LevelHeading level={level} className={HEADING}>
+      {title}
+    </LevelHeading>
+    {body}
+  </section>
+);
+
+/** Staff-triggered public GitHub lookup and local AI summary; memory-only. */
 export function GithubPanel({
   session,
   target,
@@ -131,198 +318,36 @@ export function GithubPanel({
   account,
   headingLevel,
   openLink,
+  store: externalStore,
 }: GithubPanelProps) {
-  const { candidate_id, revision } = target;
   const extraId = useId();
-  const [phase, setPhase] = useState<Phase>(IDLE);
-  const [more, setMore] = useState(false);
-  const [openError, setOpenError] = useState<string | null>(null);
-  const loading = useRef(false);
-  /** Cancels the summary the server is still writing for this card. */
-  const cancelSummary = useRef<(() => void) | null>(null);
-  const mounted = useRef(true);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      cancelSummary.current?.();
-      cancelSummary.current = null;
-    };
-  }, []);
-
-  const summaryId =
-    phase.kind === "ready" && phase.summary.kind === "waiting"
-      ? phase.report.summary_id
-      : null;
-
-  useEffect(() => {
-    if (!summaryId) return;
-    const ctrl = new AbortController();
-    const doc = { target: { candidate_id, revision }, documentId };
-    let timer: number | undefined;
-    let attempt = 0;
-    let failures = 0;
-    const apply = (summary: Summary) => {
-      if (summary.kind !== "waiting") cancelSummary.current = null;
-      setPhase((cur) =>
-        cur.kind === "ready" && cur.report.summary_id === summaryId
-          ? { ...cur, summary }
-          : cur,
-      );
-    };
-    const later = () => {
-      timer = window.setTimeout(() => {
-        timer = undefined;
-        api.getGithubSummary(session, doc, summaryId, ctrl.signal).then(
-          (next) => {
-            if (ctrl.signal.aborted) return;
-            failures = 0;
-            if (next.state === "queued" || next.state === "running") {
-              apply({ kind: "waiting", ahead: next.queue_ahead });
-              later();
-              return;
-            }
-            apply(settleSummary(next));
-          },
-          (err: unknown) => {
-            if (ctrl.signal.aborted) return;
-            if (err instanceof api.GithubRequestError && err.refused) {
-              const message =
-                err.code !== "GITHUB_SUMMARY_REQUEST_FAILED"
-                  ? err.message
-                  : gh.TEXT.fetchFailed;
-              setPhase((cur) =>
-                cur.kind === "ready" && cur.report.summary_id === summaryId
-                  ? { kind: "failed", message }
-                  : cur,
-              );
-              return;
-            }
-            failures += 1;
-            if (failures >= gh.MAX_SUMMARY_POLL_ERRORS) {
-              cancelSummary.current?.();
-              apply({
-                kind: "failed",
-                message:
-                  err instanceof api.GithubRequestError
-                    ? err.message
-                    : gh.TEXT.summaryFailed,
-              });
-              return;
-            }
-            later();
-          },
-        );
-      }, gh.nextSummaryPollMs(attempt++));
-    };
-    later();
-    return () => {
-      ctrl.abort();
-      if (timer !== undefined) window.clearTimeout(timer);
-    };
-  }, [session, candidate_id, revision, documentId, summaryId]);
-
-  const refetchLocked =
-    phase.kind === "ready" &&
-    (phase.reloading || phase.summary.kind === "waiting");
-
-  function load() {
-    if (loading.current || refetchLocked) return;
-    loading.current = true;
-    setOpenError(null);
-    setPhase((cur) =>
-      cur.kind === "ready"
-        ? { ...cur, reloading: true, reloadError: null }
-        : { kind: "loading" },
-    );
-    const doc = { target: { candidate_id, revision }, documentId };
-    // Never aborted: a card closed meanwhile learns here which summary to cancel.
-    api.readCandidateGithub(session, doc, account).then(
-      (report) => {
-        const id = report.summary_id;
-        const cancel = id
-          ? () => void api.cancelGithubSummary(session, doc, id)
-          : null;
-        if (!mounted.current) {
-          cancel?.();
-          return;
-        }
-        loading.current = false;
-        cancelSummary.current = cancel;
-        setMore(false);
-        setOpenError(null);
-        const summary: Summary = report.summary_id
-          ? { kind: "waiting", ahead: 0 }
-          : { kind: "none" };
-        setPhase({
-          kind: "ready",
-          report,
-          summary,
-          reloading: false,
-          reloadError: null,
-        });
-      },
-      (err: unknown) => {
-        if (!mounted.current) return;
-        loading.current = false;
-        const message = failText(err);
-        if (isAccessRefused(err)) {
-          setOpenError(null);
-          setPhase({ kind: "failed", message });
-          return;
-        }
-        setPhase((cur) =>
-          cur.kind === "ready"
-            ? { ...cur, reloading: false, reloadError: message }
-            : { kind: "failed", message },
-        );
-      },
-    );
-  }
-
-  async function openProject(url: string): Promise<void> {
-    setOpenError(null);
-    try {
-      await openLink(url);
-    } catch {
-      if (mounted.current) setOpenError(url);
-    }
-  }
-
-  if (phase.kind === "failed")
+  const ownedStore = useOwnedGithubStore(
+    session,
+    externalStore === undefined ? { target, documentId } : null,
+    false,
+  );
+  const store = externalStore ?? ownedStore;
+  const snapshot = useGithubSnapshot(store);
+  const phase = gs.accountPhase(snapshot, account);
+  const fetchSeq = phase.kind === "ready" ? phase.fetchSeq : null;
+  const [expandedSeq, setExpandedSeq] = useState<number | null>(null);
+  const opener = useLinkOpener(fetchSeq, openLink);
+  const more = fetchSeq !== null && expandedSeq === fetchSeq;
+  const refetchLocked = gs.isGithubRefetchLocked(phase);
+  const load = () => {
+    if (!store || refetchLocked) return;
+    opener.clear();
+    store.fetch(account);
+  };
+  if (phase.kind !== "ready")
     return (
-      <section className={START} aria-label={gh.TEXT.panel}>
-        <div
-          role="alert"
-          className={`${LINK_ALERT_CLASS} grid justify-items-start gap-2`}
-        >
-          <p className={`m-0 min-w-0 ${WRAP}`}>{phase.message}</p>
-          <Button type="button" variant="outline" size="sm" onClick={load}>
-            {gh.TEXT.retry}
-          </Button>
-        </div>
-      </section>
+      <GithubPendingCard
+        phase={phase}
+        account={account}
+        label={gh.TEXT.panel}
+        onFetch={load}
+      />
     );
-  if (phase.kind !== "ready") {
-    const loading = phase.kind === "loading";
-    return (
-      <section className={START} aria-label={gh.TEXT.panel}>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={loading}
-          onClick={load}
-        >
-          {gh.TEXT.fetch}
-        </Button>
-        <p role={loading ? "status" : undefined} className={MUTED}>
-          {loading ? gh.TEXT.loading : gh.githubNoticeText(account)}
-        </p>
-      </section>
-    );
-  }
 
   const { profile } = phase.report;
   const primary = profile.projects.slice(0, gh.INITIAL_PROJECTS);
@@ -330,9 +355,7 @@ export function GithubPanel({
   const showHandle =
     Boolean(profile.display_name) && profile.display_name !== profile.account;
   const renamed = gh.renamedAccountText(account, profile.account);
-  const onOpenProject = (url: string) => {
-    void openProject(url);
-  };
+  const sub = deeper(headingLevel);
 
   return (
     <section
@@ -353,8 +376,8 @@ export function GithubPanel({
               </span>
             )}
           </LevelHeading>
-          {renamed && <p className={MUTED}>{renamed}</p>}
-          <p className={MUTED_NUM}>
+          {renamed && <p className={MUTED_TEXT}>{renamed}</p>}
+          <p className={MUTED_NUM_TEXT}>
             <time dateTime={profile.created_at}>
               {gh.createdDateText(profile.created_at)}
             </time>{" "}
@@ -372,7 +395,7 @@ export function GithubPanel({
         </Button>
       </header>
       {phase.reloading && (
-        <p role="status" className={MUTED}>
+        <p role="status" className={MUTED_TEXT}>
           {gh.TEXT.loading}
         </p>
       )}
@@ -396,17 +419,12 @@ export function GithubPanel({
           ))}
         </ul>
       )}
-      {openError && (
-        <p role="alert" className={LINK_ALERT_CLASS}>
-          {gh.TEXT.openFailed}{" "}
-          <span className="select-text break-all font-mono">{openError}</span>
-        </p>
-      )}
+      <OpenErrorAlert url={opener.errorUrl} />
       {profile.projects.length === 0 ? (
-        <p className={MUTED}>{gh.TEXT.noProjects}</p>
+        <p className={MUTED_TEXT}>{gh.TEXT.noProjects}</p>
       ) : (
         <ul className={LIST} aria-label="Dự án công khai">
-          {primary.map((item) => projectRow(item, onOpenProject))}
+          {primary.map((item) => projectRow(item, opener.openUrl))}
         </ul>
       )}
       {extra.length > 0 && (
@@ -414,7 +432,7 @@ export function GithubPanel({
           <FoldButton
             open={more}
             onToggle={() => {
-              setMore((open) => !open);
+              setExpandedSeq(more ? null : phase.fetchSeq);
             }}
             controls={extraId}
             className="min-h-9 w-fit py-1 text-xs font-medium"
@@ -422,20 +440,23 @@ export function GithubPanel({
             {gh.moreProjectsLabel(extra.length, more)}
           </FoldButton>
           <ul id={extraId} hidden={!more} className={LIST}>
-            {more && extra.map((item) => projectRow(item, onOpenProject))}
+            {more && extra.map((item) => projectRow(item, opener.openUrl))}
           </ul>
         </>
       )}
-      <section
-        className="grid min-w-0 gap-1.5 border-t border-border pt-2.5"
-        aria-label={gh.TEXT.summaryTitle}
-      >
-        <LevelHeading level={deeper(headingLevel)} className={HEADING}>
-          {gh.TEXT.summaryTitle}
-        </LevelHeading>
-        {summaryBody(phase.summary, phase.report.summary_message)}
-      </section>
-      <p className={MUTED_NUM}>{gh.fetchedNoticeText(profile.fetched_at)}</p>
+      {cardSection(
+        gh.TEXT.contributionsTitle,
+        sub,
+        contributionsBody(profile.contributions, opener.openUrl),
+      )}
+      {cardSection(
+        gh.TEXT.summaryTitle,
+        sub,
+        summaryBody(phase.summary, phase.report.summary_message),
+      )}
+      <p className={MUTED_NUM_TEXT}>
+        {gh.fetchedNoticeText(profile.fetched_at)}
+      </p>
     </section>
   );
 }

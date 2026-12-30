@@ -8,14 +8,16 @@ database, disk or logs, and nothing enters scoring."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from threading import BoundedSemaphore
 from typing import Protocol
-from uuid import UUID
+from uuid import UUID, uuid4
 
+from cv_foundation.assessment_contracts import CriterionView
 from cv_foundation.database import PersistenceError, Transaction
 from cv_foundation.github_contracts import (
+    GithubCriterionMatch,
     GithubReport,
     GithubRequest,
     GithubSummary,
@@ -24,10 +26,13 @@ from cv_foundation.github_contracts import (
 from cv_foundation.settings import Settings
 from cv_worker.cv_links import CvLinks
 from cv_worker.github_profile import FetchedAccount, GithubError, fetch_account
-from cv_worker.local_ai.github_summary import SummarySource, summary_sources, write_summary
+from cv_worker.local_ai.github_matches import CriterionText, write_matches
+from cv_worker.local_ai.github_quotes import SummarySource, summary_sources
+from cv_worker.local_ai.github_summary import GITHUB_SUMMARY_PROMPT_VERSION, write_summary
 from cv_worker.local_ai.supervisor import INTERRUPTED, LocalAIError, ModelClient, ModelRole
 
-from cv_api.ai_assessments import TASK_BUSY, AiJobRunner, ModelTask
+from cv_api.ai_assessments import TASK_BUSY, AiJobRunner, ModelTask, TaskState
+from cv_api.assessments import AssessmentError
 from cv_api.authentication import AuthenticationError
 from cv_api.documents import DocumentError, Documents
 
@@ -66,6 +71,7 @@ ERRORS: dict[str, tuple[int, str]] = {
 
 type PdfAuthorizer = Callable[[str, UUID, int, UUID], UUID]
 type ReadinessCheck = Callable[[], str | None]
+type CriteriaReader = Callable[[str, UUID, UUID], Sequence[CriterionView]]
 
 
 class LinkReader(Protocol):
@@ -135,10 +141,11 @@ def authorize_pdf(documents: Documents | None, max_bytes: int) -> PdfAuthorizer:
 
 @dataclass(frozen=True)
 class _Scope:
-    """Which candidate and CV a summary belongs to: its context in the runner."""
+    """Which candidate, CV and optional application a summary belongs to."""
 
     candidate: UUID
     document: UUID
+    application: UUID | None = None
 
 
 class GithubReader:
@@ -150,10 +157,27 @@ class GithubReader:
         runner: AiJobRunner | None,
         settings: Settings,
         fetch: GithubFetch = fetch_account,
+        criteria: CriteriaReader | None = None,
     ) -> None:
         self.links, self.authorize, self.readiness = links, authorize, readiness
-        self.runner, self.settings, self.fetch = runner, settings, fetch
+        self.runner, self.settings, self.fetch, self.criteria = runner, settings, fetch, criteria
         self._slots = BoundedSemaphore(MAX_FETCHES)
+
+    def _read_criteria(
+        self, proof: str, candidate_id: UUID, application_id: UUID | None
+    ) -> tuple[CriterionText, ...] | None:
+        if application_id is None:
+            return None
+        if self.criteria is None:
+            raise RuntimeError("GITHUB_CRITERIA_READER_REQUIRED")
+        try:
+            items = self.criteria(proof, candidate_id, application_id)
+        except AssessmentError as error:
+            raise GithubRefusal(str(error), error.status, str(error.record["message"])) from None
+        return tuple(
+            CriterionText(key=item.key, title=item.title, description=item.description)
+            for item in items
+        )
 
     def read(
         self, proof: str, candidate_id: UUID, revision: int, document_id: UUID, body: GithubRequest
@@ -162,6 +186,7 @@ class GithubReader:
         matched = _matched_account(links, body.account)
         if matched is None:
             raise _refusal(ACCOUNT_NOT_IN_CV)
+        self._read_criteria(proof, candidate_id, body.application_id)
         if not self._slots.acquire(blocking=False):
             raise _refusal("GITHUB_BUSY")
         try:
@@ -171,10 +196,18 @@ class GithubReader:
             raise _refusal(error.code) from None
         finally:
             self._slots.release()
-        # Re-check authority, live consent and PDF availability before returning anything.
+        # Re-check authority, live consent, PDF availability and application scope before queuing.
         owner = self.authorize(proof, candidate_id, revision, document_id)
+        criteria = self._read_criteria(proof, candidate_id, body.application_id)
         summary_id, summary_message = self._queue_summary(
-            proof, owner, candidate_id, revision, document_id, fetched
+            proof,
+            owner,
+            candidate_id,
+            revision,
+            document_id,
+            body.application_id,
+            fetched,
+            criteria,
         )
         return GithubReport(
             profile=fetched.profile, summary_id=summary_id, summary_message=summary_message
@@ -187,53 +220,108 @@ class GithubReader:
         candidate_id: UUID,
         revision: int,
         document_id: UUID,
+        application_id: UUID | None,
         fetched: FetchedAccount,
+        criteria: tuple[CriterionText, ...] | None,
     ) -> tuple[UUID | None, str | None]:
-        raw = [
-            SummarySource(project=item.project, text=item.text)
-            for item in fetched.texts
-            if item.text.strip()
+        project_raw = [SummarySource(project=p.project, text=p.text) for p in fetched.texts]
+        contrib_raw = [
+            SummarySource(project=p.project, text=p.text) for p in fetched.contribution_texts
         ]
-        sources = summary_sources(raw) if raw else []
-        if not sources:
+        project_sources = summary_sources(project_raw)
+        # The few pull request titles go first: long READMEs would use up the whole budget.
+        match_sources = summary_sources([*contrib_raw, *project_raw])
+        criteria_texts: tuple[CriterionText, ...] = criteria or ()
+        want_summary = bool(project_sources)
+        want_matches = bool(criteria_texts) and bool(match_sources)
+        if not want_summary and not want_matches:
             return None, NO_TEXT_MESSAGE
         runner = self.runner
         if self.readiness() is not None or runner is None:
             return None, AI_UNAVAILABLE_MESSAGE
         local_ai = self.settings.local_ai
+        calls = int(want_summary) + int(want_matches)
+        identity = uuid4()
 
-        def summarize(client: ModelClient) -> GithubSummary:
-            # Re-verify staff access, live consent and PDF availability right before running AI.
+        def verify_authority() -> None:
+            # Re-verify cancellation, staff access, consent, PDF and criteria before each call.
+            state = runner.task_state(identity, owner)
+            if state is None or state.state != "running":
+                raise LocalAIError(INTERRUPTED)
             try:
                 current = self.authorize(proof, candidate_id, revision, document_id)
-            except (DocumentError, AuthenticationError, PersistenceError):
+                latest_criteria = self._read_criteria(proof, candidate_id, application_id)
+            except (GithubRefusal, DocumentError, AuthenticationError, PersistenceError):
                 raise LocalAIError(INTERRUPTED) from None
-            if current != owner:
+            if current != owner or latest_criteria != criteria:
                 raise LocalAIError(INTERRUPTED)
-            return write_summary(client, sources, local_ai)
+
+        def summarize(client: ModelClient) -> GithubSummary:
+            if want_summary:
+                verify_authority()
+                summary = write_summary(client, project_sources, local_ai)
+            else:
+                summary = GithubSummary(
+                    prompt_version=GITHUB_SUMMARY_PROMPT_VERSION, items=[], dropped=0
+                )
+            if not want_matches:
+                return (
+                    summary.model_copy(update={"matches": []})
+                    if application_id is not None
+                    else summary
+                )
+            verify_authority()
+            matches: list[GithubCriterionMatch] | None
+            try:
+                matches = write_matches(client, criteria_texts, match_sources, local_ai)
+            except LocalAIError as error:
+                if error.code == INTERRUPTED:
+                    raise
+                matches = None
+            return summary.model_copy(update={"matches": matches})
 
         try:
             summary_id = runner.submit_task(
                 ModelTask(
                     owner=owner,
                     role=ModelRole.AI1,
-                    budget_ms=local_ai.startup_timeout_ms + local_ai.request_timeout_ms,
+                    budget_ms=local_ai.startup_timeout_ms + calls * local_ai.request_timeout_ms,
                     work=summarize,
-                    context=_Scope(candidate_id, document_id),
+                    context=_Scope(candidate_id, document_id, application_id),
+                    identity=identity,
                 )
             )
         except LocalAIError as error:
             return None, AI_BUSY_MESSAGE if error.code == TASK_BUSY else AI_UNAVAILABLE_MESSAGE
         return summary_id, None
 
+    def _summary_task(
+        self, summary_id: UUID, owner: UUID, candidate_id: UUID, document_id: UUID
+    ) -> tuple[TaskState, UUID | None] | None:
+        """This staff user's task for this CV, with the application it was asked for."""
+        known = self.runner.task_state(summary_id, owner) if self.runner is not None else None
+        if known is None or not isinstance(known.context, _Scope):
+            return None
+        scope = known.context
+        if (scope.candidate, scope.document) != (candidate_id, document_id):
+            return None
+        return known, scope.application
+
     def summary(
-        self, proof: str, candidate_id: UUID, revision: int, document_id: UUID, summary_id: UUID
+        self,
+        proof: str,
+        candidate_id: UUID,
+        revision: int,
+        document_id: UUID,
+        summary_id: UUID,
     ) -> GithubSummaryState:
         owner = self.authorize(proof, candidate_id, revision, document_id)
-        known = self.runner.task_state(summary_id, owner) if self.runner is not None else None
-        if known is None or known.context != _Scope(candidate_id, document_id):
+        found = self._summary_task(summary_id, owner, candidate_id, document_id)
+        if found is None:
             # Not in this process's memory: another staff user, another CV, or an earlier API.
             return _failed(INTERRUPTED)
+        known, application_id = found
+        self._read_criteria(proof, candidate_id, application_id)
         if known.state == "completed":
             if not isinstance(known.result, GithubSummary):
                 return _failed(INTERRUPTED)
@@ -251,11 +339,16 @@ class GithubReader:
         )
 
     def cancel_summary(
-        self, proof: str, candidate_id: UUID, revision: int, document_id: UUID, summary_id: UUID
+        self,
+        proof: str,
+        candidate_id: UUID,
+        revision: int,
+        document_id: UUID,
+        summary_id: UUID,
     ) -> None:
         owner = self.authorize(proof, candidate_id, revision, document_id)
-        if self.runner is None:
-            return
-        known = self.runner.task_state(summary_id, owner)
-        if known is not None and known.context == _Scope(candidate_id, document_id):
+        # An application archived meanwhile must not keep the AI busy: only the CV is checked.
+        if self.runner is not None and self._summary_task(
+            summary_id, owner, candidate_id, document_id
+        ):
             self.runner.cancel_task(summary_id, owner)

@@ -47,7 +47,7 @@ The owner reopened free-form local generation for one place only: the rubric ass
   downloading the pinned AI models, checking for application updates, and clicking "Lấy thông tin
   GitHub" to read public profile and repository data of a GitHub account linked in a CV (sending
   only the account name and returned repository names, never CV text, never persisted, never
-  scored; AI summarisation runs locally on the machine).
+  scored; AI summarisation and criterion matching run locally on the machine).
 - **Full offline installer (2026-12-08).** Phases 34–36 and 40 stay required: the desktop
   supervises its own PostgreSQL and API, runs a first-run setup, and ships as a per-user NSIS
   installer and a portable build made on GitHub-hosted Windows Actions. The API keeps

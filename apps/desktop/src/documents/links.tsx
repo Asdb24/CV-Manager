@@ -1,46 +1,23 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import { useBlindScoring } from "../applications/review/blind-pane";
 import { deeper, LevelHeading, type HeadingLevel } from "../heading-level";
-import { pdfLinks, PdfRequestError, type PdfTarget } from "./client";
-import { GithubPanel, LINK_ALERT_CLASS } from "./github";
-import {
-  LINK_KIND_LABELS,
-  LINKS_BLIND_NOTE,
-  LINKS_EMPTY,
-  LINKS_FAILED,
-  LINKS_LOADING,
-  LINKS_OPEN_FAILED,
-  LINKS_SUBTITLE,
-  LINKS_TITLE,
-  linksOmittedText,
-  linksUnreadPagesText,
-  openLink,
-  openLinkLabel,
-  type CvLinksReport,
-} from "./links-model";
+import type { PdfTarget } from "./client";
+import * as gUi from "./github";
+import type { GithubStore } from "./github-store";
+import * as lm from "./links-model";
 
-type LinksState =
-  | { kind: "loading" }
-  | { kind: "ready"; report: CvLinksReport }
-  | { kind: "failed"; message: string };
-
-const LOADING: LinksState = { kind: "loading" };
 const SECTION_CLASS =
   "mt-4 grid min-w-0 grid-cols-1 gap-2.5 border-t border-border pt-4";
+const NOTE_CLASS = "m-0 text-[0.8125rem] text-muted-foreground";
+const TITLE_CLASS = "m-0 text-base font-bold text-foreground";
 
-const sessionIds = new WeakMap<MemorySessionState, number>();
-let nextSessionId = 0;
-
-function sessionId(session: MemorySessionState): number {
-  let id = sessionIds.get(session);
-  if (id === undefined) {
-    id = ++nextSessionId;
-    sessionIds.set(session, id);
-  }
-  return id;
-}
+const linksHeading = (level: HeadingLevel) => (
+  <LevelHeading level={level} className={TITLE_CLASS}>
+    {lm.LINKS_TITLE}
+  </LevelHeading>
+);
 
 /** Shown instead of `CvLinksSection` while blind scoring is on; makes no server request. */
 export function CvLinksBlindSection({
@@ -49,14 +26,9 @@ export function CvLinksBlindSection({
   headingLevel: HeadingLevel;
 }) {
   return (
-    <section className={SECTION_CLASS} aria-label={LINKS_TITLE}>
-      <LevelHeading
-        level={headingLevel}
-        className="m-0 text-base font-bold text-foreground"
-      >
-        {LINKS_TITLE}
-      </LevelHeading>
-      <p className="m-0 text-sm text-muted-foreground">{LINKS_BLIND_NOTE}</p>
+    <section className={SECTION_CLASS} aria-label={lm.LINKS_TITLE}>
+      {linksHeading(headingLevel)}
+      <p className="m-0 text-sm text-muted-foreground">{lm.LINKS_BLIND_NOTE}</p>
     </section>
   );
 }
@@ -65,68 +37,30 @@ function CvLinksBody({
   session,
   target,
   documentId,
+  store,
   headingLevel,
 }: {
   session: MemorySessionState;
   target: PdfTarget;
   documentId: string;
+  store: GithubStore;
   headingLevel: HeadingLevel;
 }) {
-  const { candidate_id: cid, revision: rev } = target;
-  const [state, setState] = useState<LinksState>(LOADING);
-  const [attempt, setAttempt] = useState(0);
-  const [openError, setOpenError] = useState(false);
-  const loadAbort = useRef<AbortController | null>(null);
+  const snapshot = gUi.useGithubSnapshot(store);
+  const opener = gUi.useLinkOpener(store, lm.openLink);
 
   useEffect(() => {
-    const controller = new AbortController();
-    loadAbort.current = controller;
-    pdfLinks(
-      session,
-      { candidate_id: cid, revision: rev },
-      documentId,
-      controller.signal,
-    ).then(
-      (report) => {
-        if (!controller.signal.aborted) {
-          setState({ kind: "ready", report });
-        }
-      },
-      (error: unknown) => {
-        if (controller.signal.aborted) return;
-        setState({
-          kind: "failed",
-          message:
-            error instanceof PdfRequestError &&
-            error.code !== "PDF_REQUEST_FAILED"
-              ? error.message
-              : LINKS_FAILED,
-        });
-      },
-    );
-    return () => {
-      controller.abort();
-    };
-  }, [session, cid, rev, documentId, attempt]);
+    store.loadLinks();
+  }, [store]);
 
-  async function handleOpen(url: string): Promise<void> {
-    const signal = loadAbort.current?.signal;
-    setOpenError(false);
-    try {
-      await openLink(url);
-    } catch {
-      if (signal && !signal.aborted) setOpenError(true);
-    }
-  }
-
-  if (state.kind === "loading") {
+  const state = snapshot?.links;
+  if (!state || state.kind === "idle" || state.kind === "loading")
     return (
       <p role="status" className="m-0 text-sm text-muted-foreground">
-        {LINKS_LOADING}
+        {lm.LINKS_LOADING}
       </p>
     );
-  }
-  if (state.kind === "failed") {
+  if (state.kind === "failed")
     return (
       <div role="alert" className="grid justify-items-start gap-2">
         <p className="m-0 text-sm">{state.message}</p>
@@ -135,111 +69,90 @@ function CvLinksBody({
           variant="outline"
           size="sm"
           onClick={() => {
-            setState(LOADING);
-            setAttempt((count) => count + 1);
+            store.loadLinks(true);
           }}
         >
           Thử lại
         </Button>
       </div>
     );
-  }
 
   const { report } = state;
-  const unreadPages = linksUnreadPagesText(report.unread_pages);
-  if (report.links.length === 0) {
-    return (
-      <>
-        <p className="m-0 text-sm text-muted-foreground">{LINKS_EMPTY}</p>
-        {unreadPages && (
-          <p className="m-0 text-[0.8125rem] text-muted-foreground">
-            {unreadPages}
-          </p>
-        )}
-      </>
-    );
-  }
-
-  const omitted = linksOmittedText(report.omitted);
-  const seenGithubAccounts = new Set<string>();
+  const unreadPages = lm.linksUnreadPagesText(report.unread_pages);
+  const omitted = lm.linksOmittedText(report.omitted);
+  const firstAccounts = lm.firstGithubAccounts(report.links);
   return (
     <>
-      {openError && (
-        <p role="alert" className={LINK_ALERT_CLASS}>
-          {LINKS_OPEN_FAILED}
-        </p>
-      )}
-      <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-2 p-0">
-        {report.links.map((item) => {
-          let githubAccount: string | null = null;
-          if (item.kind === "github" && item.account) {
-            const normalized = item.account.toLowerCase();
-            if (!seenGithubAccounts.has(normalized)) {
-              seenGithubAccounts.add(normalized);
-              githubAccount = item.account;
-            }
-          }
-          return (
-            <li
-              key={`${item.kind}:${item.url}:${String(item.page)}`}
-              className="grid min-w-0 grid-cols-1 gap-1.5 rounded-[var(--radius)] border border-border bg-muted/35 p-2.5"
-            >
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-foreground">
-                  {LINK_KIND_LABELS[item.kind]}
-                </span>
-                <div className="flex flex-none items-center gap-2">
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    Trang {String(item.page)}
+      {report.links.length === 0 ? (
+        <p className="m-0 text-sm text-muted-foreground">{lm.LINKS_EMPTY}</p>
+      ) : (
+        <>
+          {opener.errorUrl && (
+            <p role="alert" className={gUi.LINK_ALERT_CLASS}>
+              {lm.LINKS_OPEN_FAILED}
+            </p>
+          )}
+          <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-2 p-0">
+            {report.links.map((item, index) => {
+              const githubAccount = firstAccounts[index] ?? null;
+              return (
+                <li
+                  key={`${item.kind}:${item.url}:${String(item.page)}`}
+                  className="grid min-w-0 grid-cols-1 gap-1.5 rounded-[var(--radius)] border border-border bg-muted/35 p-2.5"
+                >
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-foreground">
+                      {lm.LINK_KIND_LABELS[item.kind]}
+                    </span>
+                    <div className="flex flex-none items-center gap-2">
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        Trang {String(item.page)}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        aria-label={lm.openLinkLabel(item.url)}
+                        onClick={() => {
+                          opener.openUrl(item.url);
+                        }}
+                      >
+                        Mở
+                      </Button>
+                    </div>
+                  </div>
+                  <span className="min-w-0 select-text break-all font-mono text-xs text-foreground">
+                    {item.url}
                   </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    aria-label={openLinkLabel(item.url)}
-                    onClick={() => {
-                      void handleOpen(item.url);
-                    }}
-                  >
-                    Mở
-                  </Button>
-                </div>
-              </div>
-              <span className="min-w-0 select-text break-all font-mono text-xs text-foreground">
-                {item.url}
-              </span>
-              {githubAccount !== null && (
-                <div className="mt-1 border-t border-border pt-2">
-                  <GithubPanel
-                    key={githubAccount.toLowerCase()}
-                    session={session}
-                    target={target}
-                    documentId={documentId}
-                    account={githubAccount}
-                    headingLevel={deeper(headingLevel)}
-                    openLink={openLink}
-                  />
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {omitted && (
-        <p className="m-0 text-[0.8125rem] text-muted-foreground">{omitted}</p>
+                  {githubAccount !== null && (
+                    <div className="mt-1 border-t border-border pt-2">
+                      <gUi.GithubPanel
+                        key={githubAccount.toLowerCase()}
+                        session={session}
+                        target={target}
+                        documentId={documentId}
+                        store={store}
+                        account={githubAccount}
+                        headingLevel={deeper(headingLevel)}
+                        openLink={lm.openLink}
+                      />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {omitted && <p className={NOTE_CLASS}>{omitted}</p>}
+        </>
       )}
-      {unreadPages && (
-        <p className="m-0 text-[0.8125rem] text-muted-foreground">
-          {unreadPages}
-        </p>
-      )}
+      {unreadPages && <p className={NOTE_CLASS}>{unreadPages}</p>}
     </>
   );
 }
 
 /**
  * "Đường dẫn trong CV": web links scanned on demand from the active CV, never stored or sent to
- * the AI. Changing candidate, CV, session or blind mode remounts clean and cancels prior work.
+ * the AI. Changing candidate, CV, session or blind mode disposes the store and cancels prior work.
  */
 export function CvLinksSection({
   session,
@@ -248,6 +161,7 @@ export function CvLinksSection({
   headingLevel,
   active = true,
   respectBlind = true,
+  store: externalStore,
 }: {
   session: MemorySessionState;
   target: PdfTarget;
@@ -255,36 +169,42 @@ export function CvLinksSection({
   headingLevel: HeadingLevel;
   active?: boolean;
   respectBlind?: boolean;
+  store?: GithubStore | null;
 }) {
   const blindOn = useBlindScoring();
   const hidden = respectBlind && blindOn;
-  const key = `${String(sessionId(session))}:${target.candidate_id}:${String(target.revision)}:${documentId}`;
-  const [seenKey, setSeenKey] = useState<string | null>(
+  const sid = gUi.useSessionKey(session);
+  const key =
+    sid !== null
+      ? `${sid}\0${target.candidate_id}\0${String(target.revision)}\0${documentId}`
+      : null;
+  const [seen, setSeen] = useState<string | null>(
     !hidden && active ? key : null,
   );
-  const nextSeen = !hidden && (active || seenKey === key) ? key : null;
-  if (seenKey !== nextSeen) setSeenKey(nextSeen);
+  const live = !hidden && key !== null && (active || seen === key);
+  if (live && seen !== key) setSeen(key);
+  else if (!live && seen !== null) setSeen(null);
+
+  const ownedStore = gUi.useOwnedGithubStore(
+    session,
+    externalStore === undefined && live ? { target, documentId } : null,
+    true,
+  );
+  const activeStore = externalStore ?? ownedStore;
 
   if (hidden) return <CvLinksBlindSection headingLevel={headingLevel} />;
   return (
-    <section className={SECTION_CLASS} aria-label={LINKS_TITLE}>
+    <section className={SECTION_CLASS} aria-label={lm.LINKS_TITLE}>
       <div className="grid gap-0.5">
-        <LevelHeading
-          level={headingLevel}
-          className="m-0 text-base font-bold text-foreground"
-        >
-          {LINKS_TITLE}
-        </LevelHeading>
-        <p className="m-0 text-[0.8125rem] text-muted-foreground">
-          {LINKS_SUBTITLE}
-        </p>
+        {linksHeading(headingLevel)}
+        <p className={NOTE_CLASS}>{lm.LINKS_SUBTITLE}</p>
       </div>
-      {nextSeen !== null && (
+      {live && activeStore !== null && (
         <CvLinksBody
-          key={key}
           session={session}
           target={target}
           documentId={documentId}
+          store={activeStore}
           headingLevel={headingLevel}
         />
       )}

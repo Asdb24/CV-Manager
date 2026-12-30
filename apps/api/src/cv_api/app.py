@@ -175,7 +175,7 @@ def create_app(
             if database is not None:
                 database.close()
 
-    app = FastAPI(title="Agency CV API", version="1.1.5", lifespan=lifespan)
+    app = FastAPI(title="Agency CV API", version="1.1.6", lifespan=lifespan)
     documents = configured_documents(authentication, settings)
     app.state.documents = documents
     app.state.ai_runner = ai_runner
@@ -217,6 +217,7 @@ def create_app(
                 runner=ai_runner,
                 settings=settings,
                 fetch=github_fetch or fetch_account,
+                criteria=Assessments(authentication, settings.resources).criteria,
             )
         )
     )

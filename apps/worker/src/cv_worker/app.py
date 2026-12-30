@@ -28,7 +28,7 @@ def create_app(settings: Settings) -> FastAPI:
             if database is not None:
                 database.close()
 
-    app = FastAPI(title="Owned document worker", version="1.1.5", lifespan=lifespan)
+    app = FastAPI(title="Owned document worker", version="1.1.6", lifespan=lifespan)
 
     @app.get("/live", response_model=Liveness, operation_id="workerLiveness")
     def live() -> Liveness:

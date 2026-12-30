@@ -6010,6 +6010,100 @@
         "title": "FairnessSwap",
         "type": "object"
       },
+      "GithubContribution": {
+        "additionalProperties": false,
+        "description": "Merged pull requests the account wrote in one repository of someone else.",
+        "properties": {
+          "last_merged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Merged At"
+          },
+          "merged_pull_requests": {
+            "minimum": 1.0,
+            "title": "Merged Pull Requests",
+            "type": "integer"
+          },
+          "repository": {
+            "title": "Repository",
+            "type": "string"
+          },
+          "titles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Titles",
+            "type": "array"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "url",
+          "merged_pull_requests",
+          "titles",
+          "last_merged_at"
+        ],
+        "title": "GithubContribution",
+        "type": "object"
+      },
+      "GithubContributions": {
+        "additionalProperties": false,
+        "properties": {
+          "partial": {
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "repositories": {
+            "items": {
+              "$ref": "#/components/schemas/GithubContribution"
+            },
+            "title": "Repositories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "repositories",
+          "partial"
+        ],
+        "title": "GithubContributions",
+        "type": "object"
+      },
+      "GithubCriterionMatch": {
+        "additionalProperties": false,
+        "description": "Public work AI 1 thinks relates to one criterion. It proposes no level and no score.",
+        "properties": {
+          "criterion_key": {
+            "title": "Criterion Key",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "criterion_key",
+          "source",
+          "quote"
+        ],
+        "title": "GithubCriterionMatch",
+        "type": "object"
+      },
       "GithubProfile": {
         "additionalProperties": false,
         "properties": {
@@ -6027,6 +6121,16 @@
               }
             ],
             "title": "Bio"
+          },
+          "contributions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GithubContributions"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "created_at": {
             "format": "date-time",
@@ -6081,6 +6185,7 @@
           "created_at",
           "public_repositories",
           "projects",
+          "contributions",
           "languages",
           "fetched_at"
         ],
@@ -6206,6 +6311,18 @@
             "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}\\Z",
             "title": "Account",
             "type": "string"
+          },
+          "application_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Application Id"
           }
         },
         "required": [
@@ -6228,6 +6345,20 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "matches": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GithubCriterionMatch"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matches"
           },
           "prompt_version": {
             "title": "Prompt Version",
@@ -12404,7 +12535,7 @@
   },
   "info": {
     "title": "Agency CV API",
-    "version": "1.1.5"
+    "version": "1.1.6"
   },
   "openapi": "3.1.0",
   "paths": {

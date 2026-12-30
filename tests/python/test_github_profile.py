@@ -16,9 +16,15 @@ from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.error import URLError
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
-from cv_foundation.github_contracts import ACCOUNT_PATTERN, GithubRequest
+from cv_foundation.github_contracts import (
+    ACCOUNT_PATTERN,
+    GithubContribution,
+    GithubContributions,
+    GithubRequest,
+)
 from cv_worker import github_profile
 from cv_worker.cv_links import github_account
 from cv_worker.github_profile import (
@@ -34,19 +40,25 @@ from cv_worker.github_profile import (
     GITHUB_NOT_FOUND,
     GITHUB_OFFLINE,
     GITHUB_TIMEOUT,
+    MAX_CONTRIBUTION_TITLES,
+    MAX_CONTRIBUTIONS,
     MAX_JSON_BYTES,
     MAX_PROJECTS,
     MAX_README_BYTES,
     MAX_READMES,
     MAX_REDIRECTS,
+    MAX_SEARCH_BYTES,
     README_CHARACTERS,
+    SEARCH_PER_PAGE,
+    TITLE_CHARACTERS,
     USER_AGENT,
     GithubError,
     ProjectText,
     fetch_account,
 )
 from cv_worker.github_text import clean_field, clean_readme
-from cv_worker.local_ai.github_summary import SummarySource, parse_summary
+from cv_worker.local_ai.github_quotes import SummarySource
+from cv_worker.local_ai.github_summary import parse_summary
 from pydantic import ValidationError
 
 FIXED_NOW = datetime(2026, 12, 29, 10, 30, 0, tzinfo=UTC)
@@ -204,6 +216,42 @@ def serve() -> Iterator[Callable[[HandlerFn], FakeGithub]]:
 def _json_reply(payload: Any, status: int = 200, **headers: str) -> FakeResponse:
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     return FakeResponse(status=status, body=body, headers=headers)
+
+
+def _pr_item(
+    repo: str,
+    title: str | None = "Cập nhật tính năng",
+    *,
+    merged_at: str | None = "2026-11-10T08:00:00Z",
+    repository_url: object = None,
+    **extra: Any,
+) -> dict[str, Any]:
+    item: dict[str, Any] = {
+        "repository_url": (
+            f"https://api.github.com/repos/{repo}" if repository_url is None else repository_url
+        ),
+        "title": title,
+        "html_url": f"https://evil.example/{repo}/pull/1",
+        "pull_request": {"merged_at": merged_at},
+    }
+    item.update(extra)
+    return item
+
+
+def _search_reply(
+    items: list[Any],
+    *,
+    total_count: int | None = None,
+    incomplete_results: bool = False,
+    status: int = 200,
+    **headers: str,
+) -> FakeResponse:
+    payload = {
+        "total_count": len(items) if total_count is None else total_count,
+        "incomplete_results": incomplete_results,
+        "items": items,
+    }
+    return _json_reply(payload, status=status, **headers)
 
 
 def _assert_clean_error(caught: pytest.ExceptionInfo[GithubError], code: str) -> None:
@@ -382,6 +430,8 @@ def test_organization_account_and_empty_repositories(
             )
         if req.path == "/users/to-chuc-mau/repos?type=owner&sort=pushed&per_page=100":
             return _json_reply([])
+        if req.path.startswith("/search/issues?"):
+            return _search_reply([])
         return FakeResponse(status=404)
 
     server = serve(route)
@@ -391,11 +441,22 @@ def test_organization_account_and_empty_repositories(
     assert result.profile.bio is None
     assert result.profile.public_repositories == 0
     assert result.profile.projects == []
+    assert result.profile.contributions == GithubContributions(repositories=[], partial=False)
     assert result.profile.languages == []
     assert result.texts == ()
+    assert result.contribution_texts == ()
+    expected_search = "/search/issues?" + urlencode(
+        {
+            "q": "type:pr is:merged author:to-chuc-mau -user:to-chuc-mau",
+            "sort": "updated",
+            "order": "desc",
+            "per_page": str(SEARCH_PER_PAGE),
+        }
+    )
     assert [r.path for r in server.requests] == [
         "/users/to-chuc-mau",
         "/users/to-chuc-mau/repos?type=owner&sort=pushed&per_page=100",
+        expected_search,
     ]
 
 
@@ -411,20 +472,28 @@ def test_request_headers_exact_and_no_identifying_metadata_or_proxy_on_loopback(
             return FakeResponse(body=_user_json(public_repos=1))
         if req.path.startswith("/users/ung-vien-mau/repos"):
             return _json_reply([_repo_dict("kho-chinh", description="Mô tả")])
+        if req.path.startswith("/search/issues?"):
+            return _search_reply([])
         if req.path == "/repos/ung-vien-mau/kho-chinh/readme":
             return FakeResponse(body=b"README content")
         return FakeResponse(status=404)
 
     server = serve(route)
     fetch_account("ung-vien-mau", timeout_ms=5000, now=_now, origin=server.origin)
-    assert len(server.requests) == 3
+    assert len(server.requests) == 4
+    assert [urlsplit(r.path).path for r in server.requests] == [
+        "/users/ung-vien-mau",
+        "/users/ung-vien-mau/repos",
+        "/search/issues",
+        "/repos/ung-vien-mau/kho-chinh/readme",
+    ]
 
     for idx, req in enumerate(server.requests):
         assert req.method == "GET"
         assert set(req.headers) <= ALLOWED_WIRE_HEADERS
         assert req.headers["user-agent"] == USER_AGENT
         assert req.headers["x-github-api-version"] == API_VERSION
-        expected_accept = ACCEPT_RAW if idx == 2 else ACCEPT_JSON
+        expected_accept = ACCEPT_RAW if idx == 3 else ACCEPT_JSON
         assert req.headers["accept"] == expected_accept
         assert "cookie" not in req.headers
         assert "authorization" not in req.headers
@@ -698,6 +767,8 @@ def test_secondary_rate_limit_and_bare_429_stop_readmes(
             return FakeResponse(body=_user_json(public_repos=2))
         if req.path.startswith("/users/ung-vien-mau/repos"):
             return _json_reply(repos)
+        if req.path.startswith("/search/issues?"):
+            return _search_reply([])
         if req.path == "/repos/ung-vien-mau/kho-1/readme":
             return FakeResponse(status=429)
         return FakeResponse(body=b"Khong duoc goi")
@@ -948,6 +1019,8 @@ def test_trickling_json_times_out_and_trickling_readme_keeps_partial_results(
             return FakeResponse(body=_user_json(public_repos=3))
         if req.path.startswith("/users/ung-vien-mau/repos"):
             return _json_reply(repos)
+        if req.path.startswith("/search/issues?"):
+            return _search_reply([])
         if req.path == "/repos/ung-vien-mau/kho-1/readme":
             return FakeResponse(body=b"README kho 1")
         if req.path == "/repos/ung-vien-mau/kho-2/readme":
@@ -978,6 +1051,8 @@ def test_readme_404_500_skipped_and_rate_limit_stops_remaining_readmes(
             return FakeResponse(body=_user_json(public_repos=5))
         if req.path.startswith("/users/ung-vien-mau/repos"):
             return _json_reply(repos)
+        if req.path.startswith("/search/issues?"):
+            return _search_reply([])
         if req.path == "/repos/ung-vien-mau/kho-1/readme":
             return FakeResponse(body=b"Noi dung kho 1")
         if req.path == "/repos/ung-vien-mau/kho-2/readme":
@@ -1296,3 +1371,425 @@ def test_clean_text_strips_default_ignorable_invisible_chars_keeping_vietnamese_
 
     assert clean_field(obfuscated, FIELD_CHARACTERS) == expected
     assert clean_readme(obfuscated.encode("utf-8")) == expected
+
+
+# --- Contributions (merged PRs in other repositories) ---
+
+
+def test_contributions_grouped_sorted_capped_and_split_from_summary_texts(
+    serve: Callable[[HandlerFn], FakeGithub],
+) -> None:
+    dup_title = unicodedata.normalize("NFD", "  sửa\u202e   lỗi kết nối  ")
+    items = [
+        _pr_item("Org-A/Kho-Chinh", "Thêm chỉ mục PostgreSQL", merged_at="2026-11-01T10:00:00Z"),
+        _pr_item("org-a/kho-chinh", "Sửa lỗi kết nối", merged_at="2026-12-04T10:00:00Z"),
+        _pr_item("org-a/kho-chinh", "   \u202e\t  ", merged_at="2026-12-05T17:00:00+07:00"),
+        _pr_item("Org-A/Kho-Chinh", dup_title, merged_at="2026-12-03T10:00:00Z"),
+        _pr_item("Org-A/Kho-Chinh", "Tối ưu truy vấn", merged_at="2026-12-02T10:00:00Z"),
+        _pr_item("org-a/kho-chinh", "Tiêu đề thứ tư bị cắt", merged_at="2026-10-01T10:00:00Z"),
+        _pr_item("org-b/repo-moi", "Chuẩn hóa cấu hình", merged_at=None),
+        _pr_item("org-b/repo-moi", "Thêm bộ nhớ đệm", merged_at="2026-12-01T00:00:00Z"),
+        _pr_item("Org-C/Beta", "Sửa test beta", merged_at="2026-10-15T00:00:00Z"),
+        _pr_item("Org-C/Beta", "Cập nhật API beta", merged_at="2026-11-01T00:00:00Z"),
+        _pr_item("org-c/alpha", "Sửa test alpha", merged_at="2026-10-15T00:00:00Z"),
+        _pr_item("org-c/alpha", "Cập nhật API alpha", merged_at="2026-11-01T00:00:00Z"),
+        _pr_item("org-d/khong-tieu-de", None, merged_at="2026-10-01T00:00:00Z"),
+        _pr_item("org-d/khong-tieu-de", "   ", merged_at="2026-09-01T00:00:00Z"),
+        _pr_item("org-e/som-nhat", "Sửa sớm nhất", merged_at="0001-01-01T00:00:00Z"),
+        _pr_item("org-g/khong-ngay-b", "Bản vá B", merged_at=None),
+        _pr_item("org-f/khong-ngay-a", "Bản vá A", pull_request=None),
+        _pr_item("org-h/bi-cat-1", "Bản vá H", merged_at=None),
+        _pr_item("org-i/bi-cat-2", "Bản vá I", merged_at=None),
+    ]
+
+    def route(req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+        if req.path == "/users/ung-vien-mau":
+            return FakeResponse(body=_user_json(public_repos=1))
+        if req.path.startswith("/users/ung-vien-mau/repos"):
+            return _json_reply([_repo_dict("kho-rieng", description="Mô tả riêng")])
+        if req.path.startswith("/search/issues?"):
+            return _search_reply(items)
+        if req.path == "/repos/ung-vien-mau/kho-rieng/readme":
+            return FakeResponse(body=b"README rieng")
+        return FakeResponse(status=404)
+
+    server = serve(route)
+    result = fetch_account("ung-vien-mau", timeout_ms=5000, now=_now, origin=server.origin)
+
+    search_reqs = [r for r in server.requests if r.path.startswith("/search/issues?")]
+    assert len(search_reqs) == 1
+    assert parse_qs(urlsplit(search_reqs[0].path).query) == {
+        "q": ["type:pr is:merged author:ung-vien-mau -user:ung-vien-mau"],
+        "sort": ["updated"],
+        "order": ["desc"],
+        "per_page": [str(SEARCH_PER_PAGE)],
+    }
+
+    contribs = result.profile.contributions
+    assert contribs is not None
+    assert contribs.partial is False
+    assert len(contribs.repositories) == MAX_CONTRIBUTIONS
+    assert [r.repository for r in contribs.repositories] == [
+        "Org-A/Kho-Chinh",
+        "org-b/repo-moi",
+        "org-c/alpha",
+        "Org-C/Beta",
+        "org-d/khong-tieu-de",
+        "org-e/som-nhat",
+        "org-f/khong-ngay-a",
+        "org-g/khong-ngay-b",
+    ]
+    pulls_q = urlencode({"q": "is:pr is:merged author:ung-vien-mau"})
+    assert contribs.repositories[0] == GithubContribution(
+        repository="Org-A/Kho-Chinh",
+        url=f"https://github.com/Org-A/Kho-Chinh/pulls?{pulls_q}",
+        merged_pull_requests=6,
+        titles=["Sửa lỗi kết nối", "Tối ưu truy vấn", "Thêm chỉ mục PostgreSQL"],
+        last_merged_at=datetime(2026, 12, 5, 10, 0, 0, tzinfo=UTC),
+    )
+    assert len(contribs.repositories[0].titles) == MAX_CONTRIBUTION_TITLES
+    assert contribs.repositories[1].last_merged_at == datetime(2026, 12, 1, 0, 0, 0, tzinfo=UTC)
+    assert contribs.repositories[1].titles == ["Thêm bộ nhớ đệm", "Chuẩn hóa cấu hình"]
+    assert contribs.repositories[4].merged_pull_requests == 2
+    assert contribs.repositories[4].titles == []
+    assert contribs.repositories[5].last_merged_at == datetime(1, 1, 1, 0, 0, 0, tzinfo=UTC)
+    assert contribs.repositories[6].last_merged_at is None
+    assert contribs.repositories[7].last_merged_at is None
+    assert all(
+        r.url == f"https://github.com/{r.repository}/pulls?{pulls_q}" for r in contribs.repositories
+    )
+
+    # Own project texts stay isolated for gh-v1; contribution texts live in their own field.
+    assert result.texts == (ProjectText(project="kho-rieng", text="Mô tả riêng\n\nREADME rieng"),)
+    assert [item.project for item in result.contribution_texts] == [
+        "Org-A/Kho-Chinh",
+        "org-b/repo-moi",
+        "org-c/alpha",
+        "Org-C/Beta",
+        "org-e/som-nhat",
+        "org-f/khong-ngay-a",
+        "org-g/khong-ngay-b",
+    ]
+    assert result.contribution_texts[0] == ProjectText(
+        project="Org-A/Kho-Chinh",
+        text="Sửa lỗi kết nối\n\nTối ưu truy vấn\n\nThêm chỉ mục PostgreSQL",
+    )
+
+
+def test_contributions_filter_spoofed_urls_own_repos_and_sanitize_titles(
+    serve: Callable[[HandlerFn], FakeGithub],
+) -> None:
+    bad_urls: list[object] = [
+        "https://api.github.com/repos/org/..",
+        "https://api.github.com/repos/org/.",
+        "https://api.github.com/repos/../org/repo",
+        "https://api.github.com/repos/org/../repo",
+        "https://api.github.com/repos/org/repo/extra",
+        "https://api.github.com/repos/org/repo/",
+        "https://api.github.com//repos/org/repo",
+        "https://api.github.com/repos/org",
+        "https://evil.example/repos/org/repo",
+        "http://api.github.com/repos/org/repo",
+        "https://api.github.com:443/repos/org/repo",
+        "https://api.github.com:8443/repos/org/repo",
+        "https://api.github.com:/repos/org/repo",
+        "https://user@api.github.com/repos/org/repo",
+        "https://api.github.com\\@evil.example/repos/org/repo",
+        "https://\u0430pi.github.com/repos/org/repo",
+        " https://api.github.com/repos/org/repo ",
+        "https://api.github.com/repos/org/repo?x=1",
+        "https://api.github.com/repos/org/repo#frag",
+        "https://api.github.com/users/org/repo",
+        "https://api.github.com/repos/a--b/repo",
+        "https://api.github.com/repos/org/bad repo",
+        "https://api.github.com/repos/org/%2e%2e",
+        "https://api.github.com/repos/org/repo\n",
+        "https://api.github.com/repos/org/repo\x00",
+        "",
+        123,
+    ]
+    items: list[dict[str, Any]] = [
+        _pr_item("unused", "Tiêu đề giả", repository_url=bad_url) for bad_url in bad_urls
+    ]
+    items.append(
+        {"repository_url": None, "title": "Thiếu URL", "pull_request": {"merged_at": None}}
+    )
+    items.extend(
+        [
+            _pr_item("ung-vien-mau/kho-rieng", "Kho tự tạo viết thường"),
+            _pr_item("UNG-VIEN-MAU/kho-khac", "Kho tự tạo viết hoa"),
+            _pr_item("Ung-Vien-Mau/kho-trung", "Kho tự tạo khớp hoa thường"),
+            _pr_item(
+                "org-hop-le/kho.ok_1",
+                unicodedata.normalize("NFD", "  Sửa\u202e lỗi\x00 xác thực\u2067  "),
+                merged_at="2026-12-02T00:00:00Z",
+            ),
+            _pr_item(
+                "org-hop-le/kho.ok_1",
+                "Cập nhật " + ("a" * 250),
+                merged_at="2026-12-01T00:00:00Z",
+            ),
+        ]
+    )
+
+    def route(req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+        if req.path == "/users/ung-vien-cu":
+            return FakeResponse(status=301, headers={"Location": "/users/Ung-Vien-Mau"})
+        if req.path == "/users/Ung-Vien-Mau":
+            return FakeResponse(body=_user_json("Ung-Vien-Mau", public_repos=0))
+        if req.path.startswith("/users/Ung-Vien-Mau/repos"):
+            return _json_reply([])
+        if req.path.startswith("/search/issues?"):
+            return _search_reply(items)
+        return FakeResponse(status=404)
+
+    server = serve(route)
+    result = fetch_account("ung-vien-cu", timeout_ms=5000, now=_now, origin=server.origin)
+    search_reqs = [r for r in server.requests if r.path.startswith("/search/issues?")]
+    assert parse_qs(urlsplit(search_reqs[0].path).query)["q"] == [
+        "type:pr is:merged author:Ung-Vien-Mau -user:Ung-Vien-Mau"
+    ]
+
+    contribs = result.profile.contributions
+    assert contribs is not None
+    assert contribs.partial is False
+    assert len(contribs.repositories) == 1
+    only = contribs.repositories[0]
+    assert only.repository == "org-hop-le/kho.ok_1"
+    pulls_q = urlencode({"q": "is:pr is:merged author:Ung-Vien-Mau"})
+    assert only.url == f"https://github.com/org-hop-le/kho.ok_1/pulls?{pulls_q}"
+    assert only.merged_pull_requests == 2
+    assert only.titles[0] == "Sửa lỗi xác thực"
+    assert len(only.titles[1]) == TITLE_CHARACTERS
+    assert only.titles[1].startswith("Cập nhật a")
+    for forbidden in ("\u202e", "\x00", "\u2067"):
+        assert forbidden not in only.titles[0]
+
+
+@pytest.mark.parametrize(
+    ("items", "total_count", "incomplete_results", "expected_partial", "expected_repos"),
+    [
+        ([], 0, False, False, 0),
+        ([_pr_item("org-a/repo-1")], 1, True, True, 1),
+        ([_pr_item("org-a/repo-1")], 101, False, True, 1),
+        ([], 2, False, True, 0),
+    ],
+)
+def test_contributions_empty_and_partial_states(
+    serve: Callable[[HandlerFn], FakeGithub],
+    items: list[dict[str, Any]],
+    total_count: int,
+    incomplete_results: bool,
+    expected_partial: bool,
+    expected_repos: int,
+) -> None:
+    def route(req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+        if req.path == "/users/ung-vien-mau":
+            return FakeResponse(body=_user_json(public_repos=0))
+        if req.path.startswith("/users/ung-vien-mau/repos"):
+            return _json_reply([])
+        if req.path.startswith("/search/issues?"):
+            return _search_reply(
+                items, total_count=total_count, incomplete_results=incomplete_results
+            )
+        return FakeResponse(status=404)
+
+    server = serve(route)
+    result = fetch_account("ung-vien-mau", timeout_ms=5000, now=_now, origin=server.origin)
+    contribs = result.profile.contributions
+    assert contribs is not None
+    assert contribs.partial is expected_partial
+    assert len(contribs.repositories) == expected_repos
+    if expected_repos == 0:
+        assert contribs.repositories == []
+        assert result.contribution_texts == ()
+
+
+@pytest.mark.parametrize(
+    "search_response",
+    [
+        FakeResponse(status=422, body=b'{"message":"Validation Failed"}'),
+        FakeResponse(status=403, headers={"X-RateLimit-Remaining": "0"}),
+        FakeResponse(status=429, headers={"Retry-After": "60"}),
+        FakeResponse(status=500),
+        FakeResponse(headers={"Content-Length": str(MAX_SEARCH_BYTES + 1)}),
+        FakeResponse(body=b"{not-valid-json"),
+        FakeResponse(body=b"[]"),
+        _json_reply({"incomplete_results": False, "items": []}),
+        _json_reply({"total_count": -1, "incomplete_results": False, "items": []}),
+        _json_reply({"total_count": True, "incomplete_results": False, "items": []}),
+        _json_reply({"total_count": 0, "incomplete_results": "false", "items": []}),
+        _json_reply({"total_count": 0, "incomplete_results": False, "items": {}}),
+        _json_reply({"total_count": 1, "incomplete_results": False, "items": ["bad"]}),
+        _search_reply([_pr_item("org-a/repo-1", pull_request="bad")]),
+        _search_reply([_pr_item("org-a/repo-1", merged_at="2026-11-10")]),
+        _search_reply([_pr_item("org-a/repo-1", merged_at="not-a-timestamp")]),
+        _search_reply([_pr_item("org-a/repo-1", merged_at="0001-01-01T00:00:00+02:00")]),
+        _search_reply([_pr_item("org-a/repo-1", merged_at="9999-12-31T23:59:59-02:00")]),
+        _search_reply([{**_pr_item("org-a/repo-1"), "title": 123}]),
+        FakeResponse(
+            body=gzip.compress(b'{"total_count":0,"incomplete_results":false,"items":[]}'),
+            headers={"Content-Encoding": "gzip"},
+        ),
+        FakeResponse(body=b'{"total_count":0', headers={"Content-Length": "64"}),
+        FakeResponse(status=301, headers={"Location": "https://evil.example/search/issues"}),
+    ],
+)
+def test_contributions_errors_return_none_without_breaking_profile_or_readmes(
+    serve: Callable[[HandlerFn], FakeGithub],
+    search_response: FakeResponse,
+) -> None:
+    def route(req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+        if req.path == "/users/ung-vien-mau":
+            return FakeResponse(body=_user_json(public_repos=1))
+        if req.path.startswith("/users/ung-vien-mau/repos"):
+            return _json_reply([_repo_dict("kho-chinh", description="Mô tả")])
+        if req.path.startswith("/search/issues?"):
+            return search_response
+        if req.path == "/repos/ung-vien-mau/kho-chinh/readme":
+            return FakeResponse(body="README vẫn đọc được.".encode())
+        return FakeResponse(status=404)
+
+    server = serve(route)
+    result = fetch_account("ung-vien-mau", timeout_ms=5000, now=_now, origin=server.origin)
+    assert any(r.path.startswith("/search/issues?") for r in server.requests)
+    assert result.profile.contributions is None
+    assert result.contribution_texts == ()
+    assert [p.name for p in result.profile.projects] == ["kho-chinh"]
+    assert result.texts == (ProjectText(project="kho-chinh", text="Mô tả\n\nREADME vẫn đọc được."),)
+
+
+def test_contributions_large_body_limit_and_timeout_isolation(
+    serve: Callable[[HandlerFn], FakeGithub],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A search payload between MAX_JSON_BYTES (2 MiB) and MAX_SEARCH_BYTES (8 MiB) succeeds.
+    large_item = _pr_item(
+        "org-lon/du-an",
+        "Hỗ trợ tệp lớn",
+        body="x" * (MAX_JSON_BYTES + 128 * 1024),
+    )
+    large_reply = _search_reply([large_item])
+    assert MAX_JSON_BYTES < len(large_reply.body) < MAX_SEARCH_BYTES
+
+    def large_route(req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+        if req.path == "/users/ung-vien-mau":
+            return FakeResponse(body=_user_json(public_repos=0))
+        if req.path.startswith("/users/ung-vien-mau/repos"):
+            return _json_reply([])
+        if req.path.startswith("/search/issues?"):
+            return large_reply
+        return FakeResponse(status=404)
+
+    large_server = serve(large_route)
+    large_result = fetch_account(
+        "ung-vien-mau", timeout_ms=5000, now=_now, origin=large_server.origin
+    )
+    assert large_result.profile.contributions is not None
+    assert [r.repository for r in large_result.profile.contributions.repositories] == [
+        "org-lon/du-an"
+    ]
+
+    # Streaming search response over MAX_SEARCH_BYTES fails cleanly; profile and README survive.
+    chunk = b" " * (256 * 1024)
+    over_chunks = [
+        b'{"total_count":0,"incomplete_results":false,"items":[',
+        *([chunk] * ((MAX_SEARCH_BYTES // len(chunk)) + 2)),
+        b"]}",
+    ]
+
+    def over_route(req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+        if req.path == "/users/ung-vien-mau":
+            return FakeResponse(body=_user_json(public_repos=1))
+        if req.path.startswith("/users/ung-vien-mau/repos"):
+            return _json_reply([_repo_dict("kho-chinh", description="Mô tả")])
+        if req.path.startswith("/search/issues?"):
+            return FakeResponse(chunks=over_chunks)
+        if req.path == "/repos/ung-vien-mau/kho-chinh/readme":
+            return FakeResponse(body=b"README van doc duoc")
+        return FakeResponse(status=404)
+
+    over_server = serve(over_route)
+    over_result = fetch_account(
+        "ung-vien-mau", timeout_ms=5000, now=_now, origin=over_server.origin
+    )
+    assert over_result.profile.contributions is None
+    assert over_result.contribution_texts == ()
+    assert over_result.texts == (
+        ProjectText(project="kho-chinh", text="Mô tả\n\nREADME van doc duoc"),
+    )
+
+    # Cross-origin redirect on /search/issues never contacts the foreign server.
+    foreign = serve(lambda _req, _stop: _search_reply([_pr_item("org-a/repo-1")]))
+
+    def redirect_route(req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+        if req.path == "/users/ung-vien-mau":
+            return FakeResponse(body=_user_json(public_repos=0))
+        if req.path.startswith("/users/ung-vien-mau/repos"):
+            return _json_reply([])
+        if req.path.startswith("/search/issues?"):
+            return FakeResponse(status=301, headers={"Location": f"{foreign.origin}/search/issues"})
+        return FakeResponse(status=404)
+
+    redirect_server = serve(redirect_route)
+    redirect_result = fetch_account(
+        "ung-vien-mau", timeout_ms=5000, now=_now, origin=redirect_server.origin
+    )
+    assert redirect_result.profile.contributions is None
+    assert foreign.requests == []
+
+    # Trickling search exhausts the monotonic deadline in _read_chunks, so READMEs are skipped.
+    def trickle_search_route(req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+        if req.path == "/users/ung-vien-mau":
+            return FakeResponse(body=_user_json(public_repos=1))
+        if req.path.startswith("/users/ung-vien-mau/repos"):
+            return _json_reply([_repo_dict("kho-chinh", description="Mô tả")])
+        if req.path.startswith("/search/issues?"):
+            return FakeResponse(chunks=[b"{"] + [b" "] * 80, delay_between_chunks_s=0.02)
+        return FakeResponse(body=b"Khong duoc goi")
+
+    trickle_server = serve(trickle_search_route)
+    trickled = fetch_account("ung-vien-mau", timeout_ms=500, now=_now, origin=trickle_server.origin)
+    assert trickled.profile.contributions is None
+    assert trickled.contribution_texts == ()
+    assert trickled.texts == (ProjectText(project="kho-chinh", text="Mô tả"),)
+    assert all(not r.path.endswith("/readme") for r in trickle_server.requests)
+
+    # Slow search headers time out cleanly without relying on millisecond socket-timer precision.
+    def slow_headers_route(req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+        if req.path == "/users/ung-vien-mau":
+            return FakeResponse(body=_user_json(public_repos=1))
+        if req.path.startswith("/users/ung-vien-mau/repos"):
+            return _json_reply([_repo_dict("kho-chinh", description="Mô tả")])
+        if req.path.startswith("/search/issues?"):
+            return FakeResponse(body=b"{}", delay_before_headers_s=2.0)
+        return FakeResponse(body=b"Khong duoc goi", delay_before_headers_s=2.0)
+
+    slow_server = serve(slow_headers_route)
+    timed_out = fetch_account("ung-vien-mau", timeout_ms=500, now=_now, origin=slow_server.origin)
+    assert timed_out.profile.contributions is None
+    assert timed_out.contribution_texts == ()
+    assert timed_out.texts == (ProjectText(project="kho-chinh", text="Mô tả"),)
+
+    # Per-request search timeout still reads READMEs while overall deadline budget remains.
+    def per_request_route(req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+        if req.path == "/users/ung-vien-mau":
+            return FakeResponse(body=_user_json(public_repos=1))
+        if req.path.startswith("/users/ung-vien-mau/repos"):
+            return _json_reply([_repo_dict("kho-chinh", description="Mô tả")])
+        if req.path.startswith("/search/issues?"):
+            return FakeResponse(body=b"{}", delay_before_headers_s=2.0)
+        if req.path == "/repos/ung-vien-mau/kho-chinh/readme":
+            return FakeResponse(body=b"README van doc duoc")
+        return FakeResponse(status=404)
+
+    monkeypatch.setattr(github_profile, "REQUEST_TIMEOUT_S", 0.4)
+    per_request_server = serve(per_request_route)
+    per_request = fetch_account(
+        "ung-vien-mau", timeout_ms=5000, now=_now, origin=per_request_server.origin
+    )
+    assert per_request.profile.contributions is None
+    assert per_request.contribution_texts == ()
+    assert per_request.texts == (
+        ProjectText(project="kho-chinh", text="Mô tả\n\nREADME van doc duoc"),
+    )

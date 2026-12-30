@@ -8,8 +8,10 @@ import json
 import logging
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -19,6 +21,7 @@ from uuid import UUID, uuid4
 import pytest
 from cv_api import github, rubric_assist
 from cv_api.ai_assessments import RUNNER_STOPPED, AiJobRunner, ModelTask
+from cv_api.assessments import AssessmentError, Assessments
 from cv_api.cv_links import CvLinkReader
 from cv_api.documents import DocumentError
 from cv_api.github import (
@@ -39,16 +42,23 @@ from cv_api.rubric_assist import (
     ModelTaskReadiness,
     RubricAssistReadiness,
 )
+from cv_foundation.assessment_contracts import CriterionView
+from cv_foundation.database import SCHEMA_REVISION, PersistenceError
 from cv_foundation.github_contracts import (
+    GithubContribution,
+    GithubContributions,
+    GithubCriterionMatch,
     GithubProfile,
     GithubProject,
     GithubRequest,
     GithubSummary,
     GithubSummaryItem,
 )
+from cv_foundation.rubric_contracts import LevelAnchor
 from cv_foundation.settings import Settings
 from cv_worker.cv_links import CvLink, CvLinks
 from cv_worker.github_profile import FetchedAccount, GithubError, ProjectText
+from cv_worker.local_ai.github_matches import CriterionText
 from cv_worker.local_ai.manifest import LocalAIManifest
 from cv_worker.local_ai.pipeline import Done, Lease, Outcome
 from cv_worker.local_ai.qualification import prompt_digests
@@ -61,6 +71,11 @@ PROJECT_NAME = "cong-cu-api"
 PROJECT_QUOTE = "FastAPI service with PostgreSQL migrations and automated checks."
 PROJECT_TEXT = f"Backend repository. {PROJECT_QUOTE}"
 SUMMARY_TEXT = "Xây dựng dịch vụ HTTP bằng Python và PostgreSQL để quản lý dữ liệu."
+CONTRIB_REPO = "to-chuc-mau/thu-vien-chung"
+CONTRIB_QUOTE = "Add connection pool metrics for PostgreSQL backend service"
+CRITERION_KEY = "backend_python"
+CRITERION_TITLE = "Backend Python"
+CRITERION_DESC = "Xây dựng dịch vụ HTTP bằng Python và PostgreSQL."
 
 
 def sample_settings() -> Settings:
@@ -68,8 +83,32 @@ def sample_settings() -> Settings:
     return Settings.model_validate(raw)
 
 
-def sample_fetched(account: str = ACCOUNT, *, with_text: bool = True) -> FetchedAccount:
+def sample_fetched(
+    account: str = ACCOUNT,
+    *,
+    with_text: bool = True,
+    with_contributions: bool = False,
+) -> FetchedAccount:
     now = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
+    contributions = (
+        GithubContributions(
+            repositories=[
+                GithubContribution(
+                    repository=CONTRIB_REPO,
+                    url=(
+                        f"https://github.com/{CONTRIB_REPO}/pulls"
+                        f"?q=is%3Apr+is%3Amerged+author%3A{account}"
+                    ),
+                    merged_pull_requests=2,
+                    titles=[CONTRIB_QUOTE],
+                    last_merged_at=now,
+                )
+            ],
+            partial=False,
+        )
+        if with_contributions
+        else None
+    )
     profile = GithubProfile(
         account=account,
         url=f"https://github.com/{account}",
@@ -89,11 +128,31 @@ def sample_fetched(account: str = ACCOUNT, *, with_text: bool = True) -> Fetched
                 pushed_at=now,
             )
         ],
+        contributions=contributions,
         languages=["Python"],
         fetched_at=now,
     )
     texts = (ProjectText(project=PROJECT_NAME, text=PROJECT_TEXT),) if with_text else ()
-    return FetchedAccount(profile=profile, texts=texts)
+    contribution_texts = (
+        (ProjectText(project=CONTRIB_REPO, text=CONTRIB_QUOTE),) if with_contributions else ()
+    )
+    return FetchedAccount(profile=profile, texts=texts, contribution_texts=contribution_texts)
+
+
+def sample_criteria() -> list[CriterionView]:
+    return [
+        CriterionView(
+            key=CRITERION_KEY,
+            title=CRITERION_TITLE,
+            description=CRITERION_DESC,
+            weight="100",
+            levels=[
+                LevelAnchor(level=level, description=f"Mức {level}.", duration=None)
+                for level in range(1, 6)
+            ],
+            mandatory=None,
+        )
+    ]
 
 
 def github_links(account: str = ACCOUNT) -> CvLinks:
@@ -135,6 +194,7 @@ class TaskEvaluator:
         self.gate = threading.Event()
         self.gate.set()
         self.started: list[ModelRole] = []
+        self.budgets: list[int] = []
         self.stopped = False
 
     def __call__(
@@ -144,6 +204,7 @@ class TaskEvaluator:
 
     def run(self, role: ModelRole, work: Callable[[ModelClient], object], budget_ms: int) -> object:
         self.started.append(role)
+        self.budgets.append(budget_ms)
         self.gate.wait(WAIT_S)
         if self.stopped:
             raise LocalAIError(INTERRUPTED)
@@ -968,3 +1029,832 @@ def test_cancel_task_frees_owner_slot_without_killing_model_or_overwriting(
         release_blocker.set()
         release_running.set()
         runner.stop()
+
+
+def fake_matches(
+    _client: ModelClient,
+    criteria: Sequence[CriterionText],
+    sources: Sequence[Any],
+    _settings: Any,
+) -> list[GithubCriterionMatch]:
+    return [
+        GithubCriterionMatch(
+            criterion_key=criteria[0].key,
+            source=sources[0].project,
+            quote=CONTRIB_QUOTE if sources[0].project == CONTRIB_REPO else PROJECT_QUOTE,
+        )
+    ]
+
+
+def test_application_read_runs_criteria_before_fetch_combines_sources_and_sets_budget(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    settings = sample_settings()
+    owner, candidate, document, application = uuid4(), uuid4(), uuid4(), uuid4()
+    active_tx = 0
+    order: list[str] = []
+    seen_summary_projects: list[list[str]] = []
+    seen_match_inputs: list[tuple[list[CriterionText], list[str]]] = []
+
+    def tracked_summary(
+        client: ModelClient, sources: Sequence[Any], local_ai: Any
+    ) -> GithubSummary:
+        order.append("write_summary")
+        seen_summary_projects.append([source.project for source in sources])
+        return fake_summary(client, sources, local_ai)
+
+    def tracked_matches(
+        client: ModelClient,
+        criteria: Sequence[CriterionText],
+        sources: Sequence[Any],
+        local_ai: Any,
+    ) -> list[GithubCriterionMatch]:
+        order.append("write_matches")
+        seen_match_inputs.append((list(criteria), [source.project for source in sources]))
+        return fake_matches(client, criteria, sources, local_ai)
+
+    monkeypatch.setattr(github, "write_summary", tracked_summary)
+    monkeypatch.setattr(github, "write_matches", tracked_matches)
+
+    def find_links(_proof: str, _cand: UUID, _rev: int, _doc: UUID) -> CvLinks:
+        nonlocal active_tx
+        active_tx += 1
+        try:
+            order.append("find_links")
+            return github_links()
+        finally:
+            active_tx -= 1
+
+    def read_criteria(_proof: str, cand: UUID, app: UUID) -> Sequence[CriterionView]:
+        nonlocal active_tx
+        assert (cand, app) == (candidate, application)
+        active_tx += 1
+        try:
+            order.append("criteria")
+            return sample_criteria()
+        finally:
+            active_tx -= 1
+
+    def fetch(account: str, *, timeout_ms: int) -> FetchedAccount:
+        assert active_tx == 0
+        order.append("fetch")
+        return sample_fetched(account, with_text=True, with_contributions=True)
+
+    def authorize(_proof: str, _cand: UUID, _rev: int, _doc: UUID) -> UUID:
+        nonlocal active_tx
+        active_tx += 1
+        try:
+            order.append("authorize")
+            return owner
+        finally:
+            active_tx -= 1
+
+    evaluator = TaskEvaluator()
+    runner = make_runner(evaluator)
+    reader = GithubReader(
+        links=StubLinks(find_links),
+        authorize=authorize,
+        readiness=lambda: None,
+        runner=runner,
+        settings=settings,
+        fetch=fetch,
+        criteria=read_criteria,
+    )
+    runner.start()
+    try:
+        with caplog.at_level(logging.DEBUG):
+            report = reader.read(
+                "proof",
+                candidate,
+                1,
+                document,
+                GithubRequest(account=ACCOUNT, application_id=application),
+            )
+            assert report.summary_id is not None and report.summary_message is None
+            # Wait via runner.task_state so polling does not interleave extra authorize() calls.
+            deadline = time.monotonic() + WAIT_S
+            state = runner.task_state(report.summary_id, owner)
+            while state is not None and state.state in {"queued", "running"}:
+                assert time.monotonic() < deadline
+                time.sleep(0.01)
+                state = runner.task_state(report.summary_id, owner)
+            first_order = list(order)
+            done = reader.summary("proof", candidate, 1, document, report.summary_id)
+            assert done.state == "completed"
+            # Without application_id: criteria and write_matches are skipped, matches stays None.
+            plain = reader.read("proof", candidate, 1, document, GithubRequest(account=ACCOUNT))
+            assert plain.summary_id is not None
+            plain_done = wait_state(
+                reader, "proof", candidate, document, plain.summary_id, "completed"
+            )
+    finally:
+        runner.stop()
+
+    assert first_order == [
+        "find_links",
+        "criteria",
+        "fetch",
+        "authorize",
+        "criteria",
+        "authorize",
+        "criteria",
+        "write_summary",
+        "authorize",
+        "criteria",
+        "write_matches",
+    ]
+    assert seen_summary_projects == [[PROJECT_NAME], [PROJECT_NAME]]
+    assert seen_match_inputs == [
+        (
+            [CriterionText(key=CRITERION_KEY, title=CRITERION_TITLE, description=CRITERION_DESC)],
+            [CONTRIB_REPO, PROJECT_NAME],
+        )
+    ]
+    ai = settings.local_ai
+    assert evaluator.budgets == [
+        ai.startup_timeout_ms + 2 * ai.request_timeout_ms,
+        ai.startup_timeout_ms + ai.request_timeout_ms,
+    ]
+    assert done.result is not None
+    assert done.result.matches == [
+        GithubCriterionMatch(criterion_key=CRITERION_KEY, source=CONTRIB_REPO, quote=CONTRIB_QUOTE)
+    ]
+    assert plain_done.result is not None and plain_done.result.matches is None
+    logged = "\n".join(record.getMessage() for record in caplog.records)
+    for sensitive in (ACCOUNT, PROJECT_NAME, CONTRIB_REPO, CONTRIB_QUOTE, CRITERION_TITLE):
+        assert sensitive not in logged
+
+
+def test_invalid_application_or_missing_criteria_reader_refuses_before_fetch() -> None:
+    fetched = False
+
+    def fail_fetch(account: str, *, timeout_ms: int) -> FetchedAccount:
+        nonlocal fetched
+        fetched = True
+        return sample_fetched(account)
+
+    def missing_app(_proof: str, _cand: UUID, _app: UUID) -> Sequence[CriterionView]:
+        raise AssessmentError("APPLICATION_NOT_FOUND", 404, "Không tìm thấy hồ sơ.")
+
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda *_: uuid4(),
+        readiness=lambda: None,
+        runner=None,
+        settings=sample_settings(),
+        fetch=fail_fetch,
+        criteria=missing_app,
+    )
+    with pytest.raises(GithubRefusal) as refused:
+        reader.read(
+            "proof", uuid4(), 1, uuid4(), GithubRequest(account=ACCOUNT, application_id=uuid4())
+        )
+    assert (refused.value.code, refused.value.status, refused.value.message) == (
+        "APPLICATION_NOT_FOUND",
+        404,
+        "Không tìm thấy hồ sơ.",
+    )
+
+    unwired = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda *_: uuid4(),
+        readiness=lambda: None,
+        runner=None,
+        settings=sample_settings(),
+        fetch=fail_fetch,
+    )
+    with pytest.raises(RuntimeError, match="^GITHUB_CRITERIA_READER_REQUIRED$"):
+        unwired.read(
+            "proof", uuid4(), 1, uuid4(), GithubRequest(account=ACCOUNT, application_id=uuid4())
+        )
+    assert fetched is False
+
+
+def test_unapproved_or_unpinned_rubric_fetches_normally_with_empty_matches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    match_calls = 0
+
+    def fail_matches(*_args: object) -> list[GithubCriterionMatch]:
+        nonlocal match_calls
+        match_calls += 1
+        raise AssertionError("write_matches must not run when criteria is empty")
+
+    monkeypatch.setattr(github, "write_summary", fake_summary)
+    monkeypatch.setattr(github, "write_matches", fail_matches)
+    settings = sample_settings()
+    owner, candidate, document, application = uuid4(), uuid4(), uuid4(), uuid4()
+    evaluator = TaskEvaluator()
+    runner = make_runner(evaluator)
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda *_: owner,
+        readiness=lambda: None,
+        runner=runner,
+        settings=settings,
+        fetch=lambda account, *, timeout_ms: sample_fetched(
+            account, with_text=True, with_contributions=True
+        ),
+        criteria=lambda *_: [],
+    )
+    runner.start()
+    try:
+        report = reader.read(
+            "proof",
+            candidate,
+            1,
+            document,
+            GithubRequest(account=ACCOUNT, application_id=application),
+        )
+        assert report.profile.account == ACCOUNT and report.summary_id is not None
+        done = wait_state(reader, "proof", candidate, document, report.summary_id, "completed")
+    finally:
+        runner.stop()
+
+    assert match_calls == 0
+    assert done.result is not None
+    assert len(done.result.items) == 1
+    assert done.result.matches == []
+    assert evaluator.budgets == [
+        settings.local_ai.startup_timeout_ms + settings.local_ai.request_timeout_ms
+    ]
+
+
+def test_contribution_only_runs_matches_without_summary_and_skips_when_nothing_readable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    summary_calls = 0
+
+    def fail_summary(*_args: object) -> GithubSummary:
+        nonlocal summary_calls
+        summary_calls += 1
+        raise AssertionError("write_summary must not run without own project texts")
+
+    monkeypatch.setattr(github, "write_summary", fail_summary)
+    monkeypatch.setattr(github, "write_matches", fake_matches)
+    settings = sample_settings()
+    owner, candidate, document, application = uuid4(), uuid4(), uuid4(), uuid4()
+    evaluator = TaskEvaluator()
+    runner = make_runner(evaluator)
+
+    def fetch_contrib_only(account: str, *, timeout_ms: int) -> FetchedAccount:
+        return sample_fetched(account, with_text=False, with_contributions=True)
+
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda *_: owner,
+        readiness=lambda: None,
+        runner=runner,
+        settings=settings,
+        fetch=fetch_contrib_only,
+        criteria=lambda *_: sample_criteria(),
+    )
+    runner.start()
+    try:
+        # 1. No application_id: contributions alone are not summarised by gh-v1.
+        without_app = reader.read("proof", candidate, 1, document, GithubRequest(account=ACCOUNT))
+        assert (without_app.summary_id, without_app.summary_message) == (None, NO_TEXT_MESSAGE)
+
+        # 2. With application_id and criteria: runs write_matches only with 1-call budget.
+        with_app = reader.read(
+            "proof",
+            candidate,
+            1,
+            document,
+            GithubRequest(account=ACCOUNT, application_id=application),
+        )
+        assert with_app.summary_id is not None and with_app.summary_message is None
+        done = wait_state(reader, "proof", candidate, document, with_app.summary_id, "completed")
+    finally:
+        runner.stop()
+
+    assert summary_calls == 0
+    assert evaluator.budgets == [
+        settings.local_ai.startup_timeout_ms + settings.local_ai.request_timeout_ms
+    ]
+    assert done.result is not None
+    assert done.result.items == [] and done.result.dropped == 0
+    assert done.result.matches == [
+        GithubCriterionMatch(criterion_key=CRITERION_KEY, source=CONTRIB_REPO, quote=CONTRIB_QUOTE)
+    ]
+
+    # 3. Neither texts nor contribution_texts (or unapproved rubric with contributions only).
+    empty_reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda *_: owner,
+        readiness=lambda: None,
+        runner=runner,
+        settings=settings,
+        fetch=fetch_without_text,
+        criteria=lambda *_: sample_criteria(),
+    )
+    nothing = empty_reader.read(
+        "proof",
+        candidate,
+        1,
+        document,
+        GithubRequest(account=ACCOUNT, application_id=application),
+    )
+    assert (nothing.summary_id, nothing.summary_message) == (None, NO_TEXT_MESSAGE)
+
+    unapproved_contrib = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda *_: owner,
+        readiness=lambda: None,
+        runner=runner,
+        settings=settings,
+        fetch=fetch_contrib_only,
+        criteria=lambda *_: [],
+    )
+    no_criteria = unapproved_contrib.read(
+        "proof",
+        candidate,
+        1,
+        document,
+        GithubRequest(account=ACCOUNT, application_id=application),
+    )
+    assert (no_criteria.summary_id, no_criteria.summary_message) == (None, NO_TEXT_MESSAGE)
+
+
+@pytest.mark.parametrize(
+    "error_code",
+    ["GITHUB_MATCHES_INPUT_TOO_LONG", "AI_OUTPUT_INVALID", "AI_TIMEOUT"],
+)
+def test_write_matches_non_interrupted_error_keeps_summary_and_nulls_matches(
+    monkeypatch: pytest.MonkeyPatch, error_code: str
+) -> None:
+    def failing_matches(*_args: object) -> list[GithubCriterionMatch]:
+        raise LocalAIError(error_code)
+
+    monkeypatch.setattr(github, "write_summary", fake_summary)
+    monkeypatch.setattr(github, "write_matches", failing_matches)
+    owner, candidate, document, application = uuid4(), uuid4(), uuid4(), uuid4()
+    runner = make_runner(TaskEvaluator())
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda *_: owner,
+        readiness=lambda: None,
+        runner=runner,
+        settings=sample_settings(),
+        fetch=fetch_with_text,
+        criteria=lambda *_: sample_criteria(),
+    )
+    runner.start()
+    try:
+        report = reader.read(
+            "proof",
+            candidate,
+            1,
+            document,
+            GithubRequest(account=ACCOUNT, application_id=application),
+        )
+        assert report.summary_id is not None
+        done = wait_state(reader, "proof", candidate, document, report.summary_id, "completed")
+    finally:
+        runner.stop()
+
+    assert done.result is not None
+    assert len(done.result.items) == 1
+    assert done.result.matches is None
+    if error_code == "GITHUB_MATCHES_INPUT_TOO_LONG":
+        message = LocalAIError(error_code).message_vi
+        assert message != "AI chưa khả dụng."
+        assert "chấm tay" not in message.casefold()
+
+
+def test_write_matches_interrupted_propagates_and_fails_task(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def interrupted_matches(*_args: object) -> list[GithubCriterionMatch]:
+        raise LocalAIError(INTERRUPTED)
+
+    monkeypatch.setattr(github, "write_summary", fake_summary)
+    monkeypatch.setattr(github, "write_matches", interrupted_matches)
+    owner, candidate, document, application = uuid4(), uuid4(), uuid4(), uuid4()
+    runner = make_runner(TaskEvaluator())
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda *_: owner,
+        readiness=lambda: None,
+        runner=runner,
+        settings=sample_settings(),
+        fetch=fetch_with_text,
+        criteria=lambda *_: sample_criteria(),
+    )
+    runner.start()
+    try:
+        report = reader.read(
+            "proof",
+            candidate,
+            1,
+            document,
+            GithubRequest(account=ACCOUNT, application_id=application),
+        )
+        assert report.summary_id is not None
+        failed = wait_state(reader, "proof", candidate, document, report.summary_id, "failed")
+    finally:
+        runner.stop()
+
+    assert (failed.state, failed.error_code, failed.result) == ("failed", INTERRUPTED, None)
+
+
+@pytest.mark.parametrize(
+    "revoke_mode",
+    ["denied", "other_owner", "missing_app", "archived_app", "changed_criteria"],
+)
+def test_consent_or_owner_revoked_between_summary_and_matches_interrupts_without_matching(
+    monkeypatch: pytest.MonkeyPatch, revoke_mode: str
+) -> None:
+    owner, other_owner = uuid4(), uuid4()
+    candidate, document, application = uuid4(), uuid4(), uuid4()
+    revoked = False
+    summary_calls = 0
+    match_calls = 0
+
+    def authorize(_proof: str, _cand: UUID, _rev: int, _doc: UUID) -> UUID:
+        if revoked and revoke_mode in {"denied", "other_owner"}:
+            if revoke_mode == "denied":
+                raise DocumentError("STORAGE_DENIED")
+            return other_owner
+        return owner
+
+    def read_criteria(_proof: str, _cand: UUID, _app: UUID) -> Sequence[CriterionView]:
+        if revoked:
+            if revoke_mode == "missing_app":
+                raise AssessmentError("APPLICATION_NOT_FOUND", 404, "Không tìm thấy hồ sơ.")
+            if revoke_mode == "archived_app":
+                return []
+            if revoke_mode == "changed_criteria":
+                return [sample_criteria()[0].model_copy(update={"description": "Tiêu chí đã đổi."})]
+        return sample_criteria()
+
+    def revoking_summary(
+        client: ModelClient, sources: Sequence[Any], settings: Any
+    ) -> GithubSummary:
+        nonlocal revoked, summary_calls
+        summary_calls += 1
+        result = fake_summary(client, sources, settings)
+        revoked = True
+        return result
+
+    def counting_matches(*_args: object) -> list[GithubCriterionMatch]:
+        nonlocal match_calls
+        match_calls += 1
+        raise AssertionError("write_matches must not run after revocation")
+
+    monkeypatch.setattr(github, "write_summary", revoking_summary)
+    monkeypatch.setattr(github, "write_matches", counting_matches)
+    runner = make_runner(TaskEvaluator())
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=authorize,
+        readiness=lambda: None,
+        runner=runner,
+        settings=sample_settings(),
+        fetch=fetch_with_text,
+        criteria=read_criteria,
+    )
+    runner.start()
+    try:
+        report = reader.read(
+            "proof",
+            candidate,
+            1,
+            document,
+            GithubRequest(account=ACCOUNT, application_id=application),
+        )
+        assert report.summary_id is not None
+        deadline = time.monotonic() + WAIT_S
+        state = runner.task_state(report.summary_id, owner)
+        while state is not None and state.state in {"queued", "running"}:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+            state = runner.task_state(report.summary_id, owner)
+    finally:
+        runner.stop()
+
+    assert summary_calls == 1 and match_calls == 0
+    assert state is not None
+    assert (state.state, state.code, state.result) == ("failed", INTERRUPTED, None)
+
+
+def test_cancelling_during_summary_skips_write_matches(monkeypatch: pytest.MonkeyPatch) -> None:
+    owner, candidate, document, application = uuid4(), uuid4(), uuid4(), uuid4()
+    summary_started = threading.Event()
+    release_summary = threading.Event()
+    match_calls = 0
+
+    def slow_summary(client: ModelClient, sources: Sequence[Any], settings: Any) -> GithubSummary:
+        summary_started.set()
+        assert release_summary.wait(WAIT_S)
+        return fake_summary(client, sources, settings)
+
+    def fail_matches(*_args: object) -> list[GithubCriterionMatch]:
+        nonlocal match_calls
+        match_calls += 1
+        raise AssertionError("write_matches must not start after cancellation")
+
+    monkeypatch.setattr(github, "write_summary", slow_summary)
+    monkeypatch.setattr(github, "write_matches", fail_matches)
+    runner = make_runner(TaskEvaluator())
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda *_: owner,
+        readiness=lambda: None,
+        runner=runner,
+        settings=sample_settings(),
+        fetch=fetch_with_text,
+        criteria=lambda *_: sample_criteria(),
+    )
+    runner.start()
+    try:
+        report = reader.read(
+            "proof",
+            candidate,
+            1,
+            document,
+            GithubRequest(account=ACCOUNT, application_id=application),
+        )
+        assert report.summary_id is not None
+        assert summary_started.wait(WAIT_S)
+        reader.cancel_summary("proof", candidate, 1, document, report.summary_id)
+        release_summary.set()
+        # Queueing a replacement confirms the cancelled task finished without calling matches.
+        follow = reader.read("proof", candidate, 1, document, GithubRequest(account=ACCOUNT))
+        assert follow.summary_id is not None
+        wait_state(reader, "proof", candidate, document, follow.summary_id, "completed")
+    finally:
+        release_summary.set()
+        runner.stop()
+
+    assert match_calls == 0
+
+
+def test_model_task_uses_supplied_identity_and_rejects_duplicate() -> None:
+    runner = make_runner(TaskEvaluator())
+    owner, identity = uuid4(), uuid4()
+    assert (
+        runner.submit_task(
+            ModelTask(
+                owner=owner,
+                role=ModelRole.AI1,
+                budget_ms=1000,
+                work=lambda _client: "ok",
+                identity=identity,
+            )
+        )
+        == identity
+    )
+    with pytest.raises(ValueError, match="^AI_TASK_IDENTITY_DUPLICATE$"):
+        runner.submit_task(
+            ModelTask(
+                owner=uuid4(),
+                role=ModelRole.AI1,
+                budget_ms=1000,
+                work=lambda _client: "dup",
+                identity=identity,
+            )
+        )
+
+
+def test_assessments_criteria_rejects_foreign_candidate_inside_transaction() -> None:
+    candidate, other_candidate, application = uuid4(), uuid4(), uuid4()
+    queries: list[str] = []
+    committed: list[bool] = []
+
+    class FakeTx:
+        def execute(self, statement: str, _params: tuple[Any, ...] = ()) -> Any:
+            queries.append(statement)
+            if statement == "SELECT cv.database_ready()":
+                return SimpleNamespace(fetchone=lambda: (SCHEMA_REVISION,))
+            if statement == "SELECT cv.application_get_v1(%s)":
+                return SimpleNamespace(fetchone=lambda: ({"candidate_id": str(other_candidate)},))
+            raise AssertionError(f"unexpected query: {statement}")
+
+    class FakeAuth:
+        @contextmanager
+        def staff(self, _proof: str) -> Iterator[FakeTx]:
+            yield FakeTx()
+            committed.append(True)
+            raise PersistenceError("CANDIDATE_ACCESS_DENIED")
+
+    service = Assessments(FakeAuth(), sample_settings().resources)  # type: ignore[arg-type]
+    with pytest.raises(AssessmentError) as refused:
+        service.criteria("proof", candidate, application)
+    assert (str(refused.value), refused.value.status) == ("APPLICATION_NOT_FOUND", 404)
+    assert committed == []
+    assert queries == [
+        "SELECT cv.database_ready()",
+        "SELECT cv.application_get_v1(%s)",
+    ]
+
+
+def test_summary_rechecks_scoped_application_after_completion_and_allows_cancel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(github, "write_summary", fake_summary)
+    monkeypatch.setattr(github, "write_matches", fake_matches)
+    owner, candidate, document, application = uuid4(), uuid4(), uuid4(), uuid4()
+    app_live = True
+    summary_started = threading.Event()
+    release_summary = threading.Event()
+
+    def read_criteria(_proof: str, _cand: UUID, _app: UUID) -> Sequence[CriterionView]:
+        if not app_live:
+            raise AssessmentError("APPLICATION_NOT_FOUND", 404, "Không tìm thấy hồ sơ.")
+        return sample_criteria()
+
+    evaluator = TaskEvaluator()
+    runner = make_runner(evaluator)
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda *_: owner,
+        readiness=lambda: None,
+        runner=runner,
+        settings=sample_settings(),
+        fetch=fetch_with_text,
+        criteria=read_criteria,
+    )
+    runner.start()
+    try:
+        report = reader.read(
+            "proof",
+            candidate,
+            1,
+            document,
+            GithubRequest(account=ACCOUNT, application_id=application),
+        )
+        assert report.summary_id is not None
+        done = wait_state(reader, "proof", candidate, document, report.summary_id, "completed")
+        assert done.result is not None and done.result.matches is not None
+        task = runner.task_state(report.summary_id, owner)
+        assert task is not None
+        assert task.context == github._Scope(candidate, document, application)
+
+        # Archiving or purging the application immediately refuses cached matches on poll.
+        app_live = False
+        with pytest.raises(GithubRefusal) as refused:
+            reader.summary("proof", candidate, 1, document, report.summary_id)
+        assert (refused.value.code, refused.value.status) == ("APPLICATION_NOT_FOUND", 404)
+
+        # An orphaned running task can still be cancelled after the application is gone.
+        app_live = True
+
+        def slow_summary(
+            client: ModelClient, sources: Sequence[Any], settings: Any
+        ) -> GithubSummary:
+            summary_started.set()
+            assert release_summary.wait(WAIT_S)
+            return fake_summary(client, sources, settings)
+
+        monkeypatch.setattr(github, "write_summary", slow_summary)
+        second = reader.read(
+            "proof",
+            candidate,
+            1,
+            document,
+            GithubRequest(account=ACCOUNT, application_id=application),
+        )
+        assert second.summary_id is not None
+        assert summary_started.wait(WAIT_S)
+        app_live = False
+        reader.cancel_summary("proof", candidate, 1, document, second.summary_id)
+        cancelled = runner.task_state(second.summary_id, owner)
+        assert cancelled is not None
+        assert (cancelled.state, cancelled.code) == ("failed", INTERRUPTED)
+    finally:
+        release_summary.set()
+        runner.stop()
+
+
+@pytest.mark.parametrize("with_criteria", [True, False])
+def test_queued_application_summary_stops_before_write_summary_when_application_gone(
+    monkeypatch: pytest.MonkeyPatch, with_criteria: bool
+) -> None:
+    owner, other_owner = uuid4(), uuid4()
+    candidate, document, application = uuid4(), uuid4(), uuid4()
+    blocker_started = threading.Event()
+    release_blocker = threading.Event()
+    app_live = True
+    summary_calls = 0
+    match_calls = 0
+
+    def read_criteria(_proof: str, _cand: UUID, _app: UUID) -> Sequence[CriterionView]:
+        if not app_live:
+            raise AssessmentError("APPLICATION_NOT_FOUND", 404, "Không tìm thấy hồ sơ.")
+        return sample_criteria() if with_criteria else []
+
+    def counting_summary(
+        client: ModelClient, sources: Sequence[Any], settings: Any
+    ) -> GithubSummary:
+        nonlocal summary_calls
+        summary_calls += 1
+        return fake_summary(client, sources, settings)
+
+    def counting_matches(*_args: object) -> list[GithubCriterionMatch]:
+        nonlocal match_calls
+        match_calls += 1
+        raise AssertionError("write_matches must not run when application is gone")
+
+    monkeypatch.setattr(github, "write_summary", counting_summary)
+    monkeypatch.setattr(github, "write_matches", counting_matches)
+    runner = make_runner(TaskEvaluator())
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda *_: owner,
+        readiness=lambda: None,
+        runner=runner,
+        settings=sample_settings(),
+        fetch=fetch_with_text,
+        criteria=read_criteria,
+    )
+
+    def block_runner(_client: ModelClient) -> str:
+        blocker_started.set()
+        assert release_blocker.wait(WAIT_S)
+        return "done"
+
+    runner.start()
+    try:
+        runner.submit_task(
+            ModelTask(owner=other_owner, role=ModelRole.AI1, budget_ms=10_000, work=block_runner)
+        )
+        assert blocker_started.wait(WAIT_S)
+
+        report = reader.read(
+            "proof",
+            candidate,
+            1,
+            document,
+            GithubRequest(account=ACCOUNT, application_id=application),
+        )
+        assert report.summary_id is not None
+        app_live = False
+        release_blocker.set()
+
+        deadline = time.monotonic() + WAIT_S
+        state = runner.task_state(report.summary_id, owner)
+        while state is not None and state.state in {"queued", "running"}:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+            state = runner.task_state(report.summary_id, owner)
+    finally:
+        release_blocker.set()
+        runner.stop()
+
+    assert summary_calls == 0 and match_calls == 0
+    assert state is not None
+    assert (state.state, state.code, state.result) == ("failed", INTERRUPTED, None)
+
+
+def test_long_readmes_leave_room_for_contributions_when_matching(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner, candidate, document, application = uuid4(), uuid4(), uuid4(), uuid4()
+    readme = (PROJECT_TEXT + "\n\n") * (3_000 // len(PROJECT_TEXT) + 1)
+    projects = [f"kho-mau-{number}" for number in range(6)]
+    seen: list[list[str]] = []
+
+    def fetch(account: str, *, timeout_ms: int) -> FetchedAccount:
+        fetched = sample_fetched(account, with_text=True, with_contributions=True)
+        return replace(fetched, texts=tuple(ProjectText(name, readme[:3_000]) for name in projects))
+
+    def matches(
+        client: ModelClient,
+        criteria: Sequence[CriterionText],
+        sources: Sequence[Any],
+        local_ai: Any,
+    ) -> list[GithubCriterionMatch]:
+        seen.append([source.project for source in sources])
+        return fake_matches(client, criteria, sources, local_ai)
+
+    monkeypatch.setattr(github, "write_summary", fake_summary)
+    monkeypatch.setattr(github, "write_matches", matches)
+    runner = make_runner(TaskEvaluator())
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda *_: owner,
+        readiness=lambda: None,
+        runner=runner,
+        settings=sample_settings(),
+        fetch=fetch,
+        criteria=lambda *_: sample_criteria(),
+    )
+    runner.start()
+    try:
+        report = reader.read(
+            "proof",
+            candidate,
+            1,
+            document,
+            GithubRequest(account=ACCOUNT, application_id=application),
+        )
+        assert report.summary_id is not None
+        done = wait_state(reader, "proof", candidate, document, report.summary_id, "completed")
+    finally:
+        runner.stop()
+
+    assert seen[0][0] == CONTRIB_REPO
+    assert seen[0][1:5] == projects[:4]
+    assert done.result is not None and done.result.matches is not None
+    assert [match.source for match in done.result.matches] == [CONTRIB_REPO]

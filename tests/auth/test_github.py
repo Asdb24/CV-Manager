@@ -11,7 +11,7 @@ import json
 import logging
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -25,7 +25,7 @@ from uuid import UUID, uuid4
 import network_fixture
 import pytest
 from cv_api import cv_links as cv_links_api
-from cv_api.ai_assessments import Evaluator
+from cv_api.ai_assessments import AiJobRunner, Evaluator
 from cv_api.app import create_app
 from cv_api.github import (
     AI_BUSY_MESSAGE,
@@ -36,13 +36,18 @@ from cv_api.github import (
     GithubFetch,
 )
 from cv_foundation.contracts import SafeError
-from cv_foundation.github_contracts import GithubProfile, GithubProject
+from cv_foundation.github_contracts import (
+    GithubContribution,
+    GithubContributions,
+    GithubProfile,
+    GithubProject,
+)
 from cv_foundation.settings import Settings
 from cv_worker import cv_links as scan
 from cv_worker.cv_links import CvLinks, run_link_scan
 from cv_worker.github_profile import FetchedAccount, GithubError, ProjectText
 from cv_worker.local_ai.manifest import LocalAIManifest
-from cv_worker.local_ai.supervisor import ModelRole
+from cv_worker.local_ai.supervisor import LocalAIError, ModelClient, ModelRole
 from fastapi import FastAPI
 from network_fixture import network_workspace
 from pypdf import PdfWriter
@@ -54,20 +59,33 @@ from pypdf.generic import (
     NumberObject,
     TextStringObject,
 )
+from role_business_fixture import create_candidate
+from role_business_matrix_fixture import foreign_profile
 from test_ai_assessments import (
     WAIT_S,
     StubEvaluator,
     enabled,
     wait_ready,
 )
-from test_applications import Recruitment, checked, setup_recruitment
+from test_applications import (
+    APPLICATIONS,
+    Recruitment,
+    approved_position,
+    authority,
+    checked,
+    setup_recruitment,
+)
+from test_positions import prefix
 from test_rubric_assist import chat, snapshot
+from test_rubrics import definition_body, setup_job
 
 ACCOUNT = "ung-vien-mau"
 PROJECT_NAME = "cong-cu-api"
 PROJECT_QUOTE = "FastAPI service with PostgreSQL migrations and automated checks."
 PROJECT_TEXT = f"Backend repository. {PROJECT_QUOTE} Includes schema validation."
 SUMMARY_TEXT = "Xây dựng dịch vụ HTTP bằng Python và PostgreSQL để quản lý dữ liệu."
+CONTRIB_REPO = "to-chuc-mau/thu-vien-chung"
+CONTRIB_QUOTE = "Add connection pool metrics for PostgreSQL backend service"
 GOOD_SUMMARY = chat(
     json.dumps(
         {
@@ -82,6 +100,90 @@ GOOD_SUMMARY = chat(
         ensure_ascii=False,
     )
 )
+GOOD_MATCHES = chat(
+    json.dumps(
+        {
+            "matches": [
+                {
+                    "criterion_key": "practice",
+                    "source": PROJECT_NAME,
+                    "quote": PROJECT_QUOTE,
+                    "relation": "direct",
+                },
+                {
+                    "criterion_key": "practice",
+                    "source": CONTRIB_REPO,
+                    "quote": CONTRIB_QUOTE,
+                    "relation": "direct",
+                },
+            ]
+        },
+        ensure_ascii=False,
+    )
+)
+CONTRIB_ONLY_MATCHES = chat(
+    json.dumps(
+        {
+            "matches": [
+                {
+                    "criterion_key": "practice",
+                    "source": CONTRIB_REPO,
+                    "quote": CONTRIB_QUOTE,
+                    "relation": "direct",
+                }
+            ]
+        },
+        ensure_ascii=False,
+    )
+)
+
+
+class SequencedClient:
+    """Stand-in model client that serves queued chat replies and optional per-request hooks."""
+
+    def __init__(
+        self,
+        fallback: dict[str, object],
+        answers: list[dict[str, object] | LocalAIError],
+        on_request: Callable[[int, dict[str, object]], None] | None,
+    ) -> None:
+        self._fallback = fallback
+        self._answers = answers
+        self._on_request = on_request
+        self.requests: list[dict[str, object]] = []
+
+    def post(self, path: str, body: dict[str, object], timeout_s: float) -> dict[str, object]:
+        index = len(self.requests)
+        self.requests.append(body)
+        if self._on_request is not None:
+            self._on_request(index, body)
+        reply = self._answers.pop(0) if self._answers else self._fallback
+        if isinstance(reply, LocalAIError):
+            raise reply
+        return reply
+
+    def settle(self) -> None:
+        return None
+
+
+class GithubEvaluator(StubEvaluator):
+    """StubEvaluator recording budgets and supporting multi-turn task replies."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.budgets: list[int] = []
+        self.task_answers: list[dict[str, object] | LocalAIError] = []
+        self.on_task_request: Callable[[int, dict[str, object]], None] | None = None
+
+    def run(self, role: ModelRole, work: Callable[[ModelClient], object], budget_ms: int) -> object:
+        self.tasks.append(role)
+        self.budgets.append(budget_ms)
+        self.task_gate.wait(WAIT_S)
+        if self.stopped:
+            raise LocalAIError("AI_INTERRUPTED")
+        client = SequencedClient(self.task_answer, self.task_answers, self.on_task_request)
+        self.clients.append(client)  # type: ignore[arg-type]
+        return work(client)  # type: ignore[arg-type]
 
 
 def make_pdf(message: bytes, *, uris: tuple[str, ...] = ()) -> bytes:
@@ -167,11 +269,31 @@ def sample_fetched(
     account: str = ACCOUNT,
     *,
     with_text: bool = True,
+    with_contributions: bool = False,
     bio: str = "Kỹ sư phần mềm tổng hợp.",
     project_name: str = PROJECT_NAME,
     project_text: str = PROJECT_TEXT,
 ) -> FetchedAccount:
     now = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
+    contributions = (
+        GithubContributions(
+            repositories=[
+                GithubContribution(
+                    repository=CONTRIB_REPO,
+                    url=(
+                        f"https://github.com/{CONTRIB_REPO}/pulls"
+                        f"?q=is%3Apr+is%3Amerged+author%3A{account}"
+                    ),
+                    merged_pull_requests=2,
+                    titles=[CONTRIB_QUOTE],
+                    last_merged_at=now,
+                )
+            ],
+            partial=False,
+        )
+        if with_contributions
+        else None
+    )
     profile = GithubProfile(
         account=account,
         url=f"https://github.com/{account}",
@@ -191,17 +313,22 @@ def sample_fetched(
                 pushed_at=now,
             )
         ],
+        contributions=contributions,
         languages=["Python"],
         fetched_at=now,
     )
     texts = (ProjectText(project=project_name, text=project_text),) if with_text else ()
-    return FetchedAccount(profile=profile, texts=texts)
+    contribution_texts = (
+        (ProjectText(project=CONTRIB_REPO, text=CONTRIB_QUOTE),) if with_contributions else ()
+    )
+    return FetchedAccount(profile=profile, texts=texts, contribution_texts=contribution_texts)
 
 
 @dataclass
 class GithubCase:
     r: Recruitment
-    stub: StubEvaluator
+    stub: GithubEvaluator
+    runner: AiJobRunner | None
     document_id: UUID
     document_revision: int
     fetch_calls: list[tuple[str, int]]
@@ -231,11 +358,12 @@ def github_case(
     *,
     ai_enabled: bool = True,
 ) -> Iterator[GithubCase]:
-    stub = StubEvaluator()
+    stub = GithubEvaluator()
     stub.task_answer = GOOD_SUMMARY
     ai_root = tmp_path / "ai"
     docs_root = (tmp_path / "documents").resolve()
     docs_root.mkdir(parents=True, exist_ok=True)
+    runner_holder: list[AiJobRunner | None] = [None]
 
     def default_fetch(account: str, *, timeout_ms: int) -> FetchedAccount:
         return sample_fetched(account)
@@ -262,11 +390,13 @@ def github_case(
             "scanner_required": False,
         }
         configured = Settings.model_validate(raw)
-        return create_app(
+        built = create_app(
             configured,
             ai_evaluator=stubbed if ai_enabled else None,
             github_fetch=dispatch_fetch,
         )
+        runner_holder[0] = built.state.ai_runner
+        return built
 
     monkeypatch.setattr(network_fixture, "create_app", build)
     with network_workspace(config, monkeypatch, tmp_path) as workspace:
@@ -277,6 +407,7 @@ def github_case(
         yield GithubCase(
             r=r,
             stub=stub,
+            runner=runner_holder[0],
             document_id=doc_id,
             document_revision=doc_rev,
             fetch_calls=fetch_calls,
@@ -837,3 +968,417 @@ def test_delete_summary_cancels_task_enforces_auth_scope_and_cors(case: GithubCa
     )
     denied = client.delete(case.summary_url(second_id, revision=2), headers=recruiter)
     assert denied.status_code == 403 and denied.json()["code"] == "STORAGE_DENIED"
+
+
+def test_application_github_matches_projects_and_contributions_without_writing_db(
+    case: GithubCase,
+) -> None:
+    application = case.r.create()["application"]
+    case.fetch_handler[0] = lambda account, *, timeout_ms: sample_fetched(
+        account, with_text=True, with_contributions=True
+    )
+    case.stub.task_answers = [GOOD_SUMMARY, GOOD_MATCHES]
+    before = snapshot(case.r)
+
+    report = checked(
+        case.r.workspace.client.post(
+            case.url(),
+            headers=case.r.recruiter.headers(),
+            json={"account": ACCOUNT, "application_id": application["id"]},
+        )
+    )
+    assert report["profile"]["contributions"]["repositories"][0]["repository"] == CONTRIB_REPO
+    assert report["summary_id"] is not None and report["summary_message"] is None
+    done = finished(case, str(report["summary_id"]))
+
+    assert snapshot(case.r) == before
+    assert done["state"] == "completed"
+    result = done["result"]
+    assert result["items"] == [
+        {"project": PROJECT_NAME, "text_vi": SUMMARY_TEXT, "quote": PROJECT_QUOTE}
+    ]
+    assert result["matches"] == [
+        {"criterion_key": "practice", "source": PROJECT_NAME, "quote": PROJECT_QUOTE},
+        {"criterion_key": "practice", "source": CONTRIB_REPO, "quote": CONTRIB_QUOTE},
+    ]
+    ai = case.r.workspace.settings.local_ai
+    assert case.stub.budgets == [ai.startup_timeout_ms + 2 * ai.request_timeout_ms]
+    # Summary prompt never sees contribution titles; match prompt sees both plus rubric criterion.
+    [client] = case.stub.clients
+    assert len(client.requests) == 2
+    summary_user = str(client.requests[0]["messages"][1]["content"])  # type: ignore[index]
+    matches_user = str(client.requests[1]["messages"][1]["content"])  # type: ignore[index]
+    assert CONTRIB_REPO not in summary_user and CONTRIB_QUOTE not in summary_user
+    assert PROJECT_NAME in matches_user and CONTRIB_REPO in matches_user
+    assert "practice" in matches_user
+
+    # Without application_id: matches stays null and budget covers one call.
+    plain = checked(
+        case.r.workspace.client.post(
+            case.url(),
+            headers=case.r.recruiter.headers(),
+            json={"account": ACCOUNT},
+        )
+    )
+    plain_done = finished(case, str(plain["summary_id"]))
+    assert plain_done["state"] == "completed"
+    assert plain_done["result"]["matches"] is None
+    assert case.stub.budgets[-1] == ai.startup_timeout_ms + ai.request_timeout_ms
+
+
+def test_unpinned_and_unapproved_rubrics_fetch_github_with_empty_matches(
+    case: GithubCase,
+) -> None:
+    r = case.r
+    unpinned_pos = approved_position(r.workspace, r.admin)
+    unpinned_app = uuid4()
+    with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.application(tenant_id,scope_id,id,candidate_id,position_id,"
+            "stage,revision,jd_id,rubric_definition_id) "
+            "SELECT tenant_id,current_scope_id,%s,candidate_id,%s,'received',1,NULL,NULL "
+            "FROM cv.candidate_profile_v2 WHERE candidate_id=%s",
+            (unpinned_app, unpinned_pos["position_id"], r.candidate["id"]),
+        )
+
+    company, position, jd, source = setup_job(r.workspace, r.admin)
+    draft_rubric = checked(
+        r.workspace.client.post(
+            f"{prefix(company)}/{position['id']}/rubric-definitions",
+            headers=r.admin.headers(),
+            json=definition_body(position, jd, source),
+        ),
+        201,
+    )["rubric"]
+    assert draft_rubric["status"] == "draft"
+    draft_app = uuid4()
+    with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.application(tenant_id,scope_id,id,candidate_id,position_id,"
+            "stage,revision,jd_id,rubric_definition_id) "
+            "SELECT tenant_id,current_scope_id,%s,candidate_id,%s,'received',1,%s,%s "
+            "FROM cv.candidate_profile_v2 WHERE candidate_id=%s",
+            (draft_app, position["id"], jd["id"], draft_rubric["id"], r.candidate["id"]),
+        )
+
+    for app_id in (unpinned_app, draft_app):
+        report = checked(
+            r.workspace.client.post(
+                case.url(),
+                headers=r.recruiter.headers(),
+                json={"account": ACCOUNT, "application_id": str(app_id)},
+            )
+        )
+        assert report["profile"]["account"] == ACCOUNT and report["summary_id"] is not None
+        done = finished(case, str(report["summary_id"]))
+        assert done["state"] == "completed"
+        assert len(done["result"]["items"]) == 1
+        assert done["result"]["matches"] == []
+        assert len(case.stub.clients[-1].requests) == 1
+
+
+def test_contribution_only_matches_and_write_matches_failure_keeps_summary(
+    case: GithubCase,
+) -> None:
+    application = case.r.create()["application"]
+    ai = case.r.workspace.settings.local_ai
+
+    # 1. Contributions only (no own-project texts): still runs AI for matches with 1-call budget.
+    case.fetch_handler[0] = lambda account, *, timeout_ms: sample_fetched(
+        account, with_text=False, with_contributions=True
+    )
+    case.stub.task_answers = [CONTRIB_ONLY_MATCHES]
+    contrib_report = checked(
+        case.r.workspace.client.post(
+            case.url(),
+            headers=case.r.recruiter.headers(),
+            json={"account": ACCOUNT, "application_id": application["id"]},
+        )
+    )
+    assert contrib_report["summary_id"] is not None
+    contrib_done = finished(case, str(contrib_report["summary_id"]))
+    assert contrib_done["state"] == "completed"
+    assert contrib_done["result"]["items"] == []
+    assert contrib_done["result"]["matches"] == [
+        {"criterion_key": "practice", "source": CONTRIB_REPO, "quote": CONTRIB_QUOTE}
+    ]
+    assert len(case.stub.clients[-1].requests) == 1
+    assert case.stub.budgets[-1] == ai.startup_timeout_ms + ai.request_timeout_ms
+
+    # 2. write_matches fails with a non-INTERRUPTED LocalAIError: summary is kept, matches is null.
+    case.fetch_handler[0] = lambda account, *, timeout_ms: sample_fetched(
+        account, with_text=True, with_contributions=True
+    )
+    case.stub.task_answers = [GOOD_SUMMARY, LocalAIError("GITHUB_MATCHES_INPUT_TOO_LONG")]
+    partial_report = checked(
+        case.r.workspace.client.post(
+            case.url(),
+            headers=case.r.recruiter.headers(),
+            json={"account": ACCOUNT, "application_id": application["id"]},
+        )
+    )
+    partial_done = finished(case, str(partial_report["summary_id"]))
+    assert partial_done["state"] == "completed"
+    assert partial_done["result"]["items"] == [
+        {"project": PROJECT_NAME, "text_vi": SUMMARY_TEXT, "quote": PROJECT_QUOTE}
+    ]
+    assert partial_done["result"]["matches"] is None
+
+
+def test_consent_withdrawn_between_summary_and_matches_stops_second_ai_call(
+    case: GithubCase,
+) -> None:
+    application = case.r.create()["application"]
+    summary_started = threading.Event()
+    resume_summary = threading.Event()
+
+    def pause_after_summary(index: int, _body: dict[str, object]) -> None:
+        if index == 0:
+            summary_started.set()
+            assert resume_summary.wait(WAIT_S)
+
+    case.stub.task_answers = [GOOD_SUMMARY, GOOD_MATCHES]
+    case.stub.on_task_request = pause_after_summary
+    try:
+        report = checked(
+            case.r.workspace.client.post(
+                case.url(),
+                headers=case.r.recruiter.headers(),
+                json={"account": ACCOUNT, "application_id": application["id"]},
+            )
+        )
+        summary_id = str(report["summary_id"])
+        assert summary_started.wait(WAIT_S)
+        checked(
+            case.r.workspace.client.post(
+                f"/staff/v1/candidates/{case.r.candidate['id']}/withdraw",
+                headers=case.r.recruiter.headers(),
+                json={"expected_revision": 1, "reason": "SYNTHETIC rút đồng ý giữa hai lượt AI"},
+            )
+        )
+        resume_summary.set()
+
+        assert case.runner is not None
+        deadline = time.monotonic() + WAIT_S
+        state = case.runner.task_state(UUID(summary_id), UUID(case.r.recruiter.user))
+        while state is not None and state.state in {"queued", "running"}:
+            assert time.monotonic() < deadline
+            time.sleep(0.02)
+            state = case.runner.task_state(UUID(summary_id), UUID(case.r.recruiter.user))
+    finally:
+        resume_summary.set()
+        case.stub.on_task_request = None
+        case.stub.task_answers.clear()
+
+    assert len(case.stub.clients[-1].requests) == 1
+    assert state is not None
+    assert (state.state, state.code, state.result) == ("failed", "AI_INTERRUPTED", None)
+    denied = case.r.workspace.client.get(
+        case.summary_url(summary_id, revision=2), headers=case.r.recruiter.headers()
+    )
+    assert denied.status_code == 403 and denied.json()["code"] == "STORAGE_DENIED"
+
+
+def test_other_candidate_application_and_foreign_agency_refused_without_fetching(
+    case: GithubCase,
+    pytestconfig: pytest.Config,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    r = case.r
+    own_app = r.create()["application"]
+    other_candidate = create_candidate(
+        r.workspace, r.business, display_name="Ứng viên SYNTHETIC khác"
+    )
+    other_app = checked(
+        r.workspace.client.post(
+            APPLICATIONS,
+            headers=r.recruiter.headers(),
+            json={"candidate_id": other_candidate["id"], "position_id": r.position["position_id"]},
+        ),
+        201,
+    )["application"]
+
+    # Another agency's application row in the same database.
+    foreign = foreign_profile(r.workspace, r.business)
+    foreign_company, foreign_position, foreign_app = uuid4(), uuid4(), uuid4()
+    with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.company(tenant_id,id,name,revision) VALUES(%s,%s,'SYNTHETIC other',1)",
+            (foreign["tenant"], foreign_company),
+        )
+        db.execute(
+            "INSERT INTO cv.position(tenant_id,id,company_id,title,revision) "
+            "VALUES(%s,%s,%s,'SYNTHETIC other role',1)",
+            (foreign["tenant"], foreign_position, foreign_company),
+        )
+        db.execute(
+            "INSERT INTO cv.application(tenant_id,scope_id,id,candidate_id,position_id,"
+            "stage,revision,jd_id,rubric_definition_id) "
+            "SELECT tenant_id,current_scope_id,%s,candidate_id,%s,'received',1,NULL,NULL "
+            "FROM cv.candidate_profile_v2 WHERE (tenant_id,candidate_id)=(%s,%s)",
+            (foreign_app, foreign_position, foreign["tenant"], foreign["person"]),
+        )
+
+    before = snapshot(r)
+    for bad_app in (other_app["id"], str(foreign_app), str(uuid4())):
+        response = r.workspace.client.post(
+            case.url(),
+            headers=r.recruiter.headers(),
+            json={"account": ACCOUNT, "application_id": bad_app},
+        )
+        assert response.headers.get("cache-control") == "no-store"
+        parsed = SafeError.model_validate(checked(response, 404))
+        assert parsed.code == "APPLICATION_NOT_FOUND"
+
+    spoofed = r.workspace.client.post(
+        case.url(),
+        headers={**r.recruiter.headers(), "X-Tenant-Id": foreign["tenant"]},
+        json={"account": ACCOUNT, "application_id": own_app["id"]},
+    )
+    assert spoofed.status_code == 403 and spoofed.json()["code"] == "CLIENT_SCOPE_FORBIDDEN"
+
+    # A staff bearer from another agency/realm cannot access this candidate or application.
+    foreign_dir = tmp_path / "foreign_server"
+    foreign_dir.mkdir()
+    with monkeypatch.context() as patch:
+        patch.setattr(network_fixture, "create_app", create_app)
+        with network_workspace(pytestconfig, patch, foreign_dir, realm="server") as server:
+            server.bootstrap()
+            foreign_staff = authority(server.login())
+            assert foreign_staff.tenant != r.admin.tenant
+            denied_post = r.workspace.client.post(
+                case.url(),
+                headers=foreign_staff.headers(),
+                json={"account": ACCOUNT, "application_id": own_app["id"]},
+            )
+            assert denied_post.status_code in (401, 403)
+            denied_get = r.workspace.client.get(
+                case.summary_url(str(uuid4())),
+                headers=foreign_staff.headers(),
+            )
+            assert denied_get.status_code in (401, 403)
+
+    assert case.fetch_calls == []
+    assert case.stub.tasks == []
+    assert snapshot(r) == before
+
+    # Archived own application, parent position, or another candidate's archived application
+    # must all be refused with 404 before any outbound GitHub fetch.
+    with r.workspace.connect() as db:
+        db.execute(
+            "UPDATE cv.application SET removed_at=clock_timestamp() WHERE id IN (%s,%s)",
+            (own_app["id"], other_app["id"]),
+        )
+    for archived_id in (own_app["id"], other_app["id"]):
+        archived = r.workspace.client.post(
+            case.url(),
+            headers=r.recruiter.headers(),
+            json={"account": ACCOUNT, "application_id": archived_id},
+        )
+        assert archived.headers.get("cache-control") == "no-store"
+        assert SafeError.model_validate(checked(archived, 404)).code == "APPLICATION_NOT_FOUND"
+
+    with r.workspace.connect() as db:
+        db.execute(
+            "UPDATE cv.application SET removed_at=NULL WHERE id IN (%s,%s)",
+            (own_app["id"], other_app["id"]),
+        )
+        db.execute(
+            "UPDATE cv.position SET removed_at=clock_timestamp() WHERE id=%s",
+            (r.position["position_id"],),
+        )
+    for archived_id in (own_app["id"], other_app["id"]):
+        archived_pos = r.workspace.client.post(
+            case.url(),
+            headers=r.recruiter.headers(),
+            json={"account": ACCOUNT, "application_id": archived_id},
+        )
+        assert archived_pos.headers.get("cache-control") == "no-store"
+        assert SafeError.model_validate(checked(archived_pos, 404)).code == "APPLICATION_NOT_FOUND"
+
+    assert case.fetch_calls == []
+    assert case.stub.tasks == []
+
+
+def test_archived_application_between_summary_and_matches_stops_second_ai_call(
+    case: GithubCase,
+) -> None:
+    application = case.r.create()["application"]
+    summary_started = threading.Event()
+    resume_summary = threading.Event()
+
+    def pause_after_summary(index: int, _body: dict[str, object]) -> None:
+        if index == 0:
+            summary_started.set()
+            assert resume_summary.wait(WAIT_S)
+
+    case.stub.task_answers = [GOOD_SUMMARY, GOOD_MATCHES]
+    case.stub.on_task_request = pause_after_summary
+    try:
+        report = checked(
+            case.r.workspace.client.post(
+                case.url(),
+                headers=case.r.recruiter.headers(),
+                json={"account": ACCOUNT, "application_id": application["id"]},
+            )
+        )
+        summary_id = str(report["summary_id"])
+        assert summary_started.wait(WAIT_S)
+        with case.r.workspace.connect() as db:
+            db.execute(
+                "UPDATE cv.application SET removed_at=clock_timestamp() WHERE id=%s",
+                (application["id"],),
+            )
+        resume_summary.set()
+        assert case.runner is not None
+        deadline = time.monotonic() + WAIT_S
+        state = case.runner.task_state(UUID(summary_id), UUID(case.r.recruiter.user))
+        while state is not None and state.state in {"queued", "running"}:
+            assert time.monotonic() < deadline
+            time.sleep(0.02)
+            state = case.runner.task_state(UUID(summary_id), UUID(case.r.recruiter.user))
+    finally:
+        resume_summary.set()
+        case.stub.on_task_request = None
+        case.stub.task_answers.clear()
+
+    assert len(case.stub.clients[-1].requests) == 1
+    assert state is not None
+    assert (state.state, state.code, state.result) == ("failed", "AI_INTERRUPTED", None)
+    denied = case.r.workspace.client.get(
+        case.summary_url(summary_id), headers=case.r.recruiter.headers()
+    )
+    assert denied.headers.get("cache-control") == "no-store"
+    assert SafeError.model_validate(checked(denied, 404)).code == "APPLICATION_NOT_FOUND"
+
+
+def test_completed_application_summary_refused_after_archive(case: GithubCase) -> None:
+    application = case.r.create()["application"]
+    case.fetch_handler[0] = lambda account, *, timeout_ms: sample_fetched(
+        account, with_text=True, with_contributions=True
+    )
+    case.stub.task_answers = [GOOD_SUMMARY, GOOD_MATCHES]
+
+    report = checked(
+        case.r.workspace.client.post(
+            case.url(),
+            headers=case.r.recruiter.headers(),
+            json={"account": ACCOUNT, "application_id": application["id"]},
+        )
+    )
+    summary_id = str(report["summary_id"])
+    done = finished(case, summary_id)
+    assert done["state"] == "completed" and len(done["result"]["matches"]) == 2
+
+    with case.r.workspace.connect() as db:
+        db.execute(
+            "UPDATE cv.application SET removed_at=clock_timestamp() WHERE id=%s",
+            (application["id"],),
+        )
+    refused = case.r.workspace.client.get(
+        case.summary_url(summary_id), headers=case.r.recruiter.headers()
+    )
+    assert refused.headers.get("cache-control") == "no-store"
+    assert SafeError.model_validate(checked(refused, 404)).code == "APPLICATION_NOT_FOUND"
+    assert PROJECT_QUOTE not in refused.text and CONTRIB_QUOTE not in refused.text

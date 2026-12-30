@@ -466,6 +466,7 @@ class ModelTask:
     budget_ms: int
     work: Callable[[ModelClient], object]
     context: object = None
+    identity: UUID = field(default_factory=uuid4)
 
 
 @dataclass(frozen=True)
@@ -484,6 +485,7 @@ class EvaluationTask:
     source: tuple[UUID, UUID, UUID]
     inputs: tuple[EvaluationInput, ...]
     context: object = None
+    identity: UUID = field(default_factory=uuid4)
 
 
 def _ignore(index: int, outcome: Outcome) -> None:
@@ -667,10 +669,11 @@ class AiJobRunner:
                 raise LocalAIError(INTERRUPTED)
             if any(t.owner == task.owner and t.state in OPEN_TASK for t in self._tasks.values()):
                 raise LocalAIError(TASK_BUSY)
-            identity = uuid4()
-            self._tasks[identity] = _Task(task.owner, task.context, task)
+            if task.identity in self._tasks:
+                raise ValueError("AI_TASK_IDENTITY_DUPLICATE")
+            self._tasks[task.identity] = _Task(task.owner, task.context, task)
         self._wake.set()
-        return identity
+        return task.identity
 
     def cancel_task(self, identity: UUID, owner: UUID) -> None:
         """End a queued or running task as AI_INTERRUPTED so its owner can queue another work
