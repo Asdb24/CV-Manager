@@ -164,7 +164,7 @@ export function GithubPanel({
     let attempt = 0;
     let failures = 0;
     const apply = (summary: Summary) => {
-      cancelSummary.current = null;
+      if (summary.kind !== "waiting") cancelSummary.current = null;
       setPhase((cur) =>
         cur.kind === "ready" && cur.report.summary_id === summaryId
           ? { ...cur, summary }

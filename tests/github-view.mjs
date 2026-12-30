@@ -878,7 +878,7 @@ test("unmount, document/candidate switch and blind scoring cancel waiting summar
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(noSummarySession.deletes.length, 0);
 
-  // 2. Unmount stops summary polling, aborts in-flight GET, sends DELETE, and ignores DELETE error.
+  // 2. After a poll that found it still running, unmount stops summary polling, aborts in-flight GET, sends DELETE, and ignores DELETE error.
   const pendingGet = deferred();
   const getSignals = [];
   const pollCancel = makeSession({
@@ -888,7 +888,17 @@ test("unmount, document/candidate switch and blind scoring cancel waiting summar
     }),
     onGet: (_path, init) => {
       getSignals.push(init.signal);
-      return pendingGet.promise;
+      if (getSignals.length > 1) return pendingGet.promise;
+      return Promise.resolve({
+        response: { ok: true, status: 200 },
+        data: {
+          state: "running",
+          queue_ahead: 0,
+          result: null,
+          error_code: null,
+          message: null,
+        },
+      });
     },
     onDelete: async () => {
       throw new TypeError("Failed to fetch");
@@ -908,11 +918,13 @@ test("unmount, document/candidate switch and blind scoring cancel waiting summar
     await settle(v2);
     assert.equal(t2.pendingCount(), 1);
     t2.runNext();
-    assert.equal(getSignals.length, 1);
-    assert.equal(getSignals[0].aborted, false);
+    await settle(v2);
+    t2.runNext();
+    assert.equal(getSignals.length, 2);
+    assert.equal(getSignals[1].aborted, false);
     v2.unmount();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.equal(getSignals[0].aborted, true);
+    assert.equal(getSignals[1].aborted, true);
     assert.equal(t2.pendingCount(), 0);
     assert.equal(pollCancel.deletes.length, 1);
     assert.equal(pollCancel.deletes[0].init.params.path.summary_id, "sum-poll");
