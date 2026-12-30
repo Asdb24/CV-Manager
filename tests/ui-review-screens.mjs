@@ -12781,7 +12781,10 @@ test("Y4-05: HUONG_DAN_SU_DUNG matches ReviewHeader toggling Hiện lại tên �
     assert.ok(toggle);
     assert.ok(notice);
     assert.ok(notice.parent);
-    assert.equal(notice.parent.find((n) => n.type === "button"), null);
+    assert.equal(
+      notice.parent.find((n) => n.type === "button"),
+      null,
+    );
   } finally {
     view?.unmount();
     setHarnessBlind(false);

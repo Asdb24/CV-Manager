@@ -1096,8 +1096,7 @@ def test_text_and_readme_sanitization_strips_script_bidi_markdown_and_truncates_
 
     clean_text = result.texts[0].text
     assert clean_text == (
-        "Mô tả ngắn\n\n# Dự án ảo\n\n"
-        "Xây dựng bằng FastAPI và PostgreSQL.\n\nXem thêm Tài liệu."
+        "Mô tả ngắn\n\n# Dự án ảo\n\nXây dựng bằng FastAPI và PostgreSQL.\n\nXem thêm Tài liệu."
     )
     for forbidden in ("script", "alert", "display: none", "secret_code", "shields.io"):
         assert forbidden not in clean_text
