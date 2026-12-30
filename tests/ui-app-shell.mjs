@@ -1,5 +1,6 @@
 // AppShell, permission-filtered nav groups, Ctrl+K quick search, blind redaction,
-// sidebar collapse persistence, data-cv-screen placement, and Light/Dark theme persistence.
+// sidebar auto-collapse/pinning, contentWidth, F11 fullscreen, data-cv-screen placement,
+// and Light/Dark theme persistence.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -28,12 +29,15 @@ const { fetchQuickSearchHits, searchQuickHits } = loadTsxModule(
   "apps/desktop/src/quick-search.ts",
 );
 const {
-  SIDEBAR_COLLAPSED_STORAGE_KEY,
+  SIDEBAR_PINNED_STORAGE_KEY,
   buildBreadcrumbTrail,
-  loadSidebarCollapsed,
-  resolveEffectiveSidebarCollapsed,
-  saveSidebarCollapsed,
+  loadSidebarPinned,
+  resolveContentWidth,
+  saveSidebarPinned,
 } = loadTsxModule("apps/desktop/src/shell-preferences.ts");
+const { FULLSCREEN_EXIT_HINT, FullscreenShortcut } = loadTsxModule(
+  "apps/desktop/src/fullscreen.tsx",
+);
 const { blindAlias } = loadTsxModule("apps/desktop/src/applications/blind.ts");
 const { reviewHash } = loadTsxModule(
   "apps/desktop/src/applications/review-route.ts",
@@ -168,8 +172,9 @@ test("buildNavGroups enforces 2-group layout for all roles and permission-gates 
 function defaultShellProps(overrides = {}) {
   return {
     route: "overview",
-    collapsed: false,
-    onToggleCollapse: () => {},
+    sidebarPinned: false,
+    onToggleSidebarPin: () => {},
+    contentWidth: "standard",
     theme: "light",
     onToggleTheme: () => {},
     onNavigate: () => {},
@@ -197,6 +202,7 @@ test("AppShell renders separate unread badges with 99+ cap, logo/account navigat
   });
   const baseProps = defaultShellProps({
     route: "screening",
+    sidebarPinned: true,
     breadcrumbTrail: buildBreadcrumbTrail({
       page: "screening",
       hasReviewDetail: false,
@@ -660,55 +666,332 @@ test("Ctrl+K leaves an open dialog alone, and a failed search says so", async ()
   }
 });
 
-test("review detail auto-collapse never overwrites saved sidebar collapsed preference", () => {
+test("sidebar pin preference persists under the new key, defaults to unpinned, and ignores the old collapsed key", () => {
+  const storage = createMemoryStorage({
+    "cv-manager-sidebar-collapsed": "true",
+  });
+  assert.equal(SIDEBAR_PINNED_STORAGE_KEY, "cv-manager-sidebar-pinned");
+  assert.equal(loadSidebarPinned(storage), false);
+
+  saveSidebarPinned(true, storage);
+  assert.equal(storage.getItem(SIDEBAR_PINNED_STORAGE_KEY), "true");
+  assert.equal(loadSidebarPinned(storage), true);
+
+  saveSidebarPinned(false, storage);
+  assert.equal(storage.getItem(SIDEBAR_PINNED_STORAGE_KEY), "false");
+  assert.equal(loadSidebarPinned(storage), false);
+});
+
+test("resolveContentWidth gives full width only to screening board and review detail, and AppShell toggles max-w-[1440px]", () => {
+  assert.equal(
+    resolveContentWidth({
+      page: "screening",
+      hasReviewDetail: false,
+      hasScreeningRun: true,
+    }),
+    "full",
+  );
+  assert.equal(
+    resolveContentWidth({
+      page: "review",
+      hasReviewDetail: true,
+      hasScreeningRun: false,
+    }),
+    "full",
+  );
+  for (const args of [
+    { page: "overview", hasReviewDetail: false, hasScreeningRun: false },
+    { page: "positions", hasReviewDetail: false, hasScreeningRun: false },
+    { page: "candidates", hasReviewDetail: false, hasScreeningRun: false },
+    { page: "profile", hasReviewDetail: false, hasScreeningRun: false },
+    { page: "companies", hasReviewDetail: false, hasScreeningRun: false },
+    { page: "review", hasReviewDetail: false, hasScreeningRun: false },
+    { page: "screening", hasReviewDetail: false, hasScreeningRun: false },
+    { page: "compare", hasReviewDetail: false, hasScreeningRun: false },
+    { page: "reports", hasReviewDetail: false, hasScreeningRun: false },
+    { page: "support", hasReviewDetail: false, hasScreeningRun: false },
+    { page: "announcements", hasReviewDetail: false, hasScreeningRun: false },
+    { page: "settings", hasReviewDetail: false, hasScreeningRun: false },
+  ]) {
+    assert.equal(resolveContentWidth(args), "standard", JSON.stringify(args));
+  }
+
+  const view = mount(
+    AppShell,
+    defaultShellProps({
+      contentWidth: "standard",
+      children: HarnessReact.createElement("div", null, "body"),
+    }),
+  );
+  try {
+    const standardMain = view.find((n) => n.type === "main");
+    assert.equal(standardMain?.props["data-content-width"], "standard");
+    assert.ok(String(standardMain?.props.className).includes("max-w-[1440px]"));
+
+    view.rerender(
+      defaultShellProps({
+        contentWidth: "full",
+        children: HarnessReact.createElement("div", null, "body"),
+      }),
+    );
+    const fullMain = view.find((n) => n.type === "main");
+    assert.equal(fullMain?.props["data-content-width"], "full");
+    assert.equal(
+      String(fullMain?.props.className).includes("max-w-[1440px]"),
+      false,
+    );
+  } finally {
+    view.unmount();
+  }
+});
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The shell with a menu whose pin is kept in `storage`, as main.tsx keeps it. */
+function mountSidebar(storage = createMemoryStorage()) {
+  function Shell() {
+    const [pinned, setPinned] = HarnessReact.useState(() =>
+      loadSidebarPinned(storage),
+    );
+    return HarnessReact.createElement(
+      AppShell,
+      defaultShellProps({
+        sidebarPinned: pinned,
+        onToggleSidebarPin: () => {
+          saveSidebarPinned(!pinned, storage);
+          setPinned(!pinned);
+        },
+        navGroups: buildNavGroups([], { unassessedCount: 7 }),
+      }),
+    );
+  }
+  const view = mount(Shell, {});
+  const slot = (name) => view.find((n) => n.props["data-slot"] === name);
+  const aside = () => slot("desktop-sidebar");
+  return {
+    view,
+    aside,
+    rail: () => slot("sidebar-rail"),
+    pinButton: () => slot("sidebar-pin-button"),
+    at: () => aside().props["data-sidebar-state"],
+    item: (name) =>
+      aside().find(
+        (n) =>
+          n.type === "button" &&
+          (n.props["aria-label"] === name || n.text() === name),
+      ),
+    async tabTo(target) {
+      target.focus({ focusVisible: true });
+      aside().props.onFocus({ target });
+      await view.waitFor(
+        () => aside().props["data-sidebar-state"] === "overlay",
+      );
+    },
+  };
+}
+
+test("the menu is a rail that opens over the page under the pointer and closes when it leaves", async () => {
+  const { aside, rail, pinButton, item, at, view } = mountSidebar();
+  try {
+    assert.equal(at(), "compact");
+    assert.match(rail().props.className, /\bw-20\b/u);
+    assert.equal(pinButton(), null);
+    // The rail still says how many applications wait for a score.
+    const scoring = item("Chấm điểm, 7 hồ sơ chưa chấm");
+    assert.equal(
+      scoring
+        .find((n) => n.props["data-slot"] === "sidebar-compact-badge")
+        .text(),
+      "7",
+    );
+
+    // A pointer on its way elsewhere opens nothing.
+    aside().props.onPointerEnter({ pointerType: "mouse" });
+    await wait(40);
+    aside().props.onPointerLeave({ currentTarget: aside() });
+    await wait(300);
+    await view.flush();
+    assert.equal(at(), "compact");
+
+    // Neither does a finger: a touch goes straight to the item.
+    aside().props.onPointerEnter({ pointerType: "touch" });
+    await wait(300);
+    await view.flush();
+    assert.equal(at(), "compact");
+
+    aside().props.onPointerEnter({ pointerType: "mouse" });
+    await view.waitFor(() => at() === "overlay");
+    assert.match(aside().props.className, /\bw-60\b/u);
+    assert.match(
+      rail().props.className,
+      /\bw-20\b/u,
+      "the page keeps its width",
+    );
+    assert.equal(pinButton().props["aria-label"], "Ghim menu");
+
+    // A clicked item keeps the focus, and the menu still closes behind the pointer.
+    item("Ứng viên").focus();
+    aside().props.onPointerLeave({ currentTarget: aside() });
+    await view.waitFor(() => at() === "compact");
+  } finally {
+    view.unmount();
+  }
+});
+
+test("the keyboard opens the menu, holds it open, and Esc closes it", async () => {
+  const { aside, pinButton, item, at, tabTo, view } = mountSidebar();
+  try {
+    await tabTo(item("Ứng viên"));
+    assert.equal(at(), "overlay");
+    // The pointer leaving does not close it under a keyboard user.
+    aside().props.onPointerLeave({ currentTarget: aside() });
+    await wait(300);
+    await view.flush();
+    assert.equal(at(), "overlay");
+    // Moving on inside the menu keeps it, moving out closes it.
+    aside().props.onBlur({
+      currentTarget: aside(),
+      relatedTarget: pinButton(),
+    });
+    await wait(20);
+    await view.flush();
+    assert.equal(at(), "overlay");
+    aside().props.onBlur({ currentTarget: aside(), relatedTarget: null });
+    await view.waitFor(() => at() === "compact");
+
+    // Esc leaves the menu to an open dialog; otherwise it closes it, back on the page.
+    await tabTo(item("Ứng viên"));
+    pinButton().focus({ focusVisible: true });
+    const querySelector = document.querySelector;
+    document.querySelector = () => ({});
+    window.dispatchEvent({ type: "keydown", key: "Escape" });
+    document.querySelector = querySelector;
+    await view.flush();
+    assert.equal(at(), "overlay");
+    const pages = [];
+    const getElementById = document.getElementById;
+    document.getElementById = (id) => ({ focus: () => pages.push(id) });
+    window.dispatchEvent({ type: "keydown", key: "Escape" });
+    document.getElementById = getElementById;
+    await view.flush();
+    assert.equal(at(), "compact");
+    assert.deepEqual(pages, ["workspace-main"]);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("a pinned menu stays open at its full width, now and next time", async () => {
   const storage = createMemoryStorage();
-  saveSidebarCollapsed(false, storage);
-  assert.equal(storage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY), "false");
-  assert.equal(loadSidebarCollapsed(storage), false);
+  const { aside, rail, pinButton, item, at, tabTo, view } =
+    mountSidebar(storage);
+  try {
+    await tabTo(item("Ứng viên"));
+    pinButton().props.onClick();
+    await view.flush();
+    assert.equal(at(), "pinned");
+    assert.match(rail().props.className, /\bw-60\b/u);
+    assert.equal(pinButton().props["aria-label"], "Bỏ ghim menu");
+    assert.equal(pinButton().props["aria-pressed"], true);
+    aside().props.onPointerLeave({ currentTarget: aside() });
+    await wait(300);
+    await view.flush();
+    assert.equal(at(), "pinned");
+  } finally {
+    view.unmount();
+  }
+  const next = mountSidebar(storage);
+  assert.equal(next.at(), "pinned");
+  next.view.unmount();
+});
 
-  // Entering #review/<id> forces collapsed=true without touching saved preference.
-  assert.equal(
-    resolveEffectiveSidebarCollapsed(loadSidebarCollapsed(storage), true, null),
-    true,
+test("the mark of the current screen follows its item through both widths", async () => {
+  const indicatorView = mount(
+    AppShell,
+    defaultShellProps({ route: "companies", sidebarPinned: false }),
   );
-  assert.equal(storage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY), "false");
+  try {
+    const desktopAside = indicatorView.find(
+      (n) => n.props["data-slot"] === "desktop-sidebar",
+    );
+    const indicator = desktopAside.find(
+      (n) => n.props["data-slot"] === "sidebar-active-indicator",
+    );
+    const navContainer = indicator.parent;
+    navContainer.offsetHeight = 500;
+    const companiesBtn = desktopAside.find(
+      (n) => n.type === "button" && n.props["aria-label"] === "Công ty",
+    );
+    const groupBox = companiesBtn.parent.parent.parent;
+    groupBox.offsetParent = navContainer;
+    groupBox.offsetTop = 300;
+    groupBox.clientTop = 1;
+    companiesBtn.offsetParent = groupBox;
+    companiesBtn.offsetTop = 12;
+    companiesBtn.offsetHeight = 48;
 
-  // Temporary override while on review detail does not overwrite saved preference either.
-  assert.equal(
-    resolveEffectiveSidebarCollapsed(
-      loadSidebarCollapsed(storage),
-      true,
-      false,
-    ),
-    false,
-  );
-  assert.equal(storage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY), "false");
+    window.dispatchEvent({ type: "resize" });
+    await indicatorView.flush();
+    assert.equal(indicator.props.style.transform, "translate3d(0, 313px, 0)");
+    assert.equal(indicator.props.style.height, "48px");
 
-  // Leaving #review/<id> restores the user's saved choice (expanded).
-  assert.equal(
-    resolveEffectiveSidebarCollapsed(
-      loadSidebarCollapsed(storage),
-      false,
-      null,
-    ),
-    false,
-  );
+    companiesBtn.offsetTop = 30;
+    companiesBtn.offsetHeight = 44;
+    indicatorView.rerender(
+      defaultShellProps({ route: "companies", sidebarPinned: true }),
+    );
+    await indicatorView.flush();
+    assert.equal(indicator.props.style.transform, "translate3d(0, 331px, 0)");
+    assert.equal(indicator.props.style.height, "44px");
+  } finally {
+    indicatorView.unmount();
+  }
+});
 
-  // User saves collapsed=true -> leaving review detail returns to collapsed=true.
-  saveSidebarCollapsed(true, storage);
-  assert.equal(loadSidebarCollapsed(storage), true);
-  assert.equal(
-    resolveEffectiveSidebarCollapsed(loadSidebarCollapsed(storage), true, null),
-    true,
-  );
-  assert.equal(
-    resolveEffectiveSidebarCollapsed(
-      loadSidebarCollapsed(storage),
-      false,
-      null,
-    ),
-    true,
-  );
+test("F11 switches full screen once per press and says how to leave it", async () => {
+  const saved = globalThis.__TAURI__;
+  const calls = [];
+  let prevented = 0;
+  const press = (repeat = false) => {
+    window.dispatchEvent({
+      type: "keydown",
+      key: "F11",
+      repeat,
+      preventDefault: () => (prevented += 1),
+    });
+  };
+  const view = mount(FullscreenShortcut, {});
+  const hint = () => view.find((n) => n.props.role === "status").text();
+  try {
+    // Outside the desktop shell F11 stays the browser's.
+    delete globalThis.__TAURI__;
+    press();
+    await view.flush();
+    assert.deepEqual([prevented, hint()], [0, ""]);
+
+    globalThis.__TAURI__ = {
+      core: {
+        invoke: async (command) => {
+          calls.push(command);
+          return calls.length % 2 === 1;
+        },
+      },
+      event: { listen: async () => () => {} },
+    };
+    press();
+    press(true);
+    press(true);
+    await view.waitFor(() => hint() === FULLSCREEN_EXIT_HINT);
+    assert.deepEqual(calls, ["toggle_fullscreen"]);
+    assert.equal(prevented, 3);
+    press();
+    await view.waitFor(() => hint() === "");
+    assert.equal(calls.length, 2);
+  } finally {
+    view.unmount();
+    if (saved === undefined) delete globalThis.__TAURI__;
+    else globalThis.__TAURI__ = saved;
+  }
 });
 
 test("data-cv-screen is set on shell chrome only and NEVER on <main> or any ancestor of <main>", () => {
@@ -889,6 +1172,7 @@ function mountGuardedShell() {
       AppShell,
       defaultShellProps({
         route: route.split("/")[0],
+        sidebarPinned: true,
         onNavigate: (next) => {
           open(next);
         },
@@ -1941,6 +2225,7 @@ test("khung-10: opening Review from Overview PendingQueueCard focuses main h1 in
       AppShell,
       defaultShellProps({
         route: route.split("/")[0],
+        sidebarPinned: true,
         onNavigate: (next) => {
           open(next);
         },
@@ -2070,6 +2355,7 @@ test("2/khung-3: hash links and Back/Forward restore keyboard focus to main h1 w
       AppShell,
       defaultShellProps({
         route: route.split("/")[0],
+        sidebarPinned: true,
         onNavigate: (next) => {
           open(next);
         },
@@ -2302,4 +2588,231 @@ test("one name per task", () => {
 
   walk(desktopSrc);
   assert.deepEqual(hits, []);
+});
+
+test("Y1-1: mobile drawer close button stacks above sidebar header and logo leaves room for it", async () => {
+  const navigated = [];
+  const view = mount(
+    AppShell,
+    defaultShellProps({
+      route: "reports",
+      sidebarPinned: true,
+      onNavigate: (next) => {
+        navigated.push(next);
+      },
+    }),
+  );
+  try {
+    const menuBtn = view.find(
+      (n) =>
+        n.type === "button" && n.props["aria-label"] === "Mở thanh điều hướng",
+    );
+    assert.ok(menuBtn);
+    menuBtn.props.onClick();
+    await view.flush();
+
+    const sheet = view.find((n) => n.props["data-slot"] === "cv-sheet-content");
+    assert.ok(sheet);
+    const closeBtn = sheet.find(
+      (n) => n.type === "button" && n.props["aria-label"] === "Đóng bảng phụ",
+    );
+    assert.ok(closeBtn);
+    assert.ok(String(closeBtn.props.className).split(/\s+/u).includes("z-20"));
+
+    const logoBtn = sheet.find(
+      (n) => n.type === "button" && n.text().includes("CV Manager"),
+    );
+    assert.ok(logoBtn);
+    assert.equal(
+      String(logoBtn.props.className).split(/\s+/u).includes("z-10"),
+      false,
+    );
+    const headerTokens = String(logoBtn.parent?.props.className).split(/\s+/u);
+    assert.ok(headerTokens.includes("pr-16"));
+
+    // Expanded desktop sidebar keeps px-3 beside the pin button, never pr-16.
+    const desktopLogo = view
+      .find((n) => n.props["data-slot"] === "desktop-sidebar")
+      .find((n) => n.type === "button" && n.text().includes("CV Manager"));
+    assert.ok(desktopLogo);
+    const desktopHeader = String(desktopLogo.parent?.props.className);
+    const desktopTokens = desktopHeader.split(/\s+/u);
+    assert.ok(desktopTokens.includes("px-3"));
+    assert.equal(desktopTokens.includes("pr-16"), false);
+
+    // Closing dismisses without navigating and restores focus to menuBtn.
+    closeBtn.props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props["data-slot"] === "cv-sheet-content"),
+      null,
+    );
+    assert.deepEqual(navigated, []);
+    assert.equal(document.activeElement, menuBtn);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("Y1-2: Escape cancels a pending hover-open timer on DesktopSidebar", async () => {
+  const { aside, item, at, tabTo, view } = mountSidebar();
+  try {
+    // Branch A: keyboard-opened overlay, then pointer enters and Escape closes.
+    await tabTo(item("Ứng viên"));
+    assert.equal(at(), "overlay");
+    aside().props.onPointerEnter({ pointerType: "mouse" });
+    window.dispatchEvent({ type: "keydown", key: "Escape" });
+    await view.flush();
+    assert.equal(at(), "compact");
+
+    // Past OPEN_DELAY_MS (150ms): the cancelled timer must not reopen it.
+    await wait(220);
+    await view.flush();
+    assert.equal(at(), "compact");
+
+    // Branch B: hover-opened with focus outside, quick re-enter, then Escape.
+    aside().props.onPointerEnter({ pointerType: "mouse" });
+    await view.waitFor(() => at() === "overlay");
+    aside().props.onPointerLeave({ currentTarget: aside() });
+    await wait(40);
+    aside().props.onPointerEnter({ pointerType: "mouse" });
+    window.dispatchEvent({ type: "keydown", key: "Escape" });
+    await view.flush();
+    assert.equal(at(), "compact");
+
+    await wait(220);
+    await view.flush();
+    assert.equal(at(), "compact");
+  } finally {
+    view.unmount();
+  }
+});
+
+test("Y1-3: widening past 64rem closes the mobile drawer and focuses main", async () => {
+  let view;
+  const listeners = new Set();
+  const queried = [];
+  const mql = {
+    matches: false,
+    addEventListener(type, fn) {
+      if (type === "change") listeners.add(fn);
+    },
+    removeEventListener(type, fn) {
+      if (type === "change") listeners.delete(fn);
+    },
+  };
+  const fireWidth = (matches) => {
+    mql.matches = matches;
+    for (const fn of [...listeners]) fn({ matches });
+  };
+  let hadMatchMedia = false;
+  let prevMatchMedia;
+  let prevQuery;
+  try {
+    view = mount(AppShell, defaultShellProps());
+    hadMatchMedia = Object.hasOwn(window, "matchMedia");
+    prevMatchMedia = window.matchMedia;
+    prevQuery = document.querySelector;
+    window.matchMedia = (query) => {
+      queried.push(query);
+      return mql;
+    };
+    document.querySelector = (selector) => queryShellTree(view, selector);
+
+    const drawer = () =>
+      view.find((n) => n.props["data-slot"] === "cv-sheet-content");
+    const menuBtn = () =>
+      view.find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Mở thanh điều hướng",
+      );
+    const main = () => view.find((n) => n.type === "main");
+
+    menuBtn().props.onClick();
+    await view.flush();
+    assert.ok(drawer());
+    assert.ok(queried.includes("(min-width: 64rem)"));
+
+    fireWidth(true);
+    await view.flush();
+    assert.equal(drawer(), null);
+    assert.equal(document.activeElement, main());
+
+    // Narrowing keeps drawer closed; narrow Escape returns focus to menuBtn.
+    fireWidth(false);
+    await view.flush();
+    assert.equal(drawer(), null);
+
+    menuBtn().props.onClick();
+    await view.flush();
+    assert.ok(drawer());
+    window.dispatchEvent({ type: "keydown", key: "Escape" });
+    await view.flush();
+    assert.equal(drawer(), null);
+    assert.equal(document.activeElement, menuBtn());
+
+    // Open AlertDialog keeps focus when widening closes the drawer.
+    menuBtn().props.onClick();
+    await view.flush();
+    const logoutBtn = drawer().find(
+      (n) => n.type === "button" && n.props["aria-label"] === "Đăng xuất",
+    );
+    assert.ok(logoutBtn);
+    logoutBtn.props.onClick();
+    await view.flush();
+    const alertDialog = view.find((n) => n.props.role === "alertdialog");
+    assert.ok(alertDialog);
+    const stayBtn = alertDialog.find(
+      (n) => n.type === "button" && n.text().trim() === "Ở lại",
+    );
+    assert.ok(stayBtn);
+    stayBtn.focus();
+
+    fireWidth(true);
+    await view.flush();
+    assert.equal(drawer(), null);
+    assert.ok(view.find((n) => n.props.role === "alertdialog"));
+    assert.equal(document.activeElement, stayBtn);
+  } finally {
+    if (view) {
+      if (prevQuery !== undefined) document.querySelector = prevQuery;
+      if (hadMatchMedia) window.matchMedia = prevMatchMedia;
+      else delete window.matchMedia;
+      view.unmount();
+    }
+  }
+});
+
+test("Y1-4: SidebarNavContent scrolls as a column and keeps a min-height on nav", () => {
+  const view = mount(AppShell, defaultShellProps({ sidebarPinned: true }));
+  try {
+    const nav = view.find(
+      (n) => n.type === "nav" && n.props["aria-label"] === "Điều hướng chính",
+    );
+    assert.ok(nav);
+    const navTokens = String(nav.props.className).split(/\s+/u);
+    assert.ok(navTokens.includes("min-h-28"));
+    assert.equal(navTokens.includes("min-h-0"), false);
+    assert.ok(navTokens.includes("[@media(max-height:23rem)]:overscroll-auto"));
+
+    const columnTokens = String(nav.parent?.props.className).split(/\s+/u);
+    assert.ok(columnTokens.includes("overflow-y-auto"));
+    assert.ok(columnTokens.includes("overscroll-contain"));
+  } finally {
+    view.unmount();
+  }
+});
+
+test("Y1-5: F11 fullscreen hint sets aria-live polite so hideOthers keeps it exposed", () => {
+  const view = mount(FullscreenShortcut, {});
+  try {
+    const hint = view.find((n) => n.props["data-slot"] === "fullscreen-hint");
+    assert.ok(hint);
+    assert.equal(hint.props.role, "status");
+    assert.equal(hint.props["aria-live"], "polite");
+    assert.equal(hint.props["aria-atomic"], "true");
+  } finally {
+    view.unmount();
+  }
 });

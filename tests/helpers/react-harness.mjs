@@ -58,9 +58,11 @@ class HostNode {
     this.parent = null;
     this.isConnected = true;
     this.focused = false;
+    this.focusVisible = false;
     this.offsetHeight = 0;
     this.offsetTop = 0;
     this.offsetParent = null;
+    this.clientTop = 0;
     this.scrollWidth = 0;
     this.clientWidth = 0;
     const style = {};
@@ -81,9 +83,10 @@ class HostNode {
   find(pred) {
     return collectHosts(this.children, pred)[0] ?? null;
   }
-  focus() {
+  focus(options) {
     if (this.props?.disabled) return;
     this.focused = true;
+    this.focusVisible = Boolean(options?.focusVisible);
     if (globalThis.document) globalThis.document.activeElement = this;
   }
   showModal() {}
@@ -106,6 +109,7 @@ class HostNode {
     const trimmed = String(selector ?? "").trim();
     if (!trimmed) return false;
     if (trimmed === ":disabled") return Boolean(this.props?.disabled);
+    if (trimmed === ":focus-visible") return Boolean(this.focusVisible);
     let rest = trimmed;
     const tagMatch = /^[a-z][a-z0-9-]*/iu.exec(rest);
     if (tagMatch) {

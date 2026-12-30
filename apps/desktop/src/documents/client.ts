@@ -272,6 +272,8 @@ export type PdfReadingState =
 export type FactList = components["schemas"]["FactList"];
 export type FactView = components["schemas"]["FactView"];
 export type FactReviewWrite = components["schemas"]["FactReviewWrite"];
+export type CvLinksReport = components["schemas"]["CvLinksReport"];
+export type CvLinkItem = components["schemas"]["CvLinkItem"];
 
 const extraction = `${base}/{document_id}/extraction` as const;
 const documentParams = (target: PdfTarget, document_id: string) => ({
@@ -307,6 +309,23 @@ export async function pdfFacts(
       params: documentParams(target, documentId),
       signal: signal ?? null,
     }),
+  );
+}
+
+/** Web links found in one stored CV (rule-based, never sent to AI). */
+export async function pdfLinks(
+  session: MemorySessionState,
+  target: PdfTarget,
+  documentId: string,
+  signal?: AbortSignal,
+): Promise<CvLinksReport> {
+  return received(
+    await session
+      .client({ timeoutMs: PDF_READING_TIMEOUT_MS })
+      .GET(`${base}/{document_id}/links`, {
+        params: documentParams(target, documentId),
+        signal: signal ?? null,
+      }),
   );
 }
 

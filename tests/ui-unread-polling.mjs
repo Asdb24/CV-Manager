@@ -706,8 +706,8 @@ test("StaffFrame SSR renders permissions-filtered nav and unread badges with 99+
 test("AppShell SSR renders permission-filtered navGroups and separate support/announcements unread badges with 99+ cap", () => {
   const shellProps = {
     route: "overview",
-    collapsed: false,
-    onToggleCollapse: () => {},
+    sidebarPinned: true,
+    onToggleSidebarPin: () => {},
     theme: "light",
     onToggleTheme: () => {},
     onNavigate: () => {},

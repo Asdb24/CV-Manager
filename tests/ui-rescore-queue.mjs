@@ -20,12 +20,14 @@ const { ScreeningBoardPage } = loadTsxModule(
   "apps/desktop/src/screening/board.tsx",
 );
 const { runBoardAi } = loadTsxModule("apps/desktop/src/screening/client.ts");
+const { intakePorts } = loadTsxModule(
+  "apps/desktop/src/screening/intake-ports.ts",
+);
 const { CV_READ_FAILED, useRunAiQueue } = loadTsxModule(
   "apps/desktop/src/screening/rescore.tsx",
 );
-const { RUN_AI_BUSY_RETRY_MS, RUN_AI_RETRY_MS } = loadTsxModule(
-  "apps/desktop/src/screening/orchestrator.ts",
-);
+const { READ_CV_BUSY_RETRY_MS, RUN_AI_BUSY_RETRY_MS, RUN_AI_RETRY_MS } =
+  loadTsxModule("apps/desktop/src/screening/orchestrator.ts");
 if (!hadWindow) {
   delete globalThis.window;
 }
@@ -159,14 +161,14 @@ test("useRunAiQueue immediately advances to the next ready row after AI_BUSY wit
 });
 
 test("useRunAiQueue schedules a wake-up timer when all remaining rows are parked and clears it on unmount", async () => {
-  const realDateNow = Date.now;
+  const realPerformanceNow = performance.now;
   const realSetTimeout = globalThis.setTimeout;
   const realClearTimeout = globalThis.clearTimeout;
   const drain = () => new Promise((resolve) => realSetTimeout(resolve, 25));
 
   let fakeNow = 1_000_000;
   const scheduled = [];
-  Date.now = () => fakeNow;
+  performance.now = () => fakeNow;
   globalThis.setTimeout = (fn, delay) => {
     const entry = { fn, delay, cleared: false };
     scheduled.push(entry);
@@ -240,7 +242,7 @@ test("useRunAiQueue schedules a wake-up timer when all remaining rows are parked
   } finally {
     view?.unmount();
     view2?.unmount();
-    Date.now = realDateNow;
+    performance.now = realPerformanceNow;
     globalThis.setTimeout = realSetTimeout;
     globalThis.clearTimeout = realClearTimeout;
   }
@@ -324,14 +326,14 @@ test("runBoardAi binds its Idempotency-Key to the board row's ai_job and rotates
 });
 
 test("useRunAiQueue reuses Idempotency-Key after a 503 while ai_job is unchanged, then rotates once the board shows a failed job", async () => {
-  const realDateNow = Date.now;
+  const realPerformanceNow = performance.now;
   const realSetTimeout = globalThis.setTimeout;
   const realClearTimeout = globalThis.clearTimeout;
   const drain = () => new Promise((resolve) => realSetTimeout(resolve, 25));
 
   let fakeNow = 2_000_000;
   const scheduled = [];
-  Date.now = () => fakeNow;
+  performance.now = () => fakeNow;
   globalThis.setTimeout = (fn, delay) => {
     const entry = { fn, delay, cleared: false };
     scheduled.push(entry);
@@ -396,7 +398,7 @@ test("useRunAiQueue reuses Idempotency-Key after a 503 while ai_job is unchanged
     assert.notEqual(sent[2].key, sent[0].key);
   } finally {
     view?.unmount();
-    Date.now = realDateNow;
+    performance.now = realPerformanceNow;
     globalThis.setTimeout = realSetTimeout;
     globalThis.clearTimeout = realClearTimeout;
   }
@@ -1509,14 +1511,14 @@ test("ScreeningBoardPage records a row failure, clears queueBusy, and returns po
 });
 
 test("useRunAiQueue remembers AI-queued rows until the board shows ai_job across working and park-timer reruns", async () => {
-  const realDateNow = Date.now;
+  const realPerformanceNow = performance.now;
   const realSetTimeout = globalThis.setTimeout;
   const realClearTimeout = globalThis.clearTimeout;
   const drain = () => new Promise((resolve) => realSetTimeout(resolve, 25));
 
   let fakeNow = 3_000_000;
   const scheduled = [];
-  Date.now = () => fakeNow;
+  performance.now = () => fakeNow;
   globalThis.setTimeout = (fn, delay) => {
     const entry = { fn, delay, cleared: false };
     scheduled.push(entry);
@@ -1701,7 +1703,7 @@ test("useRunAiQueue remembers AI-queued rows until the board shows ai_job across
     assert.equal(sent[4].appId, "app-1");
   } finally {
     view?.unmount();
-    Date.now = realDateNow;
+    performance.now = realPerformanceNow;
     globalThis.setTimeout = realSetTimeout;
     globalThis.clearTimeout = realClearTimeout;
   }
@@ -2878,5 +2880,136 @@ test("ScreeningBoardPage drops queue failures and skips askAll reads or AI once 
   } finally {
     if (prevDocument === undefined) delete globalThis.document;
     else globalThis.document = prevDocument;
+  }
+});
+
+test("Y4-02: useRunAiQueue and intakePorts ignore wall-clock rollbacks on parked retries", async () => {
+  const realDateNow = Date.now;
+  const realPerformanceNow = performance.now;
+  const realSetTimeout = globalThis.setTimeout;
+  const realClearTimeout = globalThis.clearTimeout;
+  const drain = () => new Promise((resolve) => realSetTimeout(resolve, 25));
+
+  let wallNow = 1_800_000_000_000;
+  let monoNow = 10_000;
+  const scheduled = [];
+  Date.now = () => wallNow;
+  performance.now = () => monoNow;
+  globalThis.setTimeout = (fn, delay) => {
+    const entry = { fn, delay, cleared: false };
+    scheduled.push(entry);
+    return entry;
+  };
+  globalThis.clearTimeout = (entry) => {
+    if (entry && typeof entry === "object") entry.cleared = true;
+  };
+
+  let view;
+  try {
+    const extracts = [];
+    const session = fakeBoardSession({
+      getHandler: async (apiPath) =>
+        apiPath === "/staff/v1/candidates/{candidate_id}"
+          ? { response: { ok: true, status: 200 }, data: { revision: 2 } }
+          : { response: { ok: false, status: 404 }, error: {} },
+      postHandler: async (apiPath, options) => {
+        if (apiPath.endsWith("/extraction")) {
+          extracts.push(options.params.path.document_id);
+          if (extracts.length === 1) {
+            return {
+              response: { ok: false, status: 503 },
+              error: {
+                code: "PDF_EXTRACTION_BUSY",
+                message: "Đang đọc CV khác.",
+              },
+            };
+          }
+          return {
+            response: { ok: true, status: 200 },
+            data: { state: "complete" },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+
+    const row = {
+      ...boardRow("app-1"),
+      rubric_matches_run: true,
+      ai_job: {
+        id: "job-1",
+        state: "completed",
+        source_document_id: "doc-app-1",
+      },
+      ai_proposal: { source_state: "current" },
+      document: {
+        document_id: "doc-app-1",
+        upload: "ready",
+        extraction: "pending",
+      },
+    };
+    const board = { run: { id: "run-clock-1", title: "Lô" }, items: [row] };
+    const scope = {
+      all: false,
+      asked: new Map(),
+      readOnly: new Set(["app-1"]),
+    };
+    let queuedCount = 0;
+    const onQueued = () => {
+      queuedCount += 1;
+    };
+    view = mount(QueueHarness, {
+      session,
+      board,
+      active: true,
+      scope,
+      working: null,
+      onQueued,
+    });
+    await drain();
+
+    assert.deepEqual(extracts, ["doc-app-1"]);
+    const firstTimer = scheduled.filter((entry) => !entry.cleared);
+    assert.equal(firstTimer.length, 1);
+    assert.equal(firstTimer[0].delay, READ_CV_BUSY_RETRY_MS);
+
+    // Roll wall clock back 30 days (> 2^31-1 ms); monotonic clock moves +1s.
+    wallNow -= 30 * 86_400_000;
+    monoNow += 1_000;
+    view.rerender({
+      session,
+      board,
+      active: true,
+      scope,
+      working: "app-other",
+      onQueued,
+    });
+    await drain();
+
+    const activeTimers = scheduled.filter((entry) => !entry.cleared);
+    assert.equal(activeTimers.length, 1);
+    assert.equal(activeTimers[0].delay, READ_CV_BUSY_RETRY_MS - 1_000);
+
+    // Advancing monotonic time by the remaining wait wakes the queue.
+    monoNow += READ_CV_BUSY_RETRY_MS - 1_000;
+    activeTimers[0].fn();
+    await drain();
+    assert.deepEqual(extracts, ["doc-app-1", "doc-app-1"]);
+    assert.equal(queuedCount, 1);
+
+    // intakePorts.now() also uses monotonic time, ignoring wall-clock jumps.
+    const ports = intakePorts(session, {
+      runId: "run-clock-1",
+      positionId: "pos-1",
+      candidate: {},
+      progressIntervalMs: 1000,
+    });
+    assert.equal(ports.now(), monoNow);
+  } finally {
+    view?.unmount();
+    Date.now = realDateNow;
+    performance.now = realPerformanceNow;
+    globalThis.setTimeout = realSetTimeout;
+    globalThis.clearTimeout = realClearTimeout;
   }
 });

@@ -579,13 +579,32 @@ export function hasPendingBoardProposal(row: BoardRow): boolean {
   return true;
 }
 
+/** Whether an unconfirmed row still needs an AI run on the run's rubric for the
+ * current CV: no AI job on the run's rubric, a completed job from an earlier CV,
+ * or (when staff explicitly ask) a failed job. A row with a queued, running or
+ * completed job for the current CV never needs AI or an auto-read for AI. */
+export function needsAi(row: BoardRow, includeFailed = false): boolean {
+  if (row.confirmed) return false;
+  if (!row.ai_job || aiJobStaleForCv(row)) return true;
+  return includeFailed && row.ai_job.state === "failed";
+}
+
+/** Whether an unconfirmed row already has a usable AI proposal on the current CV
+ * and does not need an AI run, so only a current-parser CV reading may be missing. */
+function proposalWithoutAiNeed(row: BoardRow): boolean {
+  return hasPendingBoardProposal(row) && !needsAi(row, true);
+}
+
+/** Rows needing a CV re-read after a parser update while keeping their AI proposal. */
+export function needsRereadOnly(row: BoardRow): boolean {
+  return proposalWithoutAiNeed(row) && readableNow(row, true);
+}
+
 /** Rows the AI has not read for the current CV on the run's rubric yet and could
  * read now: an unconfirmed row with a readable CV and either no job on the run's
  * rubric or a completed job from an earlier CV (a failed job waits for staff). */
 export function needsRunAi(row: BoardRow): boolean {
-  return (
-    !row.confirmed && (!row.ai_job || aiJobStaleForCv(row)) && readableCv(row)
-  );
+  return needsAi(row) && readableCv(row);
 }
 
 /** The rows staff sent to the AI together, by application, each with the AI job the
@@ -595,32 +614,42 @@ export type AskedRows = ReadonlyMap<string, string | null>;
 /** Staff asked for this row and no newer job has answered them yet. */
 function stillAsked(row: BoardRow, asked: AskedRows): boolean {
   return (
-    !row.confirmed && asked.get(row.application_id) === (row.ai_job?.id ?? null)
+    needsAi(row, true) &&
+    asked.get(row.application_id) === (row.ai_job?.id ?? null)
   );
 }
 
-/** What the queue does by itself: the whole run (a rescore run) and the rows staff asked
- * for. */
-export type QueueScope = Readonly<{ all: boolean; asked: AskedRows }>;
+/** What the queue does by itself: the whole run (a rescore run), the rows staff asked
+ * for AI, and rows staff asked to re-read without running AI. */
+export type QueueScope = Readonly<{
+  all: boolean;
+  asked: AskedRows;
+  readOnly?: ReadonlySet<string>;
+}>;
 
 /** The queue asks the AI for this row now. */
 export function queueAsks(row: BoardRow, scope: QueueScope): boolean {
   return (
-    (scope.all && needsRunAi(row)) ||
-    (stillAsked(row, scope.asked) && readableCv(row))
+    readableCv(row) &&
+    ((scope.all && needsAi(row)) || stillAsked(row, scope.asked))
   );
 }
 
-/** The queue reads this row's CV before the AI can be asked. */
+/** The queue reads this row's CV: before asking the AI, or when staff asked to
+ * re-read upgraded CVs without running AI. */
 export function queueReads(
   row: BoardRow,
   scope: QueueScope,
   retrying: boolean,
 ): boolean {
-  if (scope.all && !row.confirmed && readableNow(row, retrying)) return true;
-  return (
+  if (scope.all && needsAi(row) && readableNow(row, retrying)) return true;
+  if (
     stillAsked(row, scope.asked) &&
     readableNow(row, retrying || row.document.extraction === "failed")
+  )
+    return true;
+  return (
+    scope.readOnly?.has(row.application_id) === true && needsRereadOnly(row)
   );
 }
 
@@ -654,13 +683,14 @@ export function rowActions(
   const unread = awaitsReading(row) || row.document.extraction === "failed";
   const rerun = state.canWrite && !unread && row.ai_job?.state === "failed";
   const ask = byHand && needsRunAi(row);
+  const autoReads = state.autoQueue && needsAi(row);
   const read =
     unread &&
     row.document.document_id !== null &&
     (byHand ||
       (state.canWrite &&
         !state.intakeActive &&
-        row.document.extraction === "failed"));
+        (row.document.extraction === "failed" || !autoReads)));
   return { rerun, ask, read };
 }
 
@@ -671,6 +701,17 @@ export function needsStaff(row: BoardRow, actions: RowActions): boolean {
     actions.ask ||
     actions.read ||
     row.document.extraction === "unreadable"
+  );
+}
+
+/** Rows eligible for the bulk "Chạy AI cho N hồ sơ" action. */
+export function askableRows(groups: readonly PendingGroup[]): BoardRow[] {
+  return groups.flatMap(({ items }) =>
+    items.flatMap(({ row, actions }) =>
+      (actions.rerun || actions.ask || actions.read) && needsAi(row, true)
+        ? [row]
+        : [],
+    ),
   );
 }
 
@@ -820,6 +861,17 @@ export type QueueStepMark =
   | Readonly<{ step: "read"; documentId: string | null }>
   | Readonly<{ step: "ai"; jobId: string | null }>;
 
+/** Whether the row's current CV has a finished reading under the current parser. */
+export function hasCurrentReading(row: BoardRow): boolean {
+  const { document } = row;
+  return (
+    document.upload === "ready" &&
+    (document.extraction === "complete" ||
+      document.extraction === "partial" ||
+      document.extraction === "unreadable")
+  );
+}
+
 /** Whether a CV reading step has reached a final state (or the CV changed/left),
  * leaving `"failed"` and `"running"` open so neither real read failures nor
  * in-flight reads are dropped early. */
@@ -832,11 +884,7 @@ export function readStepSettled(
   if (document.upload !== "ready" || document.document_id === null) return true;
   if (documentId !== undefined && document.document_id !== documentId)
     return true;
-  return (
-    document.extraction === "complete" ||
-    document.extraction === "partial" ||
-    document.extraction === "unreadable"
-  );
+  return hasCurrentReading(row);
 }
 
 /** Whether a recorded row-level queue failure is superseded by the current board row. */
@@ -1049,10 +1097,19 @@ export function progressText(row: BoardRow, now?: number): string {
   if (document.upload === "receiving") return "Đang tải CV lên";
   if (document.upload === "held")
     return "CV đang chờ hoặc không qua kiểm tra an toàn, chưa đọc được";
+  const currentProposal =
+    hasPendingBoardProposal(row) ||
+    (job?.state === "completed" &&
+      !aiJobStaleForCv(row) &&
+      row.ai_proposal?.source_state !== "replaced" &&
+      row.ai_proposal?.source_state !== "unavailable");
   // "pending": no reading under the current parser yet (one may be about to start).
   if (document.extraction === null || document.extraction === "pending")
-    return "Chờ đọc CV";
-  if (document.extraction === "running") return "Đang đọc CV";
+    return currentProposal ? "Có đề xuất AI · cần đọc lại CV" : "Chờ đọc CV";
+  if (document.extraction === "running")
+    return currentProposal ? "Có đề xuất AI · đang đọc lại CV" : "Đang đọc CV";
+  if (document.extraction === "failed" && currentProposal)
+    return "Có đề xuất AI · chưa đọc lại được CV";
   if (document.extraction === "unreadable" || document.extraction === "failed")
     return "Không đọc được CV, cần chấm tay";
   if (!job) {

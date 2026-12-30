@@ -15,6 +15,7 @@ from uuid import uuid4
 import pytest
 from conftest import AuthWorkspace
 from cv_api import pdf_extraction
+from cv_api.app import create_app
 from cv_api.authentication import Authentication
 from cv_foundation.database import Transaction, configured_database
 from cv_foundation.rubric_contracts import EXACT_TOTAL_CHARACTERS
@@ -225,6 +226,101 @@ def test_facts_a_later_reading_replaced_ask_for_no_citation(
             (later,),
         )
     assert checked(api.get(url, headers=h))["reviewable_facts"] == 0
+    checked(rate(api, case, url, 3, []), 201)
+
+
+def test_rereading_with_a_new_parser_retires_old_reviews_and_keeps_saved_assessments(
+    scenario: Scenario, client: TestClient
+) -> None:
+    """After a parser upgrade, re-reading a CV retires confirmed facts from the earlier reading so
+    only the latest reading's reviews are usable, while saved assessments keep their citations."""
+    api, case = client, scenario
+    h = headers(case.business.recruiter)
+    url = application(api, case)
+    _, extraction, old_cited = reviewed_cv(api, case)
+    old_status = checked(api.get(extraction + "?revision=1", headers=h))
+    checked(rate(api, case, url, 3, [old_cited]), 201)
+    before = checked(api.get(url, headers=h))
+    assert [fact["review_id"] for fact in before["facts"]] == [old_cited]
+    assert before["reviewable_facts"] > 0
+
+    settings = case.settings()
+    limits = settings.resources.model_copy(
+        update={"max_text_characters": settings.resources.max_text_characters - 1}
+    )
+    with TestClient(
+        create_app(settings.model_copy(update={"resources": limits})),
+        base_url=str(case.workspace.client.base_url),
+    ) as upgraded:
+        refusal(
+            upgraded.get(extraction + "/facts?revision=1", headers=h),
+            409,
+            "FACT_EXTRACTION_REQUIRED",
+        )
+        again = checked(
+            upgraded.post(extraction + "?revision=1", headers=headers(case.business.recruiter))
+        )
+        assert again["state"] == "complete"
+        assert again["definition_digest"] != old_status["definition_digest"]
+
+        after_reread = checked(upgraded.get(url, headers=h))
+        assert after_reread["facts"] == []
+        assert after_reread["reviewable_facts"] > 0
+        # The saved assessment keeps the citation it was recorded with.
+        assert after_reread["history"] == before["history"]
+        refusal(
+            rate(upgraded, case, url, 3, [old_cited], expected=1),
+            409,
+            "ASSESSMENT_EVIDENCE_INVALID",
+        )
+
+        new_facts = checked(upgraded.get(extraction + "/facts?revision=1", headers=h))["facts"]
+        [item] = [fact["item"] for fact in new_facts if fact["assertion"]["kind"] == "quantity"]
+        confirmed = review(
+            upgraded, case, extraction, item, {"expected_revision": 0, "decision": "confirmed"}
+        )
+        new_cited = checked(confirmed, 201)["review"]["id"]
+        assert new_cited != old_cited
+
+        after_confirm = checked(upgraded.get(url, headers=h))
+        assert [fact["review_id"] for fact in after_confirm["facts"]] == [new_cited]
+        saved = checked(rate(upgraded, case, url, 3, [new_cited], expected=1), 201)["assessment"]
+        assert [ev["review_id"] for ev in saved["ratings"][0]["evidence"]] == [new_cited]
+        final = checked(upgraded.get(url, headers=h))
+        assert [entry["revision"] for entry in final["history"]] == [2, 1]
+        assert final["history"][1] == before["history"][0]
+
+
+def test_confirmed_fact_of_replaced_reading_becomes_unusable_when_new_reading_has_no_facts(
+    scenario: Scenario, client: TestClient
+) -> None:
+    """When a later reading produces no reviewable facts, confirmed facts from the earlier reading
+    are retired too, so staff cannot cite them and attestation applies again."""
+    api, case = client, scenario
+    h = headers(case.business.recruiter)
+    url = application(api, case)
+    _, _, old_cited = reviewed_cv(api, case)
+    assert [fact["review_id"] for fact in checked(api.get(url, headers=h))["facts"]] == [old_cited]
+
+    later = "f" * 64
+    with case.workspace.connect() as db:
+        db.execute(
+            """INSERT INTO cv.staff_pdf_extraction
+            SELECT (jsonb_populate_record(e,jsonb_build_object('definition_digest',%s::text,
+             'result',jsonb_set(e.result,'{assertions}','[]')))).*
+            FROM cv.staff_pdf_extraction e""",
+            (later,),
+        )
+        db.execute(
+            """INSERT INTO cv.staff_pdf_parse_attempt
+            SELECT (jsonb_populate_record(r,jsonb_build_object('definition_digest',%s::text,
+             'id',gen_random_uuid(),'closed_at',r.closed_at + interval '1 second'))).*
+            FROM cv.staff_pdf_parse_attempt r""",
+            (later,),
+        )
+    after = checked(api.get(url, headers=h))
+    assert (after["facts"], after["reviewable_facts"]) == ([], 0)
+    refusal(rate(api, case, url, 3, [old_cited]), 409, "ASSESSMENT_EVIDENCE_INVALID")
     checked(rate(api, case, url, 3, []), 201)
 
 

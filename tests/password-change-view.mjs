@@ -1709,8 +1709,8 @@ test("Item #6: AppShell renders statusLabel when account is null, defaults to si
   const { staffLabel } = loadSsrModule("apps/desktop/src/accounts/view.ts");
   const baseProps = {
     route: "login",
-    collapsed: false,
-    onToggleCollapse: () => {},
+    sidebarPinned: true,
+    onToggleSidebarPin: () => {},
     theme: "light",
     onToggleTheme: () => {},
     onNavigate: () => {},

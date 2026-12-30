@@ -43,7 +43,11 @@ The owner reopened free-form local generation for one place only: the rubric ass
   UX-004, SEC-006, SEC-007, the public and connected parts of SEC-003, REL-007, REL-009,
   AI-008, AI-009, the server/web part of REL-008, and phases 26–29, the connected part of 37,
   and 42. `apps/web` stays in the repository unused. A future online edition needs a new
-  owner-approved scope.
+  owner-approved scope. Narrow outbound network exceptions on explicit user action or opt-in:
+  downloading the pinned AI models, checking for application updates, and clicking "Lấy thông tin
+  GitHub" to read public profile and repository data of a GitHub account linked in a CV (sending
+  only the account name and returned repository names, never CV text, never persisted, never
+  scored; AI summarisation runs locally on the machine).
 - **Full offline installer (2026-12-08).** Phases 34–36 and 40 stay required: the desktop
   supervises its own PostgreSQL and API, runs a first-run setup, and ships as a per-user NSIS
   installer and a portable build made on GitHub-hosted Windows Actions. The API keeps
@@ -65,7 +69,9 @@ Following the owner's decision of 2026-12-15 on the redesign proposals:
 
 - **Dropped, not deferred.** The product stays on one offline machine: no AI worker over the LAN,
   no Tailscale or HTTPS bridge, no workstation monitoring, MachineGuid, online status or IP
-  address, and no Windows notifications.
+  address, and no Windows notifications. Narrow user-initiated outbound reads (model downloads,
+  update checks, and public GitHub lookups for an account linked in a CV—memory-only and never
+  scored) are the only exceptions.
 - **Permissions.** No later work may remove a permission that staff have today.
 - **Position hub screen ("Trung tâm vị trí").** Put off; not started.
 

@@ -57,10 +57,11 @@ import { clientConfiguration } from "./client-configuration";
 import { buildNavGroups } from "./nav-groups";
 import {
   buildBreadcrumbTrail,
-  loadSidebarCollapsed,
-  resolveEffectiveSidebarCollapsed,
-  saveSidebarCollapsed,
+  loadSidebarPinned,
+  resolveContentWidth,
+  saveSidebarPinned,
 } from "./shell-preferences";
+import { FullscreenShortcut } from "./fullscreen";
 import {
   CandidateSection,
   PositionsSection,
@@ -152,6 +153,7 @@ function ActiveShell() {
       progressIntervalMs={configuration.company_ui.session_recheck_ms}
     >
       <UnsavedDraftProvider>
+        <FullscreenShortcut />
         <Shell />
       </UnsavedDraftProvider>
     </PdfUploads>
@@ -184,12 +186,7 @@ function Shell() {
   const [passwordChangedNotice, setPasswordChangedNotice] = useState("");
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [firstRunModels, setFirstRunModels] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
-    loadSidebarCollapsed(),
-  );
-  const [reviewSidebarOverride, setReviewSidebarOverride] = useState<
-    boolean | null
-  >(null);
+  const [sidebarPinned, setSidebarPinned] = useState(() => loadSidebarPinned());
   const [unassessedCount, setUnassessedCount] = useState(0);
 
   useEffect(() => {
@@ -207,10 +204,7 @@ function Shell() {
         : navigation.page
     : "login";
   const isReviewDetail = page === "review" && Boolean(navigation.applicationId);
-
-  useEffect(() => {
-    setReviewSidebarOverride(null);
-  }, [isReviewDetail]);
+  const hasScreeningRun = page === "screening" && Boolean(navigation.runId);
 
   useEffect(() => {
     document.title = passwordChangeRequired
@@ -308,17 +302,13 @@ function Shell() {
     go(hash);
   }
 
-  const handleToggleSidebarCollapse = useCallback(() => {
-    if (isReviewDetail) {
-      setReviewSidebarOverride((prev) => !(prev ?? true));
-      return;
-    }
-    setSidebarCollapsed((prev) => {
+  const handleToggleSidebarPin = useCallback(() => {
+    setSidebarPinned((prev) => {
       const next = !prev;
-      saveSidebarCollapsed(next);
+      saveSidebarPinned(next);
       return next;
     });
-  }, [isReviewDetail]);
+  }, []);
 
   const {
     searchHits,
@@ -407,16 +397,16 @@ function Shell() {
         hasReviewDetail: isReviewDetail,
         hasCandidateDetail:
           page === "profile" && Boolean(navigation.candidateId),
-        hasScreeningRun: page === "screening" && Boolean(navigation.runId),
+        hasScreeningRun,
         labels: staffLabels,
       }),
-    [page, isReviewDetail, navigation.candidateId, navigation.runId],
+    [page, isReviewDetail, navigation.candidateId, hasScreeningRun],
   );
-  const effectiveSidebarCollapsed = resolveEffectiveSidebarCollapsed(
-    sidebarCollapsed,
-    isReviewDetail,
-    reviewSidebarOverride,
-  );
+  const contentWidth = resolveContentWidth({
+    page,
+    hasReviewDetail: isReviewDetail,
+    hasScreeningRun,
+  });
   const mandatorySessionId = sessionId ?? null;
   const showFirstRunModels =
     firstRunModels &&
@@ -435,8 +425,9 @@ function Shell() {
     <AppShell
       route={page}
       breadcrumbTrail={breadcrumbTrail}
-      collapsed={effectiveSidebarCollapsed}
-      onToggleCollapse={handleToggleSidebarCollapse}
+      sidebarPinned={sidebarPinned}
+      onToggleSidebarPin={handleToggleSidebarPin}
+      contentWidth={contentWidth}
       theme={resolvedTheme}
       onToggleTheme={() => {
         updatePreferences({

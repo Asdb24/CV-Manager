@@ -3,8 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   IconAlertTriangle,
-  IconLayoutSidebarLeftCollapse,
-  IconLayoutSidebarLeftExpand,
   IconMenu2,
   IconMoon,
   IconSearch,
@@ -16,6 +14,7 @@ import { skipToContent } from "../reference/skip-to-content";
 import { BrandLogo } from "./BrandLogo";
 import { QuickSearchDialog } from "./app-shell/quick-search";
 import { OPEN_MODAL } from "./open-modal";
+import { DesktopSidebar } from "./app-shell/desktop-sidebar";
 import { SidebarNavContent } from "./app-shell/sidebar";
 import type {
   AppQuickRoute,
@@ -57,17 +56,30 @@ export type {
   AppNavItem,
   AppQuickRoute,
   AppSearchHit,
+  AppShellContentWidth,
   AppShellProps,
   StaffRoute,
 } from "./app-shell/types";
 
 export const STAFF_NAV_LABELS: Record<StaffRoute, string> = staffLabels;
 
+// Matches Tailwind's lg breakpoint (64rem) where DesktopSidebar takes over.
+const DESKTOP_SIDEBAR_QUERY = "(min-width: 64rem)";
+
+function desktopSidebarMedia(): MediaQueryList | null {
+  if (typeof window === "undefined") return null;
+  const browserWindow: Partial<Pick<Window, "matchMedia">> = window;
+  return typeof browserWindow.matchMedia === "function"
+    ? browserWindow.matchMedia(DESKTOP_SIDEBAR_QUERY)
+    : null;
+}
+
 export function AppShell({
   route,
   breadcrumbTrail,
-  collapsed,
-  onToggleCollapse,
+  sidebarPinned,
+  onToggleSidebarPin,
+  contentWidth = "standard",
   theme,
   onToggleTheme,
   onNavigate,
@@ -122,6 +134,23 @@ export function AppShell({
       onCloseSearchRef.current?.();
     }
   }, [isAuthGate]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const media = desktopSidebarMedia();
+    if (!media) return;
+    if (media.matches) {
+      setMobileMenuOpen(false);
+      return;
+    }
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setMobileMenuOpen(false);
+    };
+    media.addEventListener("change", onChange);
+    return () => {
+      media.removeEventListener("change", onChange);
+    };
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     if (isAuthGate) return;
@@ -283,30 +312,22 @@ export function AppShell({
         </a>
 
         <div className="flex min-h-0 flex-1">
-          {/* Desktop Sidebar (strictly user-controlled via collapsed prop) */}
-          <aside
-            data-cv-screen=""
-            aria-label="Thanh điều hướng bên trái"
-            className={cn(
-              "sticky top-0 z-20 hidden h-dvh shrink-0 self-start overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:block",
-              collapsed ? "w-20" : "w-60",
-            )}
-          >
-            <SidebarNavContent
-              navGroups={navGroups}
-              route={route}
-              settingsLabel={STAFF_NAV_LABELS.settings}
-              isCompact={collapsed}
-              account={account}
-              role={role}
-              connection={connection}
-              connectionLost={connectionLost}
-              onNavigate={onNavigate}
-              onOpenLogout={() => {
-                setConfirmLogout(true);
-              }}
-            />
-          </aside>
+          <DesktopSidebar
+            pinned={sidebarPinned}
+            onTogglePin={onToggleSidebarPin}
+            mainId={mainId}
+            navGroups={navGroups}
+            route={route}
+            settingsLabel={STAFF_NAV_LABELS.settings}
+            account={account}
+            role={role}
+            connection={connection}
+            connectionLost={connectionLost}
+            onNavigate={onNavigate}
+            onOpenLogout={() => {
+              setConfirmLogout(true);
+            }}
+          />
 
           {/* Main Column */}
           <div className="flex min-w-0 flex-1 flex-col">
@@ -347,29 +368,6 @@ export function AppShell({
                     {connection}
                   </span>
                 )}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="hidden lg:inline-flex"
-                  aria-label={
-                    collapsed
-                      ? "Mở rộng thanh điều hướng"
-                      : "Thu gọn thanh điều hướng"
-                  }
-                  onClick={onToggleCollapse}
-                >
-                  {collapsed ? (
-                    <IconLayoutSidebarLeftExpand
-                      className="size-5"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <IconLayoutSidebarLeftCollapse
-                      className="size-5"
-                      aria-hidden="true"
-                    />
-                  )}
-                </Button>
                 <Breadcrumb>
                   <BreadcrumbList>
                     <BreadcrumbItem className="hidden xl:inline-flex">
@@ -446,7 +444,11 @@ export function AppShell({
             <main
               id={mainId}
               tabIndex={-1}
-              className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-4 py-5 outline-none focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring lg:px-6"
+              data-content-width={contentWidth}
+              className={cn(
+                "mx-auto w-full min-w-0 flex-1 px-4 py-5 outline-none focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring lg:px-6",
+                contentWidth === "standard" && "max-w-[1440px]",
+              )}
             >
               {/* Keep legacy workspace classes inside <main> so unmigrated screens stay styled. */}
               <div className="new-workspace live-workspace cv-shell-workspace">
@@ -463,10 +465,15 @@ export function AppShell({
             side="left"
             className="w-72 gap-0 overflow-hidden bg-sidebar p-0"
             onCloseAutoFocus={(event) => {
-              // Dismissed: back to the menu button. A chosen screen takes focus itself.
+              // Back to menu button, or main once DesktopSidebar takes over.
               event.preventDefault();
-              if (!drawerNavigatedRef.current) menuButtonRef.current?.focus();
+              const navigated = drawerNavigatedRef.current;
               drawerNavigatedRef.current = false;
+              if (navigated || document.querySelector(OPEN_MODAL)) return;
+              const target = desktopSidebarMedia()?.matches
+                ? document.getElementById(mainId)
+                : menuButtonRef.current;
+              target?.focus();
             }}
           >
             <SheetHeader className="sr-only">

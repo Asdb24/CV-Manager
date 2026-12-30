@@ -83,6 +83,7 @@ export {
   type AppNavItem,
   type AppQuickRoute,
   type AppSearchHit,
+  type AppShellContentWidth,
   type AppShellProps,
   type StaffRoute,
 } from "./components/AppShell";

@@ -19,6 +19,7 @@ import type { Candidate } from "../candidates/client";
 import { CONSENT_EXPIRED_NOTICE } from "../candidates/consent";
 import type { PdfTarget } from "../documents/client";
 import { usePdfFacts } from "../documents/facts";
+import { CvLinksBlindSection, CvLinksSection } from "../documents/links";
 import { CvAiSource, CvPageTarget } from "../documents/page-target";
 import { PdfPane } from "../documents/viewer";
 import { rememberScreen } from "../screen-memory";
@@ -473,7 +474,7 @@ export function ReviewScreen({
         </section>
         <div
           ref={work}
-          className="@container/review-work flex min-w-0 flex-col rounded-[var(--radius-card)] border border-border bg-card px-4 pt-3.5 pb-4 text-sm leading-[1.6] text-foreground shadow-[var(--shadow-panel,var(--shadow-card))] [&_.assessment-panel]:my-0 [&_.pdf-facts]:max-h-none! [&_.pdf-facts]:overflow-visible! [&_.pdf-facts]:p-0! [&_:is(p,h3,h4,td,dd)]:[overflow-wrap:anywhere]"
+          className="@container/review-work flex min-w-0 flex-col rounded-[var(--radius-card)] border border-border bg-card px-4 pt-3.5 pb-4 text-sm leading-[1.6] text-foreground shadow-[var(--shadow-panel,var(--shadow-card))] [&_.assessment-panel]:my-0 [&_.pdf-facts]:p-0! [&_:is(p,h3,h4,td,dd)]:[overflow-wrap:anywhere]"
         >
           <AssessmentPanel
             session={session}
@@ -488,7 +489,7 @@ export function ReviewScreen({
             onOpenCv={cv.openCv}
             facts={
               activeDocumentId !== null
-                ? (level) => (
+                ? (level, visible) => (
                     <div className="grid min-w-0 grid-cols-1 gap-4 [&>section]:mt-0">
                       <FactsTab
                         facts={factsState}
@@ -502,6 +503,17 @@ export function ReviewScreen({
                           });
                         }}
                       />
+                      {blindOn ? (
+                        <CvLinksBlindSection headingLevel={level} />
+                      ) : (
+                        <CvLinksSection
+                          session={session}
+                          target={target}
+                          documentId={activeDocumentId}
+                          headingLevel={level}
+                          active={visible}
+                        />
+                      )}
                       <TimelineSection
                         state={timeline.state}
                         retry={timeline.retry}

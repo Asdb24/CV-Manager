@@ -7,13 +7,22 @@ use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicPtr, Ordering};
 use std::time::{Duration, Instant};
 
+use windows::core::{Interface, BSTR};
+use windows::Win32::System::Com::{
+    CoCreateInstance, IDispatch, IServiceProvider, CLSCTX_LOCAL_SERVER,
+};
+use windows::Win32::System::Variant::VARIANT;
+use windows::Win32::UI::Shell::{
+    IShellBrowser, IShellDispatch2, IShellFolderViewDual, IShellWindows, SID_STopLevelBrowser,
+    ShellWindows, SVGIO_BACKGROUND, SWC_DESKTOP, SWFO_NEEDDISPATCH,
+};
 use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{
     CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, ERROR_INSUFFICIENT_BUFFER, HANDLE, HWND,
     LPARAM, WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationW;
-use windows_sys::Win32::System::Com::CoTaskMemFree;
+use windows_sys::Win32::System::Com;
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob, JobObjectBasicProcessIdList,
     JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject,
@@ -400,8 +409,59 @@ pub(crate) fn pick_folder(owner: isize, title: &str) -> Result<Option<String>, (
         }
         let mut path = [0u16; 1024];
         let ok = Shell::SHGetPathFromIDListW(pidl, path.as_mut_ptr()) != 0;
-        CoTaskMemFree(pidl.cast());
+        Com::CoTaskMemFree(pidl.cast());
         resolve_folder_path(ok, &path).map(Some)
+    }
+}
+
+struct ComApartment(bool);
+
+impl Drop for ComApartment {
+    fn drop(&mut self) {
+        if self.0 {
+            // SAFETY: balances the successful `CoInitializeEx` call on this thread.
+            unsafe { Com::CoUninitialize() };
+        }
+    }
+}
+
+/// Opens a web URL in the user's default browser, started by Windows Explorer. A browser this
+/// process started itself would join its job, and Windows would close it with the app.
+pub(crate) fn open_in_browser(url: &str) -> bool {
+    // SAFETY: no pointers but the reserved null one; balanced by `ComApartment`.
+    let hr = unsafe { Com::CoInitializeEx(null(), Com::COINIT_APARTMENTTHREADED as u32) };
+    let _com = ComApartment(hr >= 0);
+    explorer_open(url).is_ok()
+}
+
+/// The desktop's own `ShellExecute`, reached through its window in the running Explorer.
+fn explorer_open(url: &str) -> windows::core::Result<()> {
+    let mut desktop = 0;
+    // SAFETY: COM is initialized on this thread; `desktop` outlives the call that fills it.
+    unsafe {
+        let windows: IShellWindows = CoCreateInstance(&ShellWindows, None, CLSCTX_LOCAL_SERVER)?;
+        let browser: IShellBrowser = windows
+            .FindWindowSW(
+                &VARIANT::default(),
+                &VARIANT::default(),
+                SWC_DESKTOP,
+                &raw mut desktop,
+                SWFO_NEEDDISPATCH,
+            )?
+            .cast::<IServiceProvider>()?
+            .QueryService(&SID_STopLevelBrowser)?;
+        let view: IShellFolderViewDual = browser
+            .QueryActiveShellView()?
+            .GetItemObject::<IDispatch>(SVGIO_BACKGROUND)?
+            .cast()?;
+        let none = VARIANT::default();
+        view.Application()?.cast::<IShellDispatch2>()?.ShellExecute(
+            &BSTR::from(url),
+            &none,
+            &none,
+            &none,
+            &none,
+        )
     }
 }
 

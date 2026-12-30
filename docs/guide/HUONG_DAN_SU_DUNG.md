@@ -73,7 +73,9 @@ trở thành quản trị viên.
 > khẩu ở nơi an toàn trước khi bấm tạo, rồi tạo thêm một quản trị viên thứ hai (mục 5).
 
 Dữ liệu được lưu riêng trên máy và tài khoản Windows đang dùng, không gửi lên mạng. Ứng dụng chỉ
-dùng mạng để tải mô hình AI khi bạn bấm tải, và để hỏi phiên bản mới ([mục 18](#18-cài-đặt)).
+dùng mạng để tải mô hình AI khi bạn bấm tải, để hỏi phiên bản mới ([mục 18](#18-cài-đặt)), và để
+lấy dữ liệu công khai của tài khoản GitHub ghi trong CV khi bạn bấm **Lấy thông tin GitHub**
+([mục 10](#lấy-thông-tin-github)).
 
 1. Mở ứng dụng. Trước hết một cửa sổ nhỏ hiện "Đang mở ứng dụng…". Lần đầu mở có thể mất vài
    phút để chuẩn bị cơ sở dữ liệu. Sau đó cửa sổ chính mở và có thể hiện "Đang mở không gian làm
@@ -140,8 +142,13 @@ Lưu ý:
 - Nút tài khoản ghi chữ cái đầu, tên hiển thị (hoặc tên đăng nhập nếu chưa đặt tên hiển thị) và
   vai trò. Bấm vào sẽ mở **Cài đặt**. Tên hiển thị mới của chính bạn hiện ở nút này từ lần đăng
   nhập sau.
-- Nút **Thu gọn thanh điều hướng** đổi thanh bên thành cột biểu tượng. Nút hình mặt trời hoặc mặt
-  trăng ở góc phải trên cùng đổi giữa giao diện sáng và tối.
+- Menu bên trái thu gọn thành cột biểu tượng, vẫn hiện số hồ sơ chưa chấm và số tin chưa đọc. Đưa
+  chuột vào, hoặc đi tới bằng phím **Tab**, thì menu mở ra đè lên nội dung; đưa chuột ra hoặc bấm
+  **Esc** thì menu thu lại. Muốn menu luôn mở, bấm **Ghim menu** cạnh tên phần mềm; bấm **Bỏ ghim
+  menu** để trở lại như cũ.
+- Cửa sổ mở sẵn ở cỡ lớn nhất. Bấm **F11** để dùng toàn màn hình, bấm **F11** lần nữa để thoát.
+- Bảng kết quả sàng lọc và màn **Chấm điểm** dùng hết bề ngang cửa sổ.
+- Nút hình mặt trời hoặc mặt trăng ở góc phải trên cùng đổi giữa giao diện sáng và tối.
 - **Tìm nhanh** ở góc phải trên cùng (hoặc phím Ctrl+K) tìm ứng viên, công ty, vị trí, hồ sơ và
   mở thẳng một màn. Ứng viên và công ty được tìm trong toàn bộ dữ liệu; vị trí và hồ sơ ứng tuyển
   chỉ được tìm trong số gần đây. Khi đang bật **Ẩn tên khi chấm**, ô này không tìm theo tên thật của ứng viên.
@@ -746,8 +753,9 @@ Giới hạn:
 - Tối đa 10 MB và 100 trang mỗi tệp.
 - Hàng đợi nhận tối đa 16 tệp.
 - PDF phải có lớp chữ. Ảnh chụp hoặc bản scan không đọc được.
-- PDF có mật khẩu, liên kết, biểu mẫu hoặc nội dung tương tác bị từ chối. Với trường hợp sau,
-  mở CV, chọn In → Microsoft Print to PDF để lưu thành bản PDF mới, rồi tải bản đó lên.
+- PDF có mật khẩu, biểu mẫu, liên kết không an toàn hoặc nội dung tương tác bị từ chối (liên kết
+  web, email và điện thoại thông thường được nhận). Với trường hợp bị từ chối, mở CV, chọn In →
+  Microsoft Print to PDF để lưu thành bản PDF mới, rồi tải bản đó lên.
 
 Mỗi CV hiện tên tệp và số trang ("{số} trang"; khi có từ hai phiên bản trở lên hiện thêm " · bản
 {n}"). Để ẩn một phiên bản, bấm **Gỡ** rồi **Gỡ tài liệu** trong hộp thoại. Để hiện lại, bấm **Khôi
@@ -758,7 +766,8 @@ khi dữ liệu ứng viên đã bị xóa.
 
 1. Bấm **Xem CV**. Dùng **Trang trước** và **Trang sau** để lật trang.
 2. CV được đọc tự động ngay sau khi tải lên. Ở khung **Thông tin trong CV**, chỉ cần bấm **Đọc CV**
-   nếu tài liệu chưa được đọc hoặc cần đọc lại.
+   nếu tài liệu chưa được đọc hoặc cần đọc lại. Phía dưới là mục **Đường dẫn trong CV** (xem bên
+   dưới).
 3. Với mỗi mục, bấm **Trang {n}** để xem chỗ trích, rồi chọn:
    - **Đúng** nếu máy đọc đúng CV (đổi thành `✓ Đã xác nhận`);
    - **Sửa** để nhập **Giá trị đúng**, rồi bấm **Lưu** (hoặc **Hủy**). Khi đổi một quyết định đã
@@ -775,6 +784,44 @@ quyết định sau.
 Thông tin đã xác nhận là bằng chứng để chọn mức khi chấm. Hãy xác nhận trước khi dùng đề xuất AI
 và trước khi chấm. Khi chấm tay hoặc chấm trực tiếp trên CV, mở màn hình **Chấm điểm** (xem
 [mục 13](#13-chấm-điểm)).
+
+### Đường dẫn trong CV
+
+Mục **Đường dẫn trong CV** hiện bên dưới **Thông tin trong CV**, ở cả khung **Xem CV** trong hồ sơ
+ứng viên lẫn tab **Thông tin trong CV** của màn **Chấm điểm**. Mục này liệt kê các địa chỉ web tìm
+thấy trong chữ CV và dưới liên kết bấm được (như chữ "Xem mã nguồn"), phân loại theo **GitHub**,
+**LinkedIn** và **Trang khác**, kèm số trang. Bấm **Mở** để mở địa chỉ bằng trình duyệt của máy,
+hoặc bôi đen để chép địa chỉ.
+
+- Đường dẫn chỉ lấy từ nội dung CV, chưa kiểm chứng; hãy xem kỹ địa chỉ trước khi mở.
+- Khi không tìm thấy địa chỉ nào, mục này ghi "Không tìm thấy đường dẫn trong nội dung CV." — ứng
+  dụng không kết luận ứng viên không có GitHub hay trang cá nhân.
+- Khi có trang không đọc được chữ (ví dụ trang ảnh chụp hoặc bố cục phần mềm không đọc được), mục
+  này ghi thêm "Có N trang phần mềm không đọc được chữ, đường dẫn ở đó có thể bị thiếu.", kể cả khi
+  danh sách trống.
+- Đường dẫn không được lưu trong cơ sở dữ liệu và không đưa vào đầu vào chấm điểm của AI.
+- Khi bật **Ẩn tên khi chấm**, cả mục này (gồm phần lấy thông tin GitHub) được ẩn và không gọi máy
+  chủ vì đường dẫn có thể lộ tên.
+
+### Lấy thông tin GitHub
+
+Khi mục **Đường dẫn trong CV** có đường dẫn tới một tài khoản GitHub, dưới dòng đầu tiên của mỗi tài
+khoản có nút **Lấy thông tin GitHub** (cùng một tài khoản xuất hiện nhiều lần trong CV chỉ hiện một
+nút). Nếu bạn không bấm, phần mềm không gửi yêu cầu nào lên mạng.
+
+- **Dữ liệu gửi đi:** chỉ tên tài khoản GitHub ghi trong CV và tên các kho công khai của tài khoản
+  đó (do GitHub trả về), để đọc hồ sơ công khai, danh sách dự án và tệp README từ `api.github.com`.
+- **Không gửi CV và không lưu lại:** phần mềm không gửi nội dung CV, họ tên hay thông tin liên hệ.
+  Hồ sơ công khai và phần **AI tóm tắt, chưa kiểm chứng** (do AI chạy tại máy viết từ mô tả và
+  README công khai, kèm câu gốc) chỉ giữ tạm trong bộ nhớ màn hình, không lưu vào cơ sở dữ liệu hay
+  ổ đĩa, và bị xóa ngay khi bạn đổi hồ sơ, đổi CV, bật **Ẩn tên khi chấm**, rời màn hình hoặc khi
+  không còn quyền xem hồ sơ.
+- **Chỉ để tham khảo:** dữ liệu công khai trên GitHub chưa được kiểm chứng là do ứng viên tự làm và
+  không tính vào điểm hay kết quả đánh giá.
+- **Giới hạn lượt lấy:** GitHub giới hạn **60 yêu cầu mỗi giờ cho mỗi mạng** (dùng chung cho các
+  máy đi qua cùng mạng Internet), và **mỗi lần lấy dùng tối đa 8 yêu cầu** (1 cho hồ sơ, 1 cho danh
+  sách dự án và tối đa 6 cho tệp README). Khi chạm giới hạn, phần mềm báo chờ khoảng một giờ rồi
+  bấm **Thử lại** hoặc **Lấy lại**.
 
 ---
 
@@ -926,21 +973,30 @@ Cách làm việc với bảng:
 2. Chấm và lưu. Nếu hồ sơ gắn cùng phiên bản bộ tiêu chí với lượt, hồ sơ chuyển sang nhóm **Đã
    chấm**. Hồ sơ gắn phiên bản khác vẫn ở nhóm **Chờ chấm**: dòng ghi "Đã chấm theo phiên bản {n}
    lúc …" và vẫn xếp theo ước tính AI.
-3. Khi còn từ hai hồ sơ AI chưa đọc xong (ví dụ ứng dụng bị đóng lúc AI đang chạy), đầu bảng có
-   nút **Chạy AI cho {n} hồ sơ**. Bấm một lần, ứng dụng gửi lần lượt mọi hồ sơ đó; CV nào cần đọc
-   lại thì được đọc lại trước. Giữ màn hình mở tới khi gửi xong.
+3. Khi còn từ hai hồ sơ chưa có gợi ý của AI (ví dụ ứng dụng bị đóng lúc AI đang chạy), đầu bảng
+   có nút **Chạy AI cho {n} hồ sơ**. Bấm một lần, ứng dụng gửi lần lượt mọi hồ sơ đó; CV nào cần
+   đọc lại thì được đọc lại trước. Hồ sơ đã có đề xuất AI của đúng CV hiện tại không bị chạy lại.
+   Giữ màn hình mở tới khi gửi xong.
 4. Muốn làm riêng một hồ sơ, bấm **Chạy lại AI**, **Đọc lại CV** hoặc **Chạy AI** ở dòng đó.
-5. Sau khi cập nhật ứng dụng, CV cũ có thể trở lại trạng thái "Chờ đọc CV" vì cách đọc CV đã
-   được sửa. Đọc lại bằng một trong hai cách trên. Đánh giá đã lưu không đổi.
+5. Sau khi cập nhật phần mềm, CV cũ có thể cần đọc lại vì cách đọc CV đã được sửa (đánh giá đã lưu
+   và đề xuất AI của CV hiện tại vẫn giữ nguyên):
+   - Hồ sơ chưa chấm đã có đề xuất AI hiện tình trạng "Có đề xuất AI · cần đọc lại CV", và đầu bảng
+     hiện dòng "{n} CV cần đọc lại sau khi cập nhật phần mềm. Đề xuất của AI vẫn giữ nguyên." kèm
+     nút **Đọc lại {n} CV**. Bấm nút này để đọc lại hàng loạt mà không chạy lại AI (giữ màn hình mở
+     tới khi xong); đọc xong có thể áp dụng đề xuất AI hàng loạt ngay.
+   - Hồ sơ chưa có đề xuất AI hiện "Chờ đọc CV"; đọc lại bằng **Chạy AI cho {n} hồ sơ** hoặc **Đọc
+     lại CV** ở từng dòng.
 
 #### Áp dụng đề xuất AI cho nhiều hồ sơ
 
 Khi có quyền ghi và trong mục **Chờ chấm** có hồ sơ đã có đề xuất AI dùng được, ngay trên bảng
 hiện thanh chọn nhanh:
 
-1. Đánh dấu từng hồ sơ cần áp dụng (chỉ các hàng có đề xuất AI dùng được mới có ô tích) hoặc đánh
-   dấu **Chọn tất cả ({n})** để chọn mọi hồ sơ áp dụng được trong cả lượt, kể cả hàng đang gập hay
-   chưa bấm **Hiện thêm**. Hồ sơ có nhãn **Nên đọc kỹ** không có ô tích: mở từng hồ sơ để chấm.
+1. Đánh dấu từng hồ sơ cần áp dụng (chỉ các hàng đã có đề xuất AI dùng được và đã đọc CV theo phiên
+   bản hiện tại mới có ô tích) hoặc đánh dấu **Chọn tất cả ({n})** để chọn mọi hồ sơ áp dụng được
+   trong cả lượt, kể cả hàng đang gập hay chưa bấm **Hiện thêm**. Hồ sơ có nhãn **Nên đọc kỹ**
+   không có ô tích: mở từng hồ sơ để chấm. Nếu có CV đang chờ đọc lại sau khi cập nhật phần mềm,
+   bấm **Đọc lại {n} CV** trước rồi chọn áp dụng.
 2. Bấm **Áp dụng đề xuất AI ({k})**.
 3. Đọc tóm tắt trong hộp thoại, đánh dấu ô **Tôi đã xem các CV này và đồng ý chấm theo đề xuất của
    AI**, rồi bấm **Áp dụng**. Trong lúc chạy có thể bấm **Dừng** (phần mềm dừng sau khi xong hồ sơ
@@ -1011,15 +1067,15 @@ Trên bảng lượt sàng lọc, bảng **Báo cáo**, tab **Hồ sơ** của v
 và danh sách **Hồ sơ đang chờ chấm** ở **Tổng quan**, hồ sơ mà AI đã đề xuất xong và chưa ai chấm
 hiện nút **Xem đề xuất**, các hồ sơ khác hiện **Chấm điểm**. Hai nút mở cùng một màn.
 
-Thanh bên thu gọn để nhường chỗ cho CV. Đầu trang có:
+Màn này dùng hết bề ngang cửa sổ để có chỗ cho CV. Đầu trang có:
 
 - Nút **{Giai đoạn} · Chuyển giai đoạn** để chuyển giai đoạn ngay trên màn chấm mà không mất phần
   điểm đang sửa dở (khi hồ sơ đã ở giai đoạn cuối với nhân viên tuyển dụng, chỉ hiện nhãn giai
   đoạn).
 - Tên ứng viên (bấm để mở hồ sơ ứng viên), vị trí và công ty.
 - Các nút: nhãn **Nên đọc kỹ** (nếu có gợi ý kiểm tra CV), **Ẩn tên khi chấm** (khi đang bật, nút
-  **Hiện lại tên ứng viên** nằm trên dải thông báo bên dưới đầu trang), **Phiếu phỏng vấn**, **In
-  hoặc lưu PDF**, và **Về lượt sàng lọc** (hoặc **Về danh sách chấm điểm**).
+  này đổi thành **Hiện lại tên ứng viên** và hiện dải thông báo bên dưới đầu trang), **Phiếu phỏng
+  vấn**, **In hoặc lưu PDF**, và **Về lượt sàng lọc** (hoặc **Về danh sách chấm điểm**).
 
 Khi đồng ý của ứng viên sắp hết hạn, đầu trang hiện dải cảnh báo thời hạn còn lại (kể cả khi đang
 bật **Ẩn tên khi chấm**) để bạn kịp chấm hoặc mở hồ sơ ứng viên gia hạn trước khi hết hạn.
@@ -1037,10 +1093,13 @@ chấm** để quay lại lưu, hoặc **Rời màn hình** để bỏ các thay
 
 Nếu hồ sơ chưa gắn bộ tiêu chí đã duyệt, hoặc hồ sơ đã lưu trữ, tab này chỉ cho xem.
 
-Nếu CV có thông tin chưa xác nhận, đầu tab hiện "CV có {n} thông tin chưa xem." kèm nút **Xác nhận
-máy đọc đúng {n} mục** (khi đang xem bản CV mới nhất) và nút **Xem từng mục** để mở tab **Thông
-tin trong CV**. Chỉ thông tin đã xác nhận mới chọn được làm bằng chứng. Khi chưa có thông tin nào
-được xác nhận, các nút **Dùng đề xuất** và **Dùng tất cả đề xuất** bị khóa.
+Nếu CV có thông tin chưa xác nhận, đầu tab hiện "CV có {n} thông tin chưa xem." kèm nhãn **CV bản
+{số}**, nút **Xác nhận máy đọc đúng {n} mục** và nút **Xem từng mục** để mở tab **Thông tin trong
+CV** (nếu đang xem bản cũ sẽ ghi thêm "Đây là bản CV cũ." kèm nút **Mở CV bản {mới nhất}**). Nếu
+CV cần đọc lại sau khi cập nhật phần mềm, đầu tab nhắc bấm **Đọc CV** ở tab **Thông tin trong CV**
+(hoặc mở bản CV khác nếu ứng viên có nhiều bản) kèm nút **Xem từng mục**. Chỉ thông tin đã xác nhận
+mới chọn được làm bằng chứng. Khi chưa có thông tin nào được xác nhận, các nút **Dùng đề xuất** và
+**Dùng tất cả đề xuất** bị khóa.
 
 #### Thanh tổng điểm
 
@@ -1165,8 +1224,9 @@ chấm tay được theo bộ tiêu chí.
 Tab này có cùng chức năng xác nhận thông tin máy đọc như ở
 [mục 10](#xem-cv-và-xác-nhận-thông-tin-máy-đọc), cộng bộ lọc **Tất cả**, **Chưa xem (n)** và lọc
 theo loại (**Kỹ năng**, **Thời lượng, con số**, **Thời gian làm việc**, **Học vấn**, **Mô tả công
-việc**). Phía dưới là **Dòng thời gian** (xem [mục 14](#dòng-thời-gian)). **Đúng** và **Bỏ** được
-lưu ngay khi bấm.
+việc**). Phía dưới lần lượt là **Đường dẫn trong CV** (xem [mục 10](#đường-dẫn-trong-cv) và
+[Lấy thông tin GitHub](#lấy-thông-tin-github)) và **Dòng thời gian** (xem
+[mục 14](#dòng-thời-gian)). **Đúng** và **Bỏ** được lưu ngay khi bấm.
 
 ### Tab Lịch sử
 
@@ -1224,6 +1284,8 @@ Khi bật:
   báo cáo in.
 - Cột trái hiện **Bản chữ AI đọc** thay cho PDF. Tên, liên hệ và các dòng có nhãn như tuổi, giới
   tính được thay bằng "[đã ẩn]".
+- Mục **Đường dẫn trong CV** (gồm phần lấy thông tin GitHub) được ẩn và không gọi máy chủ vì đường
+  dẫn có thể lộ tên.
 - Màn **So sánh** không mở tệp CV.
 
 Lưu ý:
@@ -1660,8 +1722,9 @@ việc bạn nên làm.
 - "Không tìm thấy chữ đọc được. Hãy chọn PDF có lớp văn bản." — dùng PDF xuất từ trình soạn thảo,
   không dùng ảnh chụp hay bản scan. Nếu không có, chấm tay và dùng **Tôi đã đọc CV và chấm theo CV
   này**.
-- "Tệp PDF có thể chứa liên kết, biểu mẫu hoặc nội dung tương tác…" — in CV ra Microsoft Print to
-  PDF rồi tải bản mới.
+- "Tệp PDF có biểu mẫu, liên kết không an toàn hoặc nội dung tương tác…" — các liên kết web,
+  email và điện thoại thông thường vẫn được nhận; nếu bị từ chối, in CV ra Microsoft Print to PDF
+  rồi tải bản mới.
 - "Tệp vượt giới hạn kích thước cho phép." / "Tệp PDF vượt giới hạn số trang." — dùng tệp dưới 10
   MB và 100 trang.
 - "Tệp PDF bị hỏng hoặc chưa đầy đủ." / "Dữ liệu tệp không có chữ ký định dạng PDF hợp lệ." — xuất

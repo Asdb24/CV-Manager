@@ -1,6 +1,6 @@
-import type { StaffRoute } from "@cv/ui";
+import type { AppShellContentWidth, StaffRoute } from "@cv/ui";
 
-export const SIDEBAR_COLLAPSED_STORAGE_KEY = "cv-manager-sidebar-collapsed";
+export const SIDEBAR_PINNED_STORAGE_KEY = "cv-manager-sidebar-pinned";
 export const GUIDE_CLOSED_STORAGE_KEY = "cv-manager-guide-closed";
 
 function browserStorage(): Storage | null {
@@ -39,30 +39,32 @@ export function saveFlag(
   }
 }
 
-export function loadSidebarCollapsed(
+export function loadSidebarPinned(
   storage?: Pick<Storage, "getItem"> | null,
 ): boolean {
-  return loadFlag(SIDEBAR_COLLAPSED_STORAGE_KEY, storage);
+  return loadFlag(SIDEBAR_PINNED_STORAGE_KEY, storage);
 }
 
-export function saveSidebarCollapsed(
-  collapsed: boolean,
+export function saveSidebarPinned(
+  pinned: boolean,
   storage?: Pick<Storage, "setItem"> | null,
 ): void {
-  saveFlag(SIDEBAR_COLLAPSED_STORAGE_KEY, collapsed, storage);
+  saveFlag(SIDEBAR_PINNED_STORAGE_KEY, pinned, storage);
 }
 
-/**
- * Review detail screens auto-collapse the sidebar for PDF + rubric width
- * without overwriting the user's saved collapsed preference.
- */
-export function resolveEffectiveSidebarCollapsed(
-  savedCollapsed: boolean,
-  isReviewDetail: boolean,
-  reviewOverride: boolean | null = null,
-): boolean {
-  if (isReviewDetail) return reviewOverride ?? true;
-  return savedCollapsed;
+/** Dense workspace views span the full window width; every other route keeps the 1440px cap. */
+export function resolveContentWidth(args: {
+  page: StaffRoute;
+  hasReviewDetail: boolean;
+  hasScreeningRun: boolean;
+}): AppShellContentWidth {
+  if (
+    (args.page === "screening" && args.hasScreeningRun) ||
+    (args.page === "review" && args.hasReviewDetail)
+  ) {
+    return "full";
+  }
+  return "standard";
 }
 
 export function buildBreadcrumbTrail(args: {

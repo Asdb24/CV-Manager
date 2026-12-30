@@ -65,7 +65,9 @@ function factsNoticeText({
   }
   if (shownHasNoFacts) {
     if (missing) {
-      return `CV${versionSuffix} chưa được đọc, các mục cần xem nằm ở bản CV khác.${oldVersionExtra}`;
+      return otherCount > 0
+        ? `CV${versionSuffix} chưa được đọc lại, bấm Đọc CV ở tab Thông tin trong CV hoặc mở bản CV khác.${oldVersionExtra}`
+        : `CV${versionSuffix} cần đọc lại, bấm Đọc CV ở tab Thông tin trong CV.${oldVersionExtra}`;
     }
     return otherCount > 0
       ? `CV${versionSuffix} không có thông tin máy đọc được, các mục cần xem nằm ở bản khác.${oldVersionExtra}`
@@ -463,7 +465,7 @@ export function AssessmentPanel({
   /** Changed by the host after CV items were reviewed beside the panel: read them again. */
   refreshKey: number;
   /** The CV's extracted items review, shown as the "Thông tin trong CV" tab. */
-  facts: ((level: HeadingLevel) => ReactNode) | null;
+  facts: ((level: HeadingLevel, visible: boolean) => ReactNode) | null;
   /** Shared extracted-items state for the CV currently shown beside the panel. */
   factsState: PdfFactsState | null;
   factsVersionNumber: number | null;
@@ -648,7 +650,7 @@ export function AssessmentPanel({
           </TabsContent>
           {facts && (
             <TabsContent ref={factsPanel} {...panel("facts")}>
-              {facts(inner)}
+              {facts(inner, tab === "facts")}
             </TabsContent>
           )}
           {integrity && (

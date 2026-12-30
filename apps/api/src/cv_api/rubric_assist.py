@@ -70,15 +70,45 @@ class RubricAssistRefusal(RuntimeError):
         self.reason = reason
 
 
-class RubricAssistReadiness:
-    """Why the assistant cannot run now, or None. Independent of the readiness of CV
-    assessments: a changed assessment prompt does not stop the assistant, nor the reverse.
-    It needs the runtime and the model files, hashed in the background like LocalAIReadiness:
-    both models, though the assistant runs AI 1 only, because the runner's Supervisor locates
-    every pinned model before it starts any (LocalAIPaths.resolve). And it needs a manifest that
-    pins this code's prompt version and digest."""
+class ModelTaskReadiness:
+    """Why an AI 1 model task (rubric draft, GitHub summary) cannot run now, or None.
+
+    Independent of the readiness of CV assessments: a changed assessment prompt does not stop a
+    model task, nor the reverse. It checks the runtime and both pinned model files, hashed in the
+    background like LocalAIReadiness, because the runner's Supervisor locates every pinned model
+    before it starts any (LocalAIPaths.resolve), and requires a live runner."""
 
     def __init__(self, settings: Settings, manifest: LocalAIManifest | None) -> None:
+        self._enabled = manifest is not None and settings.local_ai.enabled
+        # The assessment prompts are not this check's business: the manifest's own are passed.
+        self._files = LocalAIReadiness(settings, manifest, manifest.prompts if manifest else {})
+
+    def start(self) -> None:
+        """Start the first check of the files now rather than on the first request. The hash
+        cache is shared and locked, so each file is read once for every readiness check."""
+        if self._enabled:
+            self._files.current()
+
+    def reason(self, runner: AiJobRunner | None) -> str | None:
+        files = self._files.current()
+        if files.state != VerificationState.READY:
+            return files.code
+        if runner is None or not runner.alive:
+            return RUNNER_STOPPED
+        return None
+
+
+class RubricAssistReadiness:
+    """Why the assistant cannot run now, or None. Adds the assistant's own enable switch and
+    prompt-manifest check on top of `ModelTaskReadiness`."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        manifest: LocalAIManifest | None,
+        *,
+        tasks: ModelTaskReadiness | None = None,
+    ) -> None:
         self._enabled = (
             manifest is not None and settings.local_ai.enabled and settings.rubric_assistant.enabled
         )
@@ -86,26 +116,18 @@ class RubricAssistReadiness:
         self._qualified = self._enabled and qualified(
             Path(settings.rubric_assistant.manifest), settings.local_ai
         )
-        # The assessment prompts are not this check's business: the manifest's own are passed.
-        self._files = LocalAIReadiness(settings, manifest, manifest.prompts if manifest else {})
+        self._tasks = tasks if tasks is not None else ModelTaskReadiness(settings, manifest)
 
     def start(self) -> None:
-        """Start the first check of the files now rather than on the first request. The hash
-        cache is shared and locked, so each file is read once for both readinesses."""
         if self._enabled and self._qualified:
-            self._files.current()
+            self._tasks.start()
 
     def reason(self, runner: AiJobRunner | None) -> str | None:
         if not self._enabled:
             return DISABLED
         if not self._qualified:
             return PROMPT_MISMATCH
-        files = self._files.current()
-        if files.state != VerificationState.READY:
-            return files.code
-        if runner is None or not runner.alive:
-            return RUNNER_STOPPED
-        return None
+        return self._tasks.reason(runner)
 
 
 @dataclass(frozen=True)

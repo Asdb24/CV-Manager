@@ -30,7 +30,7 @@ import {
   showIntegrityBadge,
 } from "../applications/integrity";
 import { candidateRevision, type BoardRow } from "./client";
-import { hasPendingBoardProposal } from "./matching";
+import { hasCurrentReading, hasPendingBoardProposal } from "./matching";
 import { IntakeError } from "./orchestrator";
 
 export const EVIDENCE_CAP_OVERRIDE_REASON =
@@ -45,7 +45,11 @@ const CONNECTION_LOST = "Chưa nhận được kết quả. Kiểm tra kết n�
  * read closely is opened and scored on its own; the board works its labels out bit by bit,
  * so `applyProposalForApplication` asks again before it writes. */
 export function canApplyInBatch(row: BoardRow): boolean {
-  return hasPendingBoardProposal(row) && !showIntegrityBadge(row.integrity);
+  return (
+    hasPendingBoardProposal(row) &&
+    hasCurrentReading(row) &&
+    !showIntegrityBadge(row.integrity)
+  );
 }
 
 export type ApplyProposalTarget = Readonly<{

@@ -59,6 +59,7 @@ registerHooks({
         format: "module",
         shortCircuit: true,
         source: ts.transpileModule(readFileSync(new URL(url), "utf8"), {
+          fileName: url,
           compilerOptions: {
             target: ts.ScriptTarget.ES2022,
             module: ts.ModuleKind.ESNext,
@@ -1028,6 +1029,8 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
     "apps/desktop/src/compare/shortlist-model.ts",
     "apps/desktop/src/compare/shortlist-print.tsx",
     "apps/desktop/src/compare/table.tsx",
+    "apps/desktop/src/documents/links-model.ts",
+    "apps/desktop/src/documents/links.tsx",
     "apps/desktop/src/reports/list.tsx",
     "apps/desktop/src/reports/page.tsx",
     "apps/desktop/src/reports/position-applications.tsx",
@@ -1119,7 +1122,7 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
   assert.equal(headerSrc.includes("<Dialog"), false);
 });
 
-test("JOB_ERROR_MESSAGES covers every MESSAGES_VI code in supervisor.py except rubric-assistant-only codes", () => {
+test("JOB_ERROR_MESSAGES covers every MESSAGES_VI code in supervisor.py except those of the other AI tasks", () => {
   const supervisorSrc = readFileSync(
     path.join(REPO_ROOT, "apps/worker/src/cv_worker/local_ai/supervisor.py"),
     "utf8",
@@ -1128,7 +1131,11 @@ test("JOB_ERROR_MESSAGES covers every MESSAGES_VI code in supervisor.py except r
     /MESSAGES_VI\s*=\s*\{([\s\S]*?)\r?\n\}/u,
   );
   assert.ok(blockMatch, "MESSAGES_VI dictionary must exist in supervisor.py");
-  const excluded = new Set(["AI_TASK_BUSY", "RUBRIC_DRAFT_INPUT_TOO_LONG"]);
+  const excluded = new Set([
+    "AI_TASK_BUSY",
+    "RUBRIC_DRAFT_INPUT_TOO_LONG",
+    "GITHUB_SUMMARY_INPUT_TOO_LONG",
+  ]);
   const codes = [...blockMatch[1].matchAll(/^\s*"([A-Z0-9_]+)"\s*:/gmu)].map(
     (match) => match[1],
   );
@@ -12472,6 +12479,321 @@ test("scoring notice handles an empty newest CV with facts in an older version a
       view.unmount();
     }
   }
+});
+
+test("assessment panel tells staff to re-read CV when only one CV version exists and facts are missing", async () => {
+  const { AssessmentPanel: HarnessAssessmentPanel } = loadTsxModule(
+    "apps/desktop/src/applications/review/assessment-panel.tsx",
+  );
+  const noop = () => {};
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleContext({
+            application_id: APP_1,
+            facts: [],
+            reviewable_facts: 3,
+            current_revision: 0,
+            history: [],
+          }),
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+  const missingFactsState = {
+    list: null,
+    missing: true,
+    message: "",
+    busy: false,
+    draft: null,
+    value: "",
+    note: "",
+    progress: null,
+    doneNotice: "",
+    stoppedHalfway: false,
+    reading: false,
+    unreviewed: [],
+    confirmable: [],
+    count: null,
+    setValue: noop,
+    setNote: noop,
+    extract: async () => {},
+    submit: async () => {},
+    confirmAll: async () => {},
+    startCorrection: noop,
+    cancel: noop,
+  };
+
+  // Single CV version (X3-5): must not claim facts are in another CV version.
+  const singleView = mount(HarnessAssessmentPanel, {
+    session,
+    applicationId: APP_1,
+    canWrite: true,
+    headingLevel: 2,
+    refreshKey: 0,
+    facts: () => null,
+    factsState: missingFactsState,
+    factsVersionNumber: 1,
+    viewingNewestCv: true,
+    otherCvVersions: [],
+    onOpenCv: null,
+    integrity: null,
+    integrityCount: 0,
+    openIntegrity: 0,
+    afterSave: null,
+  });
+  try {
+    await singleView.waitFor(() =>
+      singleView
+        .text()
+        .includes("CV bản 1 cần đọc lại, bấm Đọc CV ở tab Thông tin trong CV."),
+    );
+    assert.equal(singleView.text().includes("nằm ở bản CV khác"), false);
+    assert.ok(
+      singleView.find(
+        (n) => n.type === "button" && n.text().trim() === "Xem từng mục",
+      ),
+    );
+  } finally {
+    singleView.unmount();
+  }
+
+  // Multiple CV versions (Y4-03): never claim facts lie in another version.
+  const multiView = mount(HarnessAssessmentPanel, {
+    session,
+    applicationId: APP_1,
+    canWrite: true,
+    headingLevel: 2,
+    refreshKey: 0,
+    facts: () => null,
+    factsState: missingFactsState,
+    factsVersionNumber: 2,
+    viewingNewestCv: true,
+    otherCvVersions: [{ id: "doc-1", versionNumber: 1 }],
+    onOpenCv: noop,
+    integrity: null,
+    integrityCount: 0,
+    openIntegrity: 0,
+    afterSave: null,
+  });
+  try {
+    await multiView.waitFor(() =>
+      multiView
+        .text()
+        .includes(
+          "CV bản 2 chưa được đọc lại, bấm Đọc CV ở tab Thông tin trong CV hoặc mở bản CV khác.",
+        ),
+    );
+    assert.equal(multiView.text().includes("nằm ở bản CV khác"), false);
+    assert.ok(
+      multiView.find(
+        (n) => n.type === "button" && n.text().trim() === "Xem từng mục",
+      ),
+    );
+    assert.ok(
+      multiView.find(
+        (n) => n.type === "button" && n.text().trim() === "Mở CV bản 1",
+      ),
+    );
+  } finally {
+    multiView.unmount();
+  }
+
+  // Older unread CV also points to Đọc CV without a circular claim.
+  const oldMultiView = mount(HarnessAssessmentPanel, {
+    session,
+    applicationId: APP_1,
+    canWrite: true,
+    headingLevel: 2,
+    refreshKey: 0,
+    facts: () => null,
+    factsState: missingFactsState,
+    factsVersionNumber: 1,
+    viewingNewestCv: false,
+    otherCvVersions: [{ id: "doc-2", versionNumber: 2 }],
+    onOpenCv: noop,
+    integrity: null,
+    integrityCount: 0,
+    openIntegrity: 0,
+    afterSave: null,
+  });
+  try {
+    await oldMultiView.waitFor(() =>
+      oldMultiView
+        .text()
+        .includes(
+          "CV bản 1 chưa được đọc lại, bấm Đọc CV ở tab Thông tin trong CV hoặc mở bản CV khác. Đây là bản CV cũ.",
+        ),
+    );
+    assert.equal(oldMultiView.text().includes("nằm ở bản CV khác"), false);
+    assert.ok(
+      oldMultiView.find(
+        (n) => n.type === "button" && n.text().trim() === "Xem từng mục",
+      ),
+    );
+    assert.ok(
+      oldMultiView.find(
+        (n) => n.type === "button" && n.text().trim() === "Mở CV bản 2",
+      ),
+    );
+  } finally {
+    oldMultiView.unmount();
+  }
+});
+
+test("Y4-04: HUONG_DAN_SU_DUNG matches AssessmentPanel showing Xác nhận máy đọc đúng on older CVs", async () => {
+  const { AssessmentPanel: HarnessAssessmentPanel } = loadTsxModule(
+    "apps/desktop/src/applications/review/assessment-panel.tsx",
+  );
+  const guide = readFileSync(
+    path.resolve(import.meta.dirname, "../docs/guide/HUONG_DAN_SU_DUNG.md"),
+    "utf8",
+  );
+  const noop = () => {};
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleContext({
+            application_id: APP_1,
+            facts: [],
+            reviewable_facts: 2,
+            current_revision: 0,
+            history: [],
+          }),
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+  const unreviewed = [1, 2].map((item) => ({
+    item,
+    assertion: { kind: "skill", quote: `Mục ${String(item)}` },
+    history: [],
+  }));
+  const view = mount(HarnessAssessmentPanel, {
+    session,
+    applicationId: APP_1,
+    canWrite: true,
+    headingLevel: 2,
+    refreshKey: 0,
+    facts: () => null,
+    factsState: {
+      list: { document_id: "doc-1", version_number: 1, facts: unreviewed },
+      missing: false,
+      message: "",
+      busy: false,
+      draft: null,
+      value: "",
+      note: "",
+      progress: null,
+      doneNotice: "",
+      stoppedHalfway: false,
+      reading: false,
+      unreviewed,
+      confirmable: unreviewed,
+      count: 2,
+      setValue: noop,
+      setNote: noop,
+      extract: async () => {},
+      submit: async () => {},
+      confirmAll: async () => {},
+      startCorrection: noop,
+      cancel: noop,
+    },
+    factsVersionNumber: 1,
+    viewingNewestCv: false,
+    otherCvVersions: [{ id: "doc-2", versionNumber: 2 }],
+    onOpenCv: noop,
+    integrity: null,
+    integrityCount: 0,
+    openIntegrity: 0,
+    afterSave: null,
+  });
+  try {
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) =>
+            n.type === "button" &&
+            n.text().trim() === "Xác nhận máy đọc đúng 2 mục",
+        ) !== null,
+    );
+    assert.ok(view.text().includes("CV bản 1"));
+    assert.ok(view.text().includes("Đây là bản CV cũ."));
+    assert.ok(
+      view.find(
+        (n) => n.type === "button" && n.text().trim() === "Mở CV bản 2",
+      ),
+    );
+  } finally {
+    view.unmount();
+  }
+  assert.equal(guide.includes("(khi đang xem bản CV mới nhất)"), false);
+  assert.equal(guide.includes("(và ứng viên chỉ có một bản CV)"), false);
+  assert.ok(guide.includes('ghi thêm "Đây là bản CV cũ."'));
+});
+
+test("Y4-05: HUONG_DAN_SU_DUNG matches ReviewHeader toggling Hiện lại tên ứng viên in place", () => {
+  const { ReviewHeader: HarnessReviewHeader } = loadTsxModule(
+    "apps/desktop/src/applications/review/review-header.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+  const guide = readFileSync(
+    path.resolve(import.meta.dirname, "../docs/guide/HUONG_DAN_SU_DUNG.md"),
+    "utf8",
+  );
+  const noop = () => {};
+  const session = makeMockSession({
+    GET: async () => ({ response: { ok: false, status: 404 }, error: {} }),
+  });
+
+  let view;
+  try {
+    setHarnessBlind(true);
+    view = mount(HarnessReviewHeader, {
+      session,
+      loaded: null,
+      runId: null,
+      blocked: false,
+      blindOn: true,
+      timelineReport: null,
+      integrityReport: null,
+      reportsLoading: false,
+      onOpenIntegrity: noop,
+      onMoved: noop,
+      onAccessLost: noop,
+    });
+    const toggle = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Hiện lại tên ứng viên",
+    );
+    const notice = view.find(
+      (n) =>
+        n.props.role === "status" &&
+        n.text().includes("Đang ẩn tên bằng bí danh"),
+    );
+    assert.ok(toggle);
+    assert.ok(notice);
+    assert.ok(notice.parent);
+    assert.equal(
+      notice.parent.find((n) => n.type === "button"),
+      null,
+    );
+  } finally {
+    view?.unmount();
+    setHarnessBlind(false);
+  }
+  assert.equal(
+    /Hiện lại tên ứng viên\*\*\s+nằm trên dải thông báo/u.test(guide),
+    false,
+  );
+  assert.match(guide, /nút\s+này đổi thành \*\*Hiện lại tên ứng viên\*\*/u);
 });
 
 test("a CV without extracted facts uses one whole-CV attestation checkbox", async () => {

@@ -14,7 +14,12 @@ Chủ dự án đã quyết ngày 08/12/2026:
 
 - Làm bộ cài đầy đủ: ứng dụng tự chạy PostgreSQL, API và AI riêng; có màn hình thiết lập lần đầu;
   bộ cài NSIS cho từng người dùng build trên GitHub-hosted Windows; **và bản portable**.
-- Chỉ làm bản offline; không làm chế độ kết nối máy chủ và web công khai.
+- Chỉ làm bản offline; không làm chế độ kết nối máy chủ và web công khai. Ngoại lệ dùng mạng ra
+  ngoài chỉ có khi người dùng chủ động bấm hoặc bật: tải mô hình AI (mục 10), kiểm tra cập nhật
+  phần mềm (mục 11), và bấm **Lấy thông tin GitHub** để đọc dữ liệu công khai từ `api.github.com`
+  của đúng tài khoản GitHub ghi trong CV (chỉ gửi tên tài khoản và tên kho công khai trả về, không
+  gửi nội dung CV, không lưu, không tính điểm; AI tóm tắt chạy hoàn toàn tại máy). Không có mạng
+  thì mọi chức năng chính vẫn chạy bình thường.
 - Mô hình AI tách thành gói riêng (mỗi tệp nặng hơn 2 GB): tải trong ứng dụng đúng phiên bản đã
   ghim, kiểm SHA-256, hoặc nhập từ thư mục, USB. Không dùng Docker.
 - Không ký số; không tự tạo GitHub Release.
@@ -312,7 +317,10 @@ sự kiện (`src-tauri/src/models.rs`, quyền nghe sự kiện cấp riêng ch
   gói bằng nút tải trong ứng dụng hoặc tải tay đúng `repo@revision/file` trong
   `contracts/model-manifest.json`, rồi chép qua USB sang máy không mạng.
 - Lệnh `models status | import | download` trong `cv_api.standalone`, chạy như tiến trình riêng do vỏ
-  bật, không nằm trong API (đường sẵn sàng của API không bao giờ gọi mạng). Tiến độ là JSON từng dòng.
+  bật, không nằm trong API (đường sẵn sàng `/ready` của API không bao giờ gọi mạng; ngoại lệ gọi
+  mạng duy nhất trong API là route đọc dữ liệu công khai từ `api.github.com` khi nhân viên bấm
+  **Lấy thông tin GitHub**, chỉ gửi tên tài khoản ghi trong CV và tên kho trả về, không lưu và
+  không ghi nhật ký). Tiến độ là JSON từng dòng.
 - Tải: chỉ HTTPS với kiểm chứng chỉ mặc định; mỗi lần nối lại gọi lại URL `resolve` của
   huggingface.co và theo chuyển hướng tới host CDN (URL CDN có chữ ký hết hạn sau vài giờ, không
   lưu); chỉ theo chuyển hướng tới `huggingface.co`, `hf.co` và host CDN của chúng; không đọc

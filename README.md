@@ -11,9 +11,10 @@ hiện tại không dành cho CV của người thật, và repository không ch
 ## Dùng như thế nào
 
 1. Chạy bộ cài một lần. Bộ cài tạo lối tắt trên máy.
-2. Mở lối tắt. Ứng dụng là một cửa sổ Windows bình thường, không cần trình duyệt hay Internet. Có
-   mạng thì sau khi đăng nhập, ứng dụng hỏi GitHub xem có phiên bản mới không và cho bạn chọn cập
-   nhật hoặc để sau; việc này không gửi dữ liệu nào và tắt được trong Cài đặt.
+2. Mở lối tắt. Ứng dụng là một cửa sổ Windows bình thường, không cần trình duyệt hay Internet.
+   Ứng dụng chỉ dùng mạng khi quản trị viên tải mô hình AI, khi hỏi GitHub xem có phiên bản mới
+   sau khi đăng nhập (không gửi dữ liệu nào và tắt được trong Cài đặt), hoặc khi nhân viên bấm
+   **Lấy thông tin GitHub** cho tài khoản GitHub có trong CV.
 3. Lần mở đầu, ứng dụng hỏi tên cơ quan và tạo tài khoản quản trị viên. Từ lần sau chỉ cần đăng
    nhập.
 4. Ngay sau đó ứng dụng mời thêm hai mô hình AI: tự quét các ổ đĩa xem máy đã có sẵn chưa, rồi cho
@@ -72,7 +73,16 @@ CV Manager xử lý theo cách sau:
   từng ứng viên), gắn với năm chính sách: nguồn, đồng ý, lưu giữ, xóa và tài nguyên. Ứng dụng báo
   hồ sơ có thể trùng (cùng email hoặc số điện thoại) nhưng không tự gộp.
 - CV PDF: tải lên, xem ngay trong ứng dụng, gỡ và khôi phục. Bộ đọc lấy lớp chữ của PDF, kể cả PDF
-  xuất từ Word hay in từ Chrome và Edge.
+  xuất từ Word hay in từ Chrome và Edge, và chấp nhận các liên kết bấm được an toàn (`http`,
+  `https`, `mailto`, `tel` hoặc tên miền thông thường).
+- Đường dẫn trong CV: tự quét trực tiếp từ tệp CV mỗi lần mở xem (danh sách quét không lưu vào cơ
+  sở dữ liệu và không đưa thêm vào đầu vào AI), xếp theo ba loại GitHub, LinkedIn và Trang khác
+  kèm số trang và nút **Mở** bằng trình duyệt của máy (tối đa 50 đường dẫn). Ở màn chấm điểm, khi
+  bật **Ẩn tên khi chấm**, mục này ẩn toàn bộ đường dẫn và không gọi máy chủ.
+- Lấy thông tin GitHub: khi CV có tài khoản GitHub, nhân viên bấm **Lấy thông tin GitHub** để đọc
+  hồ sơ và kho công khai của tài khoản đó (chỉ gửi tên tài khoản và tên các kho công khai, không
+  gửi nội dung CV, không lưu, không tính điểm). AI trên máy tóm tắt mô tả các dự án, kèm câu trích
+  nguyên văn và nhãn "AI tóm tắt, chưa kiểm chứng".
 - Dữ kiện (kinh nghiệm, kỹ năng, học vấn, thời gian làm việc) được tách ra kèm số trang để nhân
   viên xác nhận, sửa hoặc bỏ.
 - Hồ sơ ứng tuyển gắn ứng viên với vị trí và đi qua các giai đoạn Đã nhận, Đang đánh giá, Phỏng
@@ -317,7 +327,11 @@ Người dùng không cần cài riêng thứ nào dưới đây; bộ cài đã
 ## Bảo mật và quyền riêng tư
 
 - Cơ sở dữ liệu, API và AI chỉ nghe trên 127.0.0.1. CV không rời khỏi máy, kể cả khi AI trên máy
-  lỗi. Ứng dụng chỉ dùng mạng khi quản trị viên bấm tải gói mô hình AI.
+  lỗi. Ứng dụng chỉ dùng mạng khi quản trị viên bấm tải gói mô hình AI, khi kiểm tra bản cập nhật
+  mới từ GitHub (tắt được trong Cài đặt), hoặc khi nhân viên bấm **Lấy thông tin GitHub** để đọc
+  hồ sơ và kho công khai của một tài khoản GitHub có trong CV (chỉ gửi tên tài khoản và tên các kho
+  công khai mà GitHub trả về, không gửi nội dung CV, không lưu và không tính điểm; AI tóm tắt chạy
+  ngay trên máy).
 - Mọi bảng bật Row-Level Security bắt buộc: cơ sở dữ liệu kiểm từng dòng xem người đang đăng nhập
   có được đọc hay không. Quyền lấy từ phiên đăng nhập đã xác thực, không lấy từ thông tin giao diện
   gửi lên. API đăng nhập vào cơ sở dữ liệu bằng một tài khoản ít quyền và từ chối chạy nếu tài
@@ -399,7 +413,8 @@ Yêu cầu:
 - Khoảng 6,2 GB ổ đĩa trống cho lần tải hoặc nhập mô hình AI đầu tiên (hai tệp 5,6 GB cộng phần dự
   phòng).
 - Không cần quyền quản trị, không cần cài riêng Python, PostgreSQL hay Node. Không cần Internet để
-  dùng; chỉ cần khi tải mô hình AI hoặc tải bản cập nhật trong ứng dụng.
+  dùng; chỉ cần khi tải mô hình AI, kiểm tra và tải bản cập nhật trong ứng dụng, hoặc khi nhân
+  viên bấm **Lấy thông tin GitHub**.
 
 Tải bộ cài (khoảng 75 MB; thư mục cài có thêm khoảng 86 MB cho phần chạy trên card đồ họa) và tệp `SHA256SUMS.txt` ở trang
 [Releases](https://github.com/Asdb24/CV-Manager/releases). Bộ cài do quy trình
@@ -434,7 +449,7 @@ Chạy từ mã nguồn: xem [docs/process/DEVELOPMENT.md](docs/process/DEVELOPM
 - Chưa có phân công hồ sơ cho nhân viên. Hồ sơ ứng viên đã có CV thì không sửa được.
 - Tệp CSV đã xuất giữ tên thật và không bị xóa khi xóa ứng viên.
 - Chưa có bản portable. Chưa kiểm thử trên một máy Windows sạch.
-  Nâng cấp từ bản 0.1.0, 0.1.1, 0.1.2 và cập nhật trong ứng dụng được thử tự động trên máy ảo của
+  Nâng cấp từ bản 0.1.0, 0.1.1, 0.1.2, 1.1.4 và cập nhật trong ứng dụng được thử tự động trên máy ảo của
   GitHub, không phải trên máy của người dùng thật.
 - Theo quyết định ngày 20/12/2026, dự án ngừng thêm tính năng để ổn định sản phẩm. Các phần tạm
   dừng (giao lô CV cho nhân viên, thư mục `apps/web`) và các ngoại lệ (màn thêm AI lần đầu, giao

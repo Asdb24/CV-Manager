@@ -721,6 +721,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/github": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read */
+        post: operations["readCandidateGithub"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/github/summaries/{summary_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summary */
+        get: operations["getGithubSummary"];
+        put?: never;
+        post?: never;
+        /** Cancel */
+        delete: operations["cancelGithubSummary"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Links */
+        get: operations["candidatePdfLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/remove": {
         parameters: {
             query?: never;
@@ -3312,6 +3364,34 @@ export interface components {
             /** Weight */
             weight: string;
         };
+        /** CvLinkItem */
+        CvLinkItem: {
+            /** Account */
+            account: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "github" | "linkedin" | "web";
+            /** Page */
+            page: number;
+            /** Url */
+            url: string;
+        };
+        /** CvLinksReport */
+        CvLinksReport: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Links */
+            links: components["schemas"]["CvLinkItem"][];
+            /** Omitted */
+            omitted: number;
+            /** Unread Pages */
+            unread_pages: number;
+        };
         /** DatePart */
         DatePart: {
             /** Day */
@@ -3847,6 +3927,108 @@ export interface components {
             original: string;
             /** Twin */
             twin: string;
+        };
+        /** GithubProfile */
+        GithubProfile: {
+            /** Account */
+            account: string;
+            /** Bio */
+            bio: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Display Name */
+            display_name: string | null;
+            /**
+             * Fetched At
+             * Format: date-time
+             */
+            fetched_at: string;
+            /** Languages */
+            languages: string[];
+            /** Projects */
+            projects: components["schemas"]["GithubProject"][];
+            /** Public Repositories */
+            public_repositories: number;
+            /** Url */
+            url: string;
+        };
+        /** GithubProject */
+        GithubProject: {
+            /** Archived */
+            archived: boolean;
+            /** Description */
+            description: string | null;
+            /** Fork */
+            fork: boolean;
+            /** Language */
+            language: string | null;
+            /** Name */
+            name: string;
+            /** Pushed At */
+            pushed_at: string | null;
+            /** Stars */
+            stars: number;
+            /** Url */
+            url: string;
+        };
+        /**
+         * GithubReport
+         * @description The profile, and the task that summarises it: `summary_id` is null when there is nothing
+         *     to summarise or the local AI cannot run now, and `summary_message` then says why.
+         */
+        GithubReport: {
+            profile: components["schemas"]["GithubProfile"];
+            /** Summary Id */
+            summary_id: string | null;
+            /** Summary Message */
+            summary_message: string | null;
+        };
+        /**
+         * GithubRequest
+         * @description The account to read. It must be one the CV links to.
+         */
+        GithubRequest: {
+            /** Account */
+            account: string;
+        };
+        /** GithubSummary */
+        GithubSummary: {
+            /** Dropped */
+            dropped: number;
+            /** Items */
+            items: components["schemas"]["GithubSummaryItem"][];
+            /** Prompt Version */
+            prompt_version: string;
+        };
+        /**
+         * GithubSummaryItem
+         * @description One statement of AI 1. `quote` stands word for word in the project's own text.
+         */
+        GithubSummaryItem: {
+            /** Project */
+            project: string;
+            /** Quote */
+            quote: string;
+            /** Text Vi */
+            text_vi: string;
+        };
+        /** GithubSummaryState */
+        GithubSummaryState: {
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string | null;
+            /** Queue Ahead */
+            queue_ahead: number;
+            result: components["schemas"]["GithubSummary"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "completed" | "failed" | "expired";
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -9567,6 +9749,326 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtractionPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    readCandidateGithub: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header?: never;
+            path: {
+                candidate_id: string;
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GithubRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GithubReport"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    getGithubSummary: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header?: never;
+            path: {
+                candidate_id: string;
+                document_id: string;
+                summary_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GithubSummaryState"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    cancelGithubSummary: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header?: never;
+            path: {
+                candidate_id: string;
+                document_id: string;
+                summary_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    candidatePdfLinks: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header?: never;
+            path: {
+                candidate_id: string;
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvLinksReport"];
                 };
             };
             /** @description Unauthorized */

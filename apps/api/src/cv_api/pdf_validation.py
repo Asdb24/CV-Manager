@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import binascii
 import logging
 import re
 import unicodedata
 import zlib
 from base64 import a85decode
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from io import BytesIO
@@ -16,10 +17,18 @@ from typing import IO, Any
 
 from pypdf import Configuration, PdfReader, apply_configuration
 from pypdf._cmap import get_encoding
-from pypdf.errors import DependencyError, FileNotDecryptedError, LimitReachedError
-from pypdf.filters import ASCIIHexDecode, FlateDecode, LZWDecode, RunLengthDecode
+from pypdf._utils import StreamType
+from pypdf.errors import (
+    DependencyError,
+    FileNotDecryptedError,
+    LimitReachedError,
+    PdfStreamError,
+)
+from pypdf.filters import FlateDecode, LZWDecode, RunLengthDecode
 from pypdf.generic import (
     ArrayObject,
+    BooleanObject,
+    ByteStringObject,
     ContentStream,
     DecodedStreamObject,
     DictionaryObject,
@@ -31,6 +40,8 @@ from pypdf.generic import (
     NumberObject,
     PdfObject,
     StreamObject,
+    TextStringObject,
+    _data_structures,
     read_object,
 )
 
@@ -41,17 +52,25 @@ _MAX_DECODED_BYTES = 32 * 1024 * 1024
 _MAX_OBJECT_STREAM_BYTES = 1024 * 1024
 _MAX_OBJECT_STREAM_TOTAL = 4 * _MAX_OBJECT_STREAM_BYTES
 _MAX_OBJECTS = 20_000
+_MAX_ANNOTATIONS = 20_000
+_MAX_SOURCE_PAGES = 10_000
 _MAX_XREF_SECTIONS = 32
 _MAX_GRAPH_ITEMS = 200_000
 _MAX_CONTENT_BYTES = 8 * 1024 * 1024
 _MAX_CONTENT_WORK = 200_000
+_MAX_GRAPHICS_DEPTH = 256
 _MAX_FORM_DEPTH = 16
 _MAX_FORM_CALLS = 512
 _MAX_FONTS = 256
 _MAX_CMAP_BYTES = 256 * 1024
 _INLINE_IMAGE_FILTERS = frozenset({"/DCTDecode", "/DCT"})
+_MAX_INLINE_MARKERS = 256 * 1024
 _MAX_IMAGE_PIXELS = 32_000_000
+_MAX_PAGE_POINTS = 14_400.0
+# The windows a string is read in, tried in turn; one that does not fit the last is refused.
+_STRING_WINDOWS = (256, 16 * 1024, 1024 * 1024)
 _MAX_A85_BYTES = _MAX_STREAM_BYTES // 4
+_EXTERNAL_STREAM_KEYS = ("/F", "/FFilter", "/FDecodeParms", "/Ref", "/OPI")
 
 _CONFIGURATION = Configuration(
     maximum_declared_stream_length=_MAX_STREAM_BYTES,
@@ -78,6 +97,7 @@ _CONFIGURATION = Configuration(
 )
 
 _SPACE = b"\x00\t\n\f\r "
+_LARGE_OCTAL = re.compile(rb"(?<!\\)(?:\\\\)*\\[4-7][0-7]{2}")
 _DELIMITER = rb"(?=[\x00\t\n\f\r ()<>\[\]{}/%]|$)"
 _HEADER = re.compile(rb"%PDF-([0-9]\.[0-9])(?:\r\n|\r|\n)")
 _FOOTER = re.compile(rb"(?:^|[\r\n])startxref[ \t]*[\r\n]+([0-9]{1,10})[ \t]*[\r\n]+%%EOF$")
@@ -86,6 +106,7 @@ _OBJECT_HEADER = re.compile(
 )
 _XREF = re.compile(rb"xref" + _DELIMITER)
 _END_OBJECT = re.compile(rb"endobj" + _DELIMITER)
+_STARTXREF = re.compile(rb"startxref" + _DELIMITER)
 _ACTIVE_KEYS = frozenset(
     {
         "/OpenAction",
@@ -113,6 +134,7 @@ _ACTIVE_NAMES = frozenset(
         "/GoToR",
         "/GoToE",
         "/GoToDp",
+        "/GoTo3DView",
         "/Named",
         "/URI",
         "/Thread",
@@ -124,6 +146,7 @@ _ACTIVE_NAMES = frozenset(
         "/Movie",
         "/Sound",
         "/RichMedia",
+        "/RichMediaExecute",
         "/Screen",
         "/FileAttachment",
         "/EmbeddedFile",
@@ -133,6 +156,19 @@ _ACTIVE_NAMES = frozenset(
 )
 _IMAGE_FILTERS = frozenset({"/DCTDecode", "/JPXDecode", "/CCITTFaxDecode"})
 _PATH_OPERANDS = {b"m": 2, b"l": 2, b"c": 6, b"v": 4, b"y": 4, b"h": 0, b"re": 4}
+MAX_LINK_CHARACTERS = 2048
+LINK_SCHEMES = frozenset({"http", "https", "mailto", "tel"})
+_URI_ACTION_KEYS = frozenset({"/Type", "/S", "/URI", "/IsMap"})
+_GOTO_ACTION_KEYS = frozenset({"/Type", "/S", "/D"})
+_GOTO_FIT_TYPES = frozenset(
+    {"/XYZ", "/Fit", "/FitH", "/FitV", "/FitR", "/FitB", "/FitBH", "/FitBV"}
+)
+_OUTLINE_TYPES = frozenset({"/Outline", "/Outlines"})
+_HIDDEN_ANNOTATION_FLAGS = 2 | 32
+_ACTIVE_NAME_KEYS = ("/Type", "/Subtype", "/S")
+_ACTION_CONTAINERS = frozenset({"/Page", "/Pages", "/Annot"})
+# A web address typed without its scheme, such as example.com:8080/x.
+_BARE_ADDRESS = re.compile(r"[^\s:/?#.]+(?:\.[^\s:/?#.]+)+(?::[0-9]{1,5})?(?:[/?#]|\Z)")
 
 _DURING_VALIDATION: ContextVar[list[str] | None] = ContextVar(
     "pdf_validation_diagnostics", default=None
@@ -155,6 +191,16 @@ class _PrivateDiagnostics(logging.Filter):
         # Never format the record: pypdf arguments can contain private PDF objects.
         if record.msg == "Xref table not zero-indexed. ID numbers for objects will be corrected.":
             # An incremental table may legitimately start above object zero.
+            return False
+        if (
+            record.name == "pypdf._cmap"
+            and record.levelno == logging.WARNING
+            and isinstance(record.msg, str)
+            and record.msg.startswith(
+                "fontTools is required to fully parse the encoding of a CFF Type1 font"
+            )
+        ):
+            # Optional fontTools is absent; pypdf still decodes the font's /Encoding.
             return False
         if not diagnostics:
             code = "PDF_CORRUPT"
@@ -186,6 +232,38 @@ for _module in (
     logging.getLogger(f"pypdf.{_module}").addFilter(_PRIVATE_DIAGNOSTICS)
 
 
+def _checked_string(read: Callable[..., PdfObject]) -> Callable[..., PdfObject]:
+    """`read`, one of pypdf's string readers, which during validation refuses a string that is
+    too long, and one with an octal escape over \\377: each viewer shows that differently."""
+
+    def checked(stream: StreamType, *encoding: Any) -> PdfObject:
+        if _DURING_VALIDATION.get() is None:
+            return read(stream, *encoding)
+        start = stream.tell()
+        for size in _STRING_WINDOWS:
+            stream.seek(start)
+            raw = stream.read(size)
+            window = BytesIO(raw)
+            try:
+                value = read(window, *encoding)
+            except PdfStreamError:
+                if window.tell() < size:
+                    raise
+                continue
+            if _LARGE_OCTAL.search(raw, 0, window.tell()):
+                raise PdfValidationError("PDF_CORRUPT")
+            stream.seek(start + window.tell())
+            return value
+        raise LimitReachedError()
+
+    return checked
+
+
+# `read_object` finds both readers in its own module.
+for _name in ("read_string_from_stream", "read_hex_string_from_stream"):
+    setattr(_data_structures, _name, _checked_string(getattr(_data_structures, _name)))
+
+
 def _resolve(value: PdfObject | None) -> PdfObject | None:
     if isinstance(value, IndirectObject):
         value = value.get_object()
@@ -194,18 +272,159 @@ def _resolve(value: PdfObject | None) -> PdfObject | None:
     return value
 
 
+def _clean_allowed_address(address: str) -> str | None:
+    """The address without invisible format characters, or `None` when opening it is unsafe.
+
+    Only what a viewer would do with the address counts here: a mistyped web address must not
+    refuse a whole CV, and `cv_worker.cv_links` decides which addresses staff may open.
+    """
+    text = "".join(char for char in address if unicodedata.category(char) != "Cf").strip()
+    if any(unicodedata.category(char) in ("Cc", "Cs") for char in text):
+        return None
+    if not 1 <= len(text) <= MAX_LINK_CHARACTERS:
+        return None
+    scheme, separator, rest = text.partition(":")
+    if separator and rest and scheme.lower() in LINK_SCHEMES:
+        return text
+    # Some viewers resolve an address without a scheme as a path beside the file.
+    if "\\" in text or "/.." in text or _BARE_ADDRESS.match(text) is None:
+        return None
+    return text
+
+
+def allowed_address(address: str) -> bool:
+    """Return whether a PDF URI action target is a safe web, mailto, tel or domain address."""
+    return _clean_allowed_address(address) is not None
+
+
+def link_target(action: PdfObject | None) -> str | None:
+    """Return the target string of a plain `/URI` action dictionary, or `None`."""
+    resolved = _resolve(action)
+    if not isinstance(resolved, DictionaryObject) or isinstance(resolved, StreamObject):
+        return None
+    if not set(resolved).issubset(_URI_ACTION_KEYS):
+        return None
+    subtype = _resolve(resolved.get("/S"))
+    if not isinstance(subtype, NameObject) or subtype != "/URI":
+        return None
+    kind = _resolve(resolved.get("/Type"))
+    if kind is not None and (not isinstance(kind, NameObject) or kind != "/Action"):
+        return None
+    is_map = _resolve(resolved.get("/IsMap"))
+    if is_map is not None and not isinstance(is_map, BooleanObject | NullObject):
+        return None
+    uri = _resolve(resolved.get("/URI"))
+    if isinstance(uri, ByteStringObject):
+        raw: bytes | None = bytes(uri)
+    elif isinstance(uri, TextStringObject):
+        raw = uri._original_bytes
+    else:
+        return None
+    if raw is not None:
+        try:
+            address = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            return None
+    else:
+        address = str(uri)
+    return _clean_allowed_address(address)
+
+
+def _is_link_annotation(value: DictionaryObject) -> bool:
+    if isinstance(value, StreamObject):
+        return False
+    kind = _resolve(value.get("/Type"))
+    return (
+        (kind is None or (isinstance(kind, NameObject) and kind == "/Annot"))
+        and isinstance(subtype := _resolve(value.get("/Subtype")), NameObject)
+        and subtype == "/Link"
+    )
+
+
+def _is_valid_destination(dest: PdfObject | None, page_ids: set[int]) -> bool:
+    if isinstance(dest, NameObject):
+        return len(dest) > 1
+    if isinstance(dest, (TextStringObject, ByteStringObject)):
+        return len(dest) > 0
+    if not isinstance(dest, ArrayObject) or not 2 <= len(dest) <= 6:
+        return False
+    page = _resolve(dest[0])
+    fit = _resolve(dest[1])
+    valid_page = isinstance(page, NullObject) or (
+        isinstance(page, DictionaryObject)
+        and not isinstance(page, StreamObject)
+        and id(page) in page_ids
+    )
+    if not valid_page or not isinstance(fit, NameObject) or fit not in _GOTO_FIT_TYPES:
+        return False
+    for item in dest[2:]:
+        coord = _resolve(item)
+        if isinstance(coord, NullObject):
+            continue
+        if not isinstance(coord, (NumberObject, FloatObject)) or not isfinite(float(coord)):
+            return False
+    return True
+
+
+def _is_goto_action(action: PdfObject | None, page_ids: set[int]) -> bool:
+    resolved = _resolve(action)
+    if not isinstance(resolved, DictionaryObject) or isinstance(resolved, StreamObject):
+        return False
+    if not set(resolved).issubset(_GOTO_ACTION_KEYS):
+        return False
+    subtype = _resolve(resolved.get("/S"))
+    if not isinstance(subtype, NameObject) or subtype != "/GoTo":
+        return False
+    kind = _resolve(resolved.get("/Type"))
+    if kind is not None and (not isinstance(kind, NameObject) or kind != "/Action"):
+        return False
+    return _is_valid_destination(_resolve(resolved.get("/D")), page_ids)
+
+
+def _is_visible_link(annotation: DictionaryObject) -> bool:
+    flags = _resolve(annotation.get("/F"))
+    if flags is not None and not isinstance(flags, NullObject):
+        if not isinstance(flags, NumberObject) or (int(flags) & _HIDDEN_ANNOTATION_FLAGS):
+            return False
+    rect = _resolve(annotation.get("/Rect"))
+    if not isinstance(rect, ArrayObject) or len(rect) != 4:
+        return False
+    coordinates: list[float] = []
+    for edge in rect:
+        value = _resolve(edge)
+        if not isinstance(value, (NumberObject, FloatObject)) or not isfinite(float(value)):
+            return False
+        coordinates.append(float(value))
+    x1, y1, x2, y2 = coordinates
+    return x1 != x2 and y1 != y2
+
+
+def _is_xref_at(data: bytes, offset: int, *, stream_only: bool = False) -> bool:
+    return _OBJECT_HEADER.match(data, offset) is not None or (
+        not stream_only and _XREF.match(data, offset) is not None
+    )
+
+
 class _StrictReader(PdfReader):
     """Close recovery gaps in the pinned reader's lazy object handling."""
 
     def __init__(self, stream: BytesIO, data: bytes, startxref: int, footer: int) -> None:
         self._data = data
         self._footer = footer
-        self._final_xref = startxref
+        self._expected_startxref = startxref
         self._section_count = 0
         self._table_entries = 0
         self._decoded_bytes = 0
         self._object_stream_bytes = 0
-        self._object_stream_indexes: dict[int, tuple[int, ...]] = {}
+        self._object_stream_indexes: dict[int, tuple[int, tuple[int, ...], tuple[int, ...]]] = {}
+        self._object_stream_resolution_stack = []
+        self._visited_xref_offsets: set[int] = set()
+        self._xref_sections: list[tuple[int, int]] = []
+        self._claimed_objects: set[int] = set()
+        self._hybrid_classic: dict[int, tuple[int, int]] | None = None
+        self._last_stream_objects: set[int] = set()
+        self._reading_xref = False
+        self._xref_error: BaseException | None = None
         super().__init__(stream, strict=True, xref_stream_maximum_entries=_MAX_OBJECTS)
 
     def _handle_encryption(self, password: str | bytes | None) -> None:
@@ -229,6 +448,20 @@ class _StrictReader(PdfReader):
                 break
         stream.seek(-len(first), 1)
 
+    @staticmethod
+    def _has_trailing_tokens(data: bytes, start: int, end: int) -> bool:
+        pos = start
+        while pos < end:
+            byte = data[pos : pos + 1]
+            if byte == b"%":
+                while pos < end and data[pos : pos + 1] not in (b"\r", b"\n"):
+                    pos += 1
+            elif byte in _SPACE:
+                pos += 1
+            else:
+                return True
+        return False
+
     def _check_end(self, stream: IO[bytes], marker: re.Pattern[bytes]) -> None:
         self._skip_space_and_comments(stream)
         match = marker.match(self._data, stream.tell())
@@ -236,16 +469,74 @@ class _StrictReader(PdfReader):
             raise PdfValidationError("PDF_CORRUPT")
         stream.seek(match.end())
 
-    def _check_final_xref_end(self, stream: IO[bytes], offset: int) -> None:
-        if offset == self._final_xref:
-            end = stream.tell()
-            if end > self._footer or self._data[end : self._footer].strip(_SPACE):
-                raise PdfValidationError("PDF_CORRUPT")
+    def _read_xref_tables_and_trailers(
+        self, stream: IO[bytes], startxref: int | None, xref_issue_nr: int
+    ) -> None:
+        if startxref != self._expected_startxref:
+            raise PdfValidationError("PDF_CORRUPT")
+        self._visited_xref_offsets.clear()
+        self._xref_sections.clear()
+        self._claimed_objects.clear()
+        self._hybrid_classic = None
+        self._last_stream_objects = set()
+        self._xref_error = None
+        self._reading_xref = True
+        try:
+            super()._read_xref_tables_and_trailers(stream, startxref, xref_issue_nr)
+        finally:
+            self._reading_xref = False
+        if self._xref_error is not None:
+            raise self._xref_error
+        if not self._xref_sections:
+            raise PdfValidationError("PDF_CORRUPT")
+        _, end = max(self._xref_sections)
+        if end > self._footer or self._has_trailing_tokens(self._data, end, self._footer):
+            raise PdfValidationError("PDF_CORRUPT")
+
+    def _record_xref_offset(self, offset: int) -> None:
+        if offset in self._visited_xref_offsets:
+            raise PdfValidationError("PDF_CORRUPT")
+        self._visited_xref_offsets.add(offset)
+
+    def _xref_offset(self, value: PdfObject, *, stream_only: bool = False) -> int:
+        if not isinstance(value, NumberObject) or not 0 < value < self._footer:
+            raise PdfValidationError("PDF_CORRUPT")
+        offset = int(value)
+        if offset in self._visited_xref_offsets or not _is_xref_at(
+            self._data, offset, stream_only=stream_only
+        ):
+            raise PdfValidationError("PDF_CORRUPT")
+        return offset
 
     def _read_xref(self, stream: IO[bytes]) -> int | None:
         self._count_section()
         offset = stream.tell() - 1
-        self._read_standard_xref_table(stream)
+        self._record_xref_offset(offset)
+        entries_before = self._table_entries
+        saved_xref, saved_free = self.xref, self.xref_free_entry
+        self.xref, self.xref_free_entry = {}, {}
+        try:
+            self._read_standard_xref_table(stream)
+            table_xref, table_free = self.xref, self.xref_free_entry
+        finally:
+            self.xref, self.xref_free_entry = saved_xref, saved_free
+        declared = self._table_entries - entries_before
+        in_use: dict[int, tuple[int, int]] = {
+            number: (generation, entry_offset)
+            for generation, entries in table_xref.items()
+            for number, entry_offset in entries.items()
+        }
+        freed = {
+            number
+            for entries in table_free.values()
+            for number, is_free in entries.items()
+            if is_free
+        }
+        if in_use.keys() & freed or len(in_use) + len(freed) != declared:
+            raise PdfValidationError("PDF_CORRUPT")
+        for number, (generation, entry_offset) in in_use.items():
+            if number not in self._claimed_objects:
+                self.xref.setdefault(generation, {})[number] = entry_offset
         self._skip_space_and_comments(stream)
         trailer = read_object(stream, self)
         if not isinstance(trailer, DictionaryObject) or isinstance(trailer, StreamObject):
@@ -253,19 +544,20 @@ class _StrictReader(PdfReader):
         for key, value in trailer.items():
             if key not in self.trailer:
                 self.trailer[key] = value
-        self._check_final_xref_end(stream, offset)
+        self._xref_sections.append((offset, stream.tell()))
+        self._check_end(stream, _STARTXREF)
+        revision_objects = set(in_use) | freed
         if "/XRefStm" in trailer:
-            hybrid = self._xref_offset(trailer.raw_get("/XRefStm"), offset)
+            hybrid = self._xref_offset(trailer.raw_get("/XRefStm"), stream_only=True)
             stream.seek(hybrid + 1)
-            self._read_pdf15_xref_stream(stream)
-        previous = trailer.get("/Prev")
-        return self._xref_offset(previous, offset) if previous is not None else None
-
-    @staticmethod
-    def _xref_offset(value: PdfObject, upper: int) -> int:
-        if not isinstance(value, NumberObject) or not 0 < value < upper:
-            raise PdfValidationError("PDF_CORRUPT")
-        return value
+            self._hybrid_classic = in_use
+            try:
+                self._read_pdf15_xref_stream(stream, hybrid=True)
+            finally:
+                self._hybrid_classic = None
+            revision_objects |= self._last_stream_objects
+        self._claimed_objects.update(revision_objects)
+        return self._xref_offset(trailer.raw_get("/Prev")) if "/Prev" in trailer else None
 
     def _read_standard_xref_table__handle_size(self, stream: IO[bytes]) -> int | None:
         size = super()._read_standard_xref_table__handle_size(stream)
@@ -276,46 +568,93 @@ class _StrictReader(PdfReader):
             raise LimitReachedError()
         return size
 
-    def _read_pdf15_xref_stream(self, stream: IO[bytes]) -> StreamObject:
-        self._count_section()
-        offset = stream.tell() - 1
-        if _OBJECT_HEADER.match(self._data, offset) is None:
-            raise PdfValidationError("PDF_CORRUPT")
-        obj = super()._read_pdf15_xref_stream(stream)
-        if "/Prev" in obj:
-            self._xref_offset(obj.raw_get("/Prev"), offset)
-        if "/XRefStm" in obj:
-            raise PdfValidationError("PDF_UNSUPPORTED")
-        self._check_end(stream, _END_OBJECT)
-        self._check_final_xref_end(stream, offset)
-        return obj
+    def _read_pdf15_xref_stream(self, stream: IO[bytes], *, hybrid: bool = False) -> StreamObject:
+        try:
+            self._count_section()
+            offset = stream.tell() - 1
+            self._record_xref_offset(offset)
+            obj = super()._read_pdf15_xref_stream(stream)
+            if "/Prev" in obj:
+                if hybrid:
+                    raise PdfValidationError("PDF_CORRUPT")
+                self._xref_offset(obj.raw_get("/Prev"))
+            if "/XRefStm" in obj:
+                raise PdfValidationError("PDF_UNSUPPORTED")
+            self._check_end(stream, _END_OBJECT)
+            if not hybrid:
+                self._xref_sections.append((offset, stream.tell()))
+                self._check_end(stream, _STARTXREF)
+                self._claimed_objects.update(self._last_stream_objects)
+            return obj
+        except BaseException as error:
+            if self._xref_error is None:
+                self._xref_error = error
+            raise
+
+    def _read_xref_subsections(
+        self,
+        idx_pairs: list[int],
+        get_entry: Callable[[int], int | tuple[int, ...]],
+        used_before: Callable[[int, int | tuple[int, ...]], bool],
+    ) -> None:
+        saved_xref, saved_objstm = self.xref, self.xref_objStm
+        self.xref, self.xref_objStm = {}, {}
+        try:
+            super()._read_xref_subsections(idx_pairs, get_entry, lambda _n, _g: False)
+            stm_xref, stm_objstm = self.xref, self.xref_objStm
+        finally:
+            self.xref, self.xref_objStm = saved_xref, saved_objstm
+
+        stm_in_use: dict[int, tuple[int, int]] = {
+            number: (generation, entry_offset)
+            for generation, entries in stm_xref.items()
+            for number, entry_offset in entries.items()
+        }
+        stream_objects = {
+            number
+            for start, count in zip(idx_pairs[::2], idx_pairs[1::2], strict=True)
+            for number in range(start, start + count)
+        }
+        if self._hybrid_classic is not None:
+            for number in stream_objects & self._hybrid_classic.keys():
+                if number in stm_objstm or stm_in_use.get(number) != self._hybrid_classic[number]:
+                    raise PdfValidationError("PDF_CORRUPT")
+        for number, (generation, entry_offset) in stm_in_use.items():
+            if number not in self._claimed_objects:
+                self.xref.setdefault(generation, {})[number] = entry_offset
+        for number, location in stm_objstm.items():
+            if number not in self._claimed_objects:
+                self.xref_objStm[number] = location
+        self._last_stream_objects = stream_objects
 
     def cache_indirect_object(
         self, generation: int, idnum: int, obj: PdfObject | None
     ) -> PdfObject | None:
-        # The reader caches cross-reference streams before decoding them.
+        # Validate cross-reference streams during xref loading without storing them in
+        # `resolved_objects`, so an xref object header can never shadow a body object.
+        if self._reading_xref:
+            if not isinstance(obj, StreamObject) or obj.get("/Type") != "/XRef":
+                raise PdfValidationError("PDF_CORRUPT")
+            widths = obj.get("/W")
+            if (
+                not isinstance(widths, ArrayObject)
+                or len(widths) != 3
+                or not all(isinstance(width, NumberObject) and 0 <= width <= 8 for width in widths)
+                or any(
+                    isinstance(obj.get(key), IndirectObject)
+                    for key in (
+                        "/Length",
+                        "/Size",
+                        "/Index",
+                        "/Prev",
+                        "/XRefStm",
+                        "/Filter",
+                        "/DecodeParms",
+                    )
+                )
+            ):
+                raise PdfValidationError("PDF_CORRUPT")
         if isinstance(obj, StreamObject):
-            if obj.get("/Type") == "/XRef":
-                widths = obj.get("/W")
-                if (
-                    not isinstance(widths, ArrayObject)
-                    or len(widths) != 3
-                    or not all(
-                        isinstance(width, NumberObject) and 0 <= width <= 8 for width in widths
-                    )
-                    or any(
-                        isinstance(obj.get(key), IndirectObject)
-                        for key in (
-                            "/Size",
-                            "/Index",
-                            "/Prev",
-                            "/XRefStm",
-                            "/Filter",
-                            "/DecodeParms",
-                        )
-                    )
-                ):
-                    raise PdfValidationError("PDF_CORRUPT")
             stream = getattr(self, "stream", None)
             position = stream.tell() if stream is not None else 0
             try:
@@ -323,7 +662,7 @@ class _StrictReader(PdfReader):
                 self._decoded_bytes += length
                 if self._decoded_bytes > _MAX_DECODED_BYTES:
                     raise LimitReachedError()
-                if obj.get("/Type") == "/ObjStm":
+                if not self._reading_xref and obj.get("/Type") == "/ObjStm":
                     self._object_stream_bytes += length
                     if (
                         length > _MAX_OBJECT_STREAM_BYTES
@@ -334,6 +673,8 @@ class _StrictReader(PdfReader):
             finally:
                 if stream is not None:
                     stream.seek(position)
+            if self._reading_xref:
+                return obj
         return super().cache_indirect_object(generation, idnum, obj)
 
     def _sanitize_pdf15_xref_stream_index_pairs(
@@ -368,27 +709,74 @@ class _StrictReader(PdfReader):
     def _rebuild_xref_table(self, stream: IO[bytes]) -> None:
         raise PdfValidationError("PDF_CORRUPT")
 
+    def _get_object_from_stream(self, indirect_reference: IndirectObject) -> PdfObject:
+        obj_id = indirect_reference.idnum
+        if obj_id in self._object_stream_resolution_stack:
+            raise PdfValidationError("PDF_CORRUPT")
+        self._object_stream_resolution_stack.append(obj_id)
+        try:
+            stream_id, _ = self.xref_objStm[obj_id]
+            obj_stm = self.get_object(stream_id)
+            stream_index = self._object_stream_indexes.get(stream_id)
+            if not isinstance(obj_stm, StreamObject) or stream_index is None:
+                raise PdfValidationError("PDF_CORRUPT")
+            first, numbers, offsets = stream_index
+            data = obj_stm.get_data()
+            if offsets and self._has_trailing_tokens(data, first, first + offsets[0]):
+                raise PdfValidationError("PDF_CORRUPT")
+            stream_data = BytesIO(data)
+            target_obj: PdfObject | None = None
+            for index, (obj_num, obj_offset) in enumerate(zip(numbers, offsets, strict=True)):
+                if (0, obj_num) in self.resolved_objects:
+                    if obj_num == obj_id:
+                        target_obj = self.cache_get_indirect_object(0, obj_num)
+                    continue
+                start = first + obj_offset
+                end = first + offsets[index + 1] if index + 1 < len(offsets) else len(data)
+                stream_data.seek(start)
+                self._skip_space_and_comments(stream_data)
+                if stream_data.tell() >= end:
+                    raise PdfValidationError("PDF_CORRUPT")
+                obj = read_object(stream_data, self)
+                if isinstance(obj, StreamObject):
+                    raise PdfValidationError("PDF_CORRUPT")
+                after = stream_data.tell()
+                if after > end or self._has_trailing_tokens(data, after, end):
+                    raise PdfValidationError("PDF_CORRUPT")
+                if self.xref_objStm.get(obj_num) == (stream_id, index):
+                    self.cache_indirect_object(0, obj_num, obj)
+                if obj_num == obj_id:
+                    target_obj = obj
+            if target_obj is None:
+                raise PdfValidationError("PDF_CORRUPT")
+            return target_obj
+        finally:
+            self._object_stream_resolution_stack.pop()
+
     def get_object(self, indirect_reference: int | IndirectObject) -> PdfObject | None:
         if isinstance(indirect_reference, int):
             indirect_reference = IndirectObject(indirect_reference, 0, self)
         generation, number = indirect_reference.generation, indirect_reference.idnum
+        if (generation, number) in self.resolved_objects:
+            return super().get_object(indirect_reference)
         if generation == 0 and number in self.xref_objStm:
             stream_id, index = self.xref_objStm[number]
             if stream_id in self.xref_objStm:
                 raise PdfValidationError("PDF_CORRUPT")
             self.get_object(stream_id)
-            indexes = self._object_stream_indexes.get(stream_id, ())
+            stream_index = self._object_stream_indexes.get(stream_id)
             if (
-                not isinstance(index, int)
-                or not 0 <= index < len(indexes)
-                or indexes[index] != number
+                stream_index is None
+                or not isinstance(index, int)
+                or not 0 <= index < len(stream_index[1])
+                or stream_index[1][index] != number
             ):
                 raise PdfValidationError("PDF_CORRUPT")
             return super().get_object(indirect_reference)
-        if (generation, number) in self.resolved_objects:
-            return super().get_object(indirect_reference)
         offset = self.xref.get(generation, {}).get(number)
-        if offset is None or not 0 < offset < self._footer:
+        if offset is None:
+            return NullObject()
+        if not 0 < offset < self._footer:
             raise PdfValidationError("PDF_CORRUPT")
         header = _OBJECT_HEADER.match(self._data, offset)
         if header is None or (int(header[1]), int(header[2])) != (number, generation):
@@ -398,7 +786,7 @@ class _StrictReader(PdfReader):
         return obj
 
 
-def _object_stream_index(stream: StreamObject) -> tuple[int, ...]:
+def _object_stream_index(stream: StreamObject) -> tuple[int, tuple[int, ...], tuple[int, ...]]:
     count, first = stream.get("/N"), stream.get("/First")
     data = stream.get_data()
     if not isinstance(count, NumberObject) or not isinstance(first, NumberObject):
@@ -411,7 +799,7 @@ def _object_stream_index(stream: StreamObject) -> tuple[int, ...]:
     if len(tokens) != 2 * count or any(not token.isdigit() or len(token) > 10 for token in tokens):
         raise PdfValidationError("PDF_CORRUPT")
     numbers = tuple(map(int, tokens[::2]))
-    offsets = list(map(int, tokens[1::2]))
+    offsets = tuple(map(int, tokens[1::2]))
     if (
         len(set(numbers)) != count
         or 0 in numbers
@@ -421,7 +809,7 @@ def _object_stream_index(stream: StreamObject) -> tuple[int, ...]:
         )
     ):
         raise PdfValidationError("PDF_CORRUPT")
-    return numbers
+    return int(first), numbers, offsets
 
 
 def _stream_filters(stream: StreamObject) -> list[tuple[NameObject, DictionaryObject]]:
@@ -479,7 +867,14 @@ def _decode_filter(data: bytes, name: NameObject, params: DictionaryObject) -> b
         marker = data.find(b">")
         if marker < 0 or data[marker + 1 :].strip(_SPACE):
             raise PdfValidationError("PDF_CORRUPT")
-        return ASCIIHexDecode.decode(data)
+        # Decode linearly so whitespace-heavy hex streams avoid split() allocations.
+        hex_data = data[:marker].translate(None, _SPACE)
+        if len(hex_data) % 2:
+            hex_data += b"0"
+        try:
+            return binascii.unhexlify(hex_data)
+        except binascii.Error:
+            raise PdfValidationError("PDF_CORRUPT") from None
     if name == "/LZWDecode":
         if params.get("/EarlyChange", 1) != 1 or params.get("/Predictor", 1) != 1:
             raise PdfValidationError("PDF_UNSUPPORTED")
@@ -492,8 +887,9 @@ def _decode_filter(data: bytes, name: NameObject, params: DictionaryObject) -> b
 
 
 def _inspect_stream(stream: StreamObject) -> int:
-    # An /F in a stream dictionary can redirect a viewer to external file data.
-    if "/F" in stream or "/FFilter" in stream or "/FDecodeParms" in stream:
+    # External stream data, Reference XObjects and OPI entries can redirect
+    # external viewers to outside files.
+    if any(key in stream for key in _EXTERNAL_STREAM_KEYS):
         raise PdfValidationError("PDF_UNSUPPORTED")
     filters = _stream_filters(stream)
     subtype = _resolve(stream.get("/Subtype"))
@@ -513,20 +909,22 @@ def _inspect_stream(stream: StreamObject) -> int:
 
     data = stream._data
     work = len(data)
+    decoded_work = 0
     for index, (name, params) in enumerate(filters):
         # The preview renderer owns raster decoding. Only an image may
         # end with an opaque image codec, after any checked byte filters.
         if is_image and index == len(filters) - 1 and name in _IMAGE_FILTERS:
-            return len(data)
+            return max(decoded_work, len(data))
         data = _decode_filter(data, name, params)
         work += len(data)
+        decoded_work += len(data)
         if len(data) > _MAX_STREAM_BYTES or work > 2 * _MAX_STREAM_BYTES:
             raise LimitReachedError()
 
     decoded = DecodedStreamObject()
     decoded.set_data(data)
     stream.decoded_self = decoded
-    return len(data)
+    return max(decoded_work, len(data))
 
 
 def _check_image_dimensions(width: int, height: int) -> None:
@@ -536,7 +934,131 @@ def _check_image_dimensions(width: int, height: int) -> None:
         raise LimitReachedError()
 
 
-def _inspect_objects(reader: _StrictReader) -> None:
+def _iter_page_links(reader: _StrictReader) -> Iterator[tuple[int, DictionaryObject]]:
+    """Yield `(page_number, link_annotation)` across all pages with a global annotation cap."""
+    total_annotations = 0
+    for page_number, page in enumerate(reader.pages, 1):
+        annotations = _resolve(page.get("/Annots"))
+        if not isinstance(annotations, ArrayObject):
+            continue
+        total_annotations += len(annotations)
+        if total_annotations > _MAX_ANNOTATIONS:
+            raise LimitReachedError()
+        seen_on_page: set[int] = set()
+        for entry in annotations:
+            annotation = _resolve(entry)
+            if not isinstance(annotation, DictionaryObject) or id(annotation) in seen_on_page:
+                continue
+            seen_on_page.add(id(annotation))
+            if _is_link_annotation(annotation):
+                yield page_number, annotation
+                continue
+            action = _resolve(annotation.get("/A"))
+            if action is not None and not isinstance(action, NullObject):
+                raise PdfValidationError("PDF_UNSUPPORTED")
+
+
+def _inspect_outlines(
+    reader: _StrictReader,
+    page_ids: set[int],
+    page_link_ids: set[int],
+    allowed_goto_actions: set[int],
+    allowed_action_holders: set[int],
+) -> None:
+    """Validate `/Outlines` items and register pure `/GoTo` actions without recursion."""
+    root = _resolve(reader.trailer.get("/Root"))
+    if not isinstance(root, DictionaryObject):
+        return
+    outlines = _resolve(root.get("/Outlines"))
+    if outlines is None or isinstance(outlines, NullObject):
+        return
+    if isinstance(outlines, StreamObject) or id(outlines) in page_link_ids:
+        raise PdfValidationError("PDF_UNSUPPORTED")
+    if not isinstance(outlines, DictionaryObject):
+        return
+    outlines_type = _resolve(outlines.get("/Type"))
+    valid_root = (
+        outlines_type is None
+        or isinstance(outlines_type, NullObject)
+        or (isinstance(outlines_type, NameObject) and outlines_type == "/Outlines")
+    )
+    seen: set[int] = {id(outlines)}
+    pending: list[PdfObject | None] = [outlines.get("/First"), outlines.get("/Last")]
+    while pending:
+        item = _resolve(pending.pop())
+        if item is None or isinstance(item, NullObject):
+            continue
+        if isinstance(item, StreamObject):
+            raise PdfValidationError("PDF_UNSUPPORTED")
+        if not isinstance(item, DictionaryObject):
+            continue
+        item_id = id(item)
+        if item_id in seen:
+            continue
+        if len(seen) >= _MAX_OBJECTS:
+            raise LimitReachedError()
+        seen.add(item_id)
+        if item_id in page_link_ids:
+            raise PdfValidationError("PDF_UNSUPPORTED")
+        pending.extend(
+            (item.get("/First"), item.get("/Last"), item.get("/Next"), item.get("/Prev"))
+        )
+        action = _resolve(item.get("/A"))
+        if action is None or isinstance(action, NullObject):
+            continue
+        item_type = _resolve(item.get("/Type"))
+        item_subtype = _resolve(item.get("/Subtype"))
+        valid_type = (
+            item_type is None
+            or isinstance(item_type, NullObject)
+            or (isinstance(item_type, NameObject) and item_type in _OUTLINE_TYPES)
+        )
+        valid_subtype = item_subtype is None or isinstance(item_subtype, NullObject)
+        if (
+            not valid_root
+            or not valid_type
+            or not valid_subtype
+            or not isinstance(action, DictionaryObject)
+            or isinstance(action, StreamObject)
+            or not _is_goto_action(action, page_ids)
+        ):
+            raise PdfValidationError("PDF_UNSUPPORTED")
+        allowed_goto_actions.add(id(action))
+        allowed_action_holders.add(item_id)
+
+
+def _inspect_open_action(
+    reader: _StrictReader,
+    page_ids: set[int],
+    allowed_goto_actions: set[int],
+) -> tuple[int | None, int | None]:
+    """Validate `/Catalog /OpenAction` when present; return `(root_id, action_id)`."""
+    root = _resolve(reader.trailer.get("/Root"))
+    if (
+        not isinstance(root, DictionaryObject)
+        or isinstance(root, StreamObject)
+        or "/OpenAction" not in root
+    ):
+        return None, None
+    open_action = _resolve(root.get("/OpenAction"))
+    if isinstance(open_action, NullObject):
+        return id(root), None
+    if isinstance(open_action, ArrayObject) and _is_valid_destination(open_action, page_ids):
+        return id(root), None
+    if _is_goto_action(open_action, page_ids):
+        allowed_goto_actions.add(id(open_action))
+        return id(root), id(open_action)
+    raise PdfValidationError("PDF_UNSUPPORTED")
+
+
+def _check_object_graph(
+    reader: _StrictReader,
+    allowed_uri_actions: set[int],
+    allowed_actions: set[int],
+    allowed_action_holders: set[int],
+    allowed_open_action_root: int | None = None,
+    allowed_open_action_id: int | None = None,
+) -> None:
     # Resolve the current indexed objects as well as the trailer. pypdf otherwise
     # skips objects unrelated to text, including annotations and embedded files.
     pending: list[PdfObject] = [reader.trailer]
@@ -559,20 +1081,115 @@ def _inspect_objects(reader: _StrictReader) -> None:
             continue
         seen.add(id(value))
         if isinstance(value, ArrayObject):
+            if allowed_actions:
+                for item in value:
+                    resolved_item = _resolve(item)
+                    if resolved_item is not None and id(resolved_item) in allowed_actions:
+                        raise PdfValidationError("PDF_UNSUPPORTED")
             pending.extend(value)
             continue
-        if _ACTIVE_KEYS.intersection(value):
+        # ISO 32000-1 forbids direct streams; pypdf parses them inline without
+        # passing through cache_indirect_object or _inspect_stream.
+        if isinstance(value, StreamObject) and getattr(value, "indirect_reference", None) is None:
+            raise PdfValidationError("PDF_CORRUPT")
+        active_keys = _ACTIVE_KEYS.intersection(value)
+        if id(value) == allowed_open_action_root:
+            active_keys -= {"/OpenAction"}
+        if active_keys:
             raise PdfValidationError("PDF_UNSUPPORTED")
-        if any(
+        if "/URI" in value and id(value) not in allowed_uri_actions:
+            raise PdfValidationError("PDF_UNSUPPORTED")
+        if id(value) not in allowed_actions and any(
             isinstance(name := _resolve(value.get(key)), NameObject) and name in _ACTIVE_NAMES
-            for key in ("/Type", "/Subtype", "/S")
+            for key in _ACTIVE_NAME_KEYS
         ):
             raise PdfValidationError("PDF_UNSUPPORTED")
-        if "/A" in value and (
-            value.get("/Type") in ("/Page", "/Pages", "/Annot") or value.get("/Subtype") == "/Link"
+        if (
+            "/A" in value
+            and id(value) not in allowed_action_holders
+            and isinstance(kind := _resolve(value.get("/Type")), NameObject)
+            and kind in _ACTION_CONTAINERS
         ):
-            raise PdfValidationError("PDF_UNSUPPORTED")
+            raw_action = _resolve(value.get("/A"))
+            if raw_action is not None and not isinstance(raw_action, NullObject):
+                raise PdfValidationError("PDF_UNSUPPORTED")
+        if allowed_actions:
+            for key, child in value.items():
+                resolved_child = _resolve(child)
+                if resolved_child is None or id(resolved_child) not in allowed_actions:
+                    continue
+                is_allowed_link = key == "/A" and id(value) in allowed_action_holders
+                is_allowed_open = (
+                    key == "/OpenAction"
+                    and id(value) == allowed_open_action_root
+                    and id(resolved_child) == allowed_open_action_id
+                )
+                if not (is_allowed_link or is_allowed_open):
+                    raise PdfValidationError("PDF_UNSUPPORTED")
         pending.extend(value.values())
+
+
+def _inspect_objects(reader: _StrictReader) -> list[tuple[int, DictionaryObject, str]]:
+    """Validate every object in `reader` and return validated page URI links."""
+    page_ids: set[int] = set()
+    for page in reader.pages:
+        page_ids.add(id(page))
+        if page.indirect_reference is not None:
+            page_ids.add(id(_resolve(page.indirect_reference)))
+
+    allowed_uri_actions: set[int] = set()
+    allowed_goto_actions: set[int] = set()
+    allowed_action_holders: set[int] = set()
+    page_link_ids: set[int] = set()
+    target_cache: dict[int, str | None] = {}
+    uri_links: list[tuple[int, DictionaryObject, str]] = []
+
+    for page_number, annotation in _iter_page_links(reader):
+        page_link_ids.add(id(annotation))
+        action = _resolve(annotation.get("/A"))
+        if action is None or isinstance(action, NullObject):
+            continue
+        if not isinstance(action, DictionaryObject) or isinstance(action, StreamObject):
+            raise PdfValidationError("PDF_UNSUPPORTED")
+        action_id = id(action)
+        if action_id in target_cache:
+            target = target_cache[action_id]
+        else:
+            target = link_target(action)
+            target_cache[action_id] = target
+        if target is not None:
+            allowed_uri_actions.add(action_id)
+            allowed_action_holders.add(id(annotation))
+            uri_links.append((page_number, annotation, target))
+        elif _is_goto_action(action, page_ids):
+            allowed_goto_actions.add(action_id)
+            allowed_action_holders.add(id(annotation))
+        else:
+            raise PdfValidationError("PDF_UNSUPPORTED")
+
+    _inspect_outlines(
+        reader,
+        page_ids,
+        page_link_ids,
+        allowed_goto_actions,
+        allowed_action_holders,
+    )
+    allowed_open_action_root, allowed_open_action_id = _inspect_open_action(
+        reader,
+        page_ids,
+        allowed_goto_actions,
+    )
+
+    allowed_actions = allowed_uri_actions | allowed_goto_actions
+    _check_object_graph(
+        reader,
+        allowed_uri_actions,
+        allowed_actions,
+        allowed_action_holders,
+        allowed_open_action_root,
+        allowed_open_action_id,
+    )
+    return uri_links
 
 
 def _page_count(reader: _StrictReader, max_pages: int) -> int:
@@ -623,6 +1240,7 @@ class _TextProbe:
         self.remaining_content = _MAX_CONTENT_BYTES
         self.remaining_work = _MAX_CONTENT_WORK
         self.remaining_forms = _MAX_FORM_CALLS
+        self.remaining_inline_markers = _MAX_INLINE_MARKERS
         self.has_text = False
         self.fonts: dict[int, tuple[str | dict[int, str], dict[Any, Any]]] = {}
         self.mapping_entries = 0
@@ -665,12 +1283,19 @@ class _TextProbe:
         forms: tuple[int, ...] = (),
     ) -> None:
         streams = content if isinstance(content, ArrayObject) else [content]
+        parts: list[bytes] = []
         for value in streams:
             stream = _resolve(value)
             if not isinstance(stream, StreamObject):
                 raise PdfValidationError("PDF_CORRUPT")
-            self.remaining_content -= len(stream.get_data())
+            parts.append(stream.get_data())
+            self.remaining_content -= len(parts[-1])
             if self.remaining_content < 0:
+                raise LimitReachedError()
+        # Looking for the end of an inline image, pypdf reads 8 KiB again at every "E".
+        if any(b"BI" in part for part in parts):
+            self.remaining_inline_markers -= sum(part.count(b"E") for part in parts)
+            if self.remaining_inline_markers < 0:
                 raise LimitReachedError()
 
         operations = ContentStream(content, reader, "bytes").operations
@@ -678,9 +1303,17 @@ class _TextProbe:
         if self.remaining_work < 0:
             raise LimitReachedError()
         in_text = False
+        # What pypdf's layout reader waits for: it calls itself for a `q`, and for a `BT` in one.
+        awaited: list[bytes] = []
         font: DictionaryObject | None = None
         saved_fonts: list[DictionaryObject | None] = []
         for operands, operator in operations:
+            if awaited and operator == awaited[-1]:
+                awaited.pop()
+            elif operator == b"q" or (operator == b"BT" and awaited[-1:] == [b"Q"]):
+                awaited.append(b"Q" if operator == b"q" else b"ET")
+                if len(awaited) > _MAX_GRAPHICS_DEPTH:
+                    raise LimitReachedError()
             if operator in _PATH_OPERANDS and (
                 len(operands) != _PATH_OPERANDS[operator]
                 or any(
@@ -704,8 +1337,7 @@ class _TextProbe:
                 font = saved_fonts.pop()
             elif operator == b"Tf":
                 if (
-                    not in_text
-                    or len(operands) != 2
+                    len(operands) != 2
                     or not isinstance(operands[0], NameObject)
                     or not isinstance(operands[1], (int, float))
                     or not isfinite(operands[1])
@@ -821,13 +1453,59 @@ def strict_pdf_reader(data: bytes) -> Iterator[_StrictReader]:
     if footer is None:
         raise PdfValidationError("PDF_CORRUPT")
     startxref = int(footer[1])
-    if not header.end() <= startxref < footer.start() or (
-        _XREF.match(data, startxref) is None and _OBJECT_HEADER.match(data, startxref) is None
-    ):
+    if not header.end() <= startxref < footer.start() or not _is_xref_at(data, startxref):
         raise PdfValidationError("PDF_CORRUPT")
 
     with BytesIO(data) as stream, _StrictReader(stream, data, startxref, footer.start()) as reader:
         yield reader
+
+
+def _page_box(page: DictionaryObject, key: str) -> tuple[float, float, float, float] | None:
+    bounds = _resolve(page.get(key))
+    if bounds is None or isinstance(bounds, NullObject):
+        return None
+    if not isinstance(bounds, ArrayObject) or len(bounds) != 4:
+        raise PdfValidationError("PDF_CORRUPT")
+    coordinates: list[float] = []
+    for edge in bounds:
+        value = _resolve(edge)
+        if not isinstance(value, (NumberObject, FloatObject)) or not isfinite(value):
+            raise PdfValidationError("PDF_CORRUPT")
+        coordinates.append(float(value))
+    return coordinates[0], coordinates[1], coordinates[2], coordinates[3]
+
+
+def _check_page_dimensions(page: DictionaryObject) -> None:
+    # Match pdf_text._user_unit and enforce the 200-inch PDF ceiling so
+    # downstream visibility grids cannot blow up on huge scaled pages.
+    raw_unit = _resolve(page.get("/UserUnit"))
+    if raw_unit is None:
+        unit = 1.0
+    elif not isinstance(raw_unit, (NumberObject, FloatObject)):
+        raise PdfValidationError("PDF_CORRUPT")
+    else:
+        unit = float(raw_unit)
+        if not 0 < unit < float("inf"):
+            raise PdfValidationError("PDF_CORRUPT")
+
+    media = _page_box(page, "/MediaBox")
+    if media is None:
+        raise PdfValidationError("PDF_CORRUPT")
+    left, bottom, right, top = media
+    if left >= right or bottom >= top:
+        raise PdfValidationError("PDF_CORRUPT")
+    for box in (media, _page_box(page, "/CropBox")):
+        if box is None:
+            continue
+        width = abs(box[2] - box[0]) * unit
+        height = abs(box[3] - box[1]) * unit
+        if (
+            not isfinite(width)
+            or not isfinite(height)
+            or width > _MAX_PAGE_POINTS
+            or height > _MAX_PAGE_POINTS
+        ):
+            raise LimitReachedError()
 
 
 def _validate(data: bytes, max_pages: int, max_text_characters: int) -> int:
@@ -836,18 +1514,7 @@ def _validate(data: bytes, max_pages: int, max_text_characters: int) -> int:
         _inspect_objects(reader)
         probe = _TextProbe(max_text_characters)
         for page in reader.pages:
-            bounds = _resolve(page.get("/MediaBox"))
-            if not isinstance(bounds, ArrayObject) or len(bounds) != 4:
-                raise PdfValidationError("PDF_CORRUPT")
-            coordinates: list[float] = []
-            for edge in bounds:
-                value = _resolve(edge)
-                if not isinstance(value, (NumberObject, FloatObject)) or not isfinite(value):
-                    raise PdfValidationError("PDF_CORRUPT")
-                coordinates.append(float(value))
-            left, bottom, right, top = coordinates
-            if left >= right or bottom >= top:
-                raise PdfValidationError("PDF_CORRUPT")
+            _check_page_dimensions(page)
             content = _resolve(page.get("/Contents"))
             if content is None or isinstance(content, NullObject):
                 continue
@@ -860,13 +1527,12 @@ def _validate(data: bytes, max_pages: int, max_text_characters: int) -> int:
         return count
 
 
-def validate_pdf(data: bytes, max_pages: int, max_text_characters: int) -> int:
-    """Return the actual page count of an accepted text PDF."""
+def _run_bounded[T](operation: Callable[[], T]) -> T:
     diagnostics: list[str] = []
     token = _DURING_VALIDATION.set(diagnostics)
     try:
         with apply_configuration(_CONFIGURATION):
-            count = _validate(data, max_pages, max_text_characters)
+            result = operation()
     except PdfValidationError as error:
         code = error.code
     except (LimitReachedError, MemoryError, RecursionError):
@@ -888,7 +1554,7 @@ def validate_pdf(data: bytes, max_pages: int, max_text_characters: int) -> int:
             code = "PDF_CORRUPT"
     else:
         if not diagnostics:
-            return count
+            return result
         code = diagnostics[0]
     finally:
         _DURING_VALIDATION.reset(token)
@@ -896,3 +1562,26 @@ def validate_pdf(data: bytes, max_pages: int, max_text_characters: int) -> int:
     if code == "PDF_NO_TEXT" and diagnostics:
         code = diagnostics[0]
     raise PdfValidationError(code)
+
+
+def _extract_link_targets(data: bytes, max_pages: int) -> list[tuple[int, str]]:
+    with strict_pdf_reader(data) as reader:
+        count = _page_count(reader, _MAX_SOURCE_PAGES)
+        if count == 0:
+            raise PdfValidationError("PDF_CORRUPT")
+        uri_links = _inspect_objects(reader)
+        return [
+            (page_number, target)
+            for page_number, annotation, target in uri_links
+            if page_number <= max_pages and _is_visible_link(annotation)
+        ]
+
+
+def validate_pdf(data: bytes, max_pages: int, max_text_characters: int) -> int:
+    """Return the actual page count of an accepted text PDF."""
+    return _run_bounded(lambda: _validate(data, max_pages, max_text_characters))
+
+
+def link_targets(data: bytes, max_pages: int) -> list[tuple[int, str]]:
+    """Return visible `(page, address)` pairs from `/Link` annotations in the first `max_pages`."""
+    return _run_bounded(lambda: _extract_link_targets(data, max_pages))

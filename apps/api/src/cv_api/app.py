@@ -16,6 +16,7 @@ from cv_foundation.contracts import (
 from cv_foundation.database import PersistenceError, configured_database, database_readiness
 from cv_foundation.rubric_assist_contracts import RubricAssistError
 from cv_foundation.settings import ClientConfiguration, Settings
+from cv_worker.github_profile import fetch_account
 from cv_worker.local_ai import manifest as local_ai_manifest
 from cv_worker.local_ai.qualification import prompt_digests
 from fastapi import Depends, FastAPI, HTTPException
@@ -38,7 +39,7 @@ from cv_api.application_validation import project_validation as application_vali
 from cv_api.applications import ApplicationError, Applications
 from cv_api.assessment_routes import router as assessment_router
 from cv_api.assessments import AssessmentError, Assessments, assessment_validation
-from cv_api.auth_boundary import AuthenticationBoundary, pdf_slots
+from cv_api.auth_boundary import AuthenticationBoundary, pdf_byte_limit, pdf_slots
 from cv_api.auth_routes import proof, router
 from cv_api.authentication import Authentication, AuthenticationError
 from cv_api.blind import BlindPages
@@ -49,6 +50,8 @@ from cv_api.candidates import CandidateError, Candidates
 from cv_api.companies import Companies, CompanyError
 from cv_api.company_routes import metadata_router as company_metadata_router
 from cv_api.company_routes import router as company_router
+from cv_api.cv_links import CvLinkReader
+from cv_api.cv_links import router as cv_links_router
 from cv_api.documents import DocumentError, configured_documents
 from cv_api.erasure import Erasure
 from cv_api.erasure_routes import router as erasure_router
@@ -56,6 +59,8 @@ from cv_api.erasure_routes import validation_record as erasure_validation
 from cv_api.errors import classify, message
 from cv_api.fairness import FairnessChecks
 from cv_api.fairness_routes import router as fairness_router
+from cv_api.github import GithubFetch, GithubReader, GithubRefusal, authorize_pdf
+from cv_api.github_routes import router as github_router
 from cv_api.integrity import IntegrityError, IntegritySignals
 from cv_api.integrity_routes import router as integrity_router
 from cv_api.pdf_extraction import router as pdf_extraction_router
@@ -67,7 +72,12 @@ from cv_api.position_validation import project_validation
 from cv_api.positions import PositionError, Positions
 from cv_api.report_routes import router as report_router
 from cv_api.reports import ReportError, Reports
-from cv_api.rubric_assist import RubricAssist, RubricAssistReadiness, RubricAssistRefusal
+from cv_api.rubric_assist import (
+    ModelTaskReadiness,
+    RubricAssist,
+    RubricAssistReadiness,
+    RubricAssistRefusal,
+)
 from cv_api.rubric_assist_routes import router as rubric_assist_router
 from cv_api.rubric_routes import router as rubric_router
 from cv_api.rubrics import RubricError, Rubrics
@@ -113,8 +123,14 @@ async def record_error(_: Request, exc: RecordError) -> JSONResponse:
     )
 
 
-def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = None) -> FastAPI:
-    """`ai_evaluator` replaces the supervised llama-server evaluator, for tests only."""
+def create_app(
+    settings: Settings,
+    *,
+    ai_evaluator: EvaluatorFactory | None = None,
+    github_fetch: GithubFetch | None = None,
+) -> FastAPI:
+    """`ai_evaluator` and `github_fetch` replace runtime or external dependencies, for tests
+    only."""
     database = configured_database(settings)
     # Read once so a broken manifest stops startup; asset files are checked per readiness call,
     # with hashing on a background thread so /ready never waits for it.
@@ -137,7 +153,8 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
             queue_order=settings.screening.ai_queue_order,
         )
 
-    assist_readiness = RubricAssistReadiness(settings, ai_manifest)
+    task_readiness = ModelTaskReadiness(settings, ai_manifest)
+    assist_readiness = RubricAssistReadiness(settings, ai_manifest, tasks=task_readiness)
 
     def staff_authority(token: Annotated[str, Depends(proof)]) -> None:
         with authentication.staff(token):
@@ -147,7 +164,7 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         # Start the first verification now rather than on the first /ready.
         ai_readiness.current()
-        assist_readiness.start()
+        task_readiness.start()
         if ai_runner is not None:
             await asyncio.to_thread(ai_runner.start)
         try:
@@ -158,7 +175,7 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
             if database is not None:
                 database.close()
 
-    app = FastAPI(title="Agency CV API", version="1.1.4", lifespan=lifespan)
+    app = FastAPI(title="Agency CV API", version="1.1.5", lifespan=lifespan)
     documents = configured_documents(authentication, settings)
     app.state.documents = documents
     app.state.ai_runner = ai_runner
@@ -173,7 +190,7 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
         CORSMiddleware,
         allow_origins=settings.network.cors_origins,
         allow_credentials=False,
-        allow_methods=["GET", "POST", "PUT"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=[
             "Authorization",
             "Content-Type",
@@ -189,6 +206,20 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
         pdf_router(documents, settings.resources, settings.network.request_timeout_ms, pdf_requests)
     )
     app.include_router(pdf_extraction_router(documents, settings.resources))
+    cv_links = CvLinkReader(documents, settings.resources)
+    app.include_router(cv_links_router(cv_links))
+    app.include_router(
+        github_router(
+            GithubReader(
+                links=cv_links,
+                authorize=authorize_pdf(documents, pdf_byte_limit(settings.resources)),
+                readiness=lambda: task_readiness.reason(ai_runner),
+                runner=ai_runner,
+                settings=settings,
+                fetch=github_fetch or fetch_account,
+            )
+        )
+    )
     app.add_exception_handler(DocumentError, pdf_error)
     app.add_exception_handler(PdfValidationError, pdf_error)
     companies = Companies(authentication, settings.resources)
@@ -248,6 +279,14 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
             content=RubricAssistError(
                 code=exc.code, message=exc.message, reason=exc.reason
             ).model_dump(),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.exception_handler(GithubRefusal)
+    async def github_error(_: Request, exc: GithubRefusal) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status,
+            content=SafeError(code=exc.code, message=exc.message).model_dump(),
             headers={"Cache-Control": "no-store"},
         )
 

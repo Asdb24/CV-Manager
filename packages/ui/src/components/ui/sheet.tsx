@@ -37,7 +37,7 @@ export function SheetContent({
           <Button
             variant="ghost"
             size="icon"
-            className="absolute top-3 right-3"
+            className="absolute top-3 right-3 z-20"
             aria-label="Đóng bảng phụ"
           >
             <IconX className="size-4" aria-hidden="true" />

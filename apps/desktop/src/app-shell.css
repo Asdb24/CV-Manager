@@ -123,9 +123,16 @@ html[data-ui="v2"].high-contrast
     [data-slot="cv-card"],
     [data-slot="cv-dialog-content"],
     [data-slot="cv-alert-dialog-content"],
-    [data-slot="cv-sheet-content"]
+    [data-slot="cv-sheet-content"],
+    [data-slot="fullscreen-hint"]:not(.sr-only)
   ) {
   border: 2px solid var(--border);
+  box-shadow: none;
+}
+
+html[data-ui="v2"].high-contrast
+  [data-slot="desktop-sidebar"][data-sidebar-state="overlay"] {
+  border-right: 2px solid var(--sidebar-border);
   box-shadow: none;
 }
 
@@ -140,9 +147,16 @@ html[data-ui="v2"].high-contrast
       [data-slot="cv-card"],
       [data-slot="cv-dialog-content"],
       [data-slot="cv-alert-dialog-content"],
-      [data-slot="cv-sheet-content"]
+      [data-slot="cv-sheet-content"],
+      [data-slot="fullscreen-hint"]:not(.sr-only)
     ) {
     border: 2px solid var(--border);
+    box-shadow: none;
+  }
+
+  html[data-ui="v2"]
+    [data-slot="desktop-sidebar"][data-sidebar-state="overlay"] {
+    border-right: 2px solid var(--sidebar-border);
     box-shadow: none;
   }
 }
@@ -158,14 +172,22 @@ html[data-ui="v2"].high-contrast
       [data-slot="cv-card"],
       [data-slot="cv-dialog-content"],
       [data-slot="cv-alert-dialog-content"],
-      [data-slot="cv-sheet-content"]
+      [data-slot="cv-sheet-content"],
+      [data-slot="fullscreen-hint"]:not(.sr-only)
     ) {
     border: 1px solid CanvasText;
+  }
+
+  html[data-ui="v2"]
+    [data-slot="desktop-sidebar"][data-sidebar-state="overlay"] {
+    border-right: 1px solid CanvasText;
   }
 }
 
 html[data-reduced-motion="true"] .cv-donut-arc,
-html[data-reduced-motion="true"] .cv-shell-nav-indicator {
+html[data-reduced-motion="true"] .cv-shell-nav-indicator,
+html[data-reduced-motion="true"] [data-slot="desktop-sidebar"],
+html[data-reduced-motion="true"] [data-slot="desktop-sidebar"] * {
   transition: none;
 }
 

@@ -23,7 +23,7 @@ import unicodedata
 from collections.abc import Sequence
 from fractions import Fraction
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 from uuid import UUID
 
 from cv_foundation.rubric_contracts import (
@@ -36,16 +36,15 @@ from cv_foundation.settings import ClosedModel, LocalAISettings
 from pydantic import Field, StrictBool, StrictInt, StrictStr, ValidationError
 
 from cv_worker.local_ai.ai1 import (
-    CHAT_PATH,
     OUTPUT_INVALID,
     SENTENCE_PATTERN,
     TEXT_PATTERN,
+    chat_answer,
     compact_grammar,
-    largest_answer,
+    schema_max_tokens,
 )
-from cv_worker.local_ai.prompts import CHARS_PER_TOKEN, neutralized
+from cv_worker.local_ai.prompts import neutralized
 from cv_worker.local_ai.supervisor import (
-    INPUT_TOO_LONG,
     LocalAIError,
     ModelClient,
     ModelRole,
@@ -231,8 +230,7 @@ def draft_max_tokens() -> int:
     """Tokens of the longest answer the grammar allows, at the lower bound of characters per
     token AI 1's compact JSON has (prompts.CHARS_PER_TOKEN): the model is never cut off before
     the grammar closes its answer."""
-    largest = json.dumps(largest_answer(draft_schema()), ensure_ascii=False, separators=(",", ":"))
-    return math.ceil(len(largest) / CHARS_PER_TOKEN)
+    return schema_max_tokens(draft_schema())
 
 
 def draft_user_message(inp: DraftInput) -> str:
@@ -320,40 +318,19 @@ def parse_draft(content: str) -> RubricDraftOutput:
     )
 
 
-def _content(body: dict[str, object], settings: LocalAISettings) -> str:
-    choices = body.get("choices")
-    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
-        raise LocalAIError(OUTPUT_INVALID)
-    first: dict[str, Any] = choices[0]
-    message = first.get("message")
-    if first.get("finish_reason") == "length":
-        # Cut off by the context rather than by max_tokens: the input left too little room.
-        usage = body.get("usage")
-        prompt = usage.get("prompt_tokens") if isinstance(usage, dict) else None
-        if isinstance(prompt, int) and prompt + draft_max_tokens() > settings.ai1_context_tokens:
-            raise LocalAIError(DRAFT_INPUT_TOO_LONG)
-        raise LocalAIError(OUTPUT_INVALID)
-    if not isinstance(message, dict):
-        raise LocalAIError(OUTPUT_INVALID)
-    content = message.get("content")
-    if not isinstance(content, str):
-        raise LocalAIError(OUTPUT_INVALID)
-    return content
-
-
 def write_draft(
     client: ModelClient, inp: DraftInput, settings: LocalAISettings
 ) -> RubricDraftOutput:
     """Ask the running AI 1 for one draft. A prompt longer than the model's context fails with
     DRAFT_INPUT_TOO_LONG; the process's peak memory is read once the answer is in."""
-    try:
-        body = client.post(CHAT_PATH, draft_request(inp), settings.request_timeout_ms / 1000)
-    except LocalAIError as error:
-        if error.code == INPUT_TOO_LONG:
-            raise LocalAIError(DRAFT_INPUT_TOO_LONG) from None
-        raise
-    client.settle()
-    return parse_draft(_content(body, settings))
+    content = chat_answer(
+        client,
+        draft_request(inp),
+        settings,
+        max_tokens=draft_max_tokens(),
+        too_long_code=DRAFT_INPUT_TOO_LONG,
+    )
+    return parse_draft(content)
 
 
 # --- Normalisation: no model, the same draft always gives the same definition. ---

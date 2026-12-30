@@ -11,6 +11,7 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
+import { showIntegrityBadge } from "../applications/integrity";
 import {
   BlindNotice,
   BlindToggle,
@@ -36,10 +37,13 @@ import {
   type ScreeningBoard,
 } from "./client";
 import {
+  askableRows,
   confirmedRows,
   estimateBand,
   GROUP_PAGE_SIZE,
   hasPendingBoardProposal,
+  needsAi,
+  needsRereadOnly,
   nextPollMs,
   nextShownLimit,
   openBands,
@@ -47,13 +51,17 @@ import {
   pendingRows,
   queueWorking,
   rankChanges,
-  type AskedRows,
   type EstimateBand,
 } from "./matching";
 import { IntakeError } from "./orchestrator";
 import { IntakeProgress } from "./progress";
 import { aiQueueNote, type AiQueueOrder } from "./queue-note";
-import { CV_READ_FAILED, RescoreAction, useRunAiQueue } from "./rescore";
+import {
+  CV_READ_FAILED,
+  RescoreAction,
+  useManualBoardQueue,
+  useRunAiQueue,
+} from "./rescore";
 import { intakeFor } from "./store";
 import { useBoardAccess } from "./use-board-access";
 
@@ -86,8 +94,7 @@ export function ScreeningBoardPage({
   const blindOn = useBlindScoring();
   const [attempt, setAttempt] = useState(0);
   const [working, setWorking] = useState<string | null>(null);
-  // The rows staff sent to the AI together, each with the job it had then.
-  const [asked, setAsked] = useState<AskedRows>(() => new Map());
+  const manual = useManualBoardQueue(runId);
   const [notice, setNotice] = useState<BoardNotice | null>(null);
   const noticeLine = useRef<HTMLParagraphElement>(null);
   const pendingHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -141,10 +148,10 @@ export function ScreeningBoardPage({
       due = false;
       idle = false;
       clearTimeout(timer);
-      const started = Date.now();
+      const started = performance.now();
       try {
         const board = await getBoard(session, runId, controller.signal);
-        lastLoadMs = Math.max(0, Date.now() - started);
+        lastLoadMs = Math.max(0, performance.now() - started);
         if (controller.signal.aborted) return;
         latest = board;
         setState({ kind: "ready", board });
@@ -154,7 +161,7 @@ export function ScreeningBoardPage({
           retryAccessIfFailed();
         }
       } catch (error) {
-        lastLoadMs = Math.max(0, Date.now() - started);
+        lastLoadMs = Math.max(0, performance.now() - started);
         if (controller.signal.aborted) return;
         hadError = true;
         setState((previous) => ({
@@ -258,8 +265,15 @@ export function ScreeningBoardPage({
 
   const writer = access.kind === "ready" && access.canWrite;
   const autoQueue = !!sourceId && writer && !blocked;
-  const scope = useMemo(() => ({ all: autoQueue, asked }), [autoQueue, asked]);
-  const sending = autoQueue || (asked.size > 0 && writer && !blocked);
+  const scope = useMemo(
+    () => ({
+      all: autoQueue,
+      asked: manual.asked,
+      readOnly: manual.readOnly,
+    }),
+    [autoQueue, manual.asked, manual.readOnly],
+  );
+  const sending = autoQueue || (manual.hasAny && writer && !blocked);
   const aiQueue = useRunAiQueue({
     session,
     board,
@@ -332,7 +346,10 @@ export function ScreeningBoardPage({
         const state = await readCv(session, row.candidate_id, documentId);
         if (state === "complete" || state === "partial") {
           aiQueue.noteRead(row.application_id, documentId);
-          return { kind: "read_done", subject };
+          return {
+            kind: needsAi(row, true) ? "read_done" : "read_done_keep_ai",
+            subject,
+          };
         }
         if (state === "unreadable") {
           aiQueue.noteRead(row.application_id, documentId);
@@ -353,8 +370,9 @@ export function ScreeningBoardPage({
     [board],
   );
   const eligible = useMemo(() => pending.filter(canApplyInBatch), [pending]);
-  const closeReadingCount =
-    pending.filter(hasPendingBoardProposal).length - eligible.length;
+  const closeReadingCount = pending.filter(
+    (row) => hasPendingBoardProposal(row) && showIntegrityBadge(row.integrity),
+  ).length;
   const selection = useBoardSelection(runId, eligible, board !== null);
   const canBulkApply = writer && eligible.length > 0;
   const endingPendingCount = pending.filter(
@@ -370,19 +388,9 @@ export function ScreeningBoardPage({
         failures: aiQueue.failures,
       })
     : [];
-  const askable = groups.flatMap(({ items }) =>
-    items.flatMap(({ row, actions }) =>
-      actions.rerun || actions.ask || actions.read ? [row] : [],
-    ),
-  );
-  function askAll() {
-    aiQueue.resume();
-    setAsked(
-      new Map(
-        askable.map((row) => [row.application_id, row.ai_job?.id ?? null]),
-      ),
-    );
-  }
+  const askable = askableRows(groups);
+  const rereadable = writer ? pending.filter(needsRereadOnly) : [];
+  const idleActions = !queueBusy && !intakeActive && aiQueue.paused === null;
   const effectiveBandOpen = board ? openBands(bandOpen, groups) : bandOpen;
   if (effectiveBandOpen !== bandOpen) setBandOpen(effectiveBandOpen);
 
@@ -537,10 +545,19 @@ export function ScreeningBoardPage({
           queue={aiQueue}
           sending={sending}
           order={aiQueueOrder}
-          left={
-            queueBusy || intakeActive || aiQueue.paused ? 0 : askable.length
-          }
-          onAskAll={askAll}
+          left={idleActions ? askable.length : 0}
+          onAskAll={() => {
+            if (blocked) return;
+            aiQueue.resumeRows(askable.map((row) => row.application_id));
+            manual.ask(askable);
+          }}
+          reread={idleActions ? rereadable.length : 0}
+          actionsDisabled={blocked || working !== null}
+          onRereadAll={() => {
+            if (blocked) return;
+            aiQueue.resumeRows(rereadable.map((row) => row.application_id));
+            manual.reread(rereadable);
+          }}
         />
       )}
 

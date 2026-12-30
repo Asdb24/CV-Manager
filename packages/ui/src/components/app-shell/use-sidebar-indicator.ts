@@ -24,6 +24,7 @@ function measureNavButton(
   while (node && node !== container) {
     top += node.offsetTop;
     node = node.offsetParent as HTMLElement | null;
+    if (node && node !== container) top += node.clientTop;
   }
   return {
     top: Math.round(top),

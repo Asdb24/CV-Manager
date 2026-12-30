@@ -81,8 +81,9 @@ function Press($Window, [string]$Name) {
     $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
+# The role is hidden while the menu is folded; the sign-out button is named either way.
 function Wait-Overview($Window, [string]$Left) {
-    Wait-For { $t = Text-Of $Window; ($t -match 'Tổng quan') -and ($t -match 'Quản trị viên') -and ($t -notmatch $Left) } 'signed-in overview' 180 | Out-Null
+    Wait-For { $t = Text-Of $Window; ($t -match 'Tổng quan') -and ($t -match 'Đăng xuất') -and ($t -notmatch $Left) } 'signed-in overview' 180 | Out-Null
 }
 
 $opening = if ($SignIn) { 'Đăng nhập phần mềm' } else { 'Thiết lập lần đầu' }

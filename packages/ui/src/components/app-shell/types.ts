@@ -21,9 +21,11 @@ export interface AppNavItem {
   badgeFormat?: AppNavBadgeFormat | undefined;
   /** Visual and semantic badge tone (`"default" | "success" | "warning"`). */
   badgeTone?: AppNavBadgeTone | undefined;
-  /** Screen-reader and collapsed-tooltip text (e.g. `"4 chưa đọc"`). */
+  /** Screen-reader text for the badge (e.g. `"4 chưa đọc"`). */
   badgeLabel?: string | undefined;
 }
+
+export type AppShellContentWidth = "standard" | "full";
 
 export interface AppQuickRoute {
   id: StaffRoute;
@@ -48,8 +50,11 @@ export interface AppSearchHit {
 export interface AppShellProps {
   route: StaffRoute;
   breadcrumbTrail?: readonly string[] | undefined;
-  collapsed: boolean;
-  onToggleCollapse: () => void;
+  /** The desktop menu stays open; otherwise it is a rail that opens over the page. */
+  sidebarPinned: boolean;
+  onToggleSidebarPin: () => void;
+  /** `"full"` spans the full window width; `"standard"` caps `<main>` at `1440px`. */
+  contentWidth?: AppShellContentWidth | undefined;
   theme: "light" | "dark";
   onToggleTheme: () => void;
   onNavigate: (next: StaffRoute) => void;

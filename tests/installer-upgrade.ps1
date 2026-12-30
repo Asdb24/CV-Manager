@@ -12,7 +12,7 @@
 # Not covered: real AI models (a marker file stands in for them) and the pages of the
 # installer window, which a silent install skips.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet('0.1.0', '0.1.1', '0.1.2')][string]$From,
+    [Parameter(Mandatory = $true)][ValidateSet('0.1.0', '0.1.1', '0.1.2', '1.1.4')][string]$From,
     [Parameter(Mandatory = $true)][string]$Installer,
     [Parameter(Mandatory = $true)][string]$Payload,
     [Parameter(Mandatory = $true)][string]$OlderShell,
@@ -25,6 +25,7 @@ $publishedSha256 = @{
     '0.1.0' = '06eef568e135cb96b2922190778bb0fdc8811f61f3326df123c40437fdecd2b9'
     '0.1.1' = 'f412a8add29e852d7aacb94a94ff06a51e8985ddd97baa287eb104be38915613'
     '0.1.2' = '3cce6d23bbc8bdf632cc8cf2374c860cdd028fda80ad4e9425305691e8bcd22e'
+    '1.1.4' = '193cb9212956ff1a14de9c9ee69cf957b9f19b413deaa3a97014d27e2fc317e4'
 }
 $oldUrl = "https://github.com/Asdb24/CV-Manager/releases/download/v$From/CV-Manager_${From}_x64-setup.exe"
 $closeMilliseconds = 180000

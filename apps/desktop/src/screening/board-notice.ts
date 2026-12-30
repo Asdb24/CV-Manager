@@ -12,6 +12,7 @@ export type BoardNotice =
         | "ai_queued"
         | "read_started"
         | "read_done"
+        | "read_done_keep_ai"
         | "read_unreadable";
       subject: NoticeSubject;
     }
@@ -33,6 +34,8 @@ export function formatBoardNotice(
       return `Đang đọc CV của ${name}…`;
     case "read_done":
       return `Đã đọc CV của ${name}. Có thể chạy AI cho hồ sơ này.`;
+    case "read_done_keep_ai":
+      return `Đã đọc lại CV của ${name}. Đề xuất của AI vẫn giữ nguyên.`;
     case "read_unreadable":
       return `Không đọc được chữ trong CV của ${name}. ${UNREADABLE_CV_ADVICE}`;
   }
