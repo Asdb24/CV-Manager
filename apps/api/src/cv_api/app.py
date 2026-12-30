@@ -217,6 +217,7 @@ def create_app(
                 runner=ai_runner,
                 settings=settings,
                 fetch=github_fetch or fetch_account,
+                criteria=Assessments(authentication, settings.resources).criteria,
             )
         )
     )

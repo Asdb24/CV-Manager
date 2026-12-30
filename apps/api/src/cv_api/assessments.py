@@ -162,6 +162,21 @@ def _ai_disabled() -> str | None:
     return "AI_DISABLED"
 
 
+def criteria_views(definition: RubricDefinition | None) -> list[CriterionView]:
+    """Criterion views of an approved rubric definition, in rubric order."""
+    return [
+        CriterionView(
+            key=c.key,
+            title=c.title,
+            description=c.description,
+            weight=c.weight,
+            levels=c.levels,
+            mandatory=c.mandatory,
+        )
+        for c in (definition.criteria if definition else [])
+    ]
+
+
 class Assessments:
     def __init__(
         self,
@@ -216,6 +231,18 @@ class Assessments:
             return None, "RUBRIC_NOT_APPROVED"
         return RubricDefinition.model_validate(rubric["definition"]), None
 
+    def criteria(self, proof: str, candidate: UUID, application: UUID) -> list[CriterionView]:
+        with self.transaction(proof) as tx:
+            context = self.value(tx, "SELECT cv.assessment_context_v1(%s)", (application,))
+            if context.get("archived"):
+                return []
+            record = self.value(tx, "SELECT cv.application_get_v1(%s)", (application,))
+        owner = record.get("candidate_id") if isinstance(record, dict) else None
+        if owner is None or UUID(str(owner)) != candidate:
+            raise fail("APPLICATION_NOT_FOUND")
+        definition, _ = self.rubric(context)
+        return criteria_views(definition)
+
     def context(self, proof: str, application: UUID) -> AssessmentContext:
         with self.transaction(proof) as tx:
             context = self.value(tx, "SELECT cv.assessment_context_v1(%s)", (application,))
@@ -234,17 +261,7 @@ class Assessments:
             rubric_id=rubric.get("id"),
             rubric_version=rubric.get("version"),
             unavailable_reason=unavailable,
-            criteria=[
-                CriterionView(
-                    key=c.key,
-                    title=c.title,
-                    description=c.description,
-                    weight=c.weight,
-                    levels=c.levels,
-                    mandatory=c.mandatory,
-                )
-                for c in (definition.criteria if definition else [])
-            ],
+            criteria=criteria_views(definition),
             current_revision=context["current_revision"],
             history=[AssessmentRecord.model_validate(item) for item in history],
             facts=[EvidenceFact.model_validate(item) for item in facts],

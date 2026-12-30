@@ -155,8 +155,11 @@ MESSAGES_VI = {
         "Mô tả công việc, các yêu cầu và bản nháp trước quá dài để mô hình AI đọc hết; "
         "rút gọn yêu cầu hoặc bắt đầu cuộc trao đổi mới."
     ),
-    # The public GitHub summary (github_summary).
+    # The public GitHub summary (github_summary) and criterion matches (github_matches).
     "GITHUB_SUMMARY_INPUT_TOO_LONG": "Nội dung GitHub quá dài để AI tóm tắt.",
+    "GITHUB_MATCHES_INPUT_TOO_LONG": (
+        "Nội dung GitHub hoặc tiêu chí quá dài để AI tìm phần liên quan."
+    ),
 }
 INPUT_TOO_LONG = "AI_INPUT_TOO_LONG"
 # The error type the pinned server gives a prompt longer than its context.

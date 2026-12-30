@@ -82,7 +82,12 @@ CV Manager xử lý theo cách sau:
 - Lấy thông tin GitHub: khi CV có tài khoản GitHub, nhân viên bấm **Lấy thông tin GitHub** để đọc
   hồ sơ và kho công khai của tài khoản đó (chỉ gửi tên tài khoản và tên các kho công khai, không
   gửi nội dung CV, không lưu, không tính điểm). AI trên máy tóm tắt mô tả các dự án, kèm câu trích
-  nguyên văn và nhãn "AI tóm tắt, chưa kiểm chứng".
+  nguyên văn và nhãn "AI tóm tắt, chưa kiểm chứng". Mục **Đã đóng góp cho** liệt kê các kho của
+  người khác mà tài khoản có pull request đã được gộp.
+- Trên GitHub: ở tab **Chấm điểm**, sau khi lấy thông tin GitHub, AI trên máy tìm dự án hoặc đóng
+  góp liên quan trực tiếp đến từng tiêu chí và hiện ngay dưới tiêu chí đó, kèm câu trích nguyên
+  văn, nút **Mở** và nhãn "AI tìm giúp, chưa kiểm chứng". Phần này chỉ để tham khảo: không đổi
+  điểm, không đổi mức AI đề xuất, và ẩn khi bật **Ẩn tên khi chấm**.
 - Dữ kiện (kinh nghiệm, kỹ năng, học vấn, thời gian làm việc) được tách ra kèm số trang để nhân
   viên xác nhận, sửa hoặc bỏ.
 - Hồ sơ ứng tuyển gắn ứng viên với vị trí và đi qua các giai đoạn Đã nhận, Đang đánh giá, Phỏng

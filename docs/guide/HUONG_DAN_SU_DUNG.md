@@ -805,23 +805,32 @@ hoặc bôi đen để chép địa chỉ.
 
 ### Lấy thông tin GitHub
 
-Khi mục **Đường dẫn trong CV** có đường dẫn tới một tài khoản GitHub, dưới dòng đầu tiên của mỗi tài
-khoản có nút **Lấy thông tin GitHub** (cùng một tài khoản xuất hiện nhiều lần trong CV chỉ hiện một
-nút). Nếu bạn không bấm, phần mềm không gửi yêu cầu nào lên mạng.
+Khi CV có đường dẫn tới một tài khoản GitHub, bạn có nút **Lấy thông tin GitHub** ở cả mục
+**Đường dẫn trong CV** (trong hồ sơ ứng viên và tab **Thông tin trong CV** của màn **Chấm điểm**)
+lẫn thanh GitHub ngay trên danh sách tiêu chí ở tab **Chấm điểm** (cùng một tài khoản xuất hiện
+nhiều lần trong CV chỉ hiện một nút). Trên màn **Chấm điểm**, hai tab dùng chung một lần lấy và một
+lần quét đường dẫn. Nếu bạn không bấm, phần mềm không gửi yêu cầu lấy GitHub nào lên mạng.
 
 - **Dữ liệu gửi đi:** chỉ tên tài khoản GitHub ghi trong CV và tên các kho công khai của tài khoản
-  đó (do GitHub trả về), để đọc hồ sơ công khai, danh sách dự án và tệp README từ `api.github.com`.
+  đó (do GitHub trả về), để đọc hồ sơ công khai, danh sách dự án, phần **Đã đóng góp cho** và tệp
+  README từ `api.github.com`.
+- **Đã đóng góp cho:** liệt kê tối đa 8 kho công khai của người khác mà tài khoản này có **pull
+  request đã được gộp**, kèm số lượng và vài tiêu đề gần nhất. Phần này **chỉ tính pull request đã
+  được gộp**, không thấy phần đẩy thẳng vào kho (push trực tiếp) hay hoạt động ở kho riêng tư. Nếu
+  GitHub không trả đủ kết quả, màn hình ghi "ít nhất N pull request đã được gộp". Nếu riêng phần tìm
+  kiếm đóng góp gặp lỗi, hồ sơ và danh sách dự án vẫn hiển thị bình thường.
 - **Không gửi CV và không lưu lại:** phần mềm không gửi nội dung CV, họ tên hay thông tin liên hệ.
-  Hồ sơ công khai và phần **AI tóm tắt, chưa kiểm chứng** (do AI chạy tại máy viết từ mô tả và
-  README công khai, kèm câu gốc) chỉ giữ tạm trong bộ nhớ màn hình, không lưu vào cơ sở dữ liệu hay
-  ổ đĩa, và bị xóa ngay khi bạn đổi hồ sơ, đổi CV, bật **Ẩn tên khi chấm**, rời màn hình hoặc khi
-  không còn quyền xem hồ sơ.
-- **Chỉ để tham khảo:** dữ liệu công khai trên GitHub chưa được kiểm chứng là do ứng viên tự làm và
-  không tính vào điểm hay kết quả đánh giá.
+  Hồ sơ công khai, phần **AI tóm tắt, chưa kiểm chứng** và phần **Trên GitHub** (do AI chạy tại máy
+  đối chiếu với tiêu chí chấm, kèm câu trích nguyên văn) chỉ giữ tạm trong bộ nhớ màn hình, không
+  lưu vào cơ sở dữ liệu hay ổ đĩa, và bị xóa ngay (đồng thời hủy lượt AI đang chạy) khi bạn đổi hồ
+  sơ, đổi CV, bật **Ẩn tên khi chấm**, rời màn hình hoặc khi không còn quyền xem hồ sơ.
+- **Chỉ để tham khảo, không tính điểm:** dữ liệu công khai trên GitHub chưa được kiểm chứng là do
+  ứng viên tự làm, **không tính vào điểm**, không đề xuất mức và không đổi mức AI đề xuất.
 - **Giới hạn lượt lấy:** GitHub giới hạn **60 yêu cầu mỗi giờ cho mỗi mạng** (dùng chung cho các
   máy đi qua cùng mạng Internet), và **mỗi lần lấy dùng tối đa 8 yêu cầu** (1 cho hồ sơ, 1 cho danh
-  sách dự án và tối đa 6 cho tệp README). Khi chạm giới hạn, phần mềm báo chờ khoảng một giờ rồi
-  bấm **Thử lại** hoặc **Lấy lại**.
+  sách dự án và tối đa 6 cho tệp README). Phần tìm kiếm pull request đã gộp dùng hạn mức tìm kiếm
+  riêng của GitHub (**10 lần mỗi phút**, không trừ vào 60 lần mỗi giờ). Khi chạm giới hạn, phần mềm
+  báo chờ rồi bấm **Thử lại** hoặc **Lấy lại**.
 
 ---
 
@@ -1153,6 +1162,23 @@ Khi đã có đề xuất AI, mỗi tiêu chí có huy hiệu "AI: Mức N" ho�
   "Chưa rõ"), thông tin còn thiếu và trích dẫn. Bấm **Xem trang N** để mở trang được trích.
 - Mọi thay đổi chỉ nằm trong bản nháp cho đến khi lưu.
 
+#### Tham khảo GitHub cạnh tiêu chí
+
+Khi CV có đường dẫn tới tài khoản GitHub và đang tắt **Ẩn tên khi chấm**, ngay trên danh sách tiêu
+chí có một thanh GitHub cho mỗi tài khoản. Bấm **Lấy thông tin GitHub** để lấy dữ liệu công khai
+và để AI tại máy tìm dự án hoặc đóng góp liên quan tới từng tiêu chí (dùng chung một lần lấy với
+tab **Thông tin trong CV**).
+
+- Khi xong, dưới mỗi tiêu chí (sau dòng chọn mức và bằng chứng, trước **Giải thích của AI**) hiện
+  khung viền nét đứt **Trên GitHub** kèm nhãn **AI tìm giúp, chưa kiểm chứng**, gồm tên dự án của
+  ứng viên hoặc kho **Đã đóng góp cho**, câu trích nguyên văn và nút **Mở**. Nếu tiêu chí không có
+  nguồn phù hợp, dòng ghi "Trên GitHub: không thấy dự án liên quan đến tiêu chí này."
+- Phần **Đã đóng góp cho** **chỉ tính pull request đã được gộp** vào kho công khai của người khác,
+  không thấy phần đẩy thẳng vào kho hay kho riêng tư.
+- Phần này **chỉ để tham khảo, không tính điểm**, không đề xuất mức và không đổi mức AI đề xuất.
+  Dữ liệu chỉ nằm trong bộ nhớ màn hình; khi đổi hồ sơ, đổi CV hoặc bật **Ẩn tên khi chấm**, dữ liệu
+  bị xóa và lượt AI đang chạy được hủy.
+
 #### Lý do khác đề xuất AI
 
 Sau khi đã dùng đề xuất AI (**Dùng đề xuất** hoặc **Dùng tất cả đề xuất**), nếu bạn chọn mức khác
@@ -1284,8 +1310,10 @@ Khi bật:
   báo cáo in.
 - Cột trái hiện **Bản chữ AI đọc** thay cho PDF. Tên, liên hệ và các dòng có nhãn như tuổi, giới
   tính được thay bằng "[đã ẩn]".
-- Mục **Đường dẫn trong CV** (gồm phần lấy thông tin GitHub) được ẩn và không gọi máy chủ vì đường
-  dẫn có thể lộ tên.
+- Mục **Đường dẫn trong CV**, thanh GitHub trên tab **Chấm điểm** và khung **Trên GitHub** dưới
+  từng tiêu chí đều được ẩn, hủy lượt AI GitHub đang chạy (nếu có) và không gọi máy chủ hay mạng vì
+  đường dẫn có thể lộ tên; khi tắt chế độ ẩn tên thì cần bấm **Lấy thông tin GitHub** lại nếu muốn
+  xem.
 - Màn **So sánh** không mở tệp CV.
 
 Lưu ý:

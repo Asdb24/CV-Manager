@@ -13,24 +13,26 @@ from cv_foundation.github_contracts import GithubSummary
 from cv_foundation.settings import LocalAISettings
 from cv_worker.local_ai import github_summary, prompts, rubric_draft
 from cv_worker.local_ai.ai1 import instruction, largest_answer
+from cv_worker.local_ai.github_quotes import (
+    PROJECT_END_MARKER,
+    PROJECT_START_OPEN,
+    SOURCE_CHARACTERS,
+    SummarySource,
+    summary_sources,
+)
 from cv_worker.local_ai.github_summary import (
     GITHUB_SUMMARY_PROMPT_VERSION,
     JUDGEMENT_WORDS,
     MAX_ITEMS,
     MAX_ITEMS_PER_PROJECT,
     PROBE_SOURCES,
-    PROJECT_END_MARKER,
-    PROJECT_START_OPEN,
-    SOURCE_CHARACTERS,
     SUMMARY_INPUT_TOO_LONG,
     SUMMARY_REMINDER,
     SUMMARY_SYSTEM_PROMPT,
-    SummarySource,
     parse_summary,
     summary_digest,
     summary_request,
     summary_schema,
-    summary_sources,
     summary_user_message,
     write_summary,
 )

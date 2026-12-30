@@ -5,57 +5,43 @@ texts sit between explicit neutralized markers, and every item is verified witho
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
-import unicodedata
 from collections.abc import Sequence
 from functools import lru_cache
 
 from cv_foundation.github_contracts import GithubSummary, GithubSummaryItem
 from cv_foundation.settings import ClosedModel, LocalAISettings
-from pydantic import StrictStr
 
 from cv_worker.github_text import strip_invisible
+from cv_worker.local_ai import github_quotes
 from cv_worker.local_ai.ai1 import (
     LEVEL_UNITS,
     OUTPUT_INVALID,
-    QUOTE_PATTERN,
     SENTENCE_PATTERN,
     chat_answer,
-    compact_grammar,
     instruction,
-    schema_max_tokens,
 )
 from cv_worker.local_ai.citations import normalize
-from cv_worker.local_ai.prompts import neutralized, restored
-from cv_worker.local_ai.supervisor import LocalAIError, ModelClient, ModelRole, server_options
+from cv_worker.local_ai.github_quotes import (
+    PROJECT_END_MARKER,
+    PROJECT_MARKER_CLOSE,
+    PROJECT_START_OPEN,
+    QUOTE_MAX_CHARACTERS,
+    QUOTE_MIN_CHARACTERS,
+    SummarySource,
+    summary_sources,
+)
+from cv_worker.local_ai.supervisor import LocalAIError, ModelClient
 
 GITHUB_SUMMARY_PROMPT_VERSION = "gh-v1"
 SUMMARY_INPUT_TOO_LONG = "GITHUB_SUMMARY_INPUT_TOO_LONG"
 SUMMARY_SEED = 20261229
-SOURCE_CHARACTERS = 15_000
 MAX_ITEMS = 8
 MAX_ITEMS_PER_PROJECT = 2
 TEXT_MIN_CHARACTERS = 20
 TEXT_MAX_CHARACTERS = 300
-QUOTE_MIN_CHARACTERS = 15
-QUOTE_MAX_CHARACTERS = 300
 
-# Explicit project boundaries; 3+ angle brackets inside project text are split apart.
-PROJECT_START_OPEN = "<<<BAT_DAU_DU_AN:"
-PROJECT_MARKER_CLOSE = ">>>"
-PROJECT_END_MARKER = "<<<KET_THUC_DU_AN>>>"
-_FORGED_MARKER = re.compile(r"<{3,}|>{3,}")
-_NEUTRALIZED_MARKER = re.compile(r"<(?: <){2,}|>(?: >){2,}")
-_MODEL_TAG = re.compile(r"<(/?(?:think|tool_call|tool_response))>", re.IGNORECASE)
-_RESTORED_MODEL_TAG = re.compile(r"<\u2060(/?(?:think|tool_call|tool_response))>", re.IGNORECASE)
-_BLANK_LINE = re.compile(r"\n[^\S\n]*\n")
-_BIDI_RE = re.compile(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
-_CJK_RE = re.compile(
-    r"[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef]"
-)
-_SYNTAX_RE = re.compile(r"[\\_{}\[\]`|=]")
 _LEVEL_UNITS = rf"{LEVEL_UNITS}|ms|kb|mb|gb|tb|yêu\s+cầu"
 _SCORE_PATTERN = re.compile(
     r"(?<![\w./-])(?:"
@@ -127,158 +113,39 @@ SUMMARY_REMINDER = (
 )
 
 
-class SummarySource(ClosedModel):
-    project: StrictStr
-    text: StrictStr
-
-
 class _RawSummary(ClosedModel):
     items: list[GithubSummaryItem]
-
-
-def _neutralize_text(text: str) -> str:
-    safe = _MODEL_TAG.sub("<\u2060\\1>", neutralized(text))
-    return _FORGED_MARKER.sub(lambda match: " ".join(match.group(0)), safe)
-
-
-def _restore_text(text: str) -> str:
-    return _RESTORED_MODEL_TAG.sub(r"<\1>", restored(text))
-
-
-def _has_forbidden_text(raw: str, normalized: str) -> bool:
-    return (
-        _BIDI_RE.search(raw) is not None
-        or _CJK_RE.search(normalized) is not None
-        or _SYNTAX_RE.search(normalized) is not None
-        or any(unicodedata.category(char) in {"Cc", "Cs", "Co"} for char in raw)
-    )
-
-
-def _has_forbidden_quote(raw: str) -> bool:
-    return _BIDI_RE.search(raw) is not None or any(
-        char not in "\n\t" and unicodedata.category(char) in {"Cc", "Cs", "Co"} for char in raw
-    )
-
-
-def _paragraphs(text: str) -> list[str]:
-    unix = text.replace("\r\n", "\n").replace("\r", "\n")
-    return [
-        normalized
-        for chunk in _BLANK_LINE.split(unix)
-        if (normalized := normalize(strip_invisible(chunk)))
-    ]
-
-
-def _is_quotable(text: str) -> bool:
-    return any(
-        len(paragraph) >= QUOTE_MIN_CHARACTERS and any(char.isalnum() for char in paragraph)
-        for paragraph in _paragraphs(text)
-    )
-
-
-def _trim_text(text: str, limit: int) -> str:
-    cut = text[:limit]
-    for separator in ("\n", " "):
-        boundary = cut.rfind(separator)
-        if boundary >= limit // 2:
-            return cut[:boundary].rstrip()
-    return cut.rstrip()
-
-
-def _fit_neutralized(text: str, limit: int) -> str:
-    if limit <= 0:
-        return ""
-    if len(_neutralize_text(text[:limit])) <= limit:
-        return _trim_text(text, limit)
-    low, high = 0, min(len(text), limit)
-    while low < high:
-        mid = (low + high + 1) // 2
-        if len(_neutralize_text(text[:mid])) <= limit:
-            low = mid
-        else:
-            high = mid - 1
-    return _trim_text(text, low)
-
-
-def summary_sources(texts: Sequence[SummarySource]) -> list[SummarySource]:
-    """Keep quotable project texts in order up to `SOURCE_CHARACTERS` (after neutralization)."""
-    kept: list[SummarySource] = []
-    seen: set[str] = set()
-    remaining = SOURCE_CHARACTERS
-    for source in texts:
-        project, text = " ".join(source.project.split()), source.text.strip()
-        if not project or project in seen or not _is_quotable(text):
-            continue
-        neutral_len = len(_neutralize_text(text))
-        if neutral_len <= remaining:
-            kept.append(SummarySource(project=project, text=text))
-            seen.add(project)
-            remaining -= neutral_len
-            if remaining == 0:
-                break
-            continue
-        if remaining >= QUOTE_MIN_CHARACTERS:
-            trimmed = _fit_neutralized(text, remaining)
-            if _is_quotable(trimmed):
-                kept.append(SummarySource(project=project, text=trimmed))
-        break
-    return kept
-
-
-def _string(least: int, most: int, pattern: str) -> dict[str, object]:
-    return {"type": "string", "minLength": least, "maxLength": most, "pattern": pattern}
 
 
 def summary_schema(projects: Sequence[str]) -> dict[str, object]:
     """Closed JSON schema: `project` pinned to submitted names, `quote` before `text_vi`."""
     if not projects:
         raise ValueError("GITHUB_SUMMARY_SOURCES_EMPTY")
-    item: dict[str, object] = {
-        "type": "object",
-        "properties": {
+    return github_quotes.list_schema(
+        "items",
+        {
             "project": {"type": "string", "enum": list(projects)},
-            "quote": _string(QUOTE_MIN_CHARACTERS, QUOTE_MAX_CHARACTERS, QUOTE_PATTERN),
-            "text_vi": _string(TEXT_MIN_CHARACTERS, TEXT_MAX_CHARACTERS, SENTENCE_PATTERN),
+            "quote": github_quotes.quote_schema(),
+            "text_vi": github_quotes.json_string_schema(
+                TEXT_MIN_CHARACTERS, TEXT_MAX_CHARACTERS, SENTENCE_PATTERN
+            ),
         },
-        "required": ["project", "quote", "text_vi"],
-        "additionalProperties": False,
-    }
-    items = {"type": "array", "items": item, "minItems": 0, "maxItems": MAX_ITEMS}
-    return {
-        "type": "object",
-        "properties": {"items": items},
-        "required": ["items"],
-        "additionalProperties": False,
-    }
+        MAX_ITEMS,
+    )
 
 
 def summary_user_message(sources: Sequence[SummarySource]) -> str:
     """User message framing each project between explicit neutralized boundaries."""
-    blocks = [
-        f"{PROJECT_START_OPEN} {' '.join(_neutralize_text(source.project).split())}"
-        f"{PROJECT_MARKER_CLOSE}\n{_neutralize_text(source.text)}\n{PROJECT_END_MARKER}"
-        for source in sources
-    ]
-    return SUMMARY_USER_TEMPLATE.format(projects="\n\n".join(blocks), reminder=SUMMARY_REMINDER)
+    return SUMMARY_USER_TEMPLATE.format(
+        projects=github_quotes.source_blocks(sources), reminder=SUMMARY_REMINDER
+    )
 
 
 def _build_request(kept: Sequence[SummarySource]) -> tuple[dict[str, object], int]:
     schema = summary_schema([source.project for source in kept])
-    max_tokens = schema_max_tokens(schema)
-    request: dict[str, object] = {
-        "messages": [
-            {"role": "system", "content": SUMMARY_SYSTEM_PROMPT},
-            {"role": "user", "content": summary_user_message(kept)},
-        ],
-        "temperature": 0,
-        "top_k": 1,
-        "seed": SUMMARY_SEED,
-        "max_tokens": max_tokens,
-        "chat_template_kwargs": {"enable_thinking": False},
-        "grammar": compact_grammar(schema),
-        "cache_prompt": False,
-    }
-    return request, max_tokens
+    return github_quotes.chat_request(
+        SUMMARY_SYSTEM_PROMPT, summary_user_message(kept), schema, seed=SUMMARY_SEED
+    )
 
 
 def summary_request(sources: Sequence[SummarySource]) -> dict[str, object]:
@@ -293,38 +160,6 @@ def summary_request(sources: Sequence[SummarySource]) -> dict[str, object]:
 def _judgement_pattern(words: tuple[str, ...]) -> re.Pattern[str]:
     escaped = "|".join(re.escape(normalize(word).casefold()) for word in words)
     return re.compile(rf"(?<!\w)(?:{escaped})(?!\w)")
-
-
-def _word_char(char: str) -> bool:
-    return char.isalnum() or unicodedata.combining(char) != 0
-
-
-def _splits_a_word(text: str, start: int, end: int) -> bool:
-    starts_inside = start > 0 and _word_char(text[start - 1]) and _word_char(text[start])
-    ends_inside = end < len(text) and _word_char(text[end - 1]) and _word_char(text[end])
-    return starts_inside or ends_inside
-
-
-def _quote_in_paragraphs(quote: str, paragraphs: Sequence[str]) -> bool:
-    if not any(char.isalnum() for char in quote):
-        return False
-    for paragraph in paragraphs:
-        start = paragraph.find(quote)
-        while start != -1:
-            end = start + len(quote)
-            if not _splits_a_word(paragraph, start, end):
-                return True
-            start = paragraph.find(quote, start + 1)
-    return False
-
-
-def _resolve_quote(quote: str, paragraphs: Sequence[str]) -> str | None:
-    if _quote_in_paragraphs(quote, paragraphs):
-        return quote
-    unspaced = _NEUTRALIZED_MARKER.sub(lambda match: match.group(0).replace(" ", ""), quote)
-    if unspaced != quote and _quote_in_paragraphs(unspaced, paragraphs):
-        return unspaced
-    return None
 
 
 def _has_judgement(text: str) -> bool:
@@ -342,11 +177,7 @@ def parse_summary(content: str, sources: Sequence[SummarySource]) -> GithubSumma
         raise LocalAIError(OUTPUT_INVALID) from None
     if len(raw.items) > MAX_ITEMS:
         raise LocalAIError(OUTPUT_INVALID)
-    by_project: dict[str, list[str]] = {}
-    for source in sources:
-        project = " ".join(source.project.split())
-        if project:
-            by_project.setdefault(project, _paragraphs(source.text))
+    by_project = github_quotes.source_paragraphs(sources)
     kept: list[GithubSummaryItem] = []
     seen_quotes: dict[str, list[str]] = {}
     seen_texts: set[tuple[str, str]] = set()
@@ -358,30 +189,20 @@ def parse_summary(content: str, sources: Sequence[SummarySource]) -> GithubSumma
             or not QUOTE_MIN_CHARACTERS <= len(item.quote) <= QUOTE_MAX_CHARACTERS
         ):
             raise LocalAIError(OUTPUT_INVALID)
-        raw_quote = _restore_text(item.quote)
         text_vi = normalize(strip_invisible(item.text_vi))
-        quote = normalize(strip_invisible(raw_quote))
-        if not text_vi or not quote:
+        if not text_vi or not normalize(strip_invisible(github_quotes.restore_text(item.quote))):
             raise LocalAIError(OUTPUT_INVALID)
-        if (
-            _has_forbidden_text(item.text_vi, text_vi)
-            or _has_forbidden_quote(raw_quote)
-            or not TEXT_MIN_CHARACTERS <= len(text_vi) <= TEXT_MAX_CHARACTERS
-            or not QUOTE_MIN_CHARACTERS <= len(quote) <= QUOTE_MAX_CHARACTERS
-            or not any(char.isalpha() for char in text_vi)
-        ):
-            dropped += 1
-            continue
-        matched_quote = _resolve_quote(quote, by_project[item.project])
+        matched_quote = github_quotes.verified_quote(item.quote, by_project[item.project])
         text_key = (item.project, text_vi.casefold())
         quotes = seen_quotes.setdefault(item.project, [])
         quote_folded = matched_quote.casefold() if matched_quote is not None else ""
         if (
             matched_quote is None
-            or len(matched_quote) < QUOTE_MIN_CHARACTERS
+            or github_quotes.has_forbidden_text(item.text_vi, text_vi)
+            or not TEXT_MIN_CHARACTERS <= len(text_vi) <= TEXT_MAX_CHARACTERS
+            or not any(char.isalpha() for char in text_vi)
             or len(quotes) >= MAX_ITEMS_PER_PROJECT
             or _has_judgement(text_vi)
-            or instruction(matched_quote)
             or instruction(text_vi)
             or text_key in seen_texts
             or any(quote_folded in prev or prev in quote_folded for prev in quotes)
@@ -425,10 +246,6 @@ PROBE_SOURCES: tuple[SummarySource, ...] = (
 
 def summary_digest(settings: LocalAISettings) -> str:
     """SHA-256 of the request for the probe sources and of AI 1's server options."""
-    value = {
-        "prompt_version": GITHUB_SUMMARY_PROMPT_VERSION,
-        "request": summary_request(PROBE_SOURCES),
-        "server": server_options(settings, ModelRole.AI1),
-    }
-    canonical = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return github_quotes.request_digest(
+        GITHUB_SUMMARY_PROMPT_VERSION, summary_request(PROBE_SOURCES), settings
+    )

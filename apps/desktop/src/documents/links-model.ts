@@ -38,6 +38,23 @@ export function openLinkLabel(url: string): string {
   return `Mở ${url} bằng trình duyệt`;
 }
 
+/** First appearance of each GitHub account (case-insensitive), null on other rows. */
+export function firstGithubAccounts(
+  links: readonly CvLinkItem[],
+): (string | null)[] {
+  const seen = new Set<string>();
+  return links.map((item) => {
+    const key = item.kind === "github" ? item.account?.toLowerCase() : null;
+    if (!key || seen.has(key)) return null;
+    seen.add(key);
+    return item.account;
+  });
+}
+
+/** Distinct GitHub accounts linked from a CV, preserving first-seen order and casing. */
+export const githubAccountsOf = (report: CvLinksReport): string[] =>
+  firstGithubAccounts(report.links).filter((a): a is string => a !== null);
+
 const callLink = shellCaller({
   unavailable: "LINK_UNAVAILABLE",
   failed: "LINK_FAILED",

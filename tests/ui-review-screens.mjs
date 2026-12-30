@@ -86,6 +86,8 @@ const { AiTab, JOB_ERROR_MESSAGES } =
   await import("../apps/desktop/src/applications/review/ai-tab.tsx");
 const { BlindNameProvider } =
   await import("../apps/desktop/src/applications/review/blind-pane.tsx");
+const { CriterionRow } =
+  await import("../apps/desktop/src/applications/review/criterion-row.tsx");
 const { HistoryTab } =
   await import("../apps/desktop/src/applications/review/history-tab.tsx");
 const { IntegrityTab } =
@@ -1011,6 +1013,7 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
     "apps/desktop/src/applications/review/fact-chips.tsx",
     "apps/desktop/src/applications/review/facts-tab.tsx",
     "apps/desktop/src/applications/review/fairness-dialog.tsx",
+    "apps/desktop/src/applications/review/github-matches.tsx",
     "apps/desktop/src/applications/review/history-tab.tsx",
     "apps/desktop/src/applications/review/integrity-tab.tsx",
     "apps/desktop/src/applications/review/interview-kit-model.ts",
@@ -1029,6 +1032,10 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
     "apps/desktop/src/compare/shortlist-model.ts",
     "apps/desktop/src/compare/shortlist-print.tsx",
     "apps/desktop/src/compare/table.tsx",
+    "apps/desktop/src/documents/github-client.ts",
+    "apps/desktop/src/documents/github-model.ts",
+    "apps/desktop/src/documents/github-store.ts",
+    "apps/desktop/src/documents/github.tsx",
     "apps/desktop/src/documents/links-model.ts",
     "apps/desktop/src/documents/links.tsx",
     "apps/desktop/src/reports/list.tsx",
@@ -1135,6 +1142,7 @@ test("JOB_ERROR_MESSAGES covers every MESSAGES_VI code in supervisor.py except t
     "AI_TASK_BUSY",
     "RUBRIC_DRAFT_INPUT_TOO_LONG",
     "GITHUB_SUMMARY_INPUT_TOO_LONG",
+    "GITHUB_MATCHES_INPUT_TOO_LONG",
   ]);
   const codes = [...blockMatch[1].matchAll(/^\s*"([A-Z0-9_]+)"\s*:/gmu)].map(
     (match) => match[1],
@@ -17262,4 +17270,106 @@ test("ReportTable sizes headers and group rows without wrapping", () => {
   const cFirstCls = /\bclass="([^"]*)"/u.exec(cFirstTh)?.[1] ?? "";
   assert.ok(cFirstCls.split(/\s+/u).includes("whitespace-nowrap"));
   assert.equal(cFirstCls.split(/\s+/u).includes("whitespace-normal"), false);
+});
+
+test("CriterionRow places dashed Trên GitHub box after level controls and before Giải thích của AI", () => {
+  const ctx = sampleContext();
+  const review = {
+    draft: {
+      python: { level: 4, evidence: true, facts: [] },
+      sql: { level: null, evidence: false, facts: [] },
+    },
+    hints: {},
+    overrideReasons: {},
+    appliedProposal: null,
+    appliedCriteria: new Set(),
+    saving: false,
+    setLevel() {},
+    setFacts() {},
+    setOverrideReason() {},
+    applyItems() {},
+  };
+  const ai = {
+    proposal: {
+      id: "prop-gh-1",
+      job_id: "job-gh-1",
+      rubric_definition_id: RUBRIC_1,
+      created_at: "2026-12-10T10:00:00+07:00",
+      rejected_quotes: 0,
+      source: { document_id: "doc-1", version_number: 1, state: "current" },
+      summary_vi: "",
+      verify_items_vi: [],
+      interview_questions_vi: [],
+      criteria: [
+        {
+          criterion_key: "python",
+          level: 4,
+          status: "MATCH",
+          reason: "ok",
+          explanation_vi: "Có kinh nghiệm thực tế.",
+          missing_vi: "",
+          jd_keywords: [],
+          quotes: [],
+          suggested_review_ids: [],
+          probabilities: null,
+        },
+      ],
+    },
+    quotes: { open() {}, notice: null },
+  };
+  const matchedHtml = renderWithUi(
+    React.createElement(
+      "ol",
+      null,
+      React.createElement(CriterionRow, {
+        context: ctx,
+        criterion: ctx.criteria[0],
+        review,
+        ai,
+        editable: true,
+        reviewFirst: false,
+        mustAttest: false,
+        githubMatches: [
+          {
+            account: "ung-vien-mau",
+            criterionKey: "python",
+            source: "dich-vu-python",
+            subtitle: "Dự án của ứng viên · Python · Cập nhật 11/2026",
+            quote: "FastAPI backend",
+            url: "https://github.com/ung-vien-mau/dich-vu-python",
+          },
+        ],
+      }),
+    ),
+  );
+  const levelPos = matchedHtml.indexOf("Chưa rõ");
+  const githubPos = matchedHtml.indexOf("Trên GitHub");
+  const explainPos = matchedHtml.indexOf("Giải thích của AI");
+  assert.ok(levelPos >= 0 && githubPos > levelPos && explainPos > githubPos);
+  assert.ok(matchedHtml.includes("border-dashed"));
+  assert.ok(matchedHtml.includes("AI tìm giúp, chưa kiểm chứng"));
+  assert.ok(matchedHtml.includes('aria-label="Mở dich-vu-python"'));
+  assert.ok(matchedHtml.includes("“FastAPI backend”"));
+
+  const emptyHtml = renderWithUi(
+    React.createElement(
+      "ol",
+      null,
+      React.createElement(CriterionRow, {
+        context: ctx,
+        criterion: ctx.criteria[1],
+        review,
+        ai,
+        editable: true,
+        reviewFirst: false,
+        mustAttest: false,
+        githubMatches: [],
+      }),
+    ),
+  );
+  assert.ok(
+    emptyHtml.includes(
+      "Trên GitHub: không thấy dự án liên quan đến tiêu chí này.",
+    ),
+  );
 });

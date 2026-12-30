@@ -10,13 +10,19 @@ import time
 import urllib.request
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, NamedTuple
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urljoin, urlsplit
+from urllib.parse import quote, urlencode, urljoin, urlsplit
 
-from cv_foundation.github_contracts import ACCOUNT_PATTERN, GithubProfile, GithubProject
+from cv_foundation.github_contracts import (
+    ACCOUNT_PATTERN,
+    GithubContribution,
+    GithubContributions,
+    GithubProfile,
+    GithubProject,
+)
 
 from cv_worker import github_text
 from cv_worker.github_text import clean_field, clean_readme
@@ -31,6 +37,7 @@ ACCEPT_JSON = "application/vnd.github+json"
 ACCEPT_RAW = "application/vnd.github.raw+json"
 
 MAX_JSON_BYTES = 2 * 1024 * 1024
+MAX_SEARCH_BYTES = 8 * 1024 * 1024
 MAX_README_BYTES = 256 * 1024
 READ_CHUNK_BYTES = 16 * 1024
 MAX_REDIRECTS = 5
@@ -38,8 +45,12 @@ MAX_PROJECTS = 12
 MAX_READMES = 6
 MAX_LANGUAGES = 10
 REPOS_PER_PAGE = 100
+SEARCH_PER_PAGE = 100
+MAX_CONTRIBUTIONS = 8
+MAX_CONTRIBUTION_TITLES = 3
 
 DISPLAY_NAME_CHARACTERS = 100
+TITLE_CHARACTERS = 200
 FIELD_CHARACTERS = 500
 README_CHARACTERS = github_text.README_CHARACTERS
 
@@ -66,7 +77,7 @@ _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 _ERROR_BODY_BYTES = 4096
 _MIN_PUSHED_AT = datetime(1, 1, 1, tzinfo=UTC)
 _ACCOUNT_RE = re.compile(ACCOUNT_PATTERN)
-_REPOSITORY_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
+_REPOSITORY_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}\Z")
 _FORBIDDEN_REPO_NAMES = frozenset({".", ".."})
 
 
@@ -90,6 +101,16 @@ class ProjectText:
 class FetchedAccount:
     profile: GithubProfile
     texts: tuple[ProjectText, ...]
+    contribution_texts: tuple[ProjectText, ...] = ()
+
+
+@dataclass
+class _ContributionGroup:
+    owner: str
+    name: str
+    count: int = 0
+    last_merged_at: datetime | None = None
+    titles: list[tuple[datetime | None, str]] = field(default_factory=list)
 
 
 class _Endpoint(NamedTuple):
@@ -307,6 +328,7 @@ class _Client:
         *,
         raw: bool = False,
         not_found: bool = False,
+        max_bytes: int | None = None,
     ) -> tuple[bytes, bool]:
         """Fetch a response body within its byte limit and the shared deadline.
 
@@ -314,7 +336,8 @@ class _Client:
         checks the deadline between read chunks. Because the socket timeout is not tightened
         mid-stream, a stalled read may overshoot the deadline by at most one read timeout.
         """
-        accept, limit = (ACCEPT_RAW, MAX_README_BYTES) if raw else (ACCEPT_JSON, MAX_JSON_BYTES)
+        accept = ACCEPT_RAW if raw else ACCEPT_JSON
+        limit = (MAX_README_BYTES if raw else MAX_JSON_BYTES) if max_bytes is None else max_bytes
         seen = {url}
         current = url
         try:
@@ -337,8 +360,8 @@ class _Client:
             raise GithubError(self._map_error_code(error, allow_not_found=not_found)) from None
         raise GithubError(GITHUB_FAILED)
 
-    def json(self, url: str, *, not_found: bool = False) -> Any:
-        data, _ = self.get(url, not_found=not_found)
+    def json(self, url: str, *, not_found: bool = False, max_bytes: int = MAX_JSON_BYTES) -> Any:
+        data, _ = self.get(url, not_found=not_found, max_bytes=max_bytes)
         try:
             return json.loads(data.decode("utf-8"))
         except (UnicodeDecodeError, ValueError, RecursionError):
@@ -371,6 +394,14 @@ def _parse_non_negative_int(value: object) -> int:
     return value
 
 
+def _valid_repo_name(name: str) -> bool:
+    return name not in _FORBIDDEN_REPO_NAMES and _REPOSITORY_RE.fullmatch(name) is not None
+
+
+def _timestamp_key(value: datetime | None) -> tuple[bool, datetime]:
+    return (value is not None, value or _MIN_PUSHED_AT)
+
+
 def _parse_projects(raw_repos: Any, quoted_login: str) -> tuple[list[GithubProject], list[str]]:
     if not isinstance(raw_repos, list):
         raise GithubError(GITHUB_FAILED)
@@ -381,11 +412,7 @@ def _parse_projects(raw_repos: Any, quoted_login: str) -> tuple[list[GithubProje
         if not isinstance(item, dict):
             raise GithubError(GITHUB_FAILED)
         name = item.get("name")
-        if (
-            not isinstance(name, str)
-            or name in _FORBIDDEN_REPO_NAMES
-            or _REPOSITORY_RE.fullmatch(name) is None
-        ):
+        if not isinstance(name, str) or not _valid_repo_name(name):
             continue
         name_key = name.casefold()
         if name_key in seen_names:
@@ -412,14 +439,123 @@ def _parse_projects(raw_repos: Any, quoted_login: str) -> tuple[list[GithubProje
                 pushed_at=pushed_at,
             )
         )
-    projects.sort(
-        key=lambda project: (project.pushed_at is not None, project.pushed_at or _MIN_PUSHED_AT),
-        reverse=True,
-    )
+    projects.sort(key=lambda project: _timestamp_key(project.pushed_at), reverse=True)
     projects.sort(key=lambda project: project.fork)
     ordered_languages = sorted(language_counts.items(), key=lambda entry: (-entry[1], entry[0]))
     top_languages = [language for language, _ in ordered_languages[:MAX_LANGUAGES]]
     return projects[:MAX_PROJECTS], top_languages
+
+
+def _repository_from_url(value: object) -> tuple[str, str] | None:
+    if not isinstance(value, str) or not value.isascii() or _has_control_char(value):
+        return None
+    if value != value.strip() or "?" in value or "#" in value:
+        return None
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return None
+    parts = parsed.path.split("/")
+    if parsed.scheme != "https" or parsed.netloc.lower() != API_HOST:
+        return None
+    if len(parts) != 4 or parts[:2] != ["", "repos"]:
+        return None
+    owner, name = parts[2], parts[3]
+    return (owner, name) if _ACCOUNT_RE.fullmatch(owner) and _valid_repo_name(name) else None
+
+
+def _parse_merged_at(value: object) -> datetime | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise GithubError(GITHUB_FAILED)
+    raw_merged_at = value.get("merged_at")
+    return _parse_timestamp(raw_merged_at) if raw_merged_at is not None else None
+
+
+def _recent_titles(entries: list[tuple[datetime | None, str]]) -> list[str]:
+    titles: list[str] = []
+    seen: set[str] = set()
+    for _, title in sorted(entries, key=lambda item: _timestamp_key(item[0]), reverse=True):
+        key = title.casefold()
+        if key not in seen:
+            seen.add(key)
+            titles.append(title)
+            if len(titles) == MAX_CONTRIBUTION_TITLES:
+                break
+    return titles
+
+
+def _parse_contributions(raw_search: Any, login: str) -> GithubContributions:
+    if not isinstance(raw_search, dict):
+        raise GithubError(GITHUB_FAILED)
+    total_count = _parse_non_negative_int(raw_search.get("total_count"))
+    incomplete_results = raw_search.get("incomplete_results")
+    raw_items = raw_search.get("items")
+    if not isinstance(incomplete_results, bool) or not isinstance(raw_items, list):
+        raise GithubError(GITHUB_FAILED)
+    login_key = login.casefold()
+    groups: dict[tuple[str, str], _ContributionGroup] = {}
+    for item in raw_items:
+        if not isinstance(item, dict):
+            raise GithubError(GITHUB_FAILED)
+        repo = _repository_from_url(item.get("repository_url"))
+        if repo is None or repo[0].casefold() == login_key:
+            continue
+        owner, name = repo
+        title = _optional_field(item.get("title"), TITLE_CHARACTERS)
+        merged_at = _parse_merged_at(item.get("pull_request"))
+        key = (owner.casefold(), name.casefold())
+        group = groups.get(key)
+        if group is None:
+            group = groups[key] = _ContributionGroup(owner=owner, name=name)
+        group.count += 1
+        if merged_at and (group.last_merged_at is None or merged_at > group.last_merged_at):
+            group.last_merged_at = merged_at
+        if title is not None:
+            group.titles.append((merged_at, title))
+    ordered = sorted(groups.values(), key=lambda g: f"{g.owner}/{g.name}".casefold())
+    ordered.sort(key=lambda g: _timestamp_key(g.last_merged_at), reverse=True)
+    ordered.sort(key=lambda g: g.count, reverse=True)
+    pulls_query = urlencode({"q": f"is:pr is:merged author:{login}"})
+    repositories = [
+        GithubContribution(
+            repository=f"{group.owner}/{group.name}",
+            url=(
+                f"{WEB_ORIGIN}/{quote(group.owner, safe='')}/"
+                f"{quote(group.name, safe='')}/pulls?{pulls_query}"
+            ),
+            merged_pull_requests=group.count,
+            titles=_recent_titles(group.titles),
+            last_merged_at=group.last_merged_at,
+        )
+        for group in ordered[:MAX_CONTRIBUTIONS]
+    ]
+    partial = incomplete_results or total_count > len(raw_items)
+    return GithubContributions(repositories=repositories, partial=partial)
+
+
+def _fetch_contributions(client: _Client, login: str) -> GithubContributions | None:
+    """Fetch merged PRs written in other repositories; failure leaves contributions null."""
+    query = f"type:pr is:merged author:{login} -user:{login}"
+    params = urlencode(
+        {"q": query, "sort": "updated", "order": "desc", "per_page": str(SEARCH_PER_PAGE)}
+    )
+    url = f"{client.base}/search/issues?{params}"
+    try:
+        return _parse_contributions(client.json(url, max_bytes=MAX_SEARCH_BYTES), login)
+    except GithubError:
+        return None
+
+
+def _contribution_texts(contributions: GithubContributions | None) -> tuple[ProjectText, ...]:
+    if contributions is None:
+        return ()
+    return tuple(
+        ProjectText(project=item.repository, text="\n\n".join(item.titles))
+        for item in contributions.repositories
+        if item.titles
+    )
 
 
 def _fetch_readmes(
@@ -494,6 +630,7 @@ def fetch_account(
         f"{client.base}/users/{quoted_login}/repos?type=owner&sort=pushed&per_page={REPOS_PER_PAGE}"
     )
     projects, languages = _parse_projects(client.json(repos_url), quoted_login)
+    contributions = _fetch_contributions(client, login)
     readmes = _fetch_readmes(client, quoted_login, projects)
     profile = GithubProfile(
         account=login,
@@ -503,7 +640,12 @@ def fetch_account(
         created_at=created_at,
         public_repositories=public_repos,
         projects=projects,
+        contributions=contributions,
         languages=languages,
         fetched_at=now(),
     )
-    return FetchedAccount(profile=profile, texts=_project_texts(projects, readmes))
+    return FetchedAccount(
+        profile=profile,
+        texts=_project_texts(projects, readmes),
+        contribution_texts=_contribution_texts(contributions),
+    )

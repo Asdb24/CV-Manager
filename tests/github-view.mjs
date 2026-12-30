@@ -3,17 +3,21 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
+import { MemorySessionState } from "../packages/api-client/src/session.ts";
+import { React, loadTsxModule, mount } from "./helpers/react-harness.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const gh = loadTsxModule("apps/desktop/src/documents/github-model.ts");
 const api = loadTsxModule("apps/desktop/src/documents/github-client.ts");
+const gs = loadTsxModule("apps/desktop/src/documents/github-store.ts");
 const { PDF_READING_TIMEOUT_MS } = loadTsxModule(
   "apps/desktop/src/documents/timeouts.ts",
 );
 const { GithubPanel, LINK_ALERT_CLASS } = loadTsxModule(
   "apps/desktop/src/documents/github.tsx",
 );
+const { GithubReviewStrip, useReviewGithubMatches, CriterionGithubMatches } =
+  loadTsxModule("apps/desktop/src/applications/review/github-matches.tsx");
 const { CvLinksSection } = loadTsxModule(
   "apps/desktop/src/documents/links.tsx",
 );
@@ -118,46 +122,69 @@ function makeReport(overrides = {}) {
   };
 }
 
-function makeSession({
-  onPost,
-  onGet,
-  onDelete,
-  identity = { session_id: "sess-1" },
-} = {}) {
+const INSTANCE_ID = "00000000-0000-4000-8000-000000000001";
+let sessionSeq = 0;
+
+const nextSessionId = () =>
+  `00000000-0000-4000-8000-${String(++sessionSeq).padStart(12, "0")}`;
+
+function makeIdentity(sessionId = nextSessionId()) {
+  return {
+    instance_id: INSTANCE_ID,
+    tenant_id: "00000000-0000-4000-8000-000000000002",
+    user_id: "00000000-0000-4000-8000-000000000003",
+    session_id: sessionId,
+    login_name: "synthetic-staff",
+    role: "recruiter",
+    expires_at: "2099-01-01T00:00:00Z",
+  };
+}
+
+function makeSession({ onPost, onGet, onDelete, identity } = {}) {
   const clientCalls = [];
   const posts = [];
   const gets = [];
   const deletes = [];
-  return {
-    clientCalls,
-    posts,
-    gets,
-    deletes,
-    session: {
-      identity: () => identity,
-      client(options = {}) {
-        clientCalls.push(options);
-        return {
-          POST: async (apiPath, init) => {
-            posts.push({ apiPath, init, options });
-            if (!onPost) throw new Error("UNEXPECTED_POST");
-            return onPost(apiPath, init, options);
-          },
-          GET: async (apiPath, init) => {
-            gets.push({ apiPath, init, options });
-            if (!onGet) throw new Error("UNEXPECTED_GET");
-            return onGet(apiPath, init, options);
-          },
-          DELETE: async (apiPath, init) => {
-            deletes.push({ apiPath, init, options });
-            if (!onDelete)
-              return { response: { ok: true, status: 204 }, data: undefined };
-            return onDelete(apiPath, init, options);
-          },
-        };
+  const session = new MemorySessionState({
+    instanceId: INSTANCE_ID,
+    realmKey: "synthetic-github-view",
+    mode: "standalone",
+    origin: "http://127.0.0.1:1",
+    timeoutMs: 1000,
+  });
+  if (identity !== null) {
+    assert.equal(
+      session.accept(session.ticket(), {
+        token: "synthetic-token",
+        identity: identity
+          ? { ...makeIdentity(), ...identity }
+          : makeIdentity(),
+      }),
+      true,
+    );
+  }
+  session.client = (options = {}) => {
+    clientCalls.push(options);
+    return {
+      POST: async (apiPath, init) => {
+        posts.push({ apiPath, init, options });
+        if (!onPost) throw new Error("UNEXPECTED_POST");
+        return onPost(apiPath, init, options);
       },
-    },
+      GET: async (apiPath, init) => {
+        gets.push({ apiPath, init, options });
+        if (!onGet) throw new Error("UNEXPECTED_GET");
+        return onGet(apiPath, init, options);
+      },
+      DELETE: async (apiPath, init) => {
+        deletes.push({ apiPath, init, options });
+        if (!onDelete)
+          return { response: { ok: true, status: 204 }, data: undefined };
+        return onDelete(apiPath, init, options);
+      },
+    };
   };
+  return { clientCalls, posts, gets, deletes, session };
 }
 
 test("github-model helpers format labels, dates and polling backoff", () => {
@@ -227,13 +254,96 @@ test("github-model helpers format labels, dates and polling backoff", () => {
     gh.fetchedNoticeText("2026-12-20T08:15:00Z"),
     `Dữ liệu công khai lấy lúc ${fetchedTime} ${fetchedDate}. Chưa kiểm chứng là do ứng viên làm. Không tính vào điểm.`,
   );
+  assert.equal(
+    gh.fetchedTimeText("2026-12-20T08:15:00Z"),
+    `Lấy lúc ${fetchedTime}.`,
+  );
+  assert.equal(gh.githubAccountLabel(ACCOUNT), `GitHub: ${ACCOUNT}`);
+  assert.equal(
+    gh.contributionCountText(3, false),
+    "3 pull request đã được gộp",
+  );
+  assert.equal(
+    gh.contributionCountText(3, true),
+    "ít nhất 3 pull request đã được gộp",
+  );
+  assert.equal(gh.summaryWaitingText(0), "AI đang đọc các dự án…");
+  assert.equal(
+    gh.summaryWaitingText(2),
+    "AI đang đọc các dự án… Còn 2 việc trước.",
+  );
+});
+
+test("resolveGithubMatches filters unknown criteria/sources, deduplicates and formats subtitles", () => {
+  const pushedStamp = fmt.formatTimestamp("2026-11-15T09:00:00Z");
+  const [pushedDate] = pushedStamp.split(" ");
+  const report = makeReport({
+    profile: {
+      contributions: {
+        partial: true,
+        repositories: [
+          {
+            repository: "to-chuc/kho-mau",
+            url: `https://github.com/to-chuc/kho-mau/pulls?q=is%3Apr+is%3Amerged+author%3A${ACCOUNT}`,
+            merged_pull_requests: 4,
+            last_merged_at: null,
+            titles: ["Sửa truy vấn SQL"],
+          },
+        ],
+      },
+    },
+  });
+  const resolved = gh.resolveGithubMatches(
+    report.profile,
+    [
+      { criterion_key: "python", source: "du-an-1", quote: "FastAPI service" },
+      { criterion_key: "python", source: "du-an-1", quote: "Trùng nguồn" },
+      {
+        criterion_key: "python",
+        source: "to-chuc/kho-mau",
+        quote: "Sửa truy vấn SQL",
+      },
+      { criterion_key: "python", source: "khong-ton-tai", quote: "Nguồn lạ" },
+      { criterion_key: "khong-co", source: "du-an-1", quote: "Tiêu chí lạ" },
+    ],
+    ["python", "sql"],
+  );
+  assert.deepEqual([...resolved.keys()], ["python", "sql"]);
+  assert.deepEqual(resolved.get("sql"), []);
+  assert.deepEqual(resolved.get("python"), [
+    {
+      account: ACCOUNT,
+      criterionKey: "python",
+      source: "du-an-1",
+      subtitle: `Dự án của ứng viên · Python · Cập nhật ${pushedDate.slice(3)}`,
+      quote: "FastAPI service",
+      url: `https://github.com/${ACCOUNT}/du-an-1`,
+    },
+    {
+      account: ACCOUNT,
+      criterionKey: "python",
+      source: "to-chuc/kho-mau",
+      subtitle: "Đã đóng góp cho, ít nhất 4 pull request đã được gộp",
+      quote: "Sửa truy vấn SQL",
+      url: `https://github.com/to-chuc/kho-mau/pulls?q=is%3Apr+is%3Amerged+author%3A${ACCOUNT}`,
+    },
+  ]);
+
+  const noContrib = gh.resolveGithubMatches(
+    makeReport({ profile: { contributions: null } }).profile,
+    [{ criterion_key: "python", source: "to-chuc/kho-mau", quote: "SQL" }],
+    ["python"],
+  );
+  assert.deepEqual(noContrib.get("python"), []);
 });
 
 test("GitHub frontend files use no raw HTML injection, storage or console logging", () => {
   for (const rel of [
     "apps/desktop/src/documents/github-model.ts",
     "apps/desktop/src/documents/github-client.ts",
+    "apps/desktop/src/documents/github-store.ts",
     "apps/desktop/src/documents/github.tsx",
+    "apps/desktop/src/applications/review/github-matches.tsx",
   ]) {
     const src = readFileSync(path.join(ROOT, rel), "utf8");
     for (const banned of [
@@ -286,6 +396,14 @@ test("github-client sends expected endpoints, timeout and maps server errors", a
   });
   assert.deepEqual(posts[0].init.body, { account: ACCOUNT });
   assert.equal(posts[0].init.signal, ctrl.signal);
+
+  await api.readCandidateGithub(session, DOC, ACCOUNT, ctrl.signal, "app-1");
+  assert.deepEqual(posts[1].init.body, {
+    account: ACCOUNT,
+    application_id: "app-1",
+  });
+  await api.readCandidateGithub(session, DOC, ACCOUNT, ctrl.signal, null);
+  assert.deepEqual(posts[2].init.body, { account: ACCOUNT });
 
   const gotSummary = await api.getGithubSummary(
     session,
@@ -1614,6 +1732,892 @@ test("GithubPanel treats completed summary with null result as failed and wraps 
     assert.equal(view.text().includes(gh.TEXT.summaryEmpty), false);
   } finally {
     view.unmount();
+    timers.restore();
+  }
+});
+
+test("createGithubStore runs outside React, loads links once and cancels late work on dispose", async () => {
+  const LINKS_PATH =
+    "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/links";
+  const latePost = deferred();
+  let linksCalls = 0;
+  let linksSignal;
+  const { session, posts, deletes } = makeSession({
+    onPost: () => latePost.promise,
+    onGet: async (apiPath, init) => {
+      if (apiPath === LINKS_PATH) {
+        linksCalls += 1;
+        linksSignal = init.signal;
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            document_id: DOC.documentId,
+            links: [
+              {
+                kind: "github",
+                url: `https://github.com/${ACCOUNT}`,
+                page: 1,
+                account: ACCOUNT,
+              },
+            ],
+            omitted: 0,
+            unread_pages: 0,
+          },
+        };
+      }
+      throw new Error(`UNEXPECTED_GET_${apiPath}`);
+    },
+  });
+  const store = gs.createGithubStore(session, {
+    target: DOC.target,
+    documentId: DOC.documentId,
+    applicationId: "app-1",
+  });
+  let notifications = 0;
+  const unsub = store.subscribe(() => {
+    notifications += 1;
+  });
+  store.loadLinks();
+  store.loadLinks();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(linksCalls, 1);
+  assert.equal(linksSignal.aborted, false);
+  assert.equal(store.getSnapshot().links.kind, "ready");
+  assert.ok(notifications >= 2);
+
+  store.fetch(ACCOUNT);
+  assert.equal(posts.length, 1);
+  assert.deepEqual(posts[0].init.body, {
+    account: ACCOUNT,
+    application_id: "app-1",
+  });
+  assert.equal(gs.accountPhase(store.getSnapshot(), ACCOUNT).kind, "loading");
+
+  store.dispose();
+  assert.equal(store.getSnapshot().links.kind, "idle");
+  assert.equal(gs.accountPhase(store.getSnapshot(), ACCOUNT).kind, "idle");
+
+  // Late POST arriving after dispose cancels its summary_id and never populates memory.
+  latePost.resolve({
+    response: { ok: true, status: 200 },
+    data: makeReport({ summary_id: "sum-late" }),
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(deletes.length, 1);
+  assert.equal(deletes[0].init.params.path.summary_id, "sum-late");
+  assert.equal(gs.accountPhase(store.getSnapshot(), ACCOUNT).kind, "idle");
+  assert.deepEqual(gs.accountPhase(store.getSnapshot(), "constructor"), {
+    kind: "idle",
+  });
+  unsub();
+});
+
+test("GithubPanel renders Đã đóng góp cho in null, empty, exact and partial states with safe text and Mở button", async () => {
+  setBlindScoring(false);
+  const contribUrl = `https://github.com/to-chuc/kho-mau/pulls?q=is%3Apr+is%3Amerged+author%3A${ACCOUNT}`;
+  const variants = [
+    null,
+    { partial: false, repositories: [] },
+    {
+      partial: false,
+      repositories: [
+        {
+          repository: "to-chuc/kho-mau",
+          url: contribUrl,
+          merged_pull_requests: 3,
+          last_merged_at: null,
+          titles: [
+            "Sửa lỗi truy vấn <img src=x onerror=alert(1)>",
+            "Thêm kiểm thử đơn vị",
+          ],
+        },
+      ],
+    },
+    {
+      partial: true,
+      repositories: [
+        {
+          repository: "to-chuc/kho-mau",
+          url: contribUrl,
+          merged_pull_requests: 3,
+          last_merged_at: null,
+          titles: ["Sửa lỗi truy vấn"],
+        },
+      ],
+    },
+  ];
+  let idx = 0;
+  const opened = [];
+  let failOpen = false;
+  const { session } = makeSession({
+    onPost: async () => ({
+      response: { ok: true, status: 200 },
+      data: makeReport({
+        summary_id: null,
+        profile: { contributions: variants[idx++] },
+      }),
+    }),
+  });
+  const view = mount(GithubPanel, {
+    session,
+    target: DOC.target,
+    documentId: DOC.documentId,
+    account: ACCOUNT,
+    headingLevel: 3,
+    openLink: async (url) => {
+      if (failOpen) throw new Error("LINK_FAILED");
+      opened.push(url);
+    },
+  });
+  try {
+    // 1. null -> unavailable copy (not role="alert").
+    view.find((n) => n.type === "button").props.onClick();
+    await settle(view);
+    assert.ok(view.text().includes("Đã đóng góp cho"));
+    assert.ok(
+      view
+        .text()
+        .includes("GitHub chưa trả phần đóng góp. Bấm Lấy lại để thử lại."),
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+
+    // 2. Empty repositories -> empty copy.
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Lấy lại")
+      .props.onClick();
+    await settle(view);
+    assert.ok(
+      view
+        .text()
+        .includes("Không thấy pull request nào đã gộp vào kho của người khác."),
+    );
+
+    // 3. Populated, partial=false -> exact count, escaped title text, accessible Mở button.
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Lấy lại")
+      .props.onClick();
+    await settle(view);
+    assert.ok(view.text().includes("to-chuc/kho-mau"));
+    assert.ok(view.text().includes("3 pull request đã được gộp"));
+    assert.equal(view.text().includes("ít nhất 3 pull request"), false);
+    assert.ok(
+      view.text().includes("Sửa lỗi truy vấn <img src=x onerror=alert(1)>"),
+    );
+    assert.equal(
+      view.find((n) => n.type === "img"),
+      null,
+    );
+
+    const openBtn = view.find(
+      (n) =>
+        n.type === "button" && n.props["aria-label"] === "Mở to-chuc/kho-mau",
+    );
+    assert.ok(openBtn);
+    openBtn.props.onClick();
+    await settle(view);
+    assert.deepEqual(opened, [contribUrl]);
+
+    failOpen = true;
+    openBtn.props.onClick();
+    await settle(view);
+    const alert = view.find((n) => n.props.role === "alert");
+    assert.ok(alert);
+    assert.ok(alert.text().includes(gh.TEXT.openFailed));
+    assert.ok(alert.text().includes(contribUrl));
+
+    // 4. Populated, partial=true -> "ít nhất N pull request đã được gộp".
+    failOpen = false;
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Lấy lại")
+      .props.onClick();
+    await settle(view);
+    assert.ok(view.text().includes("ít nhất 3 pull request đã được gộp"));
+  } finally {
+    view.unmount();
+  }
+});
+
+test("GithubReviewStrip and CriterionGithubMatches cover empty, waiting, matched, partial, null, failed and summary_message states", async () => {
+  const LINKS_PATH =
+    "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/links";
+  const CRITERIA = [{ key: "python" }, { key: "sql" }];
+  const opened = [];
+  let failOpen = false;
+  const openFn = async (url) => {
+    if (failOpen) throw new Error("LINK_FAILED");
+    opened.push(url);
+  };
+  function Harness({ store }) {
+    const map = useReviewGithubMatches(store, CRITERIA);
+    return React.createElement(
+      "div",
+      null,
+      React.createElement(GithubReviewStrip, { store }),
+      ...CRITERIA.map((c) => {
+        const items = map?.get(c.key) ?? null;
+        return React.createElement(
+          "article",
+          { key: c.key, "data-criterion": c.key },
+          items !== null
+            ? React.createElement(CriterionGithubMatches, {
+                matches: items,
+                open: openFn,
+              })
+            : null,
+        );
+      }),
+    );
+  }
+
+  // 1. No GitHub link -> strip renders nothing.
+  const emptySession = makeSession({
+    onGet: async () => ({
+      response: { ok: true, status: 200 },
+      data: {
+        document_id: DOC.documentId,
+        links: [
+          {
+            kind: "web",
+            url: "https://example.com",
+            page: 1,
+            account: null,
+          },
+        ],
+        omitted: 0,
+        unread_pages: 0,
+      },
+    }),
+  }).session;
+  const emptyStore = gs.createGithubStore(emptySession, {
+    target: DOC.target,
+    documentId: DOC.documentId,
+    applicationId: "app-1",
+  });
+  emptyStore.loadLinks();
+  const emptyView = mount(Harness, { store: emptyStore });
+  try {
+    await settle(emptyView);
+    assert.equal(emptyView.text().trim(), "");
+  } finally {
+    emptyView.unmount();
+    emptyStore.dispose();
+  }
+
+  // 2. Full lifecycle across states: idle -> loading -> failed -> waiting -> done(matches) -> done([]) -> done(null) -> failed AI -> none(summary_message).
+  const contribUrl = `https://github.com/to-chuc/kho-mau/pulls?q=is%3Apr+is%3Amerged+author%3A${ACCOUNT}`;
+  const fullReport = (extra = {}) =>
+    makeReport({
+      ...extra,
+      profile: {
+        contributions: {
+          partial: true,
+          repositories: [
+            {
+              repository: "to-chuc/kho-mau",
+              url: contribUrl,
+              merged_pull_requests: 3,
+              last_merged_at: null,
+              titles: ["Tối ưu ORM"],
+            },
+          ],
+        },
+        ...(extra.profile ?? {}),
+      },
+    });
+  let postIdx = 0;
+  let pollIdx = 0;
+  const okPost = (summaryId) => () => ({
+    response: { ok: true, status: 200 },
+    data: fullReport({ summary_id: summaryId }),
+  });
+  const postResponses = [
+    () => ({
+      response: { ok: false, status: 503 },
+      error: {
+        code: "GITHUB_UNAVAILABLE",
+        message: "GitHub tạm không phản hồi.",
+      },
+    }),
+    okPost("sum-1"),
+    okPost("sum-2"),
+    okPost("sum-3"),
+    okPost("sum-4"),
+    () => ({
+      response: { ok: true, status: 200 },
+      data: fullReport({
+        summary_id: null,
+        summary_message: "Các dự án công khai không có nội dung để đọc.",
+      }),
+    }),
+  ];
+  const pollResponses = [
+    // sum-1: queued -> done with valid + unknown criterion/source
+    {
+      state: "queued",
+      queue_ahead: 2,
+      result: null,
+      error_code: null,
+      message: null,
+    },
+    {
+      state: "completed",
+      queue_ahead: 0,
+      result: {
+        prompt_version: "gh-v1",
+        items: [
+          {
+            project: "du-an-1",
+            text_vi: "Dịch vụ Python",
+            quote: "FastAPI",
+          },
+        ],
+        matches: [
+          {
+            criterion_key: "python",
+            source: "du-an-1",
+            quote: "FastAPI service",
+          },
+          {
+            criterion_key: "python",
+            source: "to-chuc/kho-mau",
+            quote: "Tối ưu ORM",
+          },
+          {
+            criterion_key: "python",
+            source: "khong-co-trong-bao-cao",
+            quote: "Nguồn giả",
+          },
+          {
+            criterion_key: "tieu-chi-la",
+            source: "du-an-1",
+            quote: "Khóa lạ",
+          },
+        ],
+        dropped: 0,
+      },
+      error_code: null,
+      message: null,
+    },
+    // sum-2: completed with empty matches []
+    {
+      state: "completed",
+      queue_ahead: 0,
+      result: { prompt_version: "gh-v1", items: [], matches: [], dropped: 0 },
+      error_code: null,
+      message: null,
+    },
+    // sum-3: completed with null matches
+    {
+      state: "completed",
+      queue_ahead: 0,
+      result: { prompt_version: "gh-v1", items: [], matches: null, dropped: 0 },
+      error_code: null,
+      message: null,
+    },
+    // sum-4: failed AI
+    {
+      state: "failed",
+      queue_ahead: 0,
+      result: null,
+      error_code: "AI_FAILED",
+      message: "AI lỗi",
+    },
+  ];
+  const { session } = makeSession({
+    onPost: async () => postResponses[postIdx++](),
+    onGet: async (apiPath) => {
+      if (apiPath === LINKS_PATH) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            document_id: DOC.documentId,
+            links: [
+              {
+                kind: "github",
+                url: `https://github.com/${ACCOUNT}`,
+                page: 1,
+                account: ACCOUNT,
+              },
+            ],
+            omitted: 0,
+            unread_pages: 0,
+          },
+        };
+      }
+      return {
+        response: { ok: true, status: 200 },
+        data: pollResponses[pollIdx++],
+      };
+    },
+  });
+  const store = gs.createGithubStore(session, {
+    target: DOC.target,
+    documentId: DOC.documentId,
+    applicationId: "app-1",
+  });
+  const view = mount(Harness, { store });
+  const timers = installWindowTimers();
+  try {
+    store.loadLinks();
+    await settle(view);
+    assert.ok(view.text().includes("Lấy thông tin GitHub"));
+    assert.ok(view.text().includes(gh.githubNoticeText(ACCOUNT)));
+
+    // First click fails -> retry alert.
+    view
+      .find(
+        (n) =>
+          n.type === "button" && n.text().trim() === "Lấy thông tin GitHub",
+      )
+      .props.onClick();
+    await settle(view);
+    assert.ok(view.text().includes("GitHub tạm không phản hồi."));
+    const retryBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Thử lại",
+    );
+    assert.ok(retryBtn);
+
+    // Retry -> waiting with queue ahead 2.
+    retryBtn.props.onClick();
+    await settle(view);
+    assert.ok(view.text().includes("AI đang đọc các dự án…"));
+    timers.runNext();
+    await settle(view);
+    const status = view.find((n) => n.props.role === "status");
+    assert.ok(status);
+    assert.ok(
+      status.text().includes("AI đang đọc các dự án… Còn 2 việc trước."),
+    );
+
+    // Poll completes with matches.
+    timers.runNext();
+    await settle(view);
+    const [, fetchedTime] = fmt
+      .formatTimestamp("2026-12-20T08:15:00Z")
+      .split(" ");
+    assert.ok(view.text().includes(`GitHub: ${ACCOUNT}`));
+    assert.ok(view.text().includes(`Lấy lúc ${fetchedTime}.`));
+    assert.ok(
+      view
+        .text()
+        .includes(
+          "Chỉ để tham khảo, không đổi điểm và không đổi mức AI đề xuất.",
+        ),
+    );
+    const pyBox = view.find((n) => n.props["data-criterion"] === "python");
+    const sqlBox = view.find((n) => n.props["data-criterion"] === "sql");
+    assert.ok(pyBox.text().includes("Trên GitHub"));
+    assert.ok(pyBox.text().includes("AI tìm giúp, chưa kiểm chứng"));
+    assert.ok(pyBox.text().includes("du-an-1"));
+    assert.ok(pyBox.text().includes("Dự án của ứng viên"));
+    assert.ok(pyBox.text().includes("“FastAPI service”"));
+    assert.ok(pyBox.text().includes("to-chuc/kho-mau"));
+    assert.ok(
+      pyBox
+        .text()
+        .includes("Đã đóng góp cho, ít nhất 3 pull request đã được gộp"),
+    );
+    assert.ok(pyBox.text().includes("“Tối ưu ORM”"));
+    assert.equal(pyBox.text().includes("khong-co-trong-bao-cao"), false);
+    assert.equal(view.text().includes("Khóa lạ"), false);
+    assert.equal(
+      sqlBox.text().trim(),
+      "Trên GitHub: không thấy dự án liên quan đến tiêu chí này.",
+    );
+
+    const openContrib = view.find(
+      (n) =>
+        n.type === "button" && n.props["aria-label"] === "Mở to-chuc/kho-mau",
+    );
+    assert.ok(openContrib);
+    openContrib.props.onClick();
+    await settle(view);
+    assert.deepEqual(opened, [contribUrl]);
+    failOpen = true;
+    openContrib.props.onClick();
+    await settle(view);
+    assert.ok(pyBox.text().includes(gh.TEXT.openFailed));
+    assert.ok(pyBox.text().includes(contribUrl));
+    failOpen = false;
+
+    // Refetch -> completed with empty matches [] -> empty line under every criterion, no error in strip.
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Lấy lại")
+      .props.onClick();
+    await settle(view);
+    timers.runNext();
+    await settle(view);
+    assert.equal(
+      view
+        .find((n) => n.props["data-criterion"] === "python")
+        .text()
+        .trim(),
+      "Trên GitHub: không thấy dự án liên quan đến tiêu chí này.",
+    );
+    assert.equal(
+      view.text().includes("AI chưa tìm được phần liên quan."),
+      false,
+    );
+
+    // Refetch -> completed with matches: null -> nothing under criteria, strip shows unavailable notice.
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Lấy lại")
+      .props.onClick();
+    await settle(view);
+    timers.runNext();
+    await settle(view);
+    assert.equal(
+      view
+        .find((n) => n.props["data-criterion"] === "python")
+        .text()
+        .trim(),
+      "",
+    );
+    assert.ok(
+      view
+        .text()
+        .includes("AI chưa tìm được phần liên quan. Bấm Lấy lại để làm lại."),
+    );
+
+    // Refetch -> AI failed -> nothing under criteria, strip shows unavailable notice.
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Lấy lại")
+      .props.onClick();
+    await settle(view);
+    timers.runNext();
+    await settle(view);
+    assert.equal(
+      view
+        .find((n) => n.props["data-criterion"] === "python")
+        .text()
+        .trim(),
+      "",
+    );
+    assert.ok(
+      view
+        .text()
+        .includes("AI chưa tìm được phần liên quan. Bấm Lấy lại để làm lại."),
+    );
+
+    // Refetch -> summary_id: null with summary_message -> nothing under criteria, strip shows summary_message.
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Lấy lại")
+      .props.onClick();
+    await settle(view);
+    assert.equal(
+      view
+        .find((n) => n.props["data-criterion"] === "python")
+        .text()
+        .trim(),
+      "",
+    );
+    assert.ok(
+      view.text().includes("Các dự án công khai không có nội dung để đọc."),
+    );
+  } finally {
+    view.unmount();
+    store.dispose();
+    timers.restore();
+  }
+});
+
+test("createGithubStore skips DELETE cancel if another session took over before dispose", async () => {
+  const savedWindow = globalThis.window;
+  globalThis.window ??= {
+    setTimeout: globalThis.setTimeout.bind(globalThis),
+    clearTimeout: globalThis.clearTimeout.bind(globalThis),
+  };
+  const timers = installWindowTimers();
+  const { session, deletes } = makeSession({
+    identity: { session_id: "sess-user-a" },
+    onPost: async () => ({
+      response: { ok: true, status: 200 },
+      data: makeReport({ summary_id: "sum-user-a" }),
+    }),
+    onGet: async () => ({
+      response: { ok: true, status: 200 },
+      data: {
+        state: "running",
+        queue_ahead: 0,
+        result: null,
+        error_code: null,
+        message: null,
+      },
+    }),
+  });
+  const store = gs.createGithubStore(session, {
+    target: DOC.target,
+    documentId: DOC.documentId,
+    applicationId: null,
+  });
+  try {
+    store.fetch(ACCOUNT);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(timers.pendingCount(), 1);
+    // User B replaces User A on the same MemorySessionState before store disposes.
+    session.clear();
+    assert.equal(
+      session.accept(session.ticket(), {
+        token: "synthetic-token-b",
+        identity: makeIdentity("sess-user-b"),
+      }),
+      true,
+    );
+    store.dispose();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(timers.pendingCount(), 0);
+    assert.equal(deletes.length, 0);
+  } finally {
+    store.dispose();
+    timers.restore();
+    if (savedWindow === undefined) delete globalThis.window;
+    else globalThis.window = savedWindow;
+  }
+});
+
+test("GithubPanel wipes memory and stops polling when the same MemorySessionState clears and accepts another login", async () => {
+  setBlindScoring(false);
+  const { session, posts, deletes } = makeSession({
+    identity: { session_id: "sess-a" },
+    onPost: async () => ({
+      response: { ok: true, status: 200 },
+      data: makeReport({ summary_id: "sum-sess-a" }),
+    }),
+    onGet: async () => ({
+      response: { ok: true, status: 200 },
+      data: {
+        state: "running",
+        queue_ahead: 0,
+        result: null,
+        error_code: null,
+        message: null,
+      },
+    }),
+  });
+  const view = mount(GithubPanel, {
+    session,
+    target: DOC.target,
+    documentId: DOC.documentId,
+    account: ACCOUNT,
+    headingLevel: 3,
+    openLink: async () => undefined,
+  });
+  const timers = installWindowTimers();
+  try {
+    view.find((n) => n.type === "button").props.onClick();
+    await settle(view);
+    assert.ok(view.text().includes("Ứng Viên Mẫu"));
+    assert.equal(timers.pendingCount(), 1);
+
+    session.clear();
+    await settle(view);
+    assert.equal(timers.pendingCount(), 0);
+    assert.equal(deletes.length, 0);
+    assert.equal(view.text().includes("Ứng Viên Mẫu"), false);
+
+    assert.equal(
+      session.accept(session.ticket(), {
+        token: "synthetic-token-b",
+        identity: makeIdentity("sess-b"),
+      }),
+      true,
+    );
+    await settle(view);
+    assert.equal(posts.length, 1);
+    assert.equal(view.text().includes("Ứng Viên Mẫu"), false);
+    assert.ok(view.text().includes(gh.githubNoticeText(ACCOUNT)));
+  } finally {
+    view.unmount();
+    timers.restore();
+  }
+});
+
+test("GithubPanel never leaks failed open URL or fold state across candidate switch", async () => {
+  setBlindScoring(false);
+  let failOpen = true;
+  const { session } = makeSession({
+    onPost: async (_apiPath, init) => {
+      const cid = init.params.path.candidate_id;
+      const acct = cid === "cand-2" ? "ung-vien-hai" : ACCOUNT;
+      return {
+        response: { ok: true, status: 200 },
+        data: makeReport({
+          summary_id: null,
+          profile: {
+            account: acct,
+            url: `https://github.com/${acct}`,
+            projects: Array.from({ length: 7 }, (_, i) =>
+              makeProject(i + 1, {
+                url: `https://github.com/${acct}/du-an-${String(i + 1)}`,
+              }),
+            ),
+          },
+        }),
+      };
+    },
+  });
+  const view = mount(GithubPanel, {
+    session,
+    target: { candidate_id: "cand-1", revision: 1 },
+    documentId: "doc-1",
+    account: ACCOUNT,
+    headingLevel: 3,
+    openLink: async () => {
+      if (failOpen) throw new Error("LINK_FAILED");
+    },
+  });
+  try {
+    view.find((n) => n.type === "button").props.onClick();
+    await settle(view);
+    view
+      .find((n) => n.type === "button" && n.text().includes("Xem thêm"))
+      .props.onClick();
+    view
+      .find(
+        (n) => n.type === "button" && n.props["aria-label"] === "Mở du-an-1",
+      )
+      .props.onClick();
+    await settle(view);
+    assert.ok(view.text().includes(`https://github.com/${ACCOUNT}/du-an-1`));
+    assert.ok(view.text().includes("Thu gọn 2 dự án"));
+
+    // Switch candidate/document without unmounting GithubPanel.
+    failOpen = false;
+    view.rerender({
+      session,
+      target: { candidate_id: "cand-2", revision: 1 },
+      documentId: "doc-2",
+      account: "ung-vien-hai",
+      headingLevel: 3,
+      openLink: async () => undefined,
+    });
+    await settle(view);
+    view.find((n) => n.type === "button").props.onClick();
+    await settle(view);
+
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+    assert.equal(
+      view.text().includes(`https://github.com/${ACCOUNT}/du-an-1`),
+      false,
+    );
+    assert.ok(view.text().includes("Xem thêm 2 dự án"));
+  } finally {
+    view.unmount();
+  }
+});
+
+test("useReviewGithubMatches deduplicates renamed handles and keeps OpenErrorAlert during another account poll", async () => {
+  const LINKS_PATH =
+    "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/links";
+  const CRITERIA = [{ key: "python" }];
+  const { session } = makeSession({
+    onGet: async (apiPath) => {
+      if (apiPath === LINKS_PATH) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            document_id: DOC.documentId,
+            links: [
+              {
+                kind: "github",
+                url: "https://github.com/ten-cu",
+                page: 1,
+                account: "ten-cu",
+              },
+              {
+                kind: "github",
+                url: "https://github.com/ten-moi",
+                page: 1,
+                account: "ten-moi",
+              },
+            ],
+            omitted: 0,
+            unread_pages: 0,
+          },
+        };
+      }
+      if (apiPath.endsWith("/summaries/{summary_id}")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            state: "completed",
+            queue_ahead: 0,
+            result: {
+              prompt_version: "gh-v1",
+              items: [],
+              matches: [
+                {
+                  criterion_key: "python",
+                  source: "du-an-1",
+                  quote: "FastAPI",
+                },
+              ],
+              dropped: 0,
+            },
+            error_code: null,
+            message: null,
+          },
+        };
+      }
+      throw new Error(`UNEXPECTED_${apiPath}`);
+    },
+    onPost: async (_apiPath, init) => ({
+      response: { ok: true, status: 200 },
+      data: makeReport({
+        summary_id: `sum-${init.body.account}`,
+        profile: {
+          account: "ten-moi",
+          url: "https://github.com/ten-moi",
+        },
+      }),
+    }),
+  });
+  function Harness({ store }) {
+    const map = useReviewGithubMatches(store, CRITERIA);
+    const items = map?.get("python") ?? null;
+    return items !== null
+      ? React.createElement(CriterionGithubMatches, {
+          matches: items,
+          open: async () => {
+            throw new Error("LINK_FAILED");
+          },
+        })
+      : null;
+  }
+  const store = gs.createGithubStore(session, {
+    target: DOC.target,
+    documentId: DOC.documentId,
+    applicationId: "app-1",
+  });
+  const view = mount(Harness, { store });
+  const timers = installWindowTimers();
+  try {
+    store.loadLinks();
+    await settle(view);
+    store.fetch("ten-cu");
+    store.fetch("ten-moi");
+    await settle(view);
+    timers.runNext();
+    timers.runNext();
+    await settle(view);
+    // Both handles resolved to ten-moi/du-an-1 -> rendered only once.
+    const openBtns = view.findAll(
+      (n) => n.type === "button" && n.props["aria-label"] === "Mở du-an-1",
+    );
+    assert.equal(openBtns.length, 1);
+
+    openBtns[0].props.onClick();
+    await settle(view);
+    assert.ok(view.find((n) => n.props.role === "alert"));
+  } finally {
+    view.unmount();
+    store.dispose();
     timers.restore();
   }
 });

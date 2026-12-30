@@ -45,11 +45,15 @@ export async function readCandidateGithub(
   doc: GithubDoc,
   account: string,
   signal?: AbortSignal,
+  applicationId?: string | null,
 ): Promise<gh.GithubReport> {
   const client = session.client({ timeoutMs: PDF_READING_TIMEOUT_MS });
+  const body = applicationId
+    ? { account, application_id: applicationId }
+    : { account };
   const res = await client.POST(BASE, {
     params: docParams(doc),
-    body: { account },
+    body,
     signal: signal ?? null,
   });
   return received(res, "GITHUB_REQUEST_FAILED", gh.TEXT.fetchFailed);

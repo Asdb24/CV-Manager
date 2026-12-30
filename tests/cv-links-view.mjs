@@ -95,7 +95,9 @@ const LINKS_PATH =
   "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/links";
 const GITHUB_PATH =
   "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/github";
+const GITHUB_SUMMARY_PATH = `${GITHUB_PATH}/summaries/{summary_id}`;
 const APP_1 = "11111111-1111-4111-8111-111111111101";
+const APP_2 = "11111111-1111-4111-8111-111111111102";
 const POS_1 = "22222222-2222-4222-8222-222222222201";
 const RUBRIC_1 = "33333333-3333-4333-8333-333333333301";
 const TARGET_1 = { candidate_id: "cand-1", revision: 1 };
@@ -111,12 +113,15 @@ function renderWithUi(element) {
   );
 }
 
+let sessionSeq = 0;
+
 function makeSession(handlers = {}) {
+  const n = String(++sessionSeq).padStart(12, "0");
   const identity = {
     instance_id: "00000000-0000-4000-8000-000000000001",
     tenant_id: "00000000-0000-4000-8000-000000000002",
     user_id: "00000000-0000-4000-8000-000000000003",
-    session_id: "00000000-0000-4000-8000-000000000004",
+    session_id: `00000000-0000-4000-8000-${n}`,
     login_name: "synthetic-staff",
     role: "recruiter",
     expires_at: "2099-01-01T00:00:00Z",
@@ -992,30 +997,127 @@ test("CvLinksSection shows unread_pages warning both with links and when empty",
   }
 });
 
-function makeReviewSession({ onLinks, onGithub }) {
+function installWindowTimers() {
+  const win = globalThis.window;
+  const realSet = win.setTimeout;
+  const realClear = win.clearTimeout;
+  let nextId = 1;
+  const active = new Map();
+  win.setTimeout = (cb, ms) => {
+    if (!ms) return realSet(cb, ms);
+    const id = nextId++;
+    active.set(id, cb);
+    return id;
+  };
+  win.clearTimeout = (id) => {
+    if (!active.delete(id)) realClear(id);
+  };
+  return {
+    pendingCount: () => active.size,
+    runNext() {
+      const next = active.entries().next();
+      if (next.done) throw new Error("NO_PENDING_TIMER");
+      const [id, cb] = next.value;
+      active.delete(id);
+      cb();
+    },
+    restore() {
+      if (globalThis.window === win) {
+        win.setTimeout = realSet;
+        win.clearTimeout = realClear;
+      }
+    },
+  };
+}
+
+function makeReviewGithubReport(account, summaryId = "sum-review-1") {
+  return {
+    profile: {
+      account,
+      url: `https://github.com/${account}`,
+      display_name: "Ứng Viên Mẫu GitHub",
+      bio: "Kỹ sư hệ thống tổng hợp.",
+      created_at: "2021-04-10T08:30:00Z",
+      public_repositories: 4,
+      projects: [
+        {
+          name: "dich-vu-python",
+          url: `https://github.com/${account}/dich-vu-python`,
+          description: "API viết bằng FastAPI",
+          language: "Python",
+          stars: 5,
+          fork: false,
+          archived: false,
+          pushed_at: "2026-11-15T09:00:00Z",
+        },
+      ],
+      contributions: {
+        partial: false,
+        repositories: [
+          {
+            repository: "to-chuc/thu-vien-mau",
+            url: `https://github.com/to-chuc/thu-vien-mau/pulls?q=is%3Apr+is%3Amerged+author%3A${account}`,
+            merged_pull_requests: 2,
+            last_merged_at: null,
+            titles: ["Sửa lỗi đọc cấu hình"],
+          },
+        ],
+      },
+      languages: ["Python"],
+      fetched_at: "2026-12-20T08:15:00Z",
+    },
+    summary_id: summaryId,
+    summary_message: null,
+  };
+}
+
+function makeReviewSession({
+  onLinks,
+  onGithub,
+  onSummaryGet,
+  onSummaryDelete,
+  archived = false,
+}) {
   const session = makeSession({
-    POST: (apiPath) => {
-      if (apiPath === GITHUB_PATH) onGithub();
+    POST: (apiPath, options) => {
+      if (apiPath === GITHUB_PATH) {
+        const res = onGithub?.(options);
+        if (res) return Promise.resolve(res);
+      }
       return Promise.resolve({
         response: { ok: false, status: 404, headers: new Headers() },
         error: {},
       });
     },
-    GET: (apiPath) => {
+    DELETE: (apiPath, options) => {
+      if (apiPath === GITHUB_SUMMARY_PATH) onSummaryDelete?.(options);
+      return Promise.resolve({
+        response: { ok: true, status: 204 },
+        data: undefined,
+      });
+    },
+    GET: (apiPath, options) => {
+      if (apiPath === GITHUB_SUMMARY_PATH && onSummaryGet) {
+        return Promise.resolve(onSummaryGet(options));
+      }
       if (apiPath === LINKS_PATH) {
-        onLinks();
+        const docId = options?.params?.path?.document_id ?? "doc-1";
+        onLinks(docId);
         return Promise.resolve({
           response: { ok: true, status: 200 },
           data: {
-            document_id: "doc-1",
-            links: [
-              {
-                kind: "github",
-                url: "https://github.com/ung-vien-mau-bi-mat",
-                page: 1,
-                account: "ung-vien-mau-bi-mat",
-              },
-            ],
+            document_id: docId,
+            links:
+              docId === "doc-2"
+                ? []
+                : [
+                    {
+                      kind: "github",
+                      url: "https://github.com/ung-vien-mau-bi-mat",
+                      page: 1,
+                      account: "ung-vien-mau-bi-mat",
+                    },
+                  ],
             omitted: 0,
             unread_pages: 0,
           },
@@ -1032,11 +1134,12 @@ function makeReviewSession({ onLinks, onGithub }) {
         });
       }
       if (apiPath === "/staff/v1/applications/{application_id}") {
+        const appId = options?.params?.path?.application_id ?? APP_1;
         return Promise.resolve({
           response: { ok: true, status: 200 },
           data: {
-            id: APP_1,
-            candidate_id: "cand-1",
+            id: appId,
+            candidate_id: appId === APP_2 ? "cand-2" : "cand-1",
             company_id: "comp-1",
             company_name: "Công ty Mẫu Phương Đông",
             position_id: POS_1,
@@ -1050,11 +1153,13 @@ function makeReviewSession({ onLinks, onGithub }) {
         });
       }
       if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+        const candId = options?.params?.path?.candidate_id ?? "cand-1";
         return Promise.resolve({
           response: { ok: true, status: 200 },
           data: {
-            id: "cand-1",
-            display_name: "Ứng Viên Mẫu",
+            id: candId,
+            display_name:
+              candId === "cand-2" ? "Ứng Viên Thứ Hai" : "Ứng Viên Mẫu",
             consent_status: "active",
             consent_expires_at: "2099-01-01T00:00:00Z",
             archived_at: null,
@@ -1066,14 +1171,16 @@ function makeReviewSession({ onLinks, onGithub }) {
         });
       }
       if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+        const candId = options?.params?.path?.candidate_id ?? "cand-1";
+        const docId = candId === "cand-2" ? "doc-2" : "doc-1";
         return Promise.resolve({
           response: { ok: true, status: 200 },
           data: {
             items: [
               {
-                id: "doc-1",
+                id: docId,
                 version_number: 1,
-                file_name: "cv-mau.pdf",
+                file_name: `${docId}.pdf`,
                 page_count: 1,
                 removed_at: null,
                 invalidated_at: null,
@@ -1099,11 +1206,12 @@ function makeReviewSession({ onLinks, onGithub }) {
         });
       }
       if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        const appId = options?.params?.path?.application_id ?? APP_1;
         return Promise.resolve({
           response: { ok: true, status: 200 },
           data: {
-            application_id: APP_1,
-            archived: false,
+            application_id: appId,
+            archived,
             ai: "idle",
             ai_reason: null,
             criteria: [
@@ -1111,7 +1219,18 @@ function makeReviewSession({ onLinks, onGithub }) {
                 key: "python",
                 title: "Kinh nghiệm Python",
                 description: "Phát triển hệ thống Python",
-                weight: "100",
+                weight: "60",
+                mandatory: null,
+                levels: [1, 2, 3, 4, 5].map((level) => ({
+                  level,
+                  description: `Mức ${String(level)}`,
+                })),
+              },
+              {
+                key: "sql",
+                title: "Cơ sở dữ liệu",
+                description: "Thiết kế PostgreSQL",
+                weight: "40",
                 mandatory: null,
                 levels: [1, 2, 3, 4, 5].map((level) => ({
                   level,
@@ -1138,10 +1257,11 @@ function makeReviewSession({ onLinks, onGithub }) {
         });
       }
       if (apiPath === "/staff/v1/applications/{application_id}/timeline") {
+        const appId = options?.params?.path?.application_id ?? APP_1;
         return Promise.resolve({
           response: { ok: true, status: 200 },
           data: {
-            application_id: APP_1,
+            application_id: appId,
             state: "unavailable",
             document_id: null,
             version_number: null,
@@ -1156,10 +1276,11 @@ function makeReviewSession({ onLinks, onGithub }) {
         });
       }
       if (apiPath === "/staff/v1/applications/{application_id}/integrity") {
+        const appId = options?.params?.path?.application_id ?? APP_1;
         return Promise.resolve({
           response: { ok: true, status: 200 },
           data: {
-            application_id: APP_1,
+            application_id: appId,
             state: "unavailable",
             document_id: null,
             version_number: null,
@@ -1169,12 +1290,13 @@ function makeReviewSession({ onLinks, onGithub }) {
         });
       }
       if (apiPath === "/staff/v1/applications/{application_id}/blind-pages") {
+        const appId = options?.params?.path?.application_id ?? APP_1;
         return Promise.resolve({
           response: { ok: true, status: 200 },
           data: {
-            application_id: APP_1,
+            application_id: appId,
             state: "ready",
-            document_id: "doc-1",
+            document_id: appId === APP_2 ? "doc-2" : "doc-1",
             version_number: 1,
             marker: "[đã ẩn]",
             pages: [
@@ -1192,9 +1314,10 @@ function makeReviewSession({ onLinks, onGithub }) {
         apiPath ===
         "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts"
       ) {
+        const docId = options?.params?.path?.document_id ?? "doc-1";
         return Promise.resolve({
           response: { ok: true, status: 200 },
-          data: { document_id: "doc-1", version_number: 1, facts: [] },
+          data: { document_id: docId, version_number: 1, facts: [] },
         });
       }
       return Promise.resolve({
@@ -1245,7 +1368,7 @@ test("ReviewScreen hides CV links in blind mode without calling the server", asy
   }
 });
 
-test("ReviewScreen only scans CV links when the Thông tin trong CV tab is open", async () => {
+test("ReviewScreen scans CV links once and shares one GitHub fetch across Chấm điểm and Thông tin trong CV", async () => {
   const { ReviewScreen: HarnessReview } = loadTsxModule(
     "apps/desktop/src/applications/review.tsx",
   );
@@ -1253,11 +1376,295 @@ test("ReviewScreen only scans CV links when the Thông tin trong CV tab is open"
     "apps/desktop/src/applications/blind.ts",
   );
   let linksCalls = 0;
+  const githubPosts = [];
   const session = makeReviewSession({
     onLinks: () => {
       linksCalls += 1;
     },
-    onGithub: () => {},
+    onGithub: (options) => {
+      githubPosts.push(options.body);
+      return {
+        response: { ok: true, status: 200 },
+        data: makeReviewGithubReport("ung-vien-mau-bi-mat", "sum-shared-1"),
+      };
+    },
+    onSummaryGet: () => ({
+      response: { ok: true, status: 200 },
+      data: {
+        state: "completed",
+        queue_ahead: 0,
+        result: {
+          prompt_version: "gh-v1",
+          items: [
+            {
+              project: "dich-vu-python",
+              text_vi: "Dịch vụ web FastAPI",
+              quote: "API viết bằng FastAPI",
+            },
+          ],
+          matches: [
+            {
+              criterion_key: "python",
+              source: "dich-vu-python",
+              quote: "API viết bằng FastAPI",
+            },
+          ],
+          dropped: 0,
+        },
+        error_code: null,
+        message: null,
+      },
+    }),
+  });
+
+  setHarnessBlind(false);
+  const view = mount(HarnessReview, {
+    session,
+    applicationId: APP_1,
+    openReview() {},
+    blocked: false,
+  });
+  const timers = installWindowTimers();
+  try {
+    await view.waitFor(() => view.text().includes("Lấy thông tin GitHub"));
+    assert.equal(linksCalls, 1);
+
+    // Fetch once from Chấm điểm tab -> sends application_id.
+    view
+      .find(
+        (node) =>
+          node.type === "button" &&
+          node.text().trim() === "Lấy thông tin GitHub",
+      )
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("AI đang đọc các dự án…"));
+    assert.deepEqual(githubPosts, [
+      { account: "ung-vien-mau-bi-mat", application_id: APP_1 },
+    ]);
+
+    timers.runNext();
+    await view.waitFor(() =>
+      view.text().includes("AI tìm giúp, chưa kiểm chứng"),
+    );
+    assert.ok(view.text().includes("Trên GitHub"));
+    assert.ok(view.text().includes("dich-vu-python"));
+    assert.ok(view.text().includes("“API viết bằng FastAPI”"));
+    assert.ok(
+      view
+        .text()
+        .includes("Trên GitHub: không thấy dự án liên quan đến tiêu chí này."),
+    );
+
+    // Switching to Thông tin trong CV reuses the same scan and GitHub result with zero extra calls.
+    const factsTab = view.find(
+      (node) =>
+        node.props.role === "tab" && node.text().includes("Thông tin trong CV"),
+    );
+    factsTab.props.onClick();
+    await view.waitFor(() =>
+      view.text().includes("https://github.com/ung-vien-mau-bi-mat"),
+    );
+    assert.equal(linksCalls, 1);
+    assert.equal(githubPosts.length, 1);
+    assert.ok(view.text().includes("Ứng Viên Mẫu GitHub"));
+    assert.ok(view.text().includes("Đã đóng góp cho"));
+    assert.ok(view.text().includes("to-chuc/thu-vien-mau"));
+    assert.ok(view.text().includes("Dịch vụ web FastAPI"));
+
+    const scoreTab = view.find(
+      (node) => node.props.role === "tab" && node.text().includes("Chấm điểm"),
+    );
+    scoreTab.props.onClick();
+    await view.flush();
+    assert.equal(linksCalls, 1);
+    assert.equal(githubPosts.length, 1);
+    assert.ok(view.text().includes("AI tìm giúp, chưa kiểm chứng"));
+  } finally {
+    view.unmount();
+    timers.restore();
+    setHarnessBlind(false);
+    session.clear();
+  }
+});
+
+test("ReviewScreen cancels running GitHub AI and drops late results when switching application mid-flight", async () => {
+  const { ReviewScreen: HarnessReview } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+  const deleted = [];
+  let resolveLatePoll;
+  const session = makeReviewSession({
+    onLinks: () => {},
+    onGithub: () => ({
+      response: { ok: true, status: 200 },
+      data: makeReviewGithubReport("ung-vien-mau-bi-mat", "sum-switch-1"),
+    }),
+    onSummaryGet: () =>
+      new Promise((resolve) => {
+        resolveLatePoll = resolve;
+      }),
+    onSummaryDelete: (options) => {
+      deleted.push(options.params.path.summary_id);
+    },
+  });
+
+  setHarnessBlind(false);
+  const view = mount(HarnessReview, {
+    session,
+    applicationId: APP_1,
+    openReview() {},
+    blocked: false,
+  });
+  const timers = installWindowTimers();
+  try {
+    await view.waitFor(() => view.text().includes("Lấy thông tin GitHub"));
+    view
+      .find(
+        (node) =>
+          node.type === "button" &&
+          node.text().trim() === "Lấy thông tin GitHub",
+      )
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("AI đang đọc các dự án…"));
+    timers.runNext();
+    await view.flush();
+
+    // Switch to APP_2 while summary poll is still in flight.
+    view.rerender({
+      session,
+      applicationId: APP_2,
+      openReview() {},
+      blocked: false,
+    });
+    await view.waitFor(() => view.text().includes("Ứng Viên Thứ Hai"));
+    assert.deepEqual(deleted, ["sum-switch-1"]);
+
+    // Late poll response from APP_1 must never appear on APP_2.
+    resolveLatePoll({
+      response: { ok: true, status: 200 },
+      data: {
+        state: "completed",
+        queue_ahead: 0,
+        result: {
+          prompt_version: "gh-v1",
+          items: [],
+          matches: [
+            {
+              criterion_key: "python",
+              source: "dich-vu-python",
+              quote: "API viết bằng FastAPI",
+            },
+          ],
+          dropped: 0,
+        },
+        error_code: null,
+        message: null,
+      },
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    await view.flush();
+    assert.equal(view.text().includes("dich-vu-python"), false);
+    assert.equal(view.text().includes("API viết bằng FastAPI"), false);
+  } finally {
+    view.unmount();
+    timers.restore();
+    setHarnessBlind(false);
+    session.clear();
+  }
+});
+
+test("ReviewScreen cancels running GitHub AI when blind mode turns on and requires manual refetch after turning off", async () => {
+  const { ReviewScreen: HarnessReview } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+  let linksCalls = 0;
+  let githubCalls = 0;
+  const deleted = [];
+  const session = makeReviewSession({
+    onLinks: () => {
+      linksCalls += 1;
+    },
+    onGithub: () => {
+      githubCalls += 1;
+      return {
+        response: { ok: true, status: 200 },
+        data: makeReviewGithubReport("ung-vien-mau-bi-mat", "sum-blind-1"),
+      };
+    },
+    onSummaryDelete: (options) => {
+      deleted.push(options.params.path.summary_id);
+    },
+  });
+
+  setHarnessBlind(false);
+  const view = mount(HarnessReview, {
+    session,
+    applicationId: APP_1,
+    openReview() {},
+    blocked: false,
+  });
+  const timers = installWindowTimers();
+  try {
+    await view.waitFor(() => view.text().includes("Lấy thông tin GitHub"));
+    view
+      .find(
+        (node) =>
+          node.type === "button" &&
+          node.text().trim() === "Lấy thông tin GitHub",
+      )
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("AI đang đọc các dự án…"));
+    assert.equal(timers.pendingCount(), 1);
+
+    // Enable blind mode mid-AI: sends DELETE cancel, clears timers, hides strip & links, makes no requests.
+    const linksBeforeBlind = linksCalls;
+    setHarnessBlind(true);
+    await view.flush();
+    assert.deepEqual(deleted, ["sum-blind-1"]);
+    assert.equal(timers.pendingCount(), 0);
+    assert.equal(view.text().includes("Lấy thông tin GitHub"), false);
+    assert.equal(view.text().includes("ung-vien-mau-bi-mat"), false);
+    assert.equal(view.text().includes("Trên GitHub"), false);
+    assert.equal(linksCalls, linksBeforeBlind);
+
+    // Turn blind mode off again: user must click fetch again (old state does not return).
+    setHarnessBlind(false);
+    await view.waitFor(() => view.text().includes("Lấy thông tin GitHub"));
+    assert.equal(githubCalls, 1);
+    assert.equal(view.text().includes("AI đang đọc các dự án…"), false);
+    assert.equal(view.text().includes("Trên GitHub"), false);
+  } finally {
+    view.unmount();
+    timers.restore();
+    setHarnessBlind(false);
+    session.clear();
+  }
+});
+
+test("ReviewScreen hides GitHub strip on archived application while Thông tin trong CV fetches with application_id", async () => {
+  const { ReviewScreen: HarnessReview } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+  const githubPosts = [];
+  const session = makeReviewSession({
+    archived: true,
+    onLinks: () => {},
+    onGithub: (options) => {
+      githubPosts.push(options.body);
+      return {
+        response: { ok: true, status: 200 },
+        data: makeReviewGithubReport("ung-vien-mau-bi-mat", null),
+      };
+    },
   });
 
   setHarnessBlind(false);
@@ -1268,41 +1675,41 @@ test("ReviewScreen only scans CV links when the Thông tin trong CV tab is open"
     blocked: false,
   });
   try {
-    await view.waitFor(() =>
-      Boolean(
-        view.find(
-          (node) =>
-            node.props.role === "tab" &&
-            node.text().includes("Thông tin trong CV"),
-        ),
-      ),
-    );
-    await view.flush();
-    assert.equal(linksCalls, 0);
+    await view.waitFor(() => view.text().includes("Hồ sơ đã lưu trữ."));
+    assert.equal(view.text().includes("Lấy thông tin GitHub"), false);
 
     const factsTab = view.find(
       (node) =>
         node.props.role === "tab" && node.text().includes("Thông tin trong CV"),
     );
     factsTab.props.onClick();
-    await view.waitFor(() =>
-      view.text().includes("https://github.com/ung-vien-mau-bi-mat"),
-    );
-    assert.equal(linksCalls, 1);
+    await view.waitFor(() => view.text().includes("Lấy thông tin GitHub"));
+    view
+      .find(
+        (node) =>
+          node.type === "button" &&
+          node.text().trim() === "Lấy thông tin GitHub",
+      )
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("Ứng Viên Mẫu GitHub"));
+    assert.deepEqual(githubPosts, [
+      { account: "ung-vien-mau-bi-mat", application_id: APP_1 },
+    ]);
 
     const scoreTab = view.find(
       (node) => node.props.role === "tab" && node.text().includes("Chấm điểm"),
     );
     scoreTab.props.onClick();
     await view.flush();
-    const factsTabAgain = view.find(
-      (node) =>
-        node.props.role === "tab" && node.text().includes("Thông tin trong CV"),
+    assert.equal(
+      view.find(
+        (node) =>
+          node.type === "section" &&
+          node.props["aria-label"] === "GitHub: ung-vien-mau-bi-mat",
+      ),
+      null,
     );
-    factsTabAgain.props.onClick();
-    await view.flush();
-    assert.equal(linksCalls, 1);
-    assert.ok(view.text().includes("https://github.com/ung-vien-mau-bi-mat"));
+    assert.equal(view.text().includes("Trên GitHub"), false);
   } finally {
     view.unmount();
     setHarnessBlind(false);
@@ -1680,6 +2087,66 @@ test("CvLinksSection with respectBlind={false} stays open in blind mode while de
     visibleView.unmount();
     blindDefaultView.unmount();
     setHarnessBlind(false);
+    session.clear();
+  }
+});
+
+test("Candidate profile CvLinksSection fetches GitHub without application_id", async () => {
+  const { CvLinksSection: HarnessLinks } = loadTsxModule(
+    "apps/desktop/src/documents/links.tsx",
+  );
+  const githubBodies = [];
+  const session = makeSession({
+    GET: async (apiPath) => {
+      assert.equal(apiPath, LINKS_PATH);
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          document_id: "doc-1",
+          links: [
+            {
+              kind: "github",
+              url: "https://github.com/ung-vien-mau",
+              page: 1,
+              account: "ung-vien-mau",
+            },
+          ],
+          omitted: 0,
+          unread_pages: 0,
+        },
+      };
+    },
+    POST: async (apiPath, options) => {
+      assert.equal(apiPath, GITHUB_PATH);
+      githubBodies.push(options.body);
+      return {
+        response: { ok: true, status: 200 },
+        data: makeReviewGithubReport("ung-vien-mau", null),
+      };
+    },
+  });
+
+  const view = mount(HarnessLinks, {
+    session,
+    target: TARGET_1,
+    documentId: "doc-1",
+    headingLevel: 3,
+    respectBlind: false,
+  });
+  try {
+    await view.waitFor(() => view.text().includes("Lấy thông tin GitHub"));
+    view
+      .find(
+        (node) =>
+          node.type === "button" &&
+          node.text().trim() === "Lấy thông tin GitHub",
+      )
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("Ứng Viên Mẫu GitHub"));
+    assert.deepEqual(githubBodies, [{ account: "ung-vien-mau" }]);
+    assert.equal("application_id" in githubBodies[0], false);
+  } finally {
+    view.unmount();
     session.clear();
   }
 });

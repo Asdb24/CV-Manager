@@ -12,6 +12,7 @@ import {
 } from "@cv/ui/components/ui/tabs";
 import { TooltipProvider } from "@cv/ui/components/ui/tooltip";
 import { confirmAllLabel, type PdfFactsState } from "../../documents/facts";
+import type { GithubStore } from "../../documents/github-store";
 import { focusLost } from "../../focus";
 import { formatTimestamp } from "../../format";
 import { deeper, LevelHeading, type HeadingLevel } from "../../heading-level";
@@ -23,6 +24,7 @@ import {
   RUBRIC_UNAVAILABLE_MESSAGES,
   unreviewedText,
 } from "./draft";
+import { GithubReviewStrip, useReviewGithubMatches } from "./github-matches";
 import { HistoryTab } from "./history-tab";
 import { ScoreBar } from "./score-bar";
 import { useAiProposal, type AiProposalState } from "./use-ai-proposal";
@@ -172,6 +174,7 @@ function ScoreTab({
   otherCvVersions,
   onOpenCv,
   onOpenFacts,
+  githubStore,
   afterSave,
 }: {
   context: AssessmentContext;
@@ -186,10 +189,15 @@ function ScoreTab({
   otherCvVersions: readonly CvVersionOption[];
   onOpenCv: ((documentId: string) => void) | null;
   onOpenFacts: (() => void) | null;
+  githubStore: GithubStore | null;
   afterSave: ReactNode | null;
 }) {
   const noticeLineRef = useRef<HTMLParagraphElement>(null);
   const doneStatusRef = useRef<HTMLDivElement>(null);
+  const githubMatches = useReviewGithubMatches(
+    context.archived ? null : githubStore,
+    context.criteria,
+  );
   const doneNotice = factsState?.doneNotice ?? "";
   const showFactsNotice =
     !context.unavailable_reason &&
@@ -404,6 +412,7 @@ function ScoreTab({
           </label>
         </div>
       )}
+      {!context.archived && <GithubReviewStrip store={githubStore} />}
       <ol
         className="m-0 grid min-w-0 list-none grid-cols-1 gap-2.5 p-0 pb-3"
         aria-label="Tiêu chí chấm"
@@ -418,6 +427,7 @@ function ScoreTab({
             editable={editable}
             reviewFirst={reviewFirst}
             mustAttest={mustAttest}
+            githubMatches={githubMatches?.get(criterion.key) ?? null}
           />
         ))}
       </ol>
@@ -455,6 +465,7 @@ export function AssessmentPanel({
   integrity,
   integrityCount,
   openIntegrity,
+  githubStore = null,
   afterSave,
 }: {
   session: MemorySessionState;
@@ -479,6 +490,7 @@ export function AssessmentPanel({
   integrityCount: number;
   /** Raised by the host (its badge) to open the "Kiểm tra CV" tab. */
   openIntegrity: number;
+  githubStore?: GithubStore | null;
   afterSave: ReactNode | null;
 }) {
   const review = useAssessmentDraft(session, applicationId, refreshKey);
@@ -632,6 +644,7 @@ export function AssessmentPanel({
               otherCvVersions={otherCvVersions}
               onOpenCv={onOpenCv}
               onOpenFacts={openFacts}
+              githubStore={githubStore}
               afterSave={afterSave}
             />
           </TabsContent>

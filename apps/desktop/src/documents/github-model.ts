@@ -3,11 +3,14 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
 import { formatDate, formatTimestamp } from "../format";
 
-export type GithubProject = components["schemas"]["GithubProject"];
-export type GithubProfile = components["schemas"]["GithubProfile"];
-export type GithubReport = components["schemas"]["GithubReport"];
-export type GithubSummaryItem = components["schemas"]["GithubSummaryItem"];
-export type GithubSummaryState = components["schemas"]["GithubSummaryState"];
+type Schemas = components["schemas"];
+export type GithubProject = Schemas["GithubProject"];
+export type GithubContribution = Schemas["GithubContribution"];
+export type GithubProfile = Schemas["GithubProfile"];
+export type GithubReport = Schemas["GithubReport"];
+export type GithubSummaryItem = Schemas["GithubSummaryItem"];
+export type GithubCriterionMatch = Schemas["GithubCriterionMatch"];
+export type GithubSummaryState = Schemas["GithubSummaryState"];
 
 export const INITIAL_PROJECTS = 5;
 export const MAX_SUMMARY_POLL_ERRORS = 5;
@@ -27,10 +30,23 @@ export const TEXT = {
   archived: "Đã đóng",
   open: "Mở",
   noProjects: "Không có dự án công khai nào.",
+  contributionsTitle: "Đã đóng góp cho",
+  contributionsEmpty:
+    "Không thấy pull request nào đã gộp vào kho của người khác.",
+  contributionsUnavailable:
+    "GitHub chưa trả phần đóng góp. Bấm Lấy lại để thử lại.",
   summaryTitle: "AI tóm tắt, chưa kiểm chứng",
   summaryWaiting: "AI đang đọc các dự án…",
   summaryEmpty: "Các dự án không ghi đủ thông tin để tóm tắt.",
   summaryFailed: "Chưa tóm tắt được nội dung GitHub. Bấm Lấy lại để làm lại.",
+  reviewDisclaimer:
+    "Chỉ để tham khảo, không đổi điểm và không đổi mức AI đề xuất.",
+  matchesTitle: "Trên GitHub",
+  matchesBadge: "AI tìm giúp, chưa kiểm chứng",
+  matchesEmpty: "Trên GitHub: không thấy dự án liên quan đến tiêu chí này.",
+  matchesUnavailable:
+    "AI chưa tìm được phần liên quan. Bấm Lấy lại để làm lại.",
+  ownProject: "Dự án của ứng viên",
 } as const;
 
 const STAMP = /^(\d{2}\/\d{2}\/\d{4}) (\d{2}:\d{2})$/u;
@@ -44,12 +60,18 @@ export const renamedAccountText = (
   requested.toLowerCase() === actual.toLowerCase()
     ? null
     : `GitHub cho biết tài khoản này nay tên là ${actual}.`;
-export const publicReposText = (count: number): string =>
-  `${String(count)} kho công khai`;
-export const moreProjectsLabel = (count: number, open: boolean): string =>
-  open ? `Thu gọn ${String(count)} dự án` : `Xem thêm ${String(count)} dự án`;
-export const queueAheadText = (ahead: number): string | null =>
-  ahead > 0 ? `Còn ${String(ahead)} việc trước.` : null;
+export const publicReposText = (n: number) => `${String(n)} kho công khai`;
+export const contributionCountText = (n: number, partial: boolean) =>
+  `${partial ? "ít nhất " : ""}${String(n)} pull request đã được gộp`;
+export const githubAccountLabel = (account: string) => `GitHub: ${account}`;
+export const moreProjectsLabel = (n: number, open: boolean) =>
+  open ? `Thu gọn ${String(n)} dự án` : `Xem thêm ${String(n)} dự án`;
+export const queueAheadText = (n: number) =>
+  n > 0 ? `Còn ${String(n)} việc trước.` : null;
+export const summaryWaitingText = (ahead: number) => {
+  const queue = queueAheadText(ahead);
+  return queue ? `${TEXT.summaryWaiting} ${queue}` : TEXT.summaryWaiting;
+};
 
 /** Polling delay in ms: starts at 2 s and stretches linearly to 10 s. */
 export const nextSummaryPollMs = (attempt: number): number =>
@@ -81,4 +103,58 @@ export function fetchedNoticeText(fetchedAt: string): string {
   const p = splitStamp(fetchedAt);
   const at = p ? `${p.time} ${p.date}` : formatTimestamp(fetchedAt);
   return `Dữ liệu công khai lấy lúc ${at}. Chưa kiểm chứng là do ứng viên làm. Không tính vào điểm.`;
+}
+
+export const fetchedTimeText = (fetchedAt: string) =>
+  `Lấy lúc ${splitStamp(fetchedAt)?.time ?? formatTimestamp(fetchedAt)}.`;
+
+export type ResolvedGithubMatch = Readonly<{
+  account: string;
+  criterionKey: string;
+  source: string;
+  subtitle: string;
+  quote: string;
+  url: string;
+}>;
+
+/**
+ * Resolves AI criterion matches against one report's own projects and contributions,
+ * dropping unknown criterion keys, sources absent from the report and duplicates.
+ */
+export function resolveGithubMatches(
+  profile: GithubProfile,
+  matches: readonly GithubCriterionMatch[],
+  criterionKeys: readonly string[],
+): Map<string, ResolvedGithubMatch[]> {
+  const byKey = new Map<string, ResolvedGithubMatch[]>(
+    criterionKeys.map((k) => [k, []]),
+  );
+  const sources = new Map<string, { subtitle: string; url: string }>();
+  for (const p of profile.projects)
+    sources.set(p.name, {
+      subtitle: [TEXT.ownProject, ...projectMeta(p)].join(" · "),
+      url: p.url,
+    });
+  const contrib = profile.contributions;
+  if (contrib)
+    for (const c of contrib.repositories)
+      if (!sources.has(c.repository))
+        sources.set(c.repository, {
+          subtitle: `${TEXT.contributionsTitle}, ${contributionCountText(c.merged_pull_requests, contrib.partial)}`,
+          url: c.url,
+        });
+  for (const m of matches) {
+    const bucket = byKey.get(m.criterion_key);
+    const target = sources.get(m.source);
+    if (!bucket || !target || bucket.some((x) => x.source === m.source))
+      continue;
+    bucket.push({
+      account: profile.account,
+      criterionKey: m.criterion_key,
+      source: m.source,
+      ...target,
+      quote: m.quote,
+    });
+  }
+  return byKey;
 }

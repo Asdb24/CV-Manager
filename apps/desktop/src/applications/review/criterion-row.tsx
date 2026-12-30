@@ -26,7 +26,9 @@ import {
   suggestedFacts,
   type Criterion,
 } from "./draft";
+import type { ResolvedGithubMatch } from "../../documents/github-model";
 import { FactChips } from "./fact-chips";
+import { CriterionGithubMatches } from "./github-matches";
 import { LevelSegments } from "./level-segments";
 import { formatWeight, mandatoryRule } from "./report-model";
 import type { AiProposalState } from "./use-ai-proposal";
@@ -148,6 +150,7 @@ export function CriterionRow({
   editable,
   reviewFirst,
   mustAttest,
+  githubMatches = null,
 }: {
   context: AssessmentContext;
   criterion: Criterion;
@@ -158,6 +161,7 @@ export function CriterionRow({
   reviewFirst: boolean;
   /** The CV has no citable facts and the person has not ticked the attestation box yet. */
   mustAttest: boolean;
+  githubMatches?: readonly ResolvedGithubMatch[] | null | undefined;
 }) {
   const id = useId();
   const citing = context.facts.length > 0 || context.reviewable_facts > 0;
@@ -359,6 +363,10 @@ export function CriterionRow({
             </Button>
           </div>
         ))}
+
+      {githubMatches !== null && (
+        <CriterionGithubMatches matches={githubMatches} />
+      )}
 
       {aiItem && (
         <Accordion type="single" collapsible>
