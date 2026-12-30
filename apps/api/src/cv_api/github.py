@@ -229,7 +229,8 @@ class GithubReader:
             SummarySource(project=p.project, text=p.text) for p in fetched.contribution_texts
         ]
         project_sources = summary_sources(project_raw)
-        match_sources = summary_sources([*project_raw, *contrib_raw])
+        # The few pull request titles go first: long READMEs would use up the whole budget.
+        match_sources = summary_sources([*contrib_raw, *project_raw])
         criteria_texts: tuple[CriterionText, ...] = criteria or ()
         want_summary = bool(project_sources)
         want_matches = bool(criteria_texts) and bool(match_sources)

@@ -11,6 +11,7 @@ import time
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -1039,8 +1040,8 @@ def fake_matches(
     return [
         GithubCriterionMatch(
             criterion_key=criteria[0].key,
-            source=sources[-1].project,
-            quote=CONTRIB_QUOTE if sources[-1].project == CONTRIB_REPO else PROJECT_QUOTE,
+            source=sources[0].project,
+            quote=CONTRIB_QUOTE if sources[0].project == CONTRIB_REPO else PROJECT_QUOTE,
         )
     ]
 
@@ -1166,7 +1167,7 @@ def test_application_read_runs_criteria_before_fetch_combines_sources_and_sets_b
     assert seen_match_inputs == [
         (
             [CriterionText(key=CRITERION_KEY, title=CRITERION_TITLE, description=CRITERION_DESC)],
-            [PROJECT_NAME, CONTRIB_REPO],
+            [CONTRIB_REPO, PROJECT_NAME],
         )
     ]
     ai = settings.local_ai
@@ -1804,3 +1805,56 @@ def test_queued_application_summary_stops_before_write_summary_when_application_
     assert summary_calls == 0 and match_calls == 0
     assert state is not None
     assert (state.state, state.code, state.result) == ("failed", INTERRUPTED, None)
+
+
+def test_long_readmes_leave_room_for_contributions_when_matching(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner, candidate, document, application = uuid4(), uuid4(), uuid4(), uuid4()
+    readme = (PROJECT_TEXT + "\n\n") * (3_000 // len(PROJECT_TEXT) + 1)
+    projects = [f"kho-mau-{number}" for number in range(6)]
+    seen: list[list[str]] = []
+
+    def fetch(account: str, *, timeout_ms: int) -> FetchedAccount:
+        fetched = sample_fetched(account, with_text=True, with_contributions=True)
+        return replace(fetched, texts=tuple(ProjectText(name, readme[:3_000]) for name in projects))
+
+    def matches(
+        client: ModelClient,
+        criteria: Sequence[CriterionText],
+        sources: Sequence[Any],
+        local_ai: Any,
+    ) -> list[GithubCriterionMatch]:
+        seen.append([source.project for source in sources])
+        return fake_matches(client, criteria, sources, local_ai)
+
+    monkeypatch.setattr(github, "write_summary", fake_summary)
+    monkeypatch.setattr(github, "write_matches", matches)
+    runner = make_runner(TaskEvaluator())
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda *_: owner,
+        readiness=lambda: None,
+        runner=runner,
+        settings=sample_settings(),
+        fetch=fetch,
+        criteria=lambda *_: sample_criteria(),
+    )
+    runner.start()
+    try:
+        report = reader.read(
+            "proof",
+            candidate,
+            1,
+            document,
+            GithubRequest(account=ACCOUNT, application_id=application),
+        )
+        assert report.summary_id is not None
+        done = wait_state(reader, "proof", candidate, document, report.summary_id, "completed")
+    finally:
+        runner.stop()
+
+    assert seen[0][0] == CONTRIB_REPO
+    assert seen[0][1:5] == projects[:4]
+    assert done.result is not None and done.result.matches is not None
+    assert [match.source for match in done.result.matches] == [CONTRIB_REPO]
