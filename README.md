@@ -454,7 +454,7 @@ Chạy từ mã nguồn: xem [docs/process/DEVELOPMENT.md](docs/process/DEVELOPM
 - Chưa có phân công hồ sơ cho nhân viên. Hồ sơ ứng viên đã có CV thì không sửa được.
 - Tệp CSV đã xuất giữ tên thật và không bị xóa khi xóa ứng viên.
 - Chưa có bản portable. Chưa kiểm thử trên một máy Windows sạch.
-  Nâng cấp từ bản 0.1.0, 0.1.1, 0.1.2, 1.1.4 và cập nhật trong ứng dụng được thử tự động trên máy ảo của
+  Nâng cấp từ bản 0.1.0, 0.1.1, 0.1.2, 1.1.4, 1.1.5 và cập nhật trong ứng dụng được thử tự động trên máy ảo của
   GitHub, không phải trên máy của người dùng thật.
 - Theo quyết định ngày 20/12/2026, dự án ngừng thêm tính năng để ổn định sản phẩm. Các phần tạm
   dừng (giao lô CV cho nhân viên, thư mục `apps/web`) và các ngoại lệ (màn thêm AI lần đầu, giao
