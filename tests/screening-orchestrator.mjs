@@ -45,6 +45,7 @@ import {
   confirmedRows,
   exactValue,
   pendingRows,
+  needsRereadOnly,
   needsRunAi,
   queueAsks,
   queueReads,
@@ -2844,4 +2845,55 @@ test("confirmed rows stop asked queue reads/AI and settle recorded queue failure
     queueFailureSettled(confirmedComplete, { step: "ai", jobId: null }),
     true,
   );
+});
+
+test("Y4-01: needsRereadOnly and readOnly queueReads include failed upgraded CVs", () => {
+  const failedDoc = { ...statusRow().document, extraction: "failed" };
+  const failedRow = statusRow({
+    application_id: "app-fail",
+    document: failedDoc,
+  });
+  const readScope = {
+    all: false,
+    asked: new Map(),
+    readOnly: new Set(["app-fail"]),
+  };
+  assert.equal(needsRereadOnly(failedRow), true);
+  assert.equal(queueReads(failedRow, readScope, false), true);
+
+  const unreadableRow = statusRow({
+    application_id: "app-fail",
+    document: { ...failedDoc, extraction: "unreadable" },
+  });
+  const noProposalRow = statusRow({
+    application_id: "app-fail",
+    document: failedDoc,
+    ai_job: null,
+    ai_proposal: null,
+    ai_estimate: null,
+  });
+  const confirmedRow = statusRow({
+    application_id: "app-fail",
+    document: failedDoc,
+    confirmed: { total: "4.00", recommendation: "tot" },
+  });
+  const confirmedElsewhere = statusRow({
+    application_id: "app-fail",
+    document: failedDoc,
+    confirmed_elsewhere: { rubric_version: 1 },
+  });
+  const heldRow = statusRow({
+    application_id: "app-fail",
+    document: { ...failedDoc, upload: "held" },
+  });
+  for (const row of [
+    unreadableRow,
+    noProposalRow,
+    confirmedRow,
+    confirmedElsewhere,
+    heldRow,
+  ]) {
+    assert.equal(needsRereadOnly(row), false);
+    assert.equal(queueReads(row, readScope, false), false);
+  }
 });

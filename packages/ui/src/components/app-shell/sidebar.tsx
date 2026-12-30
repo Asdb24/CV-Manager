@@ -185,11 +185,15 @@ export function SidebarNavContent({
   );
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col overflow-y-auto overscroll-contain">
       <div
         className={cn(
           "flex shrink-0 items-center border-b border-sidebar-border py-3.5",
-          isCompact ? "justify-center px-2" : "justify-between gap-1.5 px-3",
+          isCompact
+            ? "justify-center px-2"
+            : closeDrawer && !onTogglePin
+              ? "justify-between gap-1.5 pl-3 pr-16"
+              : "justify-between gap-1.5 px-3",
         )}
       >
         <button
@@ -200,7 +204,7 @@ export function SidebarNavContent({
           }}
           aria-label={isCompact ? "Về trang Tổng quan CV Manager" : undefined}
           className={cn(
-            "relative z-10 flex min-h-11 min-w-0 cursor-pointer items-center rounded-[var(--radius)] text-left text-sidebar-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring",
+            "flex min-h-11 min-w-0 cursor-pointer items-center rounded-[var(--radius)] text-left text-sidebar-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring",
             isCompact ? "gap-0" : "flex-1 gap-2",
           )}
         >
@@ -246,7 +250,7 @@ export function SidebarNavContent({
       <nav
         aria-label="Điều hướng chính"
         className={cn(
-          "min-h-0 flex-1 overflow-y-auto overscroll-contain py-3",
+          "min-h-28 flex-1 overflow-y-auto overscroll-contain py-3 [@media(max-height:23rem)]:overscroll-auto",
           isCompact ? "px-1" : "px-3",
         )}
       >

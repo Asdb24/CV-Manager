@@ -16,6 +16,7 @@ from cv_foundation.github_contracts import GithubSummary, GithubSummaryItem
 from cv_foundation.settings import ClosedModel, LocalAISettings
 from pydantic import StrictStr
 
+from cv_worker.github_text import strip_invisible
 from cv_worker.local_ai.ai1 import (
     LEVEL_UNITS,
     OUTPUT_INVALID,
@@ -144,10 +145,6 @@ def _restore_text(text: str) -> str:
     return _RESTORED_MODEL_TAG.sub(r"<\1>", restored(text))
 
 
-def _strip_invisible(text: str) -> str:
-    return "".join(char for char in text if unicodedata.category(char) != "Cf")
-
-
 def _has_forbidden_text(raw: str, normalized: str) -> bool:
     return (
         _BIDI_RE.search(raw) is not None
@@ -165,7 +162,11 @@ def _has_forbidden_quote(raw: str) -> bool:
 
 def _paragraphs(text: str) -> list[str]:
     unix = text.replace("\r\n", "\n").replace("\r", "\n")
-    return [normalized for chunk in _BLANK_LINE.split(unix) if (normalized := normalize(chunk))]
+    return [
+        normalized
+        for chunk in _BLANK_LINE.split(unix)
+        if (normalized := normalize(strip_invisible(chunk)))
+    ]
 
 
 def _is_quotable(text: str) -> bool:
@@ -327,7 +328,7 @@ def _resolve_quote(quote: str, paragraphs: Sequence[str]) -> str | None:
 
 
 def _has_judgement(text: str) -> bool:
-    folded = normalize(_strip_invisible(text)).casefold()
+    folded = normalize(strip_invisible(text)).casefold()
     return (
         bool(JUDGEMENT_WORDS) and _judgement_pattern(JUDGEMENT_WORDS).search(folded) is not None
     ) or _SCORE_PATTERN.search(folded) is not None
@@ -358,8 +359,8 @@ def parse_summary(content: str, sources: Sequence[SummarySource]) -> GithubSumma
         ):
             raise LocalAIError(OUTPUT_INVALID)
         raw_quote = _restore_text(item.quote)
-        text_vi = normalize(_strip_invisible(item.text_vi))
-        quote = normalize(_strip_invisible(raw_quote))
+        text_vi = normalize(strip_invisible(item.text_vi))
+        quote = normalize(strip_invisible(raw_quote))
         if not text_vi or not quote:
             raise LocalAIError(OUTPUT_INVALID)
         if (

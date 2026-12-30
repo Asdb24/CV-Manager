@@ -137,15 +137,17 @@ export function GithubPanel({
   const [phase, setPhase] = useState<Phase>(IDLE);
   const [more, setMore] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
-  const fetchAbort = useRef<AbortController | null>(null);
+  const loading = useRef(false);
+  /** Cancels the summary the server is still writing for this card. */
+  const cancelSummary = useRef<(() => void) | null>(null);
   const mounted = useRef(true);
 
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      fetchAbort.current?.abort();
-      fetchAbort.current = null;
+      cancelSummary.current?.();
+      cancelSummary.current = null;
     };
   }, []);
 
@@ -162,6 +164,7 @@ export function GithubPanel({
     let attempt = 0;
     let failures = 0;
     const apply = (summary: Summary) => {
+      cancelSummary.current = null;
       setPhase((cur) =>
         cur.kind === "ready" && cur.report.summary_id === summaryId
           ? { ...cur, summary }
@@ -198,6 +201,7 @@ export function GithubPanel({
             }
             failures += 1;
             if (failures >= gh.MAX_SUMMARY_POLL_ERRORS) {
+              cancelSummary.current?.();
               apply({
                 kind: "failed",
                 message:
@@ -224,9 +228,8 @@ export function GithubPanel({
     (phase.reloading || phase.summary.kind === "waiting");
 
   function load() {
-    if (fetchAbort.current || refetchLocked) return;
-    const ctrl = new AbortController();
-    fetchAbort.current = ctrl;
+    if (loading.current || refetchLocked) return;
+    loading.current = true;
     setOpenError(null);
     setPhase((cur) =>
       cur.kind === "ready"
@@ -234,10 +237,19 @@ export function GithubPanel({
         : { kind: "loading" },
     );
     const doc = { target: { candidate_id, revision }, documentId };
-    api.readCandidateGithub(session, doc, account, ctrl.signal).then(
+    // Never aborted: a card closed meanwhile learns here which summary to cancel.
+    api.readCandidateGithub(session, doc, account).then(
       (report) => {
-        if (ctrl.signal.aborted) return;
-        fetchAbort.current = null;
+        const id = report.summary_id;
+        const cancel = id
+          ? () => void api.cancelGithubSummary(session, doc, id)
+          : null;
+        if (!mounted.current) {
+          cancel?.();
+          return;
+        }
+        loading.current = false;
+        cancelSummary.current = cancel;
         setMore(false);
         setOpenError(null);
         const summary: Summary = report.summary_id
@@ -252,8 +264,8 @@ export function GithubPanel({
         });
       },
       (err: unknown) => {
-        if (ctrl.signal.aborted) return;
-        fetchAbort.current = null;
+        if (!mounted.current) return;
+        loading.current = false;
         const message = failText(err);
         if (isAccessRefused(err)) {
           setOpenError(null);

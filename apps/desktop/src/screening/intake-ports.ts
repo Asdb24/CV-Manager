@@ -89,7 +89,8 @@ export function intakePorts(
     undefined;
   return {
     newKey: () => crypto.randomUUID(),
-    now: () => Date.now(),
+    // Monotonic clock for parked retry waits.
+    now: () => performance.now(),
     async prepareFile(file) {
       await loadFile(file);
     },

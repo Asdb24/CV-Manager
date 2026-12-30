@@ -118,15 +118,23 @@ function makeReport(overrides = {}) {
   };
 }
 
-function makeSession({ onPost, onGet } = {}) {
+function makeSession({
+  onPost,
+  onGet,
+  onDelete,
+  identity = { session_id: "sess-1" },
+} = {}) {
   const clientCalls = [];
   const posts = [];
   const gets = [];
+  const deletes = [];
   return {
     clientCalls,
     posts,
     gets,
+    deletes,
     session: {
+      identity: () => identity,
       client(options = {}) {
         clientCalls.push(options);
         return {
@@ -139,6 +147,12 @@ function makeSession({ onPost, onGet } = {}) {
             gets.push({ apiPath, init, options });
             if (!onGet) throw new Error("UNEXPECTED_GET");
             return onGet(apiPath, init, options);
+          },
+          DELETE: async (apiPath, init) => {
+            deletes.push({ apiPath, init, options });
+            if (!onDelete)
+              return { response: { ok: true, status: 204 }, data: undefined };
+            return onDelete(apiPath, init, options);
           },
         };
       },
@@ -244,7 +258,7 @@ test("github-client sends expected endpoints, timeout and maps server errors", a
     error_code: null,
     message: null,
   };
-  const { session, posts, gets } = makeSession({
+  const { session, posts, gets, deletes } = makeSession({
     onPost: async () => ({
       response: { ok: true, status: 200 },
       data: report,
@@ -286,6 +300,25 @@ test("github-client sends expected endpoints, timeout and maps server errors", a
     path: { candidate_id: "cand-1", document_id: "doc-1", summary_id: "sum-9" },
     query: { revision: 3 },
   });
+
+  await api.cancelGithubSummary(session, DOC, "sum-9");
+  assert.equal(deletes.length, 1);
+  assert.equal(deletes[0].apiPath, GET_PATH);
+  assert.deepEqual(deletes[0].init.params, {
+    path: { candidate_id: "cand-1", document_id: "doc-1", summary_id: "sum-9" },
+    query: { revision: 3 },
+  });
+
+  const failingDelete = makeSession({
+    onDelete: async () => {
+      throw new TypeError("Failed to fetch");
+    },
+  }).session;
+  await api.cancelGithubSummary(failingDelete, DOC, "sum-9");
+
+  const loggedOut = makeSession({ identity: null });
+  await api.cancelGithubSummary(loggedOut.session, DOC, "sum-9");
+  assert.equal(loggedOut.deletes.length, 0);
 
   const refusedSession = makeSession({
     onPost: async () => ({
@@ -780,20 +813,20 @@ test("GithubPanel renders HTML-like payloads from GitHub strictly as plain text"
   }
 });
 
-test("unmount, document/candidate switch and blind scoring abort, stop polling and wipe memory", async () => {
+test("unmount, document/candidate switch and blind scoring cancel waiting summaries and wipe memory", async () => {
   setBlindScoring(false);
 
-  // 1. Unmount aborts an in-flight fetch.
+  // 1. Unmount leaves an in-flight POST running and cancels its summary_id once it returns.
   const pendingPost = deferred();
   const postSignals = [];
-  const abortSession = makeSession({
+  const lateCancel = makeSession({
     onPost: (_path, init) => {
       postSignals.push(init.signal);
       return pendingPost.promise;
     },
-  }).session;
+  });
   const v1 = mount(GithubPanel, {
-    session: abortSession,
+    session: lateCancel.session,
     target: DOC.target,
     documentId: DOC.documentId,
     account: ACCOUNT,
@@ -803,30 +836,66 @@ test("unmount, document/candidate switch and blind scoring abort, stop polling a
   v1.find((n) => n.type === "button").props.onClick();
   await v1.flush();
   assert.equal(postSignals.length, 1);
-  assert.equal(postSignals[0].aborted, false);
+  assert.equal(postSignals[0], null);
   v1.unmount();
-  assert.equal(postSignals[0].aborted, true);
+  assert.equal(lateCancel.deletes.length, 0);
   pendingPost.resolve({
     response: { ok: true, status: 200 },
-    data: makeReport(),
+    data: makeReport({ summary_id: "sum-late" }),
   });
   await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(lateCancel.deletes.length, 1);
+  assert.equal(lateCancel.deletes[0].apiPath, GET_PATH);
+  assert.deepEqual(lateCancel.deletes[0].init.params, {
+    path: {
+      candidate_id: "cand-1",
+      document_id: "doc-1",
+      summary_id: "sum-late",
+    },
+    query: { revision: 3 },
+  });
 
-  // 2. Unmount stops summary polling timers and aborts in-flight summary GET.
+  // Unmount during an in-flight POST with no summary_id sends no DELETE.
+  const pendingNoSummary = deferred();
+  const noSummarySession = makeSession({
+    onPost: () => pendingNoSummary.promise,
+  });
+  const vNoSum = mount(GithubPanel, {
+    session: noSummarySession.session,
+    target: DOC.target,
+    documentId: DOC.documentId,
+    account: ACCOUNT,
+    headingLevel: 3,
+    openLink: async () => undefined,
+  });
+  vNoSum.find((n) => n.type === "button").props.onClick();
+  await vNoSum.flush();
+  vNoSum.unmount();
+  pendingNoSummary.resolve({
+    response: { ok: true, status: 200 },
+    data: makeReport({ summary_id: null }),
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(noSummarySession.deletes.length, 0);
+
+  // 2. Unmount stops summary polling, aborts in-flight GET, sends DELETE, and ignores DELETE error.
   const pendingGet = deferred();
   const getSignals = [];
-  const pollSession = makeSession({
+  const pollCancel = makeSession({
     onPost: async () => ({
       response: { ok: true, status: 200 },
-      data: makeReport(),
+      data: makeReport({ summary_id: "sum-poll" }),
     }),
     onGet: (_path, init) => {
       getSignals.push(init.signal);
       return pendingGet.promise;
     },
-  }).session;
+    onDelete: async () => {
+      throw new TypeError("Failed to fetch");
+    },
+  });
   const v2 = mount(GithubPanel, {
-    session: pollSession,
+    session: pollCancel.session,
     target: DOC.target,
     documentId: DOC.documentId,
     account: ACCOUNT,
@@ -842,19 +911,62 @@ test("unmount, document/candidate switch and blind scoring abort, stop polling a
     assert.equal(getSignals.length, 1);
     assert.equal(getSignals[0].aborted, false);
     v2.unmount();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(getSignals[0].aborted, true);
     assert.equal(t2.pendingCount(), 0);
+    assert.equal(pollCancel.deletes.length, 1);
+    assert.equal(pollCancel.deletes[0].init.params.path.summary_id, "sum-poll");
   } finally {
     v2.unmount();
     t2.restore();
   }
 
-  // 3. Switching CV, switching candidate, and enabling blind scoring clear memory and stop polling.
-  let summaryGets = 0;
-  const { session, posts } = makeSession({
+  // Unmounting after a completed summary sends no DELETE.
+  const settledSession = makeSession({
     onPost: async () => ({
       response: { ok: true, status: 200 },
-      data: makeReport(),
+      data: makeReport({ summary_id: "sum-done" }),
+    }),
+    onGet: async () => ({
+      response: { ok: true, status: 200 },
+      data: {
+        state: "completed",
+        queue_ahead: 0,
+        result: { prompt_version: "gh-v1", items: [], dropped: 0 },
+        error_code: null,
+        message: null,
+      },
+    }),
+  });
+  const vDone = mount(GithubPanel, {
+    session: settledSession.session,
+    target: DOC.target,
+    documentId: DOC.documentId,
+    account: ACCOUNT,
+    headingLevel: 3,
+    openLink: async () => undefined,
+  });
+  const tDone = installWindowTimers();
+  try {
+    vDone.find((n) => n.type === "button").props.onClick();
+    await settle(vDone);
+    tDone.runNext();
+    await settle(vDone);
+    vDone.unmount();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(settledSession.deletes.length, 0);
+  } finally {
+    vDone.unmount();
+    tDone.restore();
+  }
+
+  // 3. Switching CV, switching candidate, and enabling blind scoring cancel summaries & clear memory.
+  let summaryGets = 0;
+  let postIndex = 0;
+  const { session, posts, deletes } = makeSession({
+    onPost: async () => ({
+      response: { ok: true, status: 200 },
+      data: makeReport({ summary_id: `sum-${String(++postIndex)}` }),
     }),
     onGet: async (apiPath, init) => {
       if (apiPath.endsWith("/links")) {
@@ -905,7 +1017,7 @@ test("unmount, document/candidate switch and blind scoring abort, stop polling a
     assert.ok(v3.text().includes("Lập trình viên backend tổng hợp."));
     assert.equal(t3.pendingCount(), 1);
 
-    // Switch CV -> memory dropped, timer stopped, no auto-fetch.
+    // Switch CV -> waiting summary cancelled, memory dropped, timer stopped, no auto-fetch.
     v3.rerender({ ...baseProps, documentId: "doc-2" });
     await settle(v3);
     assert.equal(t3.pendingCount(), 0);
@@ -913,8 +1025,16 @@ test("unmount, document/candidate switch and blind scoring abort, stop polling a
     assert.ok(v3.text().includes(gh.githubNoticeText(ACCOUNT)));
     assert.equal(posts.length, 1);
     assert.equal(summaryGets, 0);
+    assert.deepEqual(
+      deletes.map((d) => [
+        d.init.params.path.candidate_id,
+        d.init.params.path.document_id,
+        d.init.params.path.summary_id,
+      ]),
+      [["cand-1", "doc-1", "sum-1"]],
+    );
 
-    // Fetch again, then switch candidate -> memory dropped, timer stopped.
+    // Fetch again, then switch candidate -> waiting summary cancelled, memory dropped.
     fetchBtn(v3).props.onClick();
     await settle(v3);
     assert.equal(t3.pendingCount(), 1);
@@ -927,8 +1047,19 @@ test("unmount, document/candidate switch and blind scoring abort, stop polling a
     assert.equal(t3.pendingCount(), 0);
     assert.equal(v3.text().includes("Lập trình viên backend tổng hợp."), false);
     assert.equal(posts.length, 2);
+    assert.deepEqual(
+      deletes.map((d) => [
+        d.init.params.path.candidate_id,
+        d.init.params.path.document_id,
+        d.init.params.path.summary_id,
+      ]),
+      [
+        ["cand-1", "doc-1", "sum-1"],
+        ["cand-1", "doc-2", "sum-2"],
+      ],
+    );
 
-    // Fetch again, then enable blind scoring -> hidden, memory wiped, timer stopped.
+    // Fetch again, then enable blind scoring -> cancelled, hidden, memory wiped, timer stopped.
     fetchBtn(v3).props.onClick();
     await settle(v3);
     assert.ok(v3.text().includes("Lập trình viên backend tổng hợp."));
@@ -944,6 +1075,18 @@ test("unmount, document/candidate switch and blind scoring abort, stop polling a
       0,
     );
     assert.equal(v3.text().includes("Lập trình viên backend tổng hợp."), false);
+    assert.deepEqual(
+      deletes.map((d) => [
+        d.init.params.path.candidate_id,
+        d.init.params.path.document_id,
+        d.init.params.path.summary_id,
+      ]),
+      [
+        ["cand-1", "doc-1", "sum-1"],
+        ["cand-1", "doc-2", "sum-2"],
+        ["cand-2", "doc-2", "sum-3"],
+      ],
+    );
 
     // Turn blind scoring off -> returns to clean idle state (old data never reappears).
     setBlindScoring(false);
@@ -952,6 +1095,51 @@ test("unmount, document/candidate switch and blind scoring abort, stop polling a
     assert.equal(v3.text().includes("Lập trình viên backend tổng hợp."), false);
     assert.ok(v3.text().includes(gh.githubNoticeText(ACCOUNT)));
     assert.equal(posts.length, 3);
+
+    // Tab hide/show keeps polling with zero DELETE; session switch cancels old session.
+    fetchBtn(v3).props.onClick();
+    await settle(v3);
+    assert.equal(t3.pendingCount(), 1);
+    const deletesBeforeTab = deletes.length;
+    v3.rerender({
+      ...baseProps,
+      documentId: "doc-2",
+      target: { candidate_id: "cand-2", revision: 1 },
+      active: false,
+    });
+    await settle(v3);
+    v3.rerender({
+      ...baseProps,
+      documentId: "doc-2",
+      target: { candidate_id: "cand-2", revision: 1 },
+      active: true,
+    });
+    await settle(v3);
+    assert.equal(deletes.length, deletesBeforeTab);
+    assert.equal(t3.pendingCount(), 1);
+
+    const nextSession = makeSession({
+      onGet: async () => ({
+        response: { ok: true, status: 200 },
+        data: {
+          document_id: "doc-2",
+          links: [],
+          omitted: 0,
+          unread_pages: 0,
+        },
+      }),
+    });
+    v3.rerender({
+      ...baseProps,
+      session: nextSession.session,
+      documentId: "doc-2",
+      target: { candidate_id: "cand-2", revision: 1 },
+      active: true,
+    });
+    await settle(v3);
+    assert.equal(deletes.length, deletesBeforeTab + 1);
+    assert.equal(deletes.at(-1).init.params.path.summary_id, "sum-4");
+    assert.equal(nextSession.deletes.length, 0);
   } finally {
     setBlindScoring(false);
     v3.unmount();

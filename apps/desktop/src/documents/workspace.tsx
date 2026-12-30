@@ -612,6 +612,7 @@ export function CandidatePdfs({
                   target={{ candidate_id: targetId, revision }}
                   documentId={viewer.id}
                   headingLevel={3}
+                  respectBlind={false}
                 />
               </div>
             )}

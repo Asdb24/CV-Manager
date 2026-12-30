@@ -220,6 +220,10 @@ class _Client:
             self._remaining_seconds()
             chunk = read_chunk(min(READ_CHUNK_BYTES, max_bytes - total_bytes))
             if not chunk:
+                # HTTPResponse.read1 returns b"" on early EOF while leaving stream.length > 0.
+                remaining = getattr(stream, "length", None)
+                if not isinstance(remaining, bool) and isinstance(remaining, int) and remaining > 0:
+                    raise GithubError(GITHUB_FAILED)
                 break
             total_bytes += len(chunk)
             if not allow_truncate and total_bytes > limit:

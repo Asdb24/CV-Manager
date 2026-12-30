@@ -597,7 +597,7 @@ function proposalWithoutAiNeed(row: BoardRow): boolean {
 
 /** Rows needing a CV re-read after a parser update while keeping their AI proposal. */
 export function needsRereadOnly(row: BoardRow): boolean {
-  return proposalWithoutAiNeed(row) && readableNow(row, false);
+  return proposalWithoutAiNeed(row) && readableNow(row, true);
 }
 
 /** Rows the AI has not read for the current CV on the run's rubric yet and could
@@ -649,9 +649,7 @@ export function queueReads(
   )
     return true;
   return (
-    scope.readOnly?.has(row.application_id) === true &&
-    proposalWithoutAiNeed(row) &&
-    readableNow(row, retrying)
+    scope.readOnly?.has(row.application_id) === true && needsRereadOnly(row)
   );
 }
 

@@ -144,6 +144,10 @@ function makeSession(handlers = {}) {
             response: { ok: false, status: 404, headers: new Headers() },
             error: {},
           },
+    DELETE: async (apiPath, options) =>
+      handlers.DELETE
+        ? handlers.DELETE(apiPath, options, clientOptions)
+        : { response: { ok: true, status: 204 }, data: undefined },
   });
   return session;
 }
@@ -1594,5 +1598,88 @@ test("CvLinksSection keeps scanning across tab hides and restarts cleanly on ses
     session0.clear();
     session1.clear();
     session2.clear();
+  }
+});
+
+test("CvLinksSection with respectBlind={false} stays open in blind mode while default and review hide", async () => {
+  const { CvLinksSection: HarnessLinks } = loadTsxModule(
+    "apps/desktop/src/documents/links.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+  let linksCalls = 0;
+  const session = makeSession({
+    GET: async (apiPath) => {
+      assert.equal(apiPath, LINKS_PATH);
+      linksCalls += 1;
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          document_id: "doc-1",
+          links: [
+            {
+              kind: "github",
+              url: "https://github.com/ung-vien-mau",
+              page: 1,
+              account: "ung-vien-mau",
+            },
+          ],
+          omitted: 0,
+          unread_pages: 0,
+        },
+      };
+    },
+  });
+
+  setHarnessBlind(true);
+  const visibleView = mount(HarnessLinks, {
+    session,
+    target: TARGET_1,
+    documentId: "doc-1",
+    headingLevel: 3,
+    respectBlind: false,
+  });
+  const blindDefaultView = mount(HarnessLinks, {
+    session,
+    target: TARGET_1,
+    documentId: "doc-2",
+    headingLevel: 3,
+  });
+  try {
+    await visibleView.waitFor(() =>
+      visibleView.text().includes("https://github.com/ung-vien-mau"),
+    );
+    assert.equal(linksCalls, 1);
+    assert.equal(visibleView.text().includes(LINKS_BLIND_NOTE), false);
+    assert.ok(visibleView.text().includes("Lấy thông tin GitHub"));
+
+    // Default (respectBlind=true) remains hidden with zero server requests.
+    assert.ok(blindDefaultView.text().includes(LINKS_BLIND_NOTE));
+    assert.equal(
+      blindDefaultView.text().includes("https://github.com/ung-vien-mau"),
+      false,
+    );
+    assert.equal(linksCalls, 1);
+
+    // Candidate profile PDF viewer opts out; ReviewScreen keeps blind hiding.
+    const workspaceSrc = readFileSync(
+      new URL("../apps/desktop/src/documents/workspace.tsx", import.meta.url),
+      "utf8",
+    );
+    const reviewSrc = readFileSync(
+      new URL("../apps/desktop/src/applications/review.tsx", import.meta.url),
+      "utf8",
+    );
+    assert.match(
+      workspaceSrc,
+      /<CvLinksSection[\s\S]*?respectBlind=\{false\}/u,
+    );
+    assert.equal(reviewSrc.includes("respectBlind={false}"), false);
+  } finally {
+    visibleView.unmount();
+    blindDefaultView.unmount();
+    setHarnessBlind(false);
+    session.clear();
   }
 });

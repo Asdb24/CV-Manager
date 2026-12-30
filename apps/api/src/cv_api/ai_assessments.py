@@ -672,6 +672,17 @@ class AiJobRunner:
         self._wake.set()
         return identity
 
+    def cancel_task(self, identity: UUID, owner: UUID) -> None:
+        """End a queued or running task as AI_INTERRUPTED so its owner can queue another work
+        item right away; an in-flight model turn finishes on its own and its result is
+        discarded."""
+        with self._held_lock:
+            self._expire()
+            entry = self._tasks.get(identity)
+            if entry is None or entry.owner != owner or entry.state not in OPEN_TASK:
+                return
+            self._finish(entry, None, INTERRUPTED)
+
     def task_state(self, identity: UUID, owner: UUID) -> TaskState | None:
         """The task as its owner may read it; None for a task this process does not know or
         that is someone else's."""
@@ -734,8 +745,13 @@ class AiJobRunner:
             del task
         with self._held_lock:
             self._busy = False
-            self._finish(entry, result, code)
-        logger.info("AI_TASK_FINISHED task=%s code=%s", identity, code)
+            if entry.state in OPEN_TASK:
+                self._finish(entry, result, code)
+                logged_code = code
+            else:
+                # Cancelled while running: keep its AI_INTERRUPTED state and drop this result.
+                logged_code = entry.code
+        logger.info("AI_TASK_FINISHED task=%s code=%s", identity, logged_code)
         return True
 
     def _idle(self) -> None:

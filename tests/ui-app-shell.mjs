@@ -2589,3 +2589,230 @@ test("one name per task", () => {
   walk(desktopSrc);
   assert.deepEqual(hits, []);
 });
+
+test("Y1-1: mobile drawer close button stacks above sidebar header and logo leaves room for it", async () => {
+  const navigated = [];
+  const view = mount(
+    AppShell,
+    defaultShellProps({
+      route: "reports",
+      sidebarPinned: true,
+      onNavigate: (next) => {
+        navigated.push(next);
+      },
+    }),
+  );
+  try {
+    const menuBtn = view.find(
+      (n) =>
+        n.type === "button" && n.props["aria-label"] === "Mở thanh điều hướng",
+    );
+    assert.ok(menuBtn);
+    menuBtn.props.onClick();
+    await view.flush();
+
+    const sheet = view.find((n) => n.props["data-slot"] === "cv-sheet-content");
+    assert.ok(sheet);
+    const closeBtn = sheet.find(
+      (n) => n.type === "button" && n.props["aria-label"] === "Đóng bảng phụ",
+    );
+    assert.ok(closeBtn);
+    assert.ok(String(closeBtn.props.className).split(/\s+/u).includes("z-20"));
+
+    const logoBtn = sheet.find(
+      (n) => n.type === "button" && n.text().includes("CV Manager"),
+    );
+    assert.ok(logoBtn);
+    assert.equal(
+      String(logoBtn.props.className).split(/\s+/u).includes("z-10"),
+      false,
+    );
+    const headerTokens = String(logoBtn.parent?.props.className).split(/\s+/u);
+    assert.ok(headerTokens.includes("pr-16"));
+
+    // Expanded desktop sidebar keeps px-3 beside the pin button, never pr-16.
+    const desktopLogo = view
+      .find((n) => n.props["data-slot"] === "desktop-sidebar")
+      .find((n) => n.type === "button" && n.text().includes("CV Manager"));
+    assert.ok(desktopLogo);
+    const desktopHeader = String(desktopLogo.parent?.props.className);
+    const desktopTokens = desktopHeader.split(/\s+/u);
+    assert.ok(desktopTokens.includes("px-3"));
+    assert.equal(desktopTokens.includes("pr-16"), false);
+
+    // Closing dismisses without navigating and restores focus to menuBtn.
+    closeBtn.props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props["data-slot"] === "cv-sheet-content"),
+      null,
+    );
+    assert.deepEqual(navigated, []);
+    assert.equal(document.activeElement, menuBtn);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("Y1-2: Escape cancels a pending hover-open timer on DesktopSidebar", async () => {
+  const { aside, item, at, tabTo, view } = mountSidebar();
+  try {
+    // Branch A: keyboard-opened overlay, then pointer enters and Escape closes.
+    await tabTo(item("Ứng viên"));
+    assert.equal(at(), "overlay");
+    aside().props.onPointerEnter({ pointerType: "mouse" });
+    window.dispatchEvent({ type: "keydown", key: "Escape" });
+    await view.flush();
+    assert.equal(at(), "compact");
+
+    // Past OPEN_DELAY_MS (150ms): the cancelled timer must not reopen it.
+    await wait(220);
+    await view.flush();
+    assert.equal(at(), "compact");
+
+    // Branch B: hover-opened with focus outside, quick re-enter, then Escape.
+    aside().props.onPointerEnter({ pointerType: "mouse" });
+    await view.waitFor(() => at() === "overlay");
+    aside().props.onPointerLeave({ currentTarget: aside() });
+    await wait(40);
+    aside().props.onPointerEnter({ pointerType: "mouse" });
+    window.dispatchEvent({ type: "keydown", key: "Escape" });
+    await view.flush();
+    assert.equal(at(), "compact");
+
+    await wait(220);
+    await view.flush();
+    assert.equal(at(), "compact");
+  } finally {
+    view.unmount();
+  }
+});
+
+test("Y1-3: widening past 64rem closes the mobile drawer and focuses main", async () => {
+  let view;
+  const listeners = new Set();
+  const queried = [];
+  const mql = {
+    matches: false,
+    addEventListener(type, fn) {
+      if (type === "change") listeners.add(fn);
+    },
+    removeEventListener(type, fn) {
+      if (type === "change") listeners.delete(fn);
+    },
+  };
+  const fireWidth = (matches) => {
+    mql.matches = matches;
+    for (const fn of [...listeners]) fn({ matches });
+  };
+  let hadMatchMedia = false;
+  let prevMatchMedia;
+  let prevQuery;
+  try {
+    view = mount(AppShell, defaultShellProps());
+    hadMatchMedia = Object.hasOwn(window, "matchMedia");
+    prevMatchMedia = window.matchMedia;
+    prevQuery = document.querySelector;
+    window.matchMedia = (query) => {
+      queried.push(query);
+      return mql;
+    };
+    document.querySelector = (selector) => queryShellTree(view, selector);
+
+    const drawer = () =>
+      view.find((n) => n.props["data-slot"] === "cv-sheet-content");
+    const menuBtn = () =>
+      view.find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Mở thanh điều hướng",
+      );
+    const main = () => view.find((n) => n.type === "main");
+
+    menuBtn().props.onClick();
+    await view.flush();
+    assert.ok(drawer());
+    assert.ok(queried.includes("(min-width: 64rem)"));
+
+    fireWidth(true);
+    await view.flush();
+    assert.equal(drawer(), null);
+    assert.equal(document.activeElement, main());
+
+    // Narrowing keeps drawer closed; narrow Escape returns focus to menuBtn.
+    fireWidth(false);
+    await view.flush();
+    assert.equal(drawer(), null);
+
+    menuBtn().props.onClick();
+    await view.flush();
+    assert.ok(drawer());
+    window.dispatchEvent({ type: "keydown", key: "Escape" });
+    await view.flush();
+    assert.equal(drawer(), null);
+    assert.equal(document.activeElement, menuBtn());
+
+    // Open AlertDialog keeps focus when widening closes the drawer.
+    menuBtn().props.onClick();
+    await view.flush();
+    const logoutBtn = drawer().find(
+      (n) => n.type === "button" && n.props["aria-label"] === "Đăng xuất",
+    );
+    assert.ok(logoutBtn);
+    logoutBtn.props.onClick();
+    await view.flush();
+    const alertDialog = view.find((n) => n.props.role === "alertdialog");
+    assert.ok(alertDialog);
+    const stayBtn = alertDialog.find(
+      (n) => n.type === "button" && n.text().trim() === "Ở lại",
+    );
+    assert.ok(stayBtn);
+    stayBtn.focus();
+
+    fireWidth(true);
+    await view.flush();
+    assert.equal(drawer(), null);
+    assert.ok(view.find((n) => n.props.role === "alertdialog"));
+    assert.equal(document.activeElement, stayBtn);
+  } finally {
+    if (view) {
+      if (prevQuery !== undefined) document.querySelector = prevQuery;
+      if (hadMatchMedia) window.matchMedia = prevMatchMedia;
+      else delete window.matchMedia;
+      view.unmount();
+    }
+  }
+});
+
+test("Y1-4: SidebarNavContent scrolls as a column and keeps a min-height on nav", () => {
+  const view = mount(AppShell, defaultShellProps({ sidebarPinned: true }));
+  try {
+    const nav = view.find(
+      (n) => n.type === "nav" && n.props["aria-label"] === "Điều hướng chính",
+    );
+    assert.ok(nav);
+    const navTokens = String(nav.props.className).split(/\s+/u);
+    assert.ok(navTokens.includes("min-h-28"));
+    assert.equal(navTokens.includes("min-h-0"), false);
+    assert.ok(navTokens.includes("[@media(max-height:23rem)]:overscroll-auto"));
+
+    const columnTokens = String(nav.parent?.props.className).split(/\s+/u);
+    assert.ok(columnTokens.includes("overflow-y-auto"));
+    assert.ok(columnTokens.includes("overscroll-contain"));
+  } finally {
+    view.unmount();
+  }
+});
+
+test("Y1-5: F11 fullscreen hint sets aria-live polite so hideOthers keeps it exposed", () => {
+  const view = mount(FullscreenShortcut, {});
+  try {
+    const hint = view.find((n) => n.props["data-slot"] === "fullscreen-hint");
+    assert.ok(hint);
+    assert.equal(hint.props.role, "status");
+    assert.equal(hint.props["aria-live"], "polite");
+    assert.equal(hint.props["aria-atomic"], "true");
+  } finally {
+    view.unmount();
+  }
+});

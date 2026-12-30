@@ -46,6 +46,7 @@ from cv_worker.github_profile import (
     fetch_account,
 )
 from cv_worker.github_text import clean_field, clean_readme
+from cv_worker.local_ai.github_summary import SummarySource, parse_summary
 from pydantic import ValidationError
 
 FIXED_NOW = datetime(2026, 12, 29, 10, 30, 0, tzinfo=UTC)
@@ -1095,7 +1096,8 @@ def test_text_and_readme_sanitization_strips_script_bidi_markdown_and_truncates_
 
     clean_text = result.texts[0].text
     assert clean_text == (
-        "Mô tả ngắn\n\n# Dự án ảo\nXây dựng bằng FastAPI và PostgreSQL.\nXem thêm Tài liệu."
+        "Mô tả ngắn\n\n# Dự án ảo\n\n"
+        "Xây dựng bằng FastAPI và PostgreSQL.\n\nXem thêm Tài liệu."
     )
     for forbidden in ("script", "alert", "display: none", "secret_code", "shields.io"):
         assert forbidden not in clean_text
@@ -1125,7 +1127,7 @@ def test_github_text_public_helpers_handle_edge_cases_and_pathological_markdown(
         "Cuối <!-- không đóng, ẩn hết phần sau"
     ).encode()
     assert clean_readme(md) == (
-        "Xem Tài liệu.\nDòng sau ảnh.\nIntro rõ\nTiêu đề\nĐoạn đậm\n"
+        "Xem Tài liệu.\nDòng sau ảnh.\nIntro rõ\n\nTiêu đề\n\nĐoạn đậm\n\n"
         "Mảng `dp[i][j]`, arr[0][1].\nCuối"
     )
     assert clean_readme(b"<script>evil()") is None
@@ -1154,9 +1156,144 @@ def test_github_text_public_helpers_handle_edge_cases_and_pathological_markdown(
 def test_unicode_line_separators_and_post_strip_nfc() -> None:
     fenced = "Intro.\n```python\u2028secret_key = 1\u2029```\nAfter.".encode()
     cleaned_fence = clean_readme(fenced)
-    assert cleaned_fence == "Intro.\nAfter."
+    assert cleaned_fence == "Intro.\n\nAfter."
 
     assert clean_field("Mot\x0cHai\x0bBa\x85Bon", FIELD_CHARACTERS) == "Mot Hai Ba Bon"
 
     decomposed = clean_readme(b"e<b></b>\xcc\x81")
     assert decomposed == unicodedata.normalize("NFC", "e\u0301") == "é"
+
+
+def test_clean_readme_preserves_paragraph_boundaries_for_summary_quote_checks() -> None:
+    raw = (
+        "Backend chưa hoàn thành triển khai\n"
+        "\n"
+        "Docker và Kubernetes cho production.\n"
+        "Chức năng chưa hỗ trợ:\n"
+        "```bash\n"
+        "echo demo\n"
+        "```\n"
+        "PostgreSQL và Redis cluster.\n"
+        "## Chưa làm\n"
+        "Hệ thống thanh toán thời gian thực.\n"
+        "Phạm vi tạm hoãn\n"
+        "---\n"
+        "Dịch vụ xử lý hàng đợi Kafka.\n"
+        "<center>Phạm vi loại trừ</center><section>Triển khai dịch vụ gRPC.</section>\n"
+    ).encode()
+    cleaned = clean_readme(raw)
+    assert cleaned == (
+        "Backend chưa hoàn thành triển khai\n\n"
+        "Docker và Kubernetes cho production.\n"
+        "Chức năng chưa hỗ trợ:\n\n"
+        "PostgreSQL và Redis cluster.\n\n"
+        "## Chưa làm\n\n"
+        "Hệ thống thanh toán thời gian thực.\n"
+        "Phạm vi tạm hoãn\n\n"
+        "Dịch vụ xử lý hàng đợi Kafka.\n\n"
+        "Phạm vi loại trừ\n\n"
+        "Triển khai dịch vụ gRPC."
+    )
+
+    sources = [SummarySource(project="kho-1", text=cleaned)]
+    cross_quotes = [
+        "triển khai Docker và Kubernetes cho production.",
+        "Chức năng chưa hỗ trợ: PostgreSQL và Redis cluster.",
+        "Chưa làm Hệ thống thanh toán thời gian thực.",
+        "Phạm vi tạm hoãn Dịch vụ xử lý hàng đợi Kafka.",
+        "Phạm vi loại trừ Triển khai dịch vụ gRPC.",
+    ]
+    payload = json.dumps(
+        {
+            "items": [
+                {
+                    "project": "kho-1",
+                    "quote": quote,
+                    "text_vi": "Dự án có phần ghi chú kỹ thuật viết bằng Python và Docker.",
+                }
+                for quote in cross_quotes
+            ]
+        },
+        ensure_ascii=False,
+    )
+    dropped = parse_summary(payload, sources)
+    assert dropped.items == []
+    assert dropped.dropped == len(cross_quotes)
+
+    valid_payload = json.dumps(
+        {
+            "items": [
+                {
+                    "project": "kho-1",
+                    "quote": "Docker và Kubernetes cho production.",
+                    "text_vi": "Tài liệu đề cập tới Docker và Kubernetes cho môi trường chạy.",
+                }
+            ]
+        },
+        ensure_ascii=False,
+    )
+    kept = parse_summary(valid_payload, sources)
+    assert len(kept.items) == 1
+    assert kept.items[0].quote == "Docker và Kubernetes cho production."
+
+    # Double-newline separators are counted accurately against max_characters.
+    assert clean_readme(b"alpha\n\nbeta", max_characters=10) == "alpha"
+    assert clean_readme(b"alpha\n\nbeta", max_characters=11) == "alpha\n\nbeta"
+
+
+def test_truncated_content_length_readme_is_rejected_while_oversized_readme_truncates(
+    serve: Callable[[HandlerFn], FakeGithub],
+) -> None:
+    full_readme = "Dịch vụ quản lý hồ sơ tiếng Việt rất rõ ràng.".encode()
+    # Cut mid-character inside "tiếng" so an unrejected early EOF would leak U+FFFD.
+    cut_at = full_readme.index("tiếng".encode()) + 3
+    truncated_readme = full_readme[:cut_at]
+    oversized_readme = b"x" * (MAX_README_BYTES + 200)
+    good_readme = "Xây dựng API bằng FastAPI và PostgreSQL.".encode()
+
+    repos = [
+        _repo_dict("kho-cut", description=None, pushed_at="2026-12-03T00:00:00Z"),
+        _repo_dict("kho-lon", description=None, pushed_at="2026-12-02T00:00:00Z"),
+        _repo_dict("kho-tot", description=None, pushed_at="2026-12-01T00:00:00Z"),
+    ]
+
+    def route(req: RecordedRequest, _stop: threading.Event) -> FakeResponse:
+        if req.path == "/users/ung-vien-mau":
+            return FakeResponse(body=_user_json(public_repos=3))
+        if req.path.startswith("/users/ung-vien-mau/repos"):
+            return _json_reply(repos)
+        if req.path == "/repos/ung-vien-mau/kho-cut/readme":
+            return FakeResponse(
+                body=truncated_readme,
+                headers={"Content-Length": str(len(full_readme))},
+            )
+        if req.path == "/repos/ung-vien-mau/kho-lon/readme":
+            return FakeResponse(body=oversized_readme)
+        if req.path == "/repos/ung-vien-mau/kho-tot/readme":
+            return FakeResponse(body=good_readme)
+        return FakeResponse(status=404)
+
+    server = serve(route)
+    result = fetch_account("ung-vien-mau", timeout_ms=5000, now=_now, origin=server.origin)
+
+    assert [project.name for project in result.profile.projects] == [
+        "kho-cut",
+        "kho-lon",
+        "kho-tot",
+    ]
+    assert [item.project for item in result.texts] == ["kho-lon", "kho-tot"]
+    assert all("\ufffd" not in item.text for item in result.texts)
+    assert result.texts[1].text == "Xây dựng API bằng FastAPI và PostgreSQL."
+
+
+def test_clean_text_strips_default_ignorable_invisible_chars_keeping_vietnamese_nfd() -> None:
+    expected = "Ứng viên lập trình tiếng Việt: ợ, ử, ệ, ắ, ộ"
+    nfd = unicodedata.normalize("NFD", expected)
+    invisible = (
+        "\u034f\u2065\ufe0e\ufe0f\ufff0\u180b\U000e0000\U000e0100\U000e01f0\u115f\u1160\u17b4"
+        "\u3164\uffa0"
+    )
+    obfuscated = f"{nfd[:6]}{invisible}{nfd[6:]}"
+
+    assert clean_field(obfuscated, FIELD_CHARACTERS) == expected
+    assert clean_readme(obfuscated.encode("utf-8")) == expected

@@ -63,6 +63,17 @@ export type {
 
 export const STAFF_NAV_LABELS: Record<StaffRoute, string> = staffLabels;
 
+// Matches Tailwind's lg breakpoint (64rem) where DesktopSidebar takes over.
+const DESKTOP_SIDEBAR_QUERY = "(min-width: 64rem)";
+
+function desktopSidebarMedia(): MediaQueryList | null {
+  if (typeof window === "undefined") return null;
+  const browserWindow: Partial<Pick<Window, "matchMedia">> = window;
+  return typeof browserWindow.matchMedia === "function"
+    ? browserWindow.matchMedia(DESKTOP_SIDEBAR_QUERY)
+    : null;
+}
+
 export function AppShell({
   route,
   breadcrumbTrail,
@@ -123,6 +134,23 @@ export function AppShell({
       onCloseSearchRef.current?.();
     }
   }, [isAuthGate]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const media = desktopSidebarMedia();
+    if (!media) return;
+    if (media.matches) {
+      setMobileMenuOpen(false);
+      return;
+    }
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setMobileMenuOpen(false);
+    };
+    media.addEventListener("change", onChange);
+    return () => {
+      media.removeEventListener("change", onChange);
+    };
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     if (isAuthGate) return;
@@ -437,10 +465,15 @@ export function AppShell({
             side="left"
             className="w-72 gap-0 overflow-hidden bg-sidebar p-0"
             onCloseAutoFocus={(event) => {
-              // Dismissed: back to the menu button. A chosen screen takes focus itself.
+              // Back to menu button, or main once DesktopSidebar takes over.
               event.preventDefault();
-              if (!drawerNavigatedRef.current) menuButtonRef.current?.focus();
+              const navigated = drawerNavigatedRef.current;
               drawerNavigatedRef.current = false;
+              if (navigated || document.querySelector(OPEN_MODAL)) return;
+              const target = desktopSidebarMedia()?.matches
+                ? document.getElementById(mainId)
+                : menuButtonRef.current;
+              target?.focus();
             }}
           >
             <SheetHeader className="sr-only">

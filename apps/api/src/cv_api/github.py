@@ -249,3 +249,13 @@ class GithubReader:
             error_code=None,
             message=EXPIRED_MESSAGE if known.state == "expired" else None,
         )
+
+    def cancel_summary(
+        self, proof: str, candidate_id: UUID, revision: int, document_id: UUID, summary_id: UUID
+    ) -> None:
+        owner = self.authorize(proof, candidate_id, revision, document_id)
+        if self.runner is None:
+            return
+        known = self.runner.task_state(summary_id, owner)
+        if known is not None and known.context == _Scope(candidate_id, document_id):
+            self.runner.cancel_task(summary_id, owner)

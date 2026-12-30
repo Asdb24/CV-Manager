@@ -393,7 +393,8 @@ export function useRunAiQueue({
     if (!active || !board || !signal || paused !== null || sending.current) {
       return;
     }
-    const now = Date.now();
+    // Monotonic clock: system clock rollbacks never stall or overflow waits.
+    const now = performance.now();
     const parkedUntil = (item: BoardRow) =>
       parked.current.get(item.application_id) ?? 0;
     const pendingStep = (item: BoardRow, step: QueueStep) => {
@@ -424,7 +425,7 @@ export function useRunAiQueue({
         () => {
           setTurn((value) => value + 1);
         },
-        Math.min(...open.map(parkedUntil)) - now,
+        Math.max(0, Math.min(...open.map(parkedUntil)) - now),
       );
       return () => {
         clearTimeout(timer);
@@ -461,7 +462,7 @@ export function useRunAiQueue({
           queued.current();
           break;
         case "park":
-          parked.current.set(applicationId, Date.now() + outcome.ms);
+          parked.current.set(applicationId, performance.now() + outcome.ms);
           if (step === "read" && row.document.document_id !== null) {
             rereading.current.set(applicationId, row.document.document_id);
           }

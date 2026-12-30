@@ -148,10 +148,10 @@ export function ScreeningBoardPage({
       due = false;
       idle = false;
       clearTimeout(timer);
-      const started = Date.now();
+      const started = performance.now();
       try {
         const board = await getBoard(session, runId, controller.signal);
-        lastLoadMs = Math.max(0, Date.now() - started);
+        lastLoadMs = Math.max(0, performance.now() - started);
         if (controller.signal.aborted) return;
         latest = board;
         setState({ kind: "ready", board });
@@ -161,7 +161,7 @@ export function ScreeningBoardPage({
           retryAccessIfFailed();
         }
       } catch (error) {
-        lastLoadMs = Math.max(0, Date.now() - started);
+        lastLoadMs = Math.max(0, performance.now() - started);
         if (controller.signal.aborted) return;
         hadError = true;
         setState((previous) => ({

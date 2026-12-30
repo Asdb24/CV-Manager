@@ -37,11 +37,14 @@ export function FullscreenShortcut() {
     };
   }, [hint]);
 
+  // Explicit aria-live keeps Radix hideOthers from hiding the hint over modals.
   return (
     <div
       data-cv-screen=""
       data-slot="fullscreen-hint"
       role="status"
+      aria-live="polite"
+      aria-atomic="true"
       className={
         hint
           ? "pointer-events-none fixed top-3 left-1/2 z-[60] -translate-x-1/2 rounded-[var(--radius)] border border-border bg-popover px-3.5 py-2 text-sm font-medium text-popover-foreground shadow-[var(--shadow-panel)]"

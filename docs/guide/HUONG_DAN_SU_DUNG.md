@@ -1074,8 +1074,8 @@ Màn này dùng hết bề ngang cửa sổ để có chỗ cho CV. Đầu trang
   đoạn).
 - Tên ứng viên (bấm để mở hồ sơ ứng viên), vị trí và công ty.
 - Các nút: nhãn **Nên đọc kỹ** (nếu có gợi ý kiểm tra CV), **Ẩn tên khi chấm** (khi đang bật, nút
-  **Hiện lại tên ứng viên** nằm trên dải thông báo bên dưới đầu trang), **Phiếu phỏng vấn**, **In
-  hoặc lưu PDF**, và **Về lượt sàng lọc** (hoặc **Về danh sách chấm điểm**).
+  này đổi thành **Hiện lại tên ứng viên** và hiện dải thông báo bên dưới đầu trang), **Phiếu phỏng
+  vấn**, **In hoặc lưu PDF**, và **Về lượt sàng lọc** (hoặc **Về danh sách chấm điểm**).
 
 Khi đồng ý của ứng viên sắp hết hạn, đầu trang hiện dải cảnh báo thời hạn còn lại (kể cả khi đang
 bật **Ẩn tên khi chấm**) để bạn kịp chấm hoặc mở hồ sơ ứng viên gia hạn trước khi hết hạn.
@@ -1093,12 +1093,13 @@ chấm** để quay lại lưu, hoặc **Rời màn hình** để bỏ các thay
 
 Nếu hồ sơ chưa gắn bộ tiêu chí đã duyệt, hoặc hồ sơ đã lưu trữ, tab này chỉ cho xem.
 
-Nếu CV có thông tin chưa xác nhận, đầu tab hiện "CV có {n} thông tin chưa xem." kèm nút **Xác nhận
-máy đọc đúng {n} mục** (khi đang xem bản CV mới nhất) và nút **Xem từng mục** để mở tab **Thông
-tin trong CV**. Nếu CV cần đọc lại sau khi cập nhật phần mềm (và ứng viên chỉ có một bản CV), đầu
-tab nhắc "CV bản {n} cần đọc lại, bấm Đọc CV ở tab Thông tin trong CV." kèm nút **Xem từng mục**.
-Chỉ thông tin đã xác nhận mới chọn được làm bằng chứng. Khi chưa có thông tin nào được xác nhận,
-các nút **Dùng đề xuất** và **Dùng tất cả đề xuất** bị khóa.
+Nếu CV có thông tin chưa xác nhận, đầu tab hiện "CV có {n} thông tin chưa xem." kèm nhãn **CV bản
+{số}**, nút **Xác nhận máy đọc đúng {n} mục** và nút **Xem từng mục** để mở tab **Thông tin trong
+CV** (nếu đang xem bản cũ sẽ ghi thêm "Đây là bản CV cũ." kèm nút **Mở CV bản {mới nhất}**). Nếu
+CV cần đọc lại sau khi cập nhật phần mềm, đầu tab nhắc bấm **Đọc CV** ở tab **Thông tin trong CV**
+(hoặc mở bản CV khác nếu ứng viên có nhiều bản) kèm nút **Xem từng mục**. Chỉ thông tin đã xác nhận
+mới chọn được làm bằng chứng. Khi chưa có thông tin nào được xác nhận, các nút **Dùng đề xuất** và
+**Dùng tất cả đề xuất** bị khóa.
 
 #### Thanh tổng điểm
 

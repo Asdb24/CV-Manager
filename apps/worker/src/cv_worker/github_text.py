@@ -8,7 +8,25 @@ import unicodedata
 
 README_CHARACTERS = 3000
 
-_DROPPED_UNICODE_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Co"})
+_DROPPED_UNICODE_CATEGORIES = frozenset({"Cc", "Cs", "Co"})
+# Assigned non-Cf Unicode Default_Ignorable_Code_Point characters (CGJ, variation selectors,
+# Hangul and Khmer invisible fillers). Narrower than Mn so combining diacritics survive NFC.
+INVISIBLE_CHARS = frozenset(
+    {
+        "\u034f",
+        "\u115f",
+        "\u1160",
+        "\u17b4",
+        "\u17b5",
+        "\u180b",
+        "\u180c",
+        "\u180d",
+        "\u180f",
+        "\u3164",
+        "\uffa0",
+        *(chr(code) for code in range(0xFE00, 0xFE10)),
+    }
+)
 _LINE_BREAKS = str.maketrans(
     {
         "\r": "\n",
@@ -22,6 +40,9 @@ _LINE_BREAKS = str.maketrans(
 _WHITESPACE_RE = re.compile(r"\s+")
 _HORIZONTAL_SPACE_RE = re.compile(r"[^\S\n]+")
 _CODE_FENCE_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})(.*)$")
+_ATX_HEADING_RE = re.compile(r"^#{1,6}(?: |$)")
+# CommonMark thematic breaks (---, ***, ___) and Setext heading underlines (===, ---).
+_RULE_LINE_RE = re.compile(r"^(?:-(?: ?-){2,}|\*(?: ?\*){2,}|_(?: ?_){2,}|={2,})$")
 # What a README shows as plain text; the result only feeds AI 1 and is never rendered. An
 # unclosed comment, script or style runs to the end, as in a browser. No pattern may cross the
 # character that opens it, so each one stays linear on a hostile README.
@@ -29,7 +50,9 @@ _HTML_HIDDEN_RE = re.compile(
     r"<!--.*?(?:-->|\Z)|<(script|style)\b.*?(?:</\1\s*>|\Z)", re.IGNORECASE | re.DOTALL
 )
 _BLOCK_TAG_RE = re.compile(
-    r"</?(?:blockquote|br|details|div|h[1-6]|hr|li|ol|p|pre|summary|table|td|th|tr|ul)\b[^<>]*>",
+    r"</?(?:article|aside|blockquote|br|caption|center|dd|details|div|dl|dt|figcaption|figure"
+    r"|footer|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|summary|table|tbody|td|tfoot|th"
+    r"|thead|tr|ul)\b[^<>]*>",
     re.IGNORECASE,
 )
 _TAG_RE = re.compile(r"</?[A-Za-z][^<>]*>")
@@ -40,14 +63,33 @@ _MD_LINK_RE = re.compile(r"(?<!\w)\[([^\[\]\n]*)\]" + _MD_TARGET)
 _MD_REFERENCE_RE = re.compile(r"(?m)^[ \t]{0,3}\[[^\[\]\n]+\]:[ \t]+\S.*$")
 
 
-def _strip_unsafe(text: str) -> str:
-    """Normalize line breaks, drop unsafe Unicode categories and return NFC text."""
-    unix_lines = text.replace("\r\n", "\n").translate(_LINE_BREAKS)
-    kept = "".join(
-        char
-        for char in unix_lines
-        if char in "\n\t" or unicodedata.category(char) not in _DROPPED_UNICODE_CATEGORIES
+def is_invisible(char: str) -> bool:
+    """True for Cf format characters and non-Cf Unicode Default_Ignorable_Code_Point chars."""
+    code = ord(char)
+    return (
+        unicodedata.category(char) == "Cf"
+        or char in INVISIBLE_CHARS
+        or code == 0x2065
+        or 0xFFF0 <= code <= 0xFFF8
+        or 0xE0000 <= code <= 0xE0FFF
     )
+
+
+def strip_invisible(text: str) -> str:
+    """Remove Cf format characters and non-Cf Unicode default-ignorable characters."""
+    return "".join(char for char in text if not is_invisible(char))
+
+
+def _keep_char(char: str) -> bool:
+    if char in "\n\t":
+        return True
+    return unicodedata.category(char) not in _DROPPED_UNICODE_CATEGORIES and not is_invisible(char)
+
+
+def _strip_unsafe(text: str) -> str:
+    """Normalize line breaks, drop unsafe or invisible Unicode characters and return NFC text."""
+    unix_lines = text.replace("\r\n", "\n").translate(_LINE_BREAKS)
+    kept = "".join(char for char in unix_lines if _keep_char(char))
     return unicodedata.normalize("NFC", kept)
 
 
@@ -63,6 +105,8 @@ def _strip_code_fences(text: str) -> str:
                 info = match.group(2)
                 if not (marker[0] == "`" and "`" in info):
                     open_fence = marker
+                    # Separate text before and after a stripped code block into distinct paragraphs.
+                    kept_lines.append("")
                     continue
             kept_lines.append(line)
         elif (
@@ -77,7 +121,8 @@ def _strip_code_fences(text: str) -> str:
 def _strip_markup(text: str) -> str:
     """Drop HTML, Markdown images and link addresses, keeping the words between them."""
     visible = _HTML_HIDDEN_RE.sub("", text)
-    without_tags = _TAG_RE.sub("", _BLOCK_TAG_RE.sub("\n", visible))
+    # Use a blank line so block-level HTML boundaries stay distinct paragraphs for quote checks.
+    without_tags = _TAG_RE.sub("", _BLOCK_TAG_RE.sub("\n\n", visible))
     without_images = _MD_IMAGE_RE.sub("", without_tags)
     return _MD_REFERENCE_RE.sub("", _MD_LINK_RE.sub(r"\1", without_images))
 
@@ -104,20 +149,27 @@ def clean_readme(
     without_fences = _strip_code_fences(_strip_unsafe(decoded))
     plain_text = unicodedata.normalize("NFC", _strip_markup(without_fences))
 
-    kept_lines: list[str] = []
+    parts: list[str] = []
     total_length = 0
+    blank_pending = False
     for raw_line in plain_text.split("\n"):
         line = _HORIZONTAL_SPACE_RE.sub(" ", raw_line).strip()
-        if not line:
+        if not line or _RULE_LINE_RE.match(line):
+            if parts:
+                blank_pending = True
             continue
-        separator = 1 if kept_lines else 0
-        added = len(line) + separator
+        is_heading = _ATX_HEADING_RE.match(line) is not None
+        separator = "" if not parts else ("\n\n" if blank_pending or is_heading else "\n")
+        added = len(separator) + len(line)
         if total_length + added > max_characters:
-            if not kept_lines:
+            if not parts:
                 clipped = line[:max_characters].rstrip()
                 if clipped:
-                    kept_lines.append(clipped)
+                    parts.append(clipped)
             break
-        kept_lines.append(line)
+        if separator:
+            parts.append(separator)
+        parts.append(line)
         total_length += added
-    return "\n".join(kept_lines) or None
+        blank_pending = is_heading
+    return "".join(parts) or None

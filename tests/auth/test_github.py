@@ -755,3 +755,85 @@ def test_failed_ai_summary_reports_error_code(case: GithubCase) -> None:
         None,
     )
     assert done["message"] == "Mô hình AI trả về kết quả không hợp lệ."
+
+
+def test_delete_summary_cancels_task_enforces_auth_scope_and_cors(case: GithubCase) -> None:
+    client = case.r.workspace.client
+    recruiter = case.r.recruiter.headers()
+    admin = case.r.admin.headers()
+
+    assert client.delete(case.summary_url(str(uuid4()))).status_code == 401
+
+    preflight = client.options(
+        case.summary_url(str(uuid4())),
+        headers={
+            "Origin": "http://tauri.localhost",
+            "Access-Control-Request-Method": "DELETE",
+            "Access-Control-Request-Headers": "Authorization",
+        },
+    )
+    assert preflight.status_code == 200
+    assert "DELETE" in preflight.headers.get("access-control-allow-methods", "")
+
+    second_doc, _ = upload_pdf(case.r, b"GitHub: https://github.com/ung-vien-mau v2")
+    case.stub.task_gate.clear()
+    try:
+        first = checked(client.post(case.url(), headers=recruiter, json={"account": ACCOUNT}))
+        first_id = str(first["summary_id"])
+
+        deadline = time.monotonic() + WAIT_S
+        while True:
+            state = checked(client.get(case.summary_url(first_id), headers=recruiter))
+            if state["state"] == "running":
+                break
+            assert time.monotonic() < deadline, state
+            time.sleep(0.02)
+
+        # Another staff user or another PDF cannot cancel this summary.
+        foreign = client.delete(case.summary_url(first_id), headers=admin)
+        assert foreign.status_code == 204
+        assert foreign.headers.get("cache-control") == "no-store"
+        wrong_doc = client.delete(
+            case.summary_url(first_id, document_id=second_doc), headers=recruiter
+        )
+        assert wrong_doc.status_code == 204
+        assert (
+            checked(client.get(case.summary_url(first_id), headers=recruiter))["state"] == "running"
+        )
+
+        # Owner cancellation ends the task immediately and frees the owner's AI slot.
+        cancelled = client.delete(case.summary_url(first_id), headers=recruiter)
+        assert cancelled.status_code == 204
+        assert cancelled.headers.get("cache-control") == "no-store"
+        assert case.stub.stopped is False
+
+        first_after_cancel = checked(client.get(case.summary_url(first_id), headers=recruiter))
+        assert (
+            first_after_cancel["state"],
+            first_after_cancel["error_code"],
+            first_after_cancel["result"],
+        ) == ("failed", "AI_INTERRUPTED", None)
+
+        second = checked(client.post(case.url(), headers=recruiter, json={"account": ACCOUNT}))
+        assert second["summary_id"] is not None and second["summary_message"] is None
+        second_id = str(second["summary_id"])
+    finally:
+        case.stub.task_gate.set()
+
+    assert finished(case, second_id)["state"] == "completed"
+    first_after_finish = checked(client.get(case.summary_url(first_id), headers=recruiter))
+    assert (
+        first_after_finish["state"],
+        first_after_finish["error_code"],
+        first_after_finish["result"],
+    ) == ("failed", "AI_INTERRUPTED", None)
+
+    checked(
+        client.post(
+            f"/staff/v1/candidates/{case.r.candidate['id']}/withdraw",
+            headers=recruiter,
+            json={"expected_revision": 1, "reason": "SYNTHETIC rút đồng ý trước khi hủy"},
+        )
+    )
+    denied = client.delete(case.summary_url(second_id, revision=2), headers=recruiter)
+    assert denied.status_code == 403 and denied.json()["code"] == "STORAGE_DENIED"

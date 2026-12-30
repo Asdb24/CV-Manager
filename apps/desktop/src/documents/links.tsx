@@ -247,22 +247,25 @@ export function CvLinksSection({
   documentId,
   headingLevel,
   active = true,
+  respectBlind = true,
 }: {
   session: MemorySessionState;
   target: PdfTarget;
   documentId: string;
   headingLevel: HeadingLevel;
   active?: boolean;
+  respectBlind?: boolean;
 }) {
   const blindOn = useBlindScoring();
+  const hidden = respectBlind && blindOn;
   const key = `${String(sessionId(session))}:${target.candidate_id}:${String(target.revision)}:${documentId}`;
   const [seenKey, setSeenKey] = useState<string | null>(
-    !blindOn && active ? key : null,
+    !hidden && active ? key : null,
   );
-  const nextSeen = !blindOn && (active || seenKey === key) ? key : null;
+  const nextSeen = !hidden && (active || seenKey === key) ? key : null;
   if (seenKey !== nextSeen) setSeenKey(nextSeen);
 
-  if (blindOn) return <CvLinksBlindSection headingLevel={headingLevel} />;
+  if (hidden) return <CvLinksBlindSection headingLevel={headingLevel} />;
   return (
     <section className={SECTION_CLASS} aria-label={LINKS_TITLE}>
       <div className="grid gap-0.5">

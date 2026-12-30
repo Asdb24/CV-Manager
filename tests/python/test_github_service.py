@@ -864,3 +864,107 @@ def test_summary_error_messages_omit_manual_scoring_and_name_refetch_button(
     assert "chấm tay" not in over_limit.message.casefold()
     assert "Lấy lại" in AI_BUSY_MESSAGE
     assert "Thử lại" not in AI_BUSY_MESSAGE
+
+
+def test_cancel_task_frees_owner_slot_without_killing_model_or_overwriting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner, other_owner = uuid4(), uuid4()
+    candidate, document, other_document = uuid4(), uuid4(), uuid4()
+    owners = {"owner": owner, "other": other_owner}
+    blocker_started = threading.Event()
+    release_blocker = threading.Event()
+    running_started = threading.Event()
+    release_running = threading.Event()
+    calls = 0
+
+    def tracked_summary(
+        client: ModelClient, sources: Sequence[Any], settings: Any
+    ) -> GithubSummary:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            running_started.set()
+            assert release_running.wait(WAIT_S)
+        return fake_summary(client, sources, settings)
+
+    monkeypatch.setattr(github, "write_summary", tracked_summary)
+    evaluator = TaskEvaluator()
+    runner = make_runner(evaluator)
+    reader = GithubReader(
+        links=static_links(github_links()),
+        authorize=lambda proof, *_: owners[proof],
+        readiness=lambda: None,
+        runner=runner,
+        settings=sample_settings(),
+        fetch=fetch_with_text,
+    )
+
+    def block_runner(_client: ModelClient) -> str:
+        blocker_started.set()
+        assert release_blocker.wait(WAIT_S)
+        return "blocked"
+
+    runner.start()
+    try:
+        # 1. Queued task: wrong owner, wrong CV scope and unknown id are no-ops; owner cancel
+        #    ends it immediately so it never runs and frees the owner's slot.
+        runner.submit_task(
+            ModelTask(owner=other_owner, role=ModelRole.AI1, budget_ms=10_000, work=block_runner)
+        )
+        assert blocker_started.wait(WAIT_S)
+
+        queued = reader.read("owner", candidate, 1, document, GithubRequest(account=ACCOUNT))
+        assert queued.summary_id is not None
+        reader.cancel_summary("other", candidate, 1, document, queued.summary_id)
+        reader.cancel_summary("owner", candidate, 1, other_document, queued.summary_id)
+        reader.cancel_summary("owner", candidate, 1, document, uuid4())
+        assert reader.summary("owner", candidate, 1, document, queued.summary_id).state == "queued"
+
+        reader.cancel_summary("owner", candidate, 1, document, queued.summary_id)
+        cancelled_queued = reader.summary("owner", candidate, 1, document, queued.summary_id)
+        assert (cancelled_queued.state, cancelled_queued.error_code, cancelled_queued.result) == (
+            "failed",
+            INTERRUPTED,
+            None,
+        )
+
+        # 2. Running task: owner can queue a new task immediately after cancelling, while the
+        #    in-flight turn finishes naturally without stopping the evaluator or overwriting state.
+        running = reader.read("owner", candidate, 1, document, GithubRequest(account=ACCOUNT))
+        assert running.summary_id is not None
+        release_blocker.set()
+        assert running_started.wait(WAIT_S)
+
+        reader.cancel_summary("owner", candidate, 1, document, running.summary_id)
+        cancelled_running = reader.summary("owner", candidate, 1, document, running.summary_id)
+        assert (
+            cancelled_running.state,
+            cancelled_running.error_code,
+            cancelled_running.result,
+        ) == ("failed", INTERRUPTED, None)
+        assert evaluator.stopped is False
+
+        replacement = reader.read("owner", candidate, 1, document, GithubRequest(account=ACCOUNT))
+        assert replacement.summary_id is not None and replacement.summary_message is None
+        release_running.set()
+
+        done = wait_state(reader, "owner", candidate, document, replacement.summary_id, "completed")
+        assert done.result is not None
+        after_finish = reader.summary("owner", candidate, 1, document, running.summary_id)
+        assert (after_finish.state, after_finish.error_code, after_finish.result) == (
+            "failed",
+            INTERRUPTED,
+            None,
+        )
+        # Only the running task and its replacement invoked write_summary; queued task never ran.
+        assert calls == 2
+
+        # 3. Cancelling an already completed task leaves it untouched.
+        reader.cancel_summary("owner", candidate, 1, document, replacement.summary_id)
+        still_done = reader.summary("owner", candidate, 1, document, replacement.summary_id)
+        assert still_done.state == "completed" and still_done.result is not None
+    finally:
+        release_blocker.set()
+        release_running.set()
+        runner.stop()

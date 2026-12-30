@@ -46,6 +46,8 @@ export function DesktopSidebar({
     if (!overlay) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || document.querySelector(OPEN_MODAL)) return;
+      // Cancel any pending hover-open timer so Escape keeps the menu closed.
+      window.clearTimeout(timer.current);
       setExpanded(false);
       if (sidebar.current?.contains(document.activeElement))
         document.getElementById(mainId)?.focus();

@@ -68,3 +68,20 @@ export async function getGithubSummary(
   });
   return received(res, "GITHUB_SUMMARY_REQUEST_FAILED", gh.TEXT.summaryFailed);
 }
+
+export async function cancelGithubSummary(
+  session: MemorySessionState,
+  doc: GithubDoc,
+  summaryId: string,
+): Promise<void> {
+  const base = docParams(doc);
+  try {
+    // Skip DELETE after logout/expiry so a stray 401 cannot clear a new login.
+    if (!session.identity()) return;
+    await session.client().DELETE(`${BASE}/summaries/{summary_id}`, {
+      params: { ...base, path: { ...base.path, summary_id: summaryId } },
+    });
+  } catch {
+    // Best-effort cleanup when a panel closes; ignore cancel errors silently.
+  }
+}
