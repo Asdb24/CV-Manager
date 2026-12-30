@@ -25,6 +25,9 @@ class GithubRequest(ClosedModel):
     # Lookahead keeps the 39-char cap and no-`--` rule in `ACCOUNT_PATTERN` alone.
     model_config = ConfigDict(regex_engine="python-re")
     account: Annotated[StrictStr, Field(pattern=ACCOUNT_PATTERN)]
+    # Set on the scoring screen: AI 1 then also looks for work that relates to each criterion of
+    # this application's rubric.
+    application_id: UUID | None = None
 
 
 class GithubProject(ClosedModel):
@@ -39,6 +42,26 @@ class GithubProject(ClosedModel):
     pushed_at: datetime | None
 
 
+class GithubContribution(ClosedModel):
+    """Merged pull requests the account wrote in one repository of someone else."""
+
+    # "owner/name", as GitHub writes it. A `GithubProject.name` never holds a slash.
+    repository: StrictStr
+    # GitHub's own list of these pull requests.
+    url: StrictStr
+    merged_pull_requests: Annotated[StrictInt, Field(ge=1)]
+    # Titles of the latest ones, newest first.
+    titles: list[StrictStr]
+    last_merged_at: datetime | None
+
+
+class GithubContributions(ClosedModel):
+    # The repository with the most merged pull requests first.
+    repositories: list[GithubContribution]
+    # GitHub holds more merged pull requests than were read: every count is "at least".
+    partial: StrictBool
+
+
 class GithubProfile(ClosedModel):
     account: StrictStr
     url: StrictStr
@@ -49,6 +72,8 @@ class GithubProfile(ClosedModel):
     public_repositories: Annotated[StrictInt, Field(ge=0)]
     # Own repositories first, forks last; the latest work first in each.
     projects: list[GithubProject]
+    # Null when GitHub would not answer this part; the rest of the profile still stands.
+    contributions: GithubContributions | None
     # Languages of the repositories GitHub returned, forks not counted, most used first.
     languages: list[StrictStr]
     fetched_at: datetime
@@ -71,11 +96,23 @@ class GithubSummaryItem(ClosedModel):
     quote: StrictStr
 
 
+class GithubCriterionMatch(ClosedModel):
+    """Public work AI 1 thinks relates to one criterion. It proposes no level and no score."""
+
+    criterion_key: StrictStr
+    # A `GithubProject.name` or a `GithubContribution.repository` of the same report.
+    source: StrictStr
+    # Stands word for word in that source's own text.
+    quote: StrictStr
+
+
 class GithubSummary(ClosedModel):
     prompt_version: StrictStr
     items: list[GithubSummaryItem]
     # Statements left out because their quote is not in the project's text.
     dropped: Annotated[StrictInt, Field(ge=0)]
+    # Null when the request named no application, or when this part of the AI's work failed.
+    matches: list[GithubCriterionMatch] | None = None
 
 
 class GithubSummaryState(ClosedModel):

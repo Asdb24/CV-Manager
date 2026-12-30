@@ -3928,12 +3928,48 @@ export interface components {
             /** Twin */
             twin: string;
         };
+        /**
+         * GithubContribution
+         * @description Merged pull requests the account wrote in one repository of someone else.
+         */
+        GithubContribution: {
+            /** Last Merged At */
+            last_merged_at: string | null;
+            /** Merged Pull Requests */
+            merged_pull_requests: number;
+            /** Repository */
+            repository: string;
+            /** Titles */
+            titles: string[];
+            /** Url */
+            url: string;
+        };
+        /** GithubContributions */
+        GithubContributions: {
+            /** Partial */
+            partial: boolean;
+            /** Repositories */
+            repositories: components["schemas"]["GithubContribution"][];
+        };
+        /**
+         * GithubCriterionMatch
+         * @description Public work AI 1 thinks relates to one criterion. It proposes no level and no score.
+         */
+        GithubCriterionMatch: {
+            /** Criterion Key */
+            criterion_key: string;
+            /** Quote */
+            quote: string;
+            /** Source */
+            source: string;
+        };
         /** GithubProfile */
         GithubProfile: {
             /** Account */
             account: string;
             /** Bio */
             bio: string | null;
+            contributions: components["schemas"]["GithubContributions"] | null;
             /**
              * Created At
              * Format: date-time
@@ -3993,6 +4029,8 @@ export interface components {
         GithubRequest: {
             /** Account */
             account: string;
+            /** Application Id */
+            application_id?: string | null;
         };
         /** GithubSummary */
         GithubSummary: {
@@ -4000,6 +4038,8 @@ export interface components {
             dropped: number;
             /** Items */
             items: components["schemas"]["GithubSummaryItem"][];
+            /** Matches */
+            matches?: components["schemas"]["GithubCriterionMatch"][] | null;
             /** Prompt Version */
             prompt_version: string;
         };
