@@ -21,7 +21,7 @@
     ],
     "reference_date": null,
     "source": {
-      "cv_api.pdf_validation": "0ac67ca65eea101c7beace3dd03f4638dc3e3b1f572370289f0fb9a813fd5921",
+      "cv_api.pdf_validation": "1432c2ae635c702849d231490e83c7557af68d781d9976a89e8bee92c4fd84a8",
       "cv_worker.contact_values": "3f36f58ae1b34d766467c14d68c7b06ee98adb63d4770461c3172a2c4aad7a15",
       "cv_worker.pdf_extract": "12bc346565642aa51e0f8981c19cc54b8848648bef129ad33dbb301ed7301023",
       "cv_worker.pdf_normalization": "1a13ea38edabfad19582b4842e47184115e09bc98b14f30cff8bca7c915f782d",
@@ -31,6 +31,6 @@
     },
     "unicode": "15.1.0"
   },
-  "test_profile_definition_sha256": "fac6eed0fd53dc064193206938c5ed43e783e886e3089b0edb4e417e11462cca",
+  "test_profile_definition_sha256": "497609ba481e74a841f6213613a42f8e6de8286a88d877d5122128d8b5980e6c",
   "verification_profile": "test"
 }

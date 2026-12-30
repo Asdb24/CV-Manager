@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import binascii
 import logging
 import re
 import unicodedata
@@ -16,8 +17,14 @@ from typing import IO, Any
 
 from pypdf import Configuration, PdfReader, apply_configuration
 from pypdf._cmap import get_encoding
-from pypdf.errors import DependencyError, FileNotDecryptedError, LimitReachedError
-from pypdf.filters import ASCIIHexDecode, FlateDecode, LZWDecode, RunLengthDecode
+from pypdf._utils import StreamType
+from pypdf.errors import (
+    DependencyError,
+    FileNotDecryptedError,
+    LimitReachedError,
+    PdfStreamError,
+)
+from pypdf.filters import FlateDecode, LZWDecode, RunLengthDecode
 from pypdf.generic import (
     ArrayObject,
     BooleanObject,
@@ -34,6 +41,7 @@ from pypdf.generic import (
     PdfObject,
     StreamObject,
     TextStringObject,
+    _data_structures,
     read_object,
 )
 
@@ -50,13 +58,19 @@ _MAX_XREF_SECTIONS = 32
 _MAX_GRAPH_ITEMS = 200_000
 _MAX_CONTENT_BYTES = 8 * 1024 * 1024
 _MAX_CONTENT_WORK = 200_000
+_MAX_GRAPHICS_DEPTH = 256
 _MAX_FORM_DEPTH = 16
 _MAX_FORM_CALLS = 512
 _MAX_FONTS = 256
 _MAX_CMAP_BYTES = 256 * 1024
 _INLINE_IMAGE_FILTERS = frozenset({"/DCTDecode", "/DCT"})
+_MAX_INLINE_MARKERS = 256 * 1024
 _MAX_IMAGE_PIXELS = 32_000_000
+_MAX_PAGE_POINTS = 14_400.0
+# The windows a string is read in, tried in turn; one that does not fit the last is refused.
+_STRING_WINDOWS = (256, 16 * 1024, 1024 * 1024)
 _MAX_A85_BYTES = _MAX_STREAM_BYTES // 4
+_EXTERNAL_STREAM_KEYS = ("/F", "/FFilter", "/FDecodeParms", "/Ref", "/OPI")
 
 _CONFIGURATION = Configuration(
     maximum_declared_stream_length=_MAX_STREAM_BYTES,
@@ -83,6 +97,7 @@ _CONFIGURATION = Configuration(
 )
 
 _SPACE = b"\x00\t\n\f\r "
+_LARGE_OCTAL = re.compile(rb"(?<!\\)(?:\\\\)*\\[4-7][0-7]{2}")
 _DELIMITER = rb"(?=[\x00\t\n\f\r ()<>\[\]{}/%]|$)"
 _HEADER = re.compile(rb"%PDF-([0-9]\.[0-9])(?:\r\n|\r|\n)")
 _FOOTER = re.compile(rb"(?:^|[\r\n])startxref[ \t]*[\r\n]+([0-9]{1,10})[ \t]*[\r\n]+%%EOF$")
@@ -215,6 +230,38 @@ for _module in (
     "generic._utils",
 ):
     logging.getLogger(f"pypdf.{_module}").addFilter(_PRIVATE_DIAGNOSTICS)
+
+
+def _checked_string(read: Callable[..., PdfObject]) -> Callable[..., PdfObject]:
+    """`read`, one of pypdf's string readers, which during validation refuses a string that is
+    too long, and one with an octal escape over \\377: each viewer shows that differently."""
+
+    def checked(stream: StreamType, *encoding: Any) -> PdfObject:
+        if _DURING_VALIDATION.get() is None:
+            return read(stream, *encoding)
+        start = stream.tell()
+        for size in _STRING_WINDOWS:
+            stream.seek(start)
+            raw = stream.read(size)
+            window = BytesIO(raw)
+            try:
+                value = read(window, *encoding)
+            except PdfStreamError:
+                if window.tell() < size:
+                    raise
+                continue
+            if _LARGE_OCTAL.search(raw, 0, window.tell()):
+                raise PdfValidationError("PDF_CORRUPT")
+            stream.seek(start + window.tell())
+            return value
+        raise LimitReachedError()
+
+    return checked
+
+
+# `read_object` finds both readers in its own module.
+for _name in ("read_string_from_stream", "read_hex_string_from_stream"):
+    setattr(_data_structures, _name, _checked_string(getattr(_data_structures, _name)))
 
 
 def _resolve(value: PdfObject | None) -> PdfObject | None:
@@ -443,7 +490,7 @@ class _StrictReader(PdfReader):
         if not self._xref_sections:
             raise PdfValidationError("PDF_CORRUPT")
         _, end = max(self._xref_sections)
-        if end > self._footer or self._data[end : self._footer].strip(_SPACE):
+        if end > self._footer or self._has_trailing_tokens(self._data, end, self._footer):
             raise PdfValidationError("PDF_CORRUPT")
 
     def _record_xref_offset(self, offset: int) -> None:
@@ -820,7 +867,14 @@ def _decode_filter(data: bytes, name: NameObject, params: DictionaryObject) -> b
         marker = data.find(b">")
         if marker < 0 or data[marker + 1 :].strip(_SPACE):
             raise PdfValidationError("PDF_CORRUPT")
-        return ASCIIHexDecode.decode(data)
+        # Decode linearly so whitespace-heavy hex streams avoid split() allocations.
+        hex_data = data[:marker].translate(None, _SPACE)
+        if len(hex_data) % 2:
+            hex_data += b"0"
+        try:
+            return binascii.unhexlify(hex_data)
+        except binascii.Error:
+            raise PdfValidationError("PDF_CORRUPT") from None
     if name == "/LZWDecode":
         if params.get("/EarlyChange", 1) != 1 or params.get("/Predictor", 1) != 1:
             raise PdfValidationError("PDF_UNSUPPORTED")
@@ -833,8 +887,9 @@ def _decode_filter(data: bytes, name: NameObject, params: DictionaryObject) -> b
 
 
 def _inspect_stream(stream: StreamObject) -> int:
-    # An /F in a stream dictionary can redirect a viewer to external file data.
-    if "/F" in stream or "/FFilter" in stream or "/FDecodeParms" in stream:
+    # External stream data, Reference XObjects and OPI entries can redirect
+    # external viewers to outside files.
+    if any(key in stream for key in _EXTERNAL_STREAM_KEYS):
         raise PdfValidationError("PDF_UNSUPPORTED")
     filters = _stream_filters(stream)
     subtype = _resolve(stream.get("/Subtype"))
@@ -854,20 +909,22 @@ def _inspect_stream(stream: StreamObject) -> int:
 
     data = stream._data
     work = len(data)
+    decoded_work = 0
     for index, (name, params) in enumerate(filters):
         # The preview renderer owns raster decoding. Only an image may
         # end with an opaque image codec, after any checked byte filters.
         if is_image and index == len(filters) - 1 and name in _IMAGE_FILTERS:
-            return len(data)
+            return max(decoded_work, len(data))
         data = _decode_filter(data, name, params)
         work += len(data)
+        decoded_work += len(data)
         if len(data) > _MAX_STREAM_BYTES or work > 2 * _MAX_STREAM_BYTES:
             raise LimitReachedError()
 
     decoded = DecodedStreamObject()
     decoded.set_data(data)
     stream.decoded_self = decoded
-    return len(data)
+    return max(decoded_work, len(data))
 
 
 def _check_image_dimensions(width: int, height: int) -> None:
@@ -1031,6 +1088,10 @@ def _check_object_graph(
                         raise PdfValidationError("PDF_UNSUPPORTED")
             pending.extend(value)
             continue
+        # ISO 32000-1 forbids direct streams; pypdf parses them inline without
+        # passing through cache_indirect_object or _inspect_stream.
+        if isinstance(value, StreamObject) and getattr(value, "indirect_reference", None) is None:
+            raise PdfValidationError("PDF_CORRUPT")
         active_keys = _ACTIVE_KEYS.intersection(value)
         if id(value) == allowed_open_action_root:
             active_keys -= {"/OpenAction"}
@@ -1179,6 +1240,7 @@ class _TextProbe:
         self.remaining_content = _MAX_CONTENT_BYTES
         self.remaining_work = _MAX_CONTENT_WORK
         self.remaining_forms = _MAX_FORM_CALLS
+        self.remaining_inline_markers = _MAX_INLINE_MARKERS
         self.has_text = False
         self.fonts: dict[int, tuple[str | dict[int, str], dict[Any, Any]]] = {}
         self.mapping_entries = 0
@@ -1221,12 +1283,19 @@ class _TextProbe:
         forms: tuple[int, ...] = (),
     ) -> None:
         streams = content if isinstance(content, ArrayObject) else [content]
+        parts: list[bytes] = []
         for value in streams:
             stream = _resolve(value)
             if not isinstance(stream, StreamObject):
                 raise PdfValidationError("PDF_CORRUPT")
-            self.remaining_content -= len(stream.get_data())
+            parts.append(stream.get_data())
+            self.remaining_content -= len(parts[-1])
             if self.remaining_content < 0:
+                raise LimitReachedError()
+        # Looking for the end of an inline image, pypdf reads 8 KiB again at every "E".
+        if any(b"BI" in part for part in parts):
+            self.remaining_inline_markers -= sum(part.count(b"E") for part in parts)
+            if self.remaining_inline_markers < 0:
                 raise LimitReachedError()
 
         operations = ContentStream(content, reader, "bytes").operations
@@ -1234,9 +1303,17 @@ class _TextProbe:
         if self.remaining_work < 0:
             raise LimitReachedError()
         in_text = False
+        # What pypdf's layout reader waits for: it calls itself for a `q`, and for a `BT` in one.
+        awaited: list[bytes] = []
         font: DictionaryObject | None = None
         saved_fonts: list[DictionaryObject | None] = []
         for operands, operator in operations:
+            if awaited and operator == awaited[-1]:
+                awaited.pop()
+            elif operator == b"q" or (operator == b"BT" and awaited[-1:] == [b"Q"]):
+                awaited.append(b"Q" if operator == b"q" else b"ET")
+                if len(awaited) > _MAX_GRAPHICS_DEPTH:
+                    raise LimitReachedError()
             if operator in _PATH_OPERANDS and (
                 len(operands) != _PATH_OPERANDS[operator]
                 or any(
@@ -1383,24 +1460,61 @@ def strict_pdf_reader(data: bytes) -> Iterator[_StrictReader]:
         yield reader
 
 
+def _page_box(page: DictionaryObject, key: str) -> tuple[float, float, float, float] | None:
+    bounds = _resolve(page.get(key))
+    if bounds is None or isinstance(bounds, NullObject):
+        return None
+    if not isinstance(bounds, ArrayObject) or len(bounds) != 4:
+        raise PdfValidationError("PDF_CORRUPT")
+    coordinates: list[float] = []
+    for edge in bounds:
+        value = _resolve(edge)
+        if not isinstance(value, (NumberObject, FloatObject)) or not isfinite(value):
+            raise PdfValidationError("PDF_CORRUPT")
+        coordinates.append(float(value))
+    return coordinates[0], coordinates[1], coordinates[2], coordinates[3]
+
+
+def _check_page_dimensions(page: DictionaryObject) -> None:
+    # Match pdf_text._user_unit and enforce the 200-inch PDF ceiling so
+    # downstream visibility grids cannot blow up on huge scaled pages.
+    raw_unit = _resolve(page.get("/UserUnit"))
+    if raw_unit is None:
+        unit = 1.0
+    elif not isinstance(raw_unit, (NumberObject, FloatObject)):
+        raise PdfValidationError("PDF_CORRUPT")
+    else:
+        unit = float(raw_unit)
+        if not 0 < unit < float("inf"):
+            raise PdfValidationError("PDF_CORRUPT")
+
+    media = _page_box(page, "/MediaBox")
+    if media is None:
+        raise PdfValidationError("PDF_CORRUPT")
+    left, bottom, right, top = media
+    if left >= right or bottom >= top:
+        raise PdfValidationError("PDF_CORRUPT")
+    for box in (media, _page_box(page, "/CropBox")):
+        if box is None:
+            continue
+        width = abs(box[2] - box[0]) * unit
+        height = abs(box[3] - box[1]) * unit
+        if (
+            not isfinite(width)
+            or not isfinite(height)
+            or width > _MAX_PAGE_POINTS
+            or height > _MAX_PAGE_POINTS
+        ):
+            raise LimitReachedError()
+
+
 def _validate(data: bytes, max_pages: int, max_text_characters: int) -> int:
     with strict_pdf_reader(data) as reader:
         count = _page_count(reader, max_pages)
         _inspect_objects(reader)
         probe = _TextProbe(max_text_characters)
         for page in reader.pages:
-            bounds = _resolve(page.get("/MediaBox"))
-            if not isinstance(bounds, ArrayObject) or len(bounds) != 4:
-                raise PdfValidationError("PDF_CORRUPT")
-            coordinates: list[float] = []
-            for edge in bounds:
-                value = _resolve(edge)
-                if not isinstance(value, (NumberObject, FloatObject)) or not isfinite(value):
-                    raise PdfValidationError("PDF_CORRUPT")
-                coordinates.append(float(value))
-            left, bottom, right, top = coordinates
-            if left >= right or bottom >= top:
-                raise PdfValidationError("PDF_CORRUPT")
+            _check_page_dimensions(page)
             content = _resolve(page.get("/Contents"))
             if content is None or isinstance(content, NullObject):
                 continue

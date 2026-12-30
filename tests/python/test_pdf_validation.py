@@ -6,6 +6,7 @@ import codecs
 import re
 import zlib
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from struct import pack
 
@@ -19,7 +20,7 @@ from cv_api.pdf_validation import (
     link_targets,
     validate_pdf,
 )
-from pypdf import PdfWriter, apply_configuration, get_configuration
+from pypdf import PdfReader, PdfWriter, apply_configuration, get_configuration
 from pypdf.actions import JavaScript
 from pypdf.generic import (
     ArrayObject,
@@ -1847,3 +1848,443 @@ def test_rejects_required_objects_resolving_to_freed_null() -> None:
     freed_single_contents = _base_page_objects()
     del freed_single_contents[4]
     _reject(_raw_pdf(freed_single_contents, free_entries={4: 1}), "PDF_NO_TEXT")
+
+
+def test_rejects_direct_stream_objects() -> None:
+    direct_xobject = _base_page_objects()
+    direct_xobject[3] = (
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] "
+        b"/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> "
+        b"/XObject << /Im "
+        + _raw_stream(
+            b"",
+            b"/Type /XObject /Subtype /Image /Width 100000 /Height 100000 "
+            rb"/Filter /JBIG2Decode /F (\\\\attacker\\share\\x)",
+        )
+        + b" >> >> /Contents 4 0 R >>"
+    )
+    _reject(_raw_pdf(direct_xobject), "PDF_CORRUPT")
+
+    compressed_font = zlib.compress(b" " * 1024)
+    direct_font = _base_page_objects(
+        font=(
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Synthetic "
+            b"/FontDescriptor << /Type /FontDescriptor /FontName /Synthetic "
+            b"/FontFile " + _raw_stream(compressed_font, b"/Filter /FlateDecode") + b" >> >>"
+        )
+    )
+    _reject(_raw_pdf(direct_font), "PDF_CORRUPT")
+
+    direct_contents = _base_page_objects()
+    direct_contents[3] = (
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] "
+        b"/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> "
+        b"/Contents [" + _raw_stream(_TEXT) + b"] >>"
+    )
+    _reject(_raw_pdf(direct_contents), "PDF_CORRUPT")
+
+    direct_in_objstm = _objstm_pdf(
+        b"6 0 << /Nested " + _raw_stream(b"") + b" >>",
+        first=4,
+        compressed_ids=(6,),
+    )
+    _reject(direct_in_objstm, "PDF_CORRUPT")
+
+    direct_trailer = _raw_pdf(_base_page_objects()).replace(
+        b"/Root 1 0 R >>",
+        b"/Root 1 0 R /Extra " + _raw_stream(b"") + b" >>",
+    )
+    _reject(direct_trailer, "PDF_CORRUPT")
+
+
+def test_stream_budget_counts_intermediate_filters_and_linear_ascii_hex() -> None:
+    shrinking = zlib.compress(b" " * (4 * 1024 * 1024 - 1) + b">")
+    shrinking_objs = _base_page_objects()
+    for number in range(5, 14):
+        shrinking_objs[number] = _raw_stream(shrinking, b"/Filter [/FlateDecode /ASCIIHexDecode]")
+    _reject(_raw_pdf(shrinking_objs), "PDF_COMPLEXITY_LIMIT")
+
+    shrinking_jpeg = zlib.compress(b"FFD8FFD9" + b" " * (4 * 1024 * 1024 - 9) + b">")
+    image_objs = _base_page_objects()
+    for number in range(5, 14):
+        image_objs[number] = _raw_stream(
+            shrinking_jpeg,
+            b"/Type /XObject /Subtype /Image /Width 1 /Height 1 "
+            b"/Filter [/FlateDecode /ASCIIHexDecode /DCTDecode]",
+        )
+    _reject(_raw_pdf(image_objs), "PDF_COMPLEXITY_LIMIT")
+
+    text_hex = _TEXT.hex().encode("ascii")
+    spaced_hex = b" ".join(text_hex[i : i + 2] for i in range(0, len(text_hex), 2))
+    valid_hex = _base_page_objects()
+    valid_hex[4] = _raw_stream(spaced_hex + b"\x00\r\n>", b"/Filter /ASCIIHexDecode")
+    valid_hex[5] = _raw_stream(b"20 2>", b"/Filter /ASCIIHexDecode")
+    assert validate_pdf(_raw_pdf(valid_hex), 1, 100) == 1
+
+    bad_hex = _base_page_objects()
+    bad_hex[5] = _raw_stream(b"4G>", b"/Filter /ASCIIHexDecode")
+    _reject(_raw_pdf(bad_hex), "PDF_CORRUPT")
+
+
+def test_page_dimensions_and_user_unit_limits() -> None:
+    valid_pages: tuple[tuple[bytes, Mapping[int, bytes]], ...] = (
+        (b"/MediaBox [0 0 14400 14400]", {}),
+        (b"/MediaBox [-100 -100 500 700]", {}),
+        (b"/MediaBox [0 0 612 792] /UserUnit 18", {}),
+        (b"/MediaBox [0 0 600 800] /UserUnit 5 0 R", {5: b"2.5"}),
+        (b"/MediaBox [0 0 0.6 0.8] /CropBox [0 0 0.6 0.8] /UserUnit 1000", {}),
+        (b"/CropBox [300 300 0 0]", {}),
+        (b"/CropBox null", {}),
+    )
+    for page_extra, extra_objs in valid_pages:
+        objs = _base_page_objects()
+        if b"/MediaBox" in page_extra:
+            objs[3] = objs[3].replace(b"/MediaBox [0 0 300 300]", page_extra)
+        else:
+            objs[3] = objs[3].replace(
+                b"/Contents 4 0 R ",
+                b"/Contents 4 0 R " + page_extra + b" ",
+            )
+        objs.update(extra_objs)
+        assert validate_pdf(_raw_pdf(objs), 1, 100) == 1
+
+    oversized_pages: tuple[tuple[bytes, Mapping[int, bytes]], ...] = (
+        (b"/MediaBox [0 0 612 792] /UserUnit 75000", {}),
+        (b"/MediaBox [0 0 612 792] /UserUnit 19", {}),
+        (b"/MediaBox [0 0 612 792] /UserUnit 5 0 R", {5: b"75000"}),
+        (b"/MediaBox [0 0 14401 300]", {}),
+        (b"/MediaBox [0 0 300 14401]", {}),
+        (b"/MediaBox [-8000 0 8000 300]", {}),
+        (b"/MediaBox 5 0 R", {5: b"[0 0 14401 300]"}),
+        (b"/MediaBox [0 0 300 300] /CropBox [0 0 14401 300]", {}),
+        (b"/MediaBox [0 0 300 300] /CropBox [0 0 800 800] /UserUnit 19", {}),
+    )
+    for page_extra, extra_objs in oversized_pages:
+        objs = _base_page_objects()
+        objs[3] = objs[3].replace(b"/MediaBox [0 0 300 300]", page_extra)
+        objs.update(extra_objs)
+        _reject(_raw_pdf(objs), "PDF_COMPLEXITY_LIMIT")
+
+    inherited_oversized = _base_page_objects()
+    inherited_oversized[2] = b"<< /Type /Pages /Count 1 /Kids [3 0 R] /MediaBox [0 0 14401 300] >>"
+    inherited_oversized[3] = inherited_oversized[3].replace(b"/MediaBox [0 0 300 300] ", b"")
+    _reject(_raw_pdf(inherited_oversized), "PDF_COMPLEXITY_LIMIT")
+
+    for bad_extra in (
+        b"/UserUnit 0",
+        b"/UserUnit -1",
+        b"/UserUnit /Ten",
+        b"/UserUnit null",
+        b"/UserUnit true",
+        b"/CropBox [0 0 300]",
+    ):
+        objs = _base_page_objects(page_extra=bad_extra)
+        _reject(_raw_pdf(objs), "PDF_CORRUPT")
+
+
+def test_inline_image_search_is_bounded_and_keeps_valid_images() -> None:
+    _reject(
+        synthetic_pdf(b"BI /W 1 /H 1 ID " + b"E" * 300_000 + b" EI " + _TEXT),
+        "PDF_COMPLEXITY_LIMIT",
+    )
+    _reject(
+        synthetic_pdf((b"BI /W 1 /H 1 ID " + b"E" * 100_000 + b" EI ") * 3 + _TEXT),
+        "PDF_COMPLEXITY_LIMIT",
+    )
+    _reject(
+        synthetic_pdf(b"BI /W 1 /H 1 /F /FlateDecode ID " + b"E" * 70_000 + b" EI " + _TEXT),
+        "PDF_UNSUPPORTED",
+    )
+    _reject(
+        synthetic_pdf(b"BI /W 1 /H 1 /BPC 100000000000000000000 ID \x00 EI " + _TEXT),
+        "PDF_CORRUPT",
+    )
+    _reject(synthetic_pdf(b"BI /W 1 /H 1 ID \x00\x01"), "PDF_CORRUPT")
+
+    for valid_content in (
+        b"BI /W 1 /H 1 /CS /G /BPC 8 ID \xff EI " + _TEXT,
+        b"BI /W 200 /H 200 /CS /RGB /BPC 8 ID " + b"\x00" * 120_000 + b" EI " + _TEXT,
+        b"BI /W 8 /H 2 /IM true ID \xaa\x55 EI " + _TEXT,
+        b"BI /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8 "
+        b"ID \x00\x01\x02\x03 EI " + _TEXT,
+        b"BI /W 1 /H 1 /CS /G /BPC 8 /F /DCT ID \xff\xd8\xff\xd9 EI " + _TEXT,
+        b"BI /W 1 /H 1 /CS /G /BPC 8 /Filter [/DCTDecode] ID \xff\xd8\xff\xd9 EI " + _TEXT,
+    ):
+        assert validate_pdf(synthetic_pdf(valid_content), 1, 100) == 1
+
+
+def test_graphics_state_nesting_depth_limit() -> None:
+    assert validate_pdf(synthetic_pdf(b"q " * 255 + _TEXT + b" " + b"Q " * 255), 1, 100) == 1
+    assert validate_pdf(synthetic_pdf(b"q Q " * 300 + _TEXT), 1, 100) == 1
+    assert validate_pdf(synthetic_pdf(b"BT q /F1 12 Tf 10 200 Td (Resume) Tj Q ET"), 1, 100) == 1
+    _reject(
+        synthetic_pdf(b"q " * 256 + _TEXT + b" " + b"Q " * 256),
+        "PDF_COMPLEXITY_LIMIT",
+    )
+    # Crossed pairs also make pypdf's layout reader call itself deeper each time.
+    _reject(synthetic_pdf(b"q BT Q ET " * 1500 + _TEXT), "PDF_COMPLEXITY_LIMIT")
+
+
+def test_rejects_reference_xobject_and_opi_streams_but_keeps_struct_ref() -> None:
+    for stream_attrs in (
+        b"/Type /XObject /Subtype /Form /BBox [0 0 100 100] "
+        rb"/Ref << /F (\\\\attacker.example\\share\\leak.pdf) /Page 0 >>",
+        b"/Type /XObject /Subtype /Form /BBox [0 0 100 100] "
+        rb"/#52ef << /F (\\\\attacker.example\\share\\leak.pdf) /Page 0 >>",
+    ):
+        ref_xobj = _base_page_objects()
+        ref_xobj[5] = _raw_stream(b"", stream_attrs)
+        _reject(_raw_pdf(ref_xobj), "PDF_UNSUPPORTED")
+
+    opi_xobj = _base_page_objects()
+    opi_xobj[5] = _raw_stream(
+        b"\x00",
+        b"/Type /XObject /Subtype /Image /Width 1 /Height 1 "
+        rb"/OPI << /1.3 << /F (\\\\attacker.example\\share\\leak.tif) >> >>",
+    )
+    _reject(_raw_pdf(opi_xobj), "PDF_UNSUPPORTED")
+
+    tagged_ref = _base_page_objects(root_extra=b"/StructTreeRoot 5 0 R")
+    tagged_ref[5] = b"<< /Type /StructTreeRoot /K 6 0 R >>"
+    tagged_ref[6] = b"<< /Type /StructElem /S /P /P 5 0 R /Ref [7 0 R] >>"
+    tagged_ref[7] = b"<< /Type /StructElem /S /Span /P 6 0 R >>"
+    assert validate_pdf(_raw_pdf(tagged_ref), 1, 100) == 1
+
+
+def test_accepts_comments_before_final_startxref() -> None:
+    classic = _raw_pdf(_base_page_objects())
+    assert (
+        validate_pdf(classic.replace(b"\nstartxref\n", b"\n% generated\nstartxref\n"), 1, 100) == 1
+    )
+    assert (
+        validate_pdf(classic.replace(b"\nstartxref\n", b" % generated\nstartxref\n"), 1, 100) == 1
+    )
+    _reject(
+        classic.replace(b"\nstartxref\n", b"\n% generated\njunk\nstartxref\n"),
+        "PDF_CORRUPT",
+    )
+
+    xref_stream = _xref_stream_pdf()
+    assert (
+        validate_pdf(
+            xref_stream.replace(b"\nendobj\nstartxref\n", b"\nendobj\n% generated\nstartxref\n"),
+            1,
+            100,
+        )
+        == 1
+    )
+
+
+def test_rejects_octal_escapes_above_377_and_keeps_valid_escapes() -> None:
+    # (a) Overflowing octal escapes (\400-\777) in /URI actions (direct, indirect, hex key) fail.
+    for uri_literal in (
+        rb"(https://example.com/\400\415\412)",
+        rb"(https://github.com\500attacker.example/cv)",
+        rb"(https:\457\457attacker.example/phish)",
+        rb"(https://example.com/\777)",
+        rb"(https://example.com/\\\400)",
+        rb"(https://example.com/\40\400)",
+    ):
+        objs = _base_page_objects(page_extra=b"/Annots [5 0 R]")
+        objs[5] = (
+            b"<< /Type /Annot /Subtype /Link /Rect [30 695 220 715] "
+            b"/A << /S /URI /URI " + uri_literal + b" >> >>"
+        )
+        pdf = _raw_pdf(objs)
+        _reject(pdf, "PDF_CORRUPT")
+        with pytest.raises(PdfValidationError, match="^PDF_CORRUPT$"):
+            link_targets(pdf, 1)
+
+    indirect_uri = _base_page_objects(page_extra=b"/Annots [5 0 R]")
+    indirect_uri[5] = (
+        b"<< /Type /Annot /Subtype /Link /Rect [30 695 220 715] /A << /S /URI /U#52I 6 0 R >> >>"
+    )
+    indirect_uri[6] = rb"(https://example.com/\400)"
+    _reject(_raw_pdf(indirect_uri), "PDF_CORRUPT")
+
+    # (b) Overflowing octal escapes in page content (Tj, TJ, ', ", BDC dict without closing paren,
+    # invalid hex in BDC dict, inline image settings), Form XObjects, ObjStm, trailer, and across
+    # the edge of a read window are rejected.
+    for content in (
+        rb"BT /F1 12 Tf 10 200 Td (\550ttps:\457\457evil.example) Tj ET",
+        rb"BT /F1 12 Tf 10 200 Td [(\400)] TJ ET",
+        rb"BT /F1 12 Tf 10 200 Td (\400) ' ET",
+        rb'BT /F1 12 Tf 10 200 Td 0 0 (\400) " ET',
+        rb"/P << /ActualText (\400) >> BDC " + _TEXT + b" EMC",
+        rb"/P << /ActualText (\400 BDC " + _TEXT + b" EMC",
+        rb"/P << /ActualText (\400 BDC " + b"q " * 257 + _TEXT + b" " + b"Q " * 257 + b" EMC",
+        b"/P << /A <4G" + b" " * 16_382 + _TEXT,
+        rb"BI /W 1 /H 1 /CS /G /BPC 8 /Note (\400) ID \xff EI " + _TEXT,
+        b"BT /F1 12 Tf 10 200 Td (" + b"a" * 16_381 + rb"\400) Tj ET",
+        b"BT /F1 12 Tf 10 200 Td (" + b"a" * 16_382 + rb"\400) Tj ET",
+        b"BT /F1 12 Tf 10 200 Td (" + b"a" * 16_383 + rb"\400) Tj ET",
+    ):
+        _reject(synthetic_pdf(content), "PDF_CORRUPT", characters=100_000)
+
+    form_objs = _base_page_objects(content=b"/Fm Do")
+    form_objs[3] = (
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] "
+        b"/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> "
+        b"/XObject << /Fm 5 0 R >> >> /Contents 4 0 R >>"
+    )
+    form_objs[5] = _raw_stream(
+        rb"BT /F1 12 Tf 10 200 Td (\400) Tj ET",
+        b"/Type /XObject /Subtype /Form /BBox [0 0 300 300]",
+    )
+    _reject(_raw_pdf(form_objs), "PDF_CORRUPT")
+
+    bad_objstm = _objstm_pdf(
+        rb"6 0 << /Title (\400) >>",
+        first=4,
+        compressed_ids=(6,),
+    )
+    _reject(bad_objstm, "PDF_CORRUPT")
+
+    bad_trailer = _raw_pdf(_base_page_objects()).replace(
+        b"/Root 1 0 R >>",
+        rb"/Root 1 0 R /Note (\400) >>",
+    )
+    _reject(bad_trailer, "PDF_CORRUPT")
+
+    # (c) Valid octal escapes (\0-\377), escaped backslashes (\\), nested parens, and ISO line
+    # continuations (across the edge of a read window too) remain accepted.
+    valid_octals = _base_page_objects(
+        page_extra=b"/Annots [6 0 R]",
+        content=(
+            rb"BT /F1 12 Tf 10 200 Td (\122\145\163\165\155\145\40\0\7\408\0400\377) Tj "
+            rb"(\\400) Tj (\\\\400) Tj ((nested) \(\)) Tj (a"
+            b"\\\r\nb) Tj ET"
+        ),
+    )
+    valid_octals[5] = (
+        b"<< /Title ("
+        + b"a" * 16_382
+        + rb"\377) /Space ("
+        + b"a" * 16_381
+        + rb"\40) /Note (\\400) /Wrap ("
+        + b"b" * 16_383
+        + b"\\\nc) /Crlf ("
+        + b"d" * 16_382
+        + b"\\\r\ne) >>"
+    )
+    valid_octals[6] = (
+        b"<< /Type /Annot /Subtype /Link /Rect [30 695 220 715] "
+        b"/A << /S /URI /URI (https://example.com/a\\\r\nb) >> >>"
+    )
+    valid_octals_pdf = _raw_pdf(valid_octals)
+    assert validate_pdf(valid_octals_pdf, 1, 200) == 1
+    assert link_targets(valid_octals_pdf, 1) == [(1, "https://example.com/ab")]
+
+    # (d) Outside validation, pypdf retains its original octal parsing behavior.
+    outside_objs = _base_page_objects()
+    outside_objs[5] = rb"<< /Raw (a\400b) >>"
+    outside_pdf = _raw_pdf(outside_objs)
+    _reject(outside_pdf, "PDF_CORRUPT")
+    reader = PdfReader(BytesIO(outside_pdf))
+    raw_dict = reader.get_object(5)
+    assert isinstance(raw_dict, DictionaryObject)
+    assert str(raw_dict["/Raw"]) == r"a\400b"
+
+
+def test_rejects_oversized_pdf_strings_early_and_keeps_valid_streams_and_concurrency() -> None:
+    one_mib = 1024 * 1024
+
+    # (a) A string that fills the largest window, delimiters included, passes; one byte more fails.
+    for opening, digit, closing in ((b"(", b"A", b")"), (b"<", b"4", b">"), (b"<", b" ", b">")):
+        for length, accepted in ((one_mib - 2, True), (one_mib - 1, False), (4 * one_mib, False)):
+            objs = _base_page_objects()
+            objs[5] = opening + digit * length + closing
+            if accepted:
+                assert validate_pdf(_raw_pdf(objs), 1, 100) == 1
+            else:
+                _reject(_raw_pdf(objs), "PDF_COMPLEXITY_LIMIT")
+
+    # (b) The same limit holds in page content.
+    for show in (b"(" + b"A" * one_mib + b")", b"<" + b"41" * one_mib + b">"):
+        _reject(
+            synthetic_pdf(b"BT /F1 12 Tf 10 200 Td " + show + b" Tj ET"),
+            "PDF_COMPLEXITY_LIMIT",
+            characters=10_000_000,
+        )
+
+    for corrupt_obj in (
+        b"<4G>",
+        b"<41",
+        b"(unterminated",
+        b"(\\",
+        b"(\\4",
+        b"(\\400",
+    ):
+        bad_objs = _base_page_objects()
+        bad_objs[5] = corrupt_obj
+        _reject(_raw_pdf(bad_objs), "PDF_CORRUPT")
+
+    # (c) Valid CVs with > 1 MiB XMP metadata streams or hex-encoded embedded fonts stay accepted.
+    xmp_head = (
+        b'<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>'
+        b'<x:xmpmeta xmlns:x="adobe:ns:meta/">'
+        rb"<dc:title>Resume \400</dc:title>"
+    )
+    xmp_payload = xmp_head + b" " * (one_mib + 1024) + b'</x:xmpmeta><?xpacket end="r"?>'
+    xmp_and_fonts = _base_page_objects(
+        root_extra=b"/Metadata 6 0 R",
+        content=b"BT /F1 12 Tf 10 200 Td <526573756d65> Tj ET",
+        font=(
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Synthetic "
+            b"/Encoding /WinAnsiEncoding /FontDescriptor 7 0 R >>"
+        ),
+    )
+    xmp_and_fonts[6] = _raw_stream(xmp_payload, b"/Type /Metadata /Subtype /XML")
+    xmp_and_fonts[7] = (
+        b"<< /Type /FontDescriptor /FontName /Synthetic /Flags 32 "
+        b"/FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 800 /Descent -200 "
+        b"/CapHeight 700 /StemV 80 /FontFile 8 0 R >>"
+    )
+    # Embedded Type1 font with > 1 MiB ASCII-hex eexec data (stream payload, not a PDF string).
+    xmp_and_fonts[8] = _raw_stream(
+        rb"%!PS-AdobeFont-1.0: Synthetic \400" + b"\neexec\n" + b"41" * (one_mib // 2 + 1024),
+        b"/Length1 64 /Length2 1050624 /Length3 0",
+    )
+    # Embedded font stream using /ASCIIHexDecode (> 1 MiB encoded hex stream).
+    xmp_and_fonts[9] = _raw_stream(
+        b"00010000" * (one_mib // 4 + 1024) + b">",
+        b"/Filter /ASCIIHexDecode",
+    )
+    assert validate_pdf(_raw_pdf(xmp_and_fonts), 1, 100) == 1
+
+    # (d) Outside validation pypdf still parses > 1 MiB strings, and concurrent threads do not leak.
+    over_lit_objs = _base_page_objects()
+    over_lit_objs[5] = b"(" + b"A" * (one_mib + 10) + b")"
+    over_lit_pdf = _raw_pdf(over_lit_objs)
+    over_hex_objs = _base_page_objects()
+    over_hex_objs[5] = b"<" + b"41" * (one_mib + 10) + b">"
+    over_hex_pdf = _raw_pdf(over_hex_objs)
+    valid_pdf = synthetic_pdf(_TEXT)
+
+    lit_obj = PdfReader(BytesIO(over_lit_pdf)).get_object(5)
+    assert isinstance(lit_obj, TextStringObject)
+    assert len(lit_obj) == one_mib + 10
+    hex_obj = PdfReader(BytesIO(over_hex_pdf)).get_object(5)
+    assert isinstance(hex_obj, TextStringObject)
+    assert len(hex_obj) == one_mib + 10
+
+    def _validate_worker() -> None:
+        for _ in range(3):
+            assert validate_pdf(valid_pdf, 1, 100) == 1
+            _reject(over_lit_pdf, "PDF_COMPLEXITY_LIMIT")
+
+    def _plain_reader_worker() -> None:
+        for _ in range(3):
+            obj = PdfReader(BytesIO(over_lit_pdf)).get_object(5)
+            assert isinstance(obj, TextStringObject)
+            assert len(obj) == one_mib + 10
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [
+            pool.submit(_validate_worker),
+            pool.submit(_plain_reader_worker),
+            pool.submit(_validate_worker),
+            pool.submit(_plain_reader_worker),
+        ]
+        for future in futures:
+            future.result()
