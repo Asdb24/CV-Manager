@@ -7,6 +7,15 @@ use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicPtr, Ordering};
 use std::time::{Duration, Instant};
 
+use windows::core::{Interface, BSTR};
+use windows::Win32::System::Com::{
+    CoCreateInstance, IDispatch, IServiceProvider, CLSCTX_LOCAL_SERVER,
+};
+use windows::Win32::System::Variant::VARIANT;
+use windows::Win32::UI::Shell::{
+    IShellBrowser, IShellDispatch2, IShellFolderViewDual, IShellWindows, SID_STopLevelBrowser,
+    ShellWindows, SVGIO_BACKGROUND, SWC_DESKTOP, SWFO_NEEDDISPATCH,
+};
 use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{
     CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, ERROR_INSUFFICIENT_BUFFER, HANDLE, HWND,
@@ -31,7 +40,7 @@ use windows_sys::Win32::UI::Shell;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, MessageBoxW,
     SetForegroundWindow, ShowWindow, IDYES, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION,
-    MB_ICONWARNING, MB_OK, MB_YESNO, SW_RESTORE, SW_SHOWNORMAL,
+    MB_ICONWARNING, MB_OK, MB_YESNO, SW_RESTORE,
 };
 
 use crate::runtime::STOP_WAIT;
@@ -416,34 +425,44 @@ impl Drop for ComApartment {
     }
 }
 
-/// Opens a web URL in the user's default browser. `ShellExecuteW` reports success with a value
-/// greater than 32. Initializes STA COM for the duration of the call so running off the UI thread
-/// supports COM-backed shell handlers without leaking COM state back to the worker pool.
+/// Opens a web URL in the user's default browser, started by Windows Explorer. A browser this
+/// process started itself would join its job, and Windows would close it with the app.
 pub(crate) fn open_in_browser(url: &str) -> bool {
-    let verb = wide("open");
-    let target = wide(url);
-    // SAFETY: null reserved pointer with STA + no-OLE1-DDE flags; `ComApartment` calls
-    // `CoUninitialize` only when `CoInitializeEx` succeeded (`S_OK` / `S_FALSE`, i.e. `>= 0`).
-    let hr = unsafe {
-        Com::CoInitializeEx(
-            null(),
-            (Com::COINIT_APARTMENTTHREADED | Com::COINIT_DISABLE_OLE1DDE) as u32,
-        )
-    };
+    // SAFETY: no pointers but the reserved null one; balanced by `ComApartment`.
+    let hr = unsafe { Com::CoInitializeEx(null(), Com::COINIT_APARTMENTTHREADED as u32) };
     let _com = ComApartment(hr >= 0);
-    // SAFETY: `verb` and `target` are valid NUL-terminated UTF-16 strings alive for this call;
-    // null hwnd, parameters and directory ask the shell to open the target with defaults.
-    let result = unsafe {
-        Shell::ShellExecuteW(
-            null_mut(),
-            verb.as_ptr(),
-            target.as_ptr(),
-            null(),
-            null(),
-            SW_SHOWNORMAL,
+    explorer_open(url).is_ok()
+}
+
+/// The desktop's own `ShellExecute`, reached through its window in the running Explorer.
+fn explorer_open(url: &str) -> windows::core::Result<()> {
+    let mut desktop = 0;
+    // SAFETY: COM is initialized on this thread; `desktop` outlives the call that fills it.
+    unsafe {
+        let windows: IShellWindows = CoCreateInstance(&ShellWindows, None, CLSCTX_LOCAL_SERVER)?;
+        let browser: IShellBrowser = windows
+            .FindWindowSW(
+                &VARIANT::default(),
+                &VARIANT::default(),
+                SWC_DESKTOP,
+                &raw mut desktop,
+                SWFO_NEEDDISPATCH,
+            )?
+            .cast::<IServiceProvider>()?
+            .QueryService(&SID_STopLevelBrowser)?;
+        let view: IShellFolderViewDual = browser
+            .QueryActiveShellView()?
+            .GetItemObject::<IDispatch>(SVGIO_BACKGROUND)?
+            .cast()?;
+        let none = VARIANT::default();
+        view.Application()?.cast::<IShellDispatch2>()?.ShellExecute(
+            &BSTR::from(url),
+            &none,
+            &none,
+            &none,
+            &none,
         )
-    };
-    result as usize > 32
+    }
 }
 
 /// A native information box, modal to `owner` (a window handle as a number; 0 for none).
